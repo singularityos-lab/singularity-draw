@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 
 namespace Singularity.Apps.Draw {
 
@@ -50,7 +50,7 @@ namespace Singularity.Apps.Draw {
         }
     }
 
-    public class Canvas : Gtk.DrawingArea {
+    public class Canvas : Sit.DrawingArea {
         public Document doc { get; private set; }
         public double zoom { get; private set; default = 1; }
         public double origin_x = -40;
@@ -383,7 +383,7 @@ namespace Singularity.Apps.Draw {
             return c;
         }
 
-        public override void snapshot (Gtk.Snapshot snapshot) {
+        public override void snapshot (Sit.Snapshot snapshot) {
             int width = get_width (), height = get_height ();
             if (width <= 0 || height <= 0) return;
             var fg = get_color ();

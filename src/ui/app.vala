@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 
 namespace Singularity.Apps.Draw {
 
@@ -123,7 +123,7 @@ namespace Singularity.Apps.Draw {
             add_action (open_online);
             var quit = new SimpleAction ("quit", null);
             quit.activate.connect (() => {
-                var windows = new Gee.ArrayList<Gtk.Window> ();
+                var windows = new Gee.ArrayList<Sit.Window> ();
                 foreach (var w in get_windows ().copy ()) windows.add (w);
                 foreach (var w in windows) w.close ();
             });
@@ -329,7 +329,7 @@ namespace Singularity.Apps.Draw {
             return w;
         }
 
-        public Gtk.Window show_window () {
+        public Sit.Window show_window () {
             var w = get_active_window ();
             if (w == null) w = new DrawWindow (this);
             w.present ();
@@ -352,11 +352,11 @@ namespace Singularity.Apps.Draw {
         public async void restore_model (Variant model) throws Error {
         }
 
-        public string window_kind (Gtk.Window w) {
+        public string window_kind (Sit.Window w) {
             return (w is DrawWindow) ? "drawing" : "";
         }
 
-        public Variant save_window (Gtk.Window w) {
+        public Variant save_window (Sit.Window w) {
             return ((DrawWindow) w).save_migration ();
         }
 
@@ -370,7 +370,7 @@ namespace Singularity.Apps.Draw {
             return all;
         }
 
-        public async Gtk.Window? rebuild_window (string kind, Variant data) throws Error {
+        public async Sit.Window? rebuild_window (string kind, Variant data) throws Error {
             if (kind != "drawing") return null;
             var w = new DrawWindow (this);
             yield w.restore_migration (data);
