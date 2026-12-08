@@ -193,7 +193,7 @@ namespace Singularity.Apps.Draw {
                 flow.append (tile);
             }
             if (flow.get_first_child () == null) {
-                var hint = new Label (category.user ? _("Drag shapes here, or use Add Selection to Stencil.") : _("No shapes"));
+                var hint = new Label (category.user ? _("Empty stencil. Drag shapes here or use Add Selection to Stencil.") : _("No shapes"));
                 hint.add_css_class ("dim-label");
                 hint.wrap = true;
                 hint.margin_start = hint.margin_end = 8;
@@ -253,7 +253,7 @@ namespace Singularity.Apps.Draw {
             empty = new StatusPage ();
             empty.icon_name = "edit-find";
             empty.title = _("No Shapes Found");
-            empty.description = _("Try a different name, such as process, server or actor.");
+            empty.description = _("No shapes. Search for terms like process, server or actor.");
             empty.visible = false;
             box.append (empty);
             var settings = DrawApp.settings ();
@@ -454,7 +454,7 @@ namespace Singularity.Apps.Draw {
             menu.add_separator ();
             menu.add_item (_("Delete Stencil"), "user-trash-symbolic", () => {
                 var dlg = new ConfirmDialog ((Gtk.Application) win.application, _("Delete Stencil?"), "user-trash-symbolic",
-                    _("\"%s\" and its shapes will be deleted.").printf (st.name), _("Delete"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
+                    _("Deletes \"%s\" and its shapes.").printf (st.name), _("Delete"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
                 dlg.transient_for = win;
                 dlg.response.connect ((r) => {
                     if (r != ConfirmDialog.Response.PRIMARY) return;
@@ -515,7 +515,7 @@ namespace Singularity.Apps.Draw {
             try {
                 UserStencils.save (st);
             } catch (Error e) {
-                if (win != null) win.show_error (_("Could Not Save Stencil"), e.message);
+                if (win != null) win.show_error (_("Can't Save Stencil"), e.message);
             }
         }
 
@@ -584,7 +584,7 @@ namespace Singularity.Apps.Draw {
                     open_stencil ("user:" + st.id);
                     win.add_toast (new Toast (ngettext ("Imported %d shape", "Imported %d shapes", st.masters.size).printf (st.masters.size)));
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) win.show_error (_("Could Not Import Stencil"), e.message);
+                    if (!(e is Gtk.DialogError.DISMISSED)) win.show_error (_("Can't Import Stencil"), e.message);
                 }
             });
         }

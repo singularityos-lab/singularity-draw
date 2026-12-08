@@ -678,7 +678,7 @@ namespace Singularity.Apps.Draw {
                 }
             }
             if (count == 0) {
-                var empty = new Label (_("No comments yet. Select a shape and add a comment."));
+                var empty = new Label (_("No comments."));
                 empty.add_css_class ("dim-label");
                 empty.wrap = true;
                 box.append (empty);
@@ -714,7 +714,7 @@ namespace Singularity.Apps.Draw {
                 try {
                     launcher.launch.end (res);
                 } catch (Error e) {
-                    win.show_error (_("Could Not Open Link"), e.message);
+                    win.show_error (_("Can't Open Link"), e.message);
                 }
             });
         }
@@ -734,7 +734,7 @@ namespace Singularity.Apps.Draw {
                     if (file == null) return;
                     source_options (win, file.get_path (), link_only);
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) win.show_error (_("Could Not Import"), e.message);
+                    if (!(e is Gtk.DialogError.DISMISSED)) win.show_error (_("Can't Import"), e.message);
                 }
             });
         }
@@ -773,7 +773,7 @@ namespace Singularity.Apps.Draw {
                     d.table = DataSources.load (d);
                     finish_source (win, d, link_only);
                 } catch (Error e) {
-                    win.show_error (_("Could Not Import"), e.message);
+                    win.show_error (_("Can't Import"), e.message);
                 }
             });
             dlg.open_dialog ();
@@ -844,7 +844,7 @@ namespace Singularity.Apps.Draw {
             }
             doc.commit ();
             win.inspector.refresh ();
-            if (errors.size > 0) win.show_error (_("Could Not Refresh All Data"), DataImport.join ("\n", errors));
+            if (errors.size > 0) win.show_error (_("Can't Refresh All Data"), DataImport.join ("\n", errors));
             string msg = _("%d shapes updated").printf (updated);
             if (added > 0 || removed > 0) msg += ", " + _("%d added, %d removed").printf (added, removed);
             if (missing > 0) msg += ", " + _("%d rows no longer found").printf (missing);

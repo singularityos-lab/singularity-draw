@@ -62,7 +62,7 @@ namespace Singularity.Apps.Draw {
                 try {
                     Formats.save (doc, f.get_path ());
                 } catch (Error e) {
-                    window.show_error (_("Could Not Save"), e.message);
+                    window.show_error (_("Can't Save"), e.message);
                 }
             }, (f) => {
                 doc.mark_saved (f.get_path ());

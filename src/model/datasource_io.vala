@@ -75,7 +75,7 @@ namespace Singularity.Apps.Draw {
                 delete x;
             } else if (kind == "sqlite") {
                 Sqlite.Database db;
-                if (Sqlite.Database.open_v2 (path, out db, Sqlite.OPEN_READONLY) != Sqlite.OK) throw new FormatError.INVALID (_("The database could not be opened."));
+                if (Sqlite.Database.open_v2 (path, out db, Sqlite.OPEN_READONLY) != Sqlite.OK) throw new FormatError.INVALID (_("Couldn't open the database."));
                 Sqlite.Statement st;
                 if (db.prepare_v2 ("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name", -1, out st) == Sqlite.OK) {
                     while (st.step () == Sqlite.ROW) names += st.column_text (0) ?? "";
@@ -146,7 +146,7 @@ namespace Singularity.Apps.Draw {
                 delete sx;
             }
             string? text = zip.read_text (xlsx_sheet_path (zip, sheet));
-            if (text == null) throw new FormatError.INVALID (_("The worksheet could not be read."));
+            if (text == null) throw new FormatError.INVALID (_("Couldn't read the worksheet."));
             Xml.Doc* x = XmlUtil.parse (text);
             var rows = new Gee.ArrayList<Gee.ArrayList<string>> ();
             var data_node = XmlUtil.find (x->get_root_element (), "sheetData");
@@ -224,7 +224,7 @@ namespace Singularity.Apps.Draw {
 
         public static CsvTable read_sqlite (string path, string query) throws Error {
             Sqlite.Database db;
-            if (Sqlite.Database.open_v2 (path, out db, Sqlite.OPEN_READONLY) != Sqlite.OK) throw new FormatError.INVALID (_("The database could not be opened."));
+            if (Sqlite.Database.open_v2 (path, out db, Sqlite.OPEN_READONLY) != Sqlite.OK) throw new FormatError.INVALID (_("Couldn't open the database."));
             string q = query;
             if (q.strip () == "") {
                 var names = sheets (path);

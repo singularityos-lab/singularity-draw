@@ -442,7 +442,7 @@ namespace Singularity.Apps.Draw {
             });
             s.start_folder (dir, null);
             if (failure != null) throw failure;
-            if (!loaded) throw new IOError.FAILED (_("The shared folder could not be read."));
+            if (!loaded) throw new IOError.FAILED (_("Couldn't read the shared folder."));
         }
 
         public static void stop (DrawWindow win, bool quiet) {
