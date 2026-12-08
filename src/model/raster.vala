@@ -390,7 +390,7 @@ namespace Singularity.Apps.Draw {
 
         public static Document from_image (uint8[] data) throws Error {
             var surf = Pixels.decode (data);
-            if (surf == null) throw new FormatError.INVALID (_("The image could not be read."));
+            if (surf == null) throw new FormatError.INVALID (_("Couldn't read the image."));
             var doc = new Document ();
             var p = doc.page;
             p.width = surf.get_width ();

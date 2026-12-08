@@ -35,7 +35,7 @@ namespace Singularity.Apps.Draw {
         public static void png (Page page, string path, Rect area, double scale, bool transparent, Gee.List<Item>? only = null) throws Error {
             var surf = render_area (page, area, scale, transparent, only);
             var status = surf.write_to_png (path);
-            if (status != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("The image could not be written."));
+            if (status != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("Couldn't write the image."));
         }
 
         public static string? page_target (Document doc, Gee.List<Page> pages, string link) {
@@ -96,7 +96,7 @@ namespace Singularity.Apps.Draw {
             }
             if (surf != null) {
                 surf.finish ();
-                if (surf.status () != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("The PDF could not be written."));
+                if (surf.status () != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("Couldn't write the PDF."));
             }
         }
     }

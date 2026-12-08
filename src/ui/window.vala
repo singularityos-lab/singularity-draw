@@ -128,7 +128,7 @@ namespace Singularity.Apps.Draw {
                 try {
                     restored = Formats.load (local);
                 } catch (Error e) {
-                    show_error (_("Could Not Open"), _("\"%s\" could not be opened: %s").printf (Path.get_basename (local), e.message));
+                    show_error (_("Can't Open"), _("Can't open \"%s\": %s").printf (Path.get_basename (local), e.message));
                     return;
                 }
             } else {
@@ -214,7 +214,7 @@ namespace Singularity.Apps.Draw {
             recent_title.margin_top = 6;
             recent_list = new Box (Orientation.VERTICAL, 0);
             recent_list.add_css_class ("draw-recent-list");
-            recent_empty = new Label (_("Drawings you open appear here."));
+            recent_empty = new Label (_("No recent drawings."));
             recent_empty.add_css_class ("dim-label");
             recent_empty.halign = Align.START;
             extra.append (recent_title);
@@ -648,10 +648,10 @@ namespace Singularity.Apps.Draw {
                     uint8[] data;
                     FileUtils.get_data (file.get_path (), out data);
                     var surf = Pixels.decode (data);
-                    if (surf == null) throw new FormatError.INVALID (_("The image could not be read."));
+                    if (surf == null) throw new FormatError.INVALID (_("Couldn't read the image."));
                     add_image_layer (surf, file.get_basename ());
                 } catch (Error e) {
-                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
                 }
             });
         }
@@ -722,7 +722,7 @@ namespace Singularity.Apps.Draw {
                 Formats.write_atomic (path, Ora.save (doc));
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -742,7 +742,7 @@ namespace Singularity.Apps.Draw {
                 Formats.write_atomic (path, jpeg ? Pixels.jpeg (surf, quality) : Pixels.png (surf));
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -934,7 +934,7 @@ namespace Singularity.Apps.Draw {
 
         private void delete_page (Page p) {
             var dlg = new ConfirmDialog (app, _("Delete Page?"), "user-trash-symbolic",
-                _("\"%s\" and everything on it will be deleted. You can undo this.").printf (p.name),
+                _("Deletes \"%s\" and its contents. Undo is available.").printf (p.name),
                 _("Delete"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
             dlg.transient_for = this;
             dlg.response.connect ((r) => {
@@ -1566,7 +1566,7 @@ namespace Singularity.Apps.Draw {
                         }
                     }
                 } catch (Error e) {
-                    show_error (_("Could Not Insert"), e.message);
+                    show_error (_("Can't Insert"), e.message);
                 }
             }
             doc.commit ();
@@ -1610,7 +1610,7 @@ namespace Singularity.Apps.Draw {
                 return;
             }
             var dlg = new ConfirmDialog (app, _("Save Changes?"), "dialog-warning",
-                _("Your changes will be lost if you do not save them."),
+                _("Unsaved changes will be lost."),
                 _("Discard"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
             dlg.set_secondary (_("Save"), ConfirmDialog.ActionStyle.SUGGESTED);
             dlg.transient_for = this;
@@ -1717,7 +1717,7 @@ namespace Singularity.Apps.Draw {
                 cloud_sync_now.begin (true);
                 return true;
             } catch (Error e) {
-                show_error (_("Could Not Save"), e.message);
+                show_error (_("Can't Save"), e.message);
                 return false;
             }
         }
@@ -1770,7 +1770,7 @@ namespace Singularity.Apps.Draw {
                 }
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -1784,7 +1784,7 @@ namespace Singularity.Apps.Draw {
                 int n = Pptx.slides_for (doc).size;
                 add_toast (new Toast (ngettext ("Exported %d slide to %s", "Exported %d slides to %s", n).printf (n, Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -1797,7 +1797,7 @@ namespace Singularity.Apps.Draw {
                 Export.png (doc.page, path, area, scale, transparent, only);
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -1854,7 +1854,7 @@ namespace Singularity.Apps.Draw {
                     doc.commit ();
                     canvas.select_one (img);
                 } catch (Error e) {
-                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Insert"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
                 }
             });
         }
@@ -2702,7 +2702,7 @@ namespace Singularity.Apps.Draw {
                 Formats.write_atomic (path, Vsdx.save_stencil (st));
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -2781,7 +2781,7 @@ namespace Singularity.Apps.Draw {
                 Formats.write_atomic (path, (html ? rep.to_html () : rep.to_csv ()).data);
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -2792,7 +2792,7 @@ namespace Singularity.Apps.Draw {
                 Formats.write_atomic (path, HtmlExport.write (doc).data);
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
@@ -2818,7 +2818,7 @@ namespace Singularity.Apps.Draw {
                     rebuild_pages ();
                     add_toast (new Toast (_("Merged %d added, %d changed and %d removed shapes").printf (result.added, result.changed, result.removed)));
                 } catch (Error e) {
-                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Could Not Merge"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Merge"), e.message);
                 }
             });
         }
@@ -2830,7 +2830,7 @@ namespace Singularity.Apps.Draw {
                 Formats.write_atomic (path, DataImport.to_csv (items).data);
                 add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
             } catch (Error e) {
-                show_error (_("Could Not Export"), e.message);
+                show_error (_("Can't Export"), e.message);
             }
         }
 
