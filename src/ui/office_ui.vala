@@ -1,11 +1,11 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Draw {
 
     public class OfficeUi {
         private static AppDialog make (DrawWindow win, string title, int width, int height) {
-            var dlg = new AppDialog ((Gtk.Application) win.application, true);
+            var dlg = new AppDialog ((Sit.Application) win.application, true);
             dlg.set_title (title);
             dlg.transient_for = win;
             dlg.set_default_size (width, height);
@@ -734,7 +734,7 @@ namespace Singularity.Apps.Draw {
                     if (file == null) return;
                     source_options (win, file.get_path (), link_only);
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) win.show_error (_("Can't Import"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) win.show_error (_("Can't Import"), e.message);
                 }
             });
         }
@@ -1200,7 +1200,7 @@ namespace Singularity.Apps.Draw {
             var pages = doc.foreground_pages ();
             if (pages.size == 0) return;
             doc.link_backgrounds ();
-            var w = new Gtk.Window ();
+            var w = new Sit.Window ();
             w.transient_for = win;
             w.title = _("Presentation");
             w.add_css_class ("draw-presentation");
@@ -1250,7 +1250,7 @@ namespace Singularity.Apps.Draw {
                 }
                 return false;
             });
-            ((Gtk.Widget) w).add_controller (keys);
+            ((Sit.Widget) w).add_controller (keys);
             var click = new GestureClick ();
             click.pressed.connect ((n, x, y) => {
                 var p = pages[index];

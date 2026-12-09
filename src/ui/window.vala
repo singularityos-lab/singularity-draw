@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Draw {
@@ -651,7 +651,7 @@ namespace Singularity.Apps.Draw {
                     if (surf == null) throw new FormatError.INVALID (_("Couldn't read the image."));
                     add_image_layer (surf, file.get_basename ());
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
                 }
             });
         }
@@ -1854,7 +1854,7 @@ namespace Singularity.Apps.Draw {
                     doc.commit ();
                     canvas.select_one (img);
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Insert"), e.message);
                 }
             });
         }
@@ -1999,7 +1999,7 @@ namespace Singularity.Apps.Draw {
 
         private bool focus_in_text () {
             var f = get_focus ();
-            return f != null && (f is Gtk.Text || f is Gtk.TextView);
+            return f != null && (f is Sit.Text || f is Sit.TextView);
         }
 
         private void act (string name, owned Act handler, bool needs_doc = true, bool needs_sel = false) {
@@ -2818,7 +2818,7 @@ namespace Singularity.Apps.Draw {
                     rebuild_pages ();
                     add_toast (new Toast (_("Merged %d added, %d changed and %d removed shapes").printf (result.added, result.changed, result.removed)));
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) show_error (_("Can't Merge"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) show_error (_("Can't Merge"), e.message);
                 }
             });
         }

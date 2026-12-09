@@ -1,8 +1,8 @@
-using Gtk;
+using Sit;
 
 namespace Singularity.Apps.Draw {
 
-    public class MiniMap : Gtk.DrawingArea {
+    public class MiniMap : Sit.DrawingArea {
         private Canvas canvas;
         private double scale = 1;
         private Rect world;

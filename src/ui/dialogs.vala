@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Draw {
@@ -7,7 +7,7 @@ namespace Singularity.Apps.Draw {
         public delegate void Apply ();
 
         private static AppDialog make (DrawWindow win, string title, int width, int height) {
-            var dlg = new AppDialog ((Gtk.Application) win.application, true);
+            var dlg = new AppDialog ((Sit.Application) win.application, true);
             dlg.set_title (title);
             dlg.transient_for = win;
             dlg.set_default_size (width, height);

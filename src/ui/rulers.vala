@@ -1,8 +1,8 @@
-using Gtk;
+using Sit;
 
 namespace Singularity.Apps.Draw {
 
-    public class Ruler : Gtk.DrawingArea {
+    public class Ruler : Sit.DrawingArea {
         public const int SIZE = 20;
         private Canvas canvas;
         private bool vertical;

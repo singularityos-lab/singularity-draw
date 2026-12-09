@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Draw {
@@ -78,7 +78,7 @@ namespace Singularity.Apps.Draw {
 
         public delegate SheetCell CellFactory ();
 
-        public static Gtk.Widget build (DrawWindow win, Item it) {
+        public static Sit.Widget build (DrawWindow win, Item it) {
             var doc = win.doc;
             var g = new PreferencesGroup (_("ShapeSheet"), _("Type a formula such as Height*2 or User.Size, or a number to fix a value."));
             var add = new Button.with_label (_("Add Cell"));

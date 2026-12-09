@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Draw {
@@ -21,7 +21,7 @@ namespace Singularity.Apps.Draw {
             source.actions = Gdk.DragAction.COPY;
             source.prepare.connect ((x, y) => new Gdk.ContentProvider.for_value ("sdraw-kind:" + entry.kind));
             source.drag_begin.connect ((drag) => {
-                var snap = new Gtk.Snapshot ();
+                var snap = new Sit.Snapshot ();
                 var bounds = Graphene.Rect ();
                 bounds.init (0, 0, 60, 50);
                 var cr = snap.append_cairo (bounds);
@@ -453,7 +453,7 @@ namespace Singularity.Apps.Draw {
             menu.add_item (_("Export as Visio Stencil…"), "document-save-as-symbolic", () => win.export_stencil.begin (st));
             menu.add_separator ();
             menu.add_item (_("Delete Stencil"), "user-trash-symbolic", () => {
-                var dlg = new ConfirmDialog ((Gtk.Application) win.application, _("Delete Stencil?"), "user-trash-symbolic",
+                var dlg = new ConfirmDialog ((Sit.Application) win.application, _("Delete Stencil?"), "user-trash-symbolic",
                     _("Deletes \"%s\" and its shapes.").printf (st.name), _("Delete"), ConfirmDialog.ActionStyle.DESTRUCTIVE);
                 dlg.transient_for = win;
                 dlg.response.connect ((r) => {
@@ -584,7 +584,7 @@ namespace Singularity.Apps.Draw {
                     open_stencil ("user:" + st.id);
                     win.add_toast (new Toast (ngettext ("Imported %d shape", "Imported %d shapes", st.masters.size).printf (st.masters.size)));
                 } catch (Error e) {
-                    if (!(e is Gtk.DialogError.DISMISSED)) win.show_error (_("Can't Import Stencil"), e.message);
+                    if (!(e is Sit.DialogError.DISMISSED)) win.show_error (_("Can't Import Stencil"), e.message);
                 }
             });
         }
