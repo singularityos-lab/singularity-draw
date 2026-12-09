@@ -185,14 +185,14 @@ namespace Singularity.Apps.Draw {
             var keys = new EventControllerKey ();
             keys.key_pressed.connect (on_key);
             keys.key_released.connect ((keyval, code, state) => {
-                if (keyval == Gdk.Key.space && space_down) {
+                if (keyval == Sit.Key.space && space_down) {
                     space_down = false;
                     use_tool (tool_before_pan);
                 }
             });
             add_controller (keys);
 
-            var drop = new DropTarget (typeof (string), Gdk.DragAction.COPY);
+            var drop = new DropTarget (typeof (string), Sit.DragAction.COPY);
             drop.drop.connect ((value, x, y) => {
                 string s = value.get_string ();
                 if (s.has_prefix ("sdraw-kind:")) {
@@ -204,9 +204,9 @@ namespace Singularity.Apps.Draw {
                 return false;
             });
             add_controller (drop);
-            var file_drop = new DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+            var file_drop = new DropTarget (typeof (Sit.FileList), Sit.DragAction.COPY);
             file_drop.drop.connect ((value, x, y) => {
-                var list = (Gdk.FileList) value.get_boxed ();
+                var list = (Sit.FileList) value.get_boxed ();
                 File[] files = {};
                 foreach (var f in list.get_files ()) files += f;
                 files_dropped (files, x, y);
@@ -389,8 +389,8 @@ namespace Singularity.Apps.Draw {
             var fg = get_color ();
             dark = fg.red + fg.green + fg.blue > 1.5;
             var bounds = Graphene.Rect ().init (0, 0, width, height);
-            Gdk.RGBA back = dark ? Gdk.RGBA () { red = 0.105f, green = 0.105f, blue = 0.11f, alpha = 1 }
-                : Gdk.RGBA () { red = 0.91f, green = 0.915f, blue = 0.925f, alpha = 1 };
+            Sit.RGBA back = dark ? Sit.RGBA () { red = 0.105f, green = 0.105f, blue = 0.11f, alpha = 1 }
+                : Sit.RGBA () { red = 0.91f, green = 0.915f, blue = 0.925f, alpha = 1 };
             snapshot.append_color (back, bounds);
             string state = "%p|%g|%d|%d|%s|%d".printf (page, zoom, (int) dark,
                 (int) (show_grid && !paint_active ()), editing_id ?? "", (int) check_spelling);
@@ -946,7 +946,7 @@ namespace Singularity.Apps.Draw {
 
         private Rect creation_rect () {
             double x2 = cur_x, y2 = cur_y;
-            if ((modifiers & Gdk.ModifierType.SHIFT_MASK) != 0) {
+            if ((modifiers & Sit.ModifierType.SHIFT_MASK) != 0) {
                 double d = double.max ((x2 - press_x).abs (), (y2 - press_y).abs ());
                 x2 = press_x + (x2 >= press_x ? d : -d);
                 y2 = press_y + (y2 >= press_y ? d : -d);
@@ -956,7 +956,7 @@ namespace Singularity.Apps.Draw {
 
         private Point line_end () {
             double dx = cur_x - press_x, dy = cur_y - press_y;
-            if ((modifiers & Gdk.ModifierType.SHIFT_MASK) != 0) {
+            if ((modifiers & Sit.ModifierType.SHIFT_MASK) != 0) {
                 double ang = Math.atan2 (dy, dx);
                 double snap = Math.round (ang / (Math.PI / 4)) * (Math.PI / 4);
                 double len = Math.hypot (dx, dy);
@@ -965,10 +965,10 @@ namespace Singularity.Apps.Draw {
             return Point (cur_x, cur_y);
         }
 
-        private Gdk.ModifierType modifiers = 0;
+        private Sit.ModifierType modifiers = 0;
 
         private double snap_value (double v) {
-            if (!snap_grid || (modifiers & Gdk.ModifierType.ALT_MASK) != 0) return v;
+            if (!snap_grid || (modifiers & Sit.ModifierType.ALT_MASK) != 0) return v;
             double g = doc.grid_size;
             return Math.round (v / g) * g;
         }
@@ -1147,18 +1147,18 @@ namespace Singularity.Apps.Draw {
 
         private bool on_scroll (EventControllerScroll ctl, double dx, double dy) {
             var state = ctl.get_current_event_state ();
-            if ((state & Gdk.ModifierType.CONTROL_MASK) != 0) {
+            if ((state & Sit.ModifierType.CONTROL_MASK) != 0) {
                 double mx = cur_x, my = cur_y;
                 var sp = to_screen (mx, my);
                 zoom_at (zoom * Math.pow (1.1, -dy), sp.x, sp.y);
                 return true;
             }
-            if ((state & Gdk.ModifierType.SHIFT_MASK) != 0 && dx == 0) {
+            if ((state & Sit.ModifierType.SHIFT_MASK) != 0 && dx == 0) {
                 dx = dy;
                 dy = 0;
             }
             var unit = ctl.get_unit ();
-            double factor = unit == Gdk.ScrollUnit.WHEEL ? 40 : 1;
+            double factor = unit == Sit.ScrollUnit.WHEEL ? 40 : 1;
             scroll_by (dx * factor, dy * factor);
             return true;
         }
@@ -1173,7 +1173,7 @@ namespace Singularity.Apps.Draw {
             var p = to_page (sx, sy);
             uint button = g.get_current_button ();
             modifiers = g.get_current_event_state ();
-            if (button == Gdk.BUTTON_SECONDARY) {
+            if (button == Sit.BUTTON_SECONDARY) {
                 if (pen_path != null) {
                     finish_pen ();
                     return;
@@ -1184,7 +1184,7 @@ namespace Singularity.Apps.Draw {
                 context_menu (sx, sy);
                 return;
             }
-            if (button != Gdk.BUTTON_PRIMARY) return;
+            if (button != Sit.BUTTON_PRIMARY) return;
             if (tool == Tool.PEN) {
                 if (n == 2) finish_pen ();
                 return;
@@ -1246,17 +1246,17 @@ namespace Singularity.Apps.Draw {
             cur_y = p.y;
             dragged = false;
             guides.clear ();
-            if (button == Gdk.BUTTON_MIDDLE || tool == Tool.PAN || space_down) {
+            if (button == Sit.BUTTON_MIDDLE || tool == Tool.PAN || space_down) {
                 mode = DragMode.PAN;
                 set_cursor_from_name ("grabbing");
                 return;
             }
             if (paint_active ()) {
                 mode = DragMode.NONE;
-                if (button == Gdk.BUTTON_PRIMARY) paint_drag = paint.press (g, p.x, p.y);
+                if (button == Sit.BUTTON_PRIMARY) paint_drag = paint.press (g, p.x, p.y);
                 return;
             }
-            if (button != Gdk.BUTTON_PRIMARY) {
+            if (button != Sit.BUTTON_PRIMARY) {
                 mode = DragMode.NONE;
                 return;
             }
@@ -1296,7 +1296,7 @@ namespace Singularity.Apps.Draw {
                 comment_activated (badge, bs.x, bs.y);
                 return;
             }
-            if ((modifiers & Gdk.ModifierType.CONTROL_MASK) != 0) {
+            if ((modifiers & Sit.ModifierType.CONTROL_MASK) != 0) {
                 var linked = deep_item_at (p.x, p.y);
                 if (linked != null && page.top_level (linked).link != "") linked = page.top_level (linked);
                 if (linked != null && linked.link != "") {
@@ -1371,14 +1371,14 @@ namespace Singularity.Apps.Draw {
                 doc.begin (h == 8 ? _("Rotate") : _("Resize"));
                 return;
             }
-            if (hover_shape != null && hover_port >= 0 && (modifiers & Gdk.ModifierType.SHIFT_MASK) == 0) {
+            if (hover_shape != null && hover_port >= 0 && (modifiers & Sit.ModifierType.SHIFT_MASK) == 0) {
                 begin_connect (p.x, p.y);
                 return;
             }
             var it = item_at (p.x, p.y);
             if (it != null) {
                 var top = page.top_level (it);
-                if ((modifiers & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) != 0) {
+                if ((modifiers & (Sit.ModifierType.SHIFT_MASK | Sit.ModifierType.CONTROL_MASK)) != 0) {
                     var list = new Gee.ArrayList<Item> ();
                     list.add_all (selection);
                     if (list.contains (top)) list.remove (top);
@@ -1404,7 +1404,7 @@ namespace Singularity.Apps.Draw {
                 doc.begin (_("Move"));
                 return;
             }
-            if ((modifiers & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) == 0 && selection.size > 0) select (new Gee.ArrayList<Item> ());
+            if ((modifiers & (Sit.ModifierType.SHIFT_MASK | Sit.ModifierType.CONTROL_MASK)) == 0 && selection.size > 0) select (new Gee.ArrayList<Item> ());
             mode = DragMode.RUBBER;
         }
 
@@ -1591,11 +1591,11 @@ namespace Singularity.Apps.Draw {
             double dx = cur_x - press_x, dy = cur_y - press_y;
             var target = Rect (drag_start_bounds.x + dx, drag_start_bounds.y + dy, drag_start_bounds.w, drag_start_bounds.h);
             guides.clear ();
-            if ((modifiers & Gdk.ModifierType.SHIFT_MASK) != 0) {
+            if ((modifiers & Sit.ModifierType.SHIFT_MASK) != 0) {
                 if (dx.abs () > dy.abs ()) target.y = drag_start_bounds.y;
                 else target.x = drag_start_bounds.x;
             }
-            if ((modifiers & Gdk.ModifierType.ALT_MASK) == 0) {
+            if ((modifiers & Sit.ModifierType.ALT_MASK) == 0) {
                 bool sx = false, sy = false;
                 if (snap_objects) smart_snap (ref target, out sx, out sy, true);
                 if (snap_grid) {
@@ -1697,7 +1697,7 @@ namespace Singularity.Apps.Draw {
         }
 
         private void drag_resize () {
-            bool keep = (modifiers & Gdk.ModifierType.SHIFT_MASK) != 0;
+            bool keep = (modifiers & Sit.ModifierType.SHIFT_MASK) != 0;
             int h = handle_index;
             bool left = h == 0 || h == 6 || h == 7;
             bool right = h == 2 || h == 3 || h == 4;
@@ -1743,7 +1743,7 @@ namespace Singularity.Apps.Draw {
             var r0 = drag_start_bounds;
             double nx1 = r0.x, ny1 = r0.y, nx2 = r0.x2 (), ny2 = r0.y2 ();
             double px = cur_x, py = cur_y;
-            if ((modifiers & Gdk.ModifierType.ALT_MASK) == 0 && snap_grid) {
+            if ((modifiers & Sit.ModifierType.ALT_MASK) == 0 && snap_grid) {
                 px = snap_value (px);
                 py = snap_value (py);
             }
@@ -1785,14 +1785,14 @@ namespace Singularity.Apps.Draw {
             double deg = (a1 - a0) * 180 / Math.PI;
             if (drag_shape != null) {
                 double target = drag_rotation + deg;
-                if ((modifiers & Gdk.ModifierType.SHIFT_MASK) != 0 || (modifiers & Gdk.ModifierType.ALT_MASK) == 0) {
-                    double step = (modifiers & Gdk.ModifierType.SHIFT_MASK) != 0 ? 15 : 1;
+                if ((modifiers & Sit.ModifierType.SHIFT_MASK) != 0 || (modifiers & Sit.ModifierType.ALT_MASK) == 0) {
+                    double step = (modifiers & Sit.ModifierType.SHIFT_MASK) != 0 ? 15 : 1;
                     target = Math.round (target / step) * step;
                     foreach (double snap in new double[] { 0, 90, 180, 270, 360 }) if ((target - snap).abs () < 3) target = snap;
                 }
                 drag_shape.rotation = Document.normalize_angle (target);
             } else {
-                if ((modifiers & Gdk.ModifierType.SHIFT_MASK) != 0) deg = Math.round (deg / 15) * 15;
+                if ((modifiers & Sit.ModifierType.SHIFT_MASK) != 0) deg = Math.round (deg / 15) * 15;
                 double delta = deg - applied_rotation;
                 applied_rotation = deg;
                 foreach (var it in selection) doc.rotate_item (it, delta, c.x, c.y, true);
@@ -1843,7 +1843,7 @@ namespace Singularity.Apps.Draw {
                 case DragMode.RUBBER:
                     var r = Rect.from_points (press_x, press_y, cur_x, cur_y);
                     var list = new Gee.ArrayList<Item> ();
-                    if ((modifiers & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) != 0) list.add_all (selection);
+                    if ((modifiers & (Sit.ModifierType.SHIFT_MASK | Sit.ModifierType.CONTROL_MASK)) != 0) list.add_all (selection);
                     if (r.w > 1 || r.h > 1) {
                         foreach (var it in page.items) {
                             if (!page.item_visible (it) || page.item_locked (it) || it is RasterItem) continue;
@@ -2236,7 +2236,7 @@ namespace Singularity.Apps.Draw {
             doc.commit ();
             hover_shape = null;
             select_one (c);
-            if (tool == Tool.CONNECTOR && (modifiers & Gdk.ModifierType.CONTROL_MASK) == 0) use_tool (Tool.SELECT);
+            if (tool == Tool.CONNECTOR && (modifiers & Sit.ModifierType.CONTROL_MASK) == 0) use_tool (Tool.SELECT);
         }
 
         private void finish_freehand () {
@@ -2475,7 +2475,7 @@ namespace Singularity.Apps.Draw {
             } else if (drag_which == 1) {
                 s.x1 = x;
                 s.y1 = y;
-                if ((modifiers & Gdk.ModifierType.ALT_MASK) == 0 && drag_seg - 1 >= 0) {
+                if ((modifiers & Sit.ModifierType.ALT_MASK) == 0 && drag_seg - 1 >= 0) {
                     var prev = path.segs[drag_seg - 1];
                     if (prev.kind == SegKind.CURVE) {
                         double len = Math.hypot (prev.x2 - prev.x, prev.y2 - prev.y);
@@ -2487,7 +2487,7 @@ namespace Singularity.Apps.Draw {
             } else {
                 s.x2 = x;
                 s.y2 = y;
-                if ((modifiers & Gdk.ModifierType.ALT_MASK) == 0 && drag_seg + 1 < path.segs.size) {
+                if ((modifiers & Sit.ModifierType.ALT_MASK) == 0 && drag_seg + 1 < path.segs.size) {
                     var next = path.segs[drag_seg + 1];
                     if (next.kind == SegKind.CURVE) {
                         double len = Math.hypot (next.x1 - s.x, next.y1 - s.y);
@@ -2497,7 +2497,7 @@ namespace Singularity.Apps.Draw {
                     }
                 }
             }
-            if (before != null) handle_constraint (before, path, drag_seg, drag_which, (modifiers & Gdk.ModifierType.ALT_MASK) != 0);
+            if (before != null) handle_constraint (before, path, drag_seg, drag_which, (modifiers & Sit.ModifierType.ALT_MASK) != 0);
             node_target.set_page_path (path);
             view_changed ();
         }
@@ -2648,20 +2648,20 @@ namespace Singularity.Apps.Draw {
             doc.commit ();
         }
 
-        private bool on_key (uint keyval, uint code, Gdk.ModifierType state) {
+        private bool on_key (uint keyval, uint code, Sit.ModifierType state) {
             if (paint_active () && paint.key (keyval, state)) return true;
-            bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
+            bool ctrl = (state & Sit.ModifierType.CONTROL_MASK) != 0;
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
             double step = shift ? doc.grid_size : 1;
             switch (keyval) {
-                case Gdk.Key.space:
+                case Sit.Key.space:
                     if (!space_down && mode == DragMode.NONE && !ctrl) {
                         space_down = true;
                         tool_before_pan = tool;
                         set_cursor_from_name ("grab");
                     }
                     return true;
-                case Gdk.Key.Escape:
+                case Sit.Key.Escape:
                     if (pen_path != null) {
                         finish_pen ();
                         return true;
@@ -2685,8 +2685,8 @@ namespace Singularity.Apps.Draw {
                         return true;
                     }
                     return false;
-                case Gdk.Key.Return:
-                case Gdk.Key.KP_Enter:
+                case Sit.Key.Return:
+                case Sit.Key.KP_Enter:
                     if (pen_path != null) {
                         finish_pen ();
                         return true;
@@ -2702,14 +2702,14 @@ namespace Singularity.Apps.Draw {
                         return true;
                     }
                     return false;
-                case Gdk.Key.F2:
+                case Sit.Key.F2:
                     if (selection.size == 1) {
                         edit_text_requested (selection[0], -1, -1);
                         return true;
                     }
                     return false;
-                case Gdk.Key.Delete:
-                case Gdk.Key.BackSpace:
+                case Sit.Key.Delete:
+                case Sit.Key.BackSpace:
                     if (delete_selected_port ()) return true;
                     if (node_target != null) {
                         delete_selected_node ();
@@ -2720,35 +2720,35 @@ namespace Singularity.Apps.Draw {
                         return true;
                     }
                     return false;
-                case Gdk.Key.Left:
+                case Sit.Key.Left:
                     if (ctrl) return false;
                     nudge (-step, 0);
                     return true;
-                case Gdk.Key.Right:
+                case Sit.Key.Right:
                     if (ctrl) return false;
                     nudge (step, 0);
                     return true;
-                case Gdk.Key.Up:
+                case Sit.Key.Up:
                     if (ctrl) return false;
                     nudge (0, -step);
                     return true;
-                case Gdk.Key.Down:
+                case Sit.Key.Down:
                     if (ctrl) return false;
                     nudge (0, step);
                     return true;
-                case Gdk.Key.Tab:
-                case Gdk.Key.ISO_Left_Tab:
+                case Sit.Key.Tab:
+                case Sit.Key.ISO_Left_Tab:
                     if (page.items.size == 0) return true;
                     int idx = selection.size == 1 ? page.items.index_of (selection[0]) : -1;
                     int n = page.items.size;
-                    idx = shift || keyval == Gdk.Key.ISO_Left_Tab ? (idx <= 0 ? n - 1 : idx - 1) : (idx + 1) % n;
+                    idx = shift || keyval == Sit.Key.ISO_Left_Tab ? (idx <= 0 ? n - 1 : idx - 1) : (idx + 1) % n;
                     select_one (page.items[idx]);
                     return true;
                 default:
                     break;
             }
-            if (!ctrl && (state & Gdk.ModifierType.ALT_MASK) == 0 && selection.size == 1 && tool == Tool.SELECT && node_target == null) {
-                unichar ch = Gdk.keyval_to_unicode (keyval);
+            if (!ctrl && (state & Sit.ModifierType.ALT_MASK) == 0 && selection.size == 1 && tool == Tool.SELECT && node_target == null) {
+                unichar ch = Sit.keyval_to_unicode (keyval);
                 if (ch != 0 && !ch.iscntrl () && !(selection[0] is ImageShape)) {
                     initial_text = ch.to_string ();
                     edit_text_requested (selection[0], -1, -1);
@@ -2760,10 +2760,10 @@ namespace Singularity.Apps.Draw {
 
         public string? initial_text = null;
 
-        public Gdk.Rectangle screen_rect (Rect r) {
+        public Sit.Rectangle screen_rect (Rect r) {
             var a = to_screen (r.x, r.y);
             var b = to_screen (r.x2 (), r.y2 ());
-            var rect = Gdk.Rectangle ();
+            var rect = Sit.Rectangle ();
             rect.x = (int) a.x;
             rect.y = (int) a.y;
             rect.width = int.max (1, (int) (b.x - a.x));

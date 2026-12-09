@@ -68,7 +68,7 @@ namespace Singularity.Apps.Draw {
         private static Popover popover_at (Widget parent, double x, double y) {
             var pop = new Popover ();
             pop.set_parent (parent);
-            var rect = Gdk.Rectangle ();
+            var rect = Sit.Rectangle ();
             rect.x = (int) x;
             rect.y = (int) y;
             rect.width = 1;
@@ -744,7 +744,7 @@ namespace Singularity.Apps.Draw {
             d.id = DataSources.new_id (win.doc);
             d.kind = DataSources.kind_for_path (path);
             d.path = path;
-            d.name = Path.get_basename (path);
+            d.name = GLib.Path.get_basename (path);
             string[] sheets = d.kind == "csv" ? new string[0] : DataSources.sheets (path);
             if (sheets.length <= 1 && d.kind != "sqlite") {
                 if (sheets.length == 1) d.sheet = sheets[0];
@@ -1222,28 +1222,28 @@ namespace Singularity.Apps.Draw {
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((kv, code, state) => {
                 switch (kv) {
-                    case Gdk.Key.Escape:
+                    case Sit.Key.Escape:
                         w.close ();
                         return true;
-                    case Gdk.Key.Right:
-                    case Gdk.Key.Down:
-                    case Gdk.Key.Page_Down:
-                    case Gdk.Key.space:
+                    case Sit.Key.Right:
+                    case Sit.Key.Down:
+                    case Sit.Key.Page_Down:
+                    case Sit.Key.space:
                         if (index < pages.size - 1) index++;
                         area.queue_draw ();
                         return true;
-                    case Gdk.Key.Left:
-                    case Gdk.Key.Up:
-                    case Gdk.Key.Page_Up:
-                    case Gdk.Key.BackSpace:
+                    case Sit.Key.Left:
+                    case Sit.Key.Up:
+                    case Sit.Key.Page_Up:
+                    case Sit.Key.BackSpace:
                         if (index > 0) index--;
                         area.queue_draw ();
                         return true;
-                    case Gdk.Key.Home:
+                    case Sit.Key.Home:
                         index = 0;
                         area.queue_draw ();
                         return true;
-                    case Gdk.Key.End:
+                    case Sit.Key.End:
                         index = pages.size - 1;
                         area.queue_draw ();
                         return true;

@@ -40,7 +40,7 @@ namespace Singularity.Apps.Draw {
             if (tag != null) return tag;
             switch (prefix) {
                 case "fg:":
-                    var c = Gdk.RGBA ();
+                    var c = Sit.RGBA ();
                     c.parse (value);
                     tag = buffer.create_tag (name, "foreground-rgba", c);
                     break;

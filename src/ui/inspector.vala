@@ -140,7 +140,7 @@ namespace Singularity.Apps.Draw {
             chooser.use_alpha = true;
             chooser.show_editor = true;
             Rgba c;
-            var g = Gdk.RGBA ();
+            var g = Sit.RGBA ();
             if (Colors.parse (_value, out c)) {
                 g.red = (float) c.r;
                 g.green = (float) c.g;

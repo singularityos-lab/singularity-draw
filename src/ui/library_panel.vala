@@ -18,8 +18,8 @@ namespace Singularity.Apps.Draw {
             child = area;
             update_property (AccessibleProperty.LABEL, entry.name, -1);
             var source = new DragSource ();
-            source.actions = Gdk.DragAction.COPY;
-            source.prepare.connect ((x, y) => new Gdk.ContentProvider.for_value ("sdraw-kind:" + entry.kind));
+            source.actions = Sit.DragAction.COPY;
+            source.prepare.connect ((x, y) => new Sit.ContentProvider.for_value ("sdraw-kind:" + entry.kind));
             source.drag_begin.connect ((drag) => {
                 var snap = new Sit.Snapshot ();
                 var bounds = Graphene.Rect ();
@@ -31,12 +31,12 @@ namespace Singularity.Apps.Draw {
             });
             add_controller (source);
             var right = new GestureClick ();
-            right.button = Gdk.BUTTON_SECONDARY;
+            right.button = Sit.BUTTON_SECONDARY;
             right.pressed.connect ((n, x, y) => context_requested (this, x, y));
             add_controller (right);
         }
 
-        public static void paint_preview (Cairo.Context cr, string kind, double w, double h, Gdk.RGBA fg) {
+        public static void paint_preview (Cairo.Context cr, string kind, double w, double h, Sit.RGBA fg) {
             var master = UserStencils.find_master (kind);
             if (master != null) {
                 paint_master (cr, master, w, h);

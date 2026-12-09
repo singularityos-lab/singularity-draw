@@ -255,9 +255,9 @@ namespace Singularity.Apps.Draw {
             var ev = g.get_current_event ();
             if (ev == null) return 1;
             var dt = ev.get_device_tool ();
-            if (dt != null && dt.get_tool_type () == Gdk.DeviceToolType.ERASER) eraser = true;
+            if (dt != null && dt.get_tool_type () == Sit.DeviceToolType.ERASER) eraser = true;
             double p;
-            if (ev.get_axis (Gdk.AxisUse.PRESSURE, out p)) {
+            if (ev.get_axis (Sit.AxisUse.PRESSURE, out p)) {
                 tablet = true;
                 return p.clamp (0, 1);
             }
@@ -281,7 +281,7 @@ namespace Singularity.Apps.Draw {
             release_at (x, y);
         }
 
-        public bool press_at (double x, double y, double pressure, bool eraser_tip = false, bool tablet = false, Gdk.ModifierType state = 0) {
+        public bool press_at (double x, double y, double pressure, bool eraser_tip = false, bool tablet = false, Sit.ModifierType state = 0) {
             last_pressure = pressure;
             last_from_tablet = tablet;
             if (tool.is_brush ()) return begin_stroke (x, y, pressure, eraser_tip);
@@ -299,8 +299,8 @@ namespace Singularity.Apps.Draw {
                     commit_floating ();
                     selecting = true;
                     sel_op = SelectOp.REPLACE;
-                    if ((state & Gdk.ModifierType.SHIFT_MASK) != 0) sel_op = SelectOp.ADD;
-                    if ((state & (Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.CONTROL_MASK)) != 0) sel_op = SelectOp.SUBTRACT;
+                    if ((state & Sit.ModifierType.SHIFT_MASK) != 0) sel_op = SelectOp.ADD;
+                    if ((state & (Sit.ModifierType.ALT_MASK | Sit.ModifierType.CONTROL_MASK)) != 0) sel_op = SelectOp.SUBTRACT;
                     sel_x0 = sel_x1 = x;
                     sel_y0 = sel_y1 = y;
                     lasso.clear ();
@@ -314,7 +314,7 @@ namespace Singularity.Apps.Draw {
             }
         }
 
-        public void drag_to (double x, double y, double pressure, Gdk.ModifierType state = 0) {
+        public void drag_to (double x, double y, double pressure, Sit.ModifierType state = 0) {
             last_pressure = pressure;
             hover_x = x;
             hover_y = y;
@@ -330,7 +330,7 @@ namespace Singularity.Apps.Draw {
             if (selecting) {
                 sel_x1 = x;
                 sel_y1 = y;
-                if ((state & Gdk.ModifierType.SHIFT_MASK) != 0 && tool != PaintTool.LASSO && sel_op == SelectOp.REPLACE) {
+                if ((state & Sit.ModifierType.SHIFT_MASK) != 0 && tool != PaintTool.LASSO && sel_op == SelectOp.REPLACE) {
                     double d = double.max ((sel_x1 - sel_x0).abs (), (sel_y1 - sel_y0).abs ());
                     sel_x1 = sel_x0 + (sel_x1 >= sel_x0 ? d : -d);
                     sel_y1 = sel_y0 + (sel_y1 >= sel_y0 ? d : -d);
@@ -654,11 +654,11 @@ namespace Singularity.Apps.Draw {
             return true;
         }
 
-        private void transform_drag (double x, double y, Gdk.ModifierType state) {
+        private void transform_drag (double x, double y, Sit.ModifierType state) {
             var r = target ();
             if (r == null || floating == null) return;
             var q = r.to_pixel (x, y);
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
             var ctr = floating.center ();
             if (grab == 5) {
                 floating.tx = grab_tx + q.x - grab_x;
@@ -832,55 +832,55 @@ namespace Singularity.Apps.Draw {
             canvas.queue_draw ();
         }
 
-        public bool key (uint keyval, Gdk.ModifierType state) {
-            bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
+        public bool key (uint keyval, Sit.ModifierType state) {
+            bool ctrl = (state & Sit.ModifierType.CONTROL_MASK) != 0;
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
             double step = shift ? 10 : 1;
             switch (keyval) {
-                case Gdk.Key.Escape:
+                case Sit.Key.Escape:
                     if (floating != null) cancel_floating ();
                     else if (selection != null) deselect ();
                     return true;
-                case Gdk.Key.Return:
-                case Gdk.Key.KP_Enter:
+                case Sit.Key.Return:
+                case Sit.Key.KP_Enter:
                     commit_floating ();
                     return true;
-                case Gdk.Key.Delete:
-                case Gdk.Key.BackSpace:
+                case Sit.Key.Delete:
+                case Sit.Key.BackSpace:
                     if (floating != null) {
                         delete_floating ();
                     } else {
                         clear_selection_pixels ();
                     }
                     return true;
-                case Gdk.Key.Left:
+                case Sit.Key.Left:
                     if (!ctrl) nudge (-step, 0);
                     return !ctrl;
-                case Gdk.Key.Right:
+                case Sit.Key.Right:
                     if (!ctrl) nudge (step, 0);
                     return !ctrl;
-                case Gdk.Key.Up:
+                case Sit.Key.Up:
                     if (!ctrl) nudge (0, -step);
                     return !ctrl;
-                case Gdk.Key.Down:
+                case Sit.Key.Down:
                     if (!ctrl) nudge (0, step);
                     return !ctrl;
-                case Gdk.Key.Tab:
-                case Gdk.Key.ISO_Left_Tab:
+                case Sit.Key.Tab:
+                case Sit.Key.ISO_Left_Tab:
                     return true;
-                case Gdk.Key.bracketleft:
+                case Sit.Key.bracketleft:
                     if (ctrl) return false;
                     set_size_delta (1 / 1.2);
                     return true;
-                case Gdk.Key.bracketright:
+                case Sit.Key.bracketright:
                     if (ctrl) return false;
                     set_size_delta (1.2);
                     return true;
                 default:
                     break;
             }
-            if (ctrl || (state & Gdk.ModifierType.ALT_MASK) != 0) return false;
-            unichar ch = Gdk.keyval_to_unicode (keyval);
+            if (ctrl || (state & Sit.ModifierType.ALT_MASK) != 0) return false;
+            unichar ch = Sit.keyval_to_unicode (keyval);
             if (ch == 0) return false;
             string up = ch.to_string ().up ();
             foreach (var t in PaintTool.all ()) {

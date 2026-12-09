@@ -3,7 +3,7 @@ using Sit;
 namespace Singularity.Apps.Draw {
 
     public class DrawClipboard {
-        public static void copy (Gdk.Clipboard clipboard, Page page, Gee.List<Item> items) {
+        public static void copy (Sit.Clipboard clipboard, Page page, Gee.List<Item> items) {
             if (items.size == 0) return;
             var ordered = new Gee.ArrayList<Item> ();
             foreach (var it in page.items) if (items.contains (it)) ordered.add (it);
@@ -19,13 +19,13 @@ namespace Singularity.Apps.Draw {
                 if (text.len > 0) text.append_c ('\n');
                 text.append (t);
             }
-            Gdk.ContentProvider[] providers = {
-                new Gdk.ContentProvider.for_bytes (NativeFormat.MIME, new Bytes (native.data)),
-                new Gdk.ContentProvider.for_bytes ("image/svg+xml", new Bytes (svg.data)),
-                new Gdk.ContentProvider.for_bytes ("image/png", new Bytes (png))
+            Sit.ContentProvider[] providers = {
+                new Sit.ContentProvider.for_bytes (NativeFormat.MIME, new Bytes (native.data)),
+                new Sit.ContentProvider.for_bytes ("image/svg+xml", new Bytes (svg.data)),
+                new Sit.ContentProvider.for_bytes ("image/png", new Bytes (png))
             };
-            if (text.len > 0) providers += new Gdk.ContentProvider.for_bytes ("text/plain;charset=utf-8", new Bytes (text.str.data));
-            clipboard.set_content (new Gdk.ContentProvider.union (providers));
+            if (text.len > 0) providers += new Sit.ContentProvider.for_bytes ("text/plain;charset=utf-8", new Bytes (text.str.data));
+            clipboard.set_content (new Sit.ContentProvider.union (providers));
         }
 
         public const string PIXELS_MIME = "application/x-sinty-draw-pixels";
@@ -37,17 +37,17 @@ namespace Singularity.Apps.Draw {
             public double y = 0;
         }
 
-        public static void copy_pixels (Gdk.Clipboard clipboard, Cairo.ImageSurface surf, double page_x, double page_y) {
+        public static void copy_pixels (Sit.Clipboard clipboard, Cairo.ImageSurface surf, double page_x, double page_y) {
             uint8[] png = Export.png_bytes (surf);
             string origin = "%s %s".printf (PathData.fmt (page_x, 3), PathData.fmt (page_y, 3));
-            Gdk.ContentProvider[] providers = {
-                new Gdk.ContentProvider.for_bytes (PIXELS_MIME, new Bytes (origin.data)),
-                new Gdk.ContentProvider.for_bytes ("image/png", new Bytes (png))
+            Sit.ContentProvider[] providers = {
+                new Sit.ContentProvider.for_bytes (PIXELS_MIME, new Bytes (origin.data)),
+                new Sit.ContentProvider.for_bytes ("image/png", new Bytes (png))
             };
-            clipboard.set_content (new Gdk.ContentProvider.union (providers));
+            clipboard.set_content (new Sit.ContentProvider.union (providers));
         }
 
-        public static async PastedPixels? paste_pixels (Gdk.Clipboard clipboard, Page page) {
+        public static async PastedPixels? paste_pixels (Sit.Clipboard clipboard, Page page) {
             var formats = clipboard.get_formats ();
             var result = new PastedPixels ();
             if (formats.contain_mime_type (NativeFormat.MIME)) {
@@ -89,7 +89,7 @@ namespace Singularity.Apps.Draw {
                 }
                 return result;
             }
-            if (formats.contain_gtype (typeof (Gdk.Texture))) {
+            if (formats.contain_gtype (typeof (Sit.Texture))) {
                 try {
                     var tex = yield clipboard.read_texture_async (null);
                     if (tex != null) {
@@ -106,7 +106,7 @@ namespace Singularity.Apps.Draw {
             return null;
         }
 
-        private static async uint8[]? read_mime (Gdk.Clipboard clipboard, string mime) {
+        private static async uint8[]? read_mime (Sit.Clipboard clipboard, string mime) {
             try {
                 string out_mime;
                 var stream = yield clipboard.read_async ({ mime }, Priority.DEFAULT, null, out out_mime);
@@ -120,7 +120,7 @@ namespace Singularity.Apps.Draw {
             }
         }
 
-        public static async Gee.ArrayList<Item>? paste (Gdk.Clipboard clipboard, Document doc) {
+        public static async Gee.ArrayList<Item>? paste (Sit.Clipboard clipboard, Document doc) {
             var formats = clipboard.get_formats ();
             try {
                 if (formats.contain_mime_type (NativeFormat.MIME)) {
@@ -139,7 +139,7 @@ namespace Singularity.Apps.Draw {
                     list.add (Formats.image_item (data, 0, 0));
                     return list;
                 }
-                if (formats.contain_gtype (typeof (Gdk.Texture))) {
+                if (formats.contain_gtype (typeof (Sit.Texture))) {
                     var tex = yield clipboard.read_texture_async (null);
                     if (tex != null) {
                         var list = new Gee.ArrayList<Item> ();

@@ -38,7 +38,7 @@ namespace Singularity.Apps.Draw {
                 window.add_toast (new Toast (e.message));
                 return;
             }
-            var source = GLib.File.new_for_path (Path.build_filename (dir, name));
+            var source = GLib.File.new_for_path (GLib.Path.build_filename (dir, name));
             write (source);
             CloudFile? cloud = null;
             if (source.query_exists ()) cloud = yield CloudFileDialog.save (window, source, name);
@@ -53,7 +53,7 @@ namespace Singularity.Apps.Draw {
             var doc = window.doc;
             if (doc == null) return;
             window.end_text_edit (true);
-            string name = doc.path != null ? Path.get_basename (doc.path) : (doc.title != "" ? doc.title : _("Drawing"));
+            string name = doc.path != null ? GLib.Path.get_basename (doc.path) : (doc.title != "" ? doc.title : _("Drawing"));
             if (!Formats.kind_for_path (name).can_save ()) {
                 int dot = name.last_index_of (".");
                 name = (dot > 0 ? name.substring (0, dot) : name) + ".odg";

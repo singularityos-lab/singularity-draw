@@ -339,7 +339,7 @@ namespace Singularity.Apps.Draw {
             cr.clip ();
             double sx = img.w / pix.width, sy = img.h / pix.height;
             cr.scale (sx, sy);
-            Gdk.cairo_set_source_pixbuf (cr, pix, 0, 0);
+            Singularity.Imaging.cairo_set_source_pixbuf (cr, pix, 0, 0);
             var pat = cr.get_source ();
             pat.set_filter (sx < 1 || sy < 1 ? Cairo.Filter.GOOD : Cairo.Filter.BILINEAR);
             cr.paint_with_alpha (op);
@@ -400,7 +400,7 @@ namespace Singularity.Apps.Draw {
             double sc = av / double.min (pix.width, pix.height);
             cr.translate (cx - pix.width * sc / 2, cy - pix.height * sc / 2);
             cr.scale (sc, sc);
-            Gdk.cairo_set_source_pixbuf (cr, pix, 0, 0);
+            Singularity.Imaging.cairo_set_source_pixbuf (cr, pix, 0, 0);
             cr.paint ();
             cr.restore ();
         }

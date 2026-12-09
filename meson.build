@@ -21,7 +21,16 @@ math_dep  = cc.find_library('m')
 sqlite_dep = dependency('sqlite3')
 
 json_dep  = dependency('json-glib-1.0')
-core_deps = [gee_dep, gio_dep, xml_dep, zlib_dep, cairo_dep, pango_dep, pixbuf_dep, gtk_dep, math_dep, sqlite_dep, json_dep]
+libsingularity_dep = dependency('singularity-1.0',
+  fallback: ['libsingularity', 'libsingularity_dep']
+)
+
+if not meson.is_subproject() and libsingularity_dep.type_name() == 'internal'
+  libsingularity_vapi_dir = join_paths(meson.project_build_root(), 'subprojects', 'libsingularity')
+  add_project_arguments(['--vapidir=' + libsingularity_vapi_dir], language: 'vala')
+endif
+
+core_deps = [gee_dep, gio_dep, xml_dep, zlib_dep, cairo_dep, pango_dep, pixbuf_dep, gtk_dep, math_dep, sqlite_dep, json_dep, libsingularity_dep]
 
 model = files(
   'src/model/geometry.vala',
@@ -99,15 +108,6 @@ io = files(
 
 core = model + render + io + paint
 vector_engine_dep = declare_dependency(sources: core, dependencies: core_deps)
-
-libsingularity_dep = dependency('singularity-1.0',
-  fallback: ['libsingularity', 'libsingularity_dep']
-)
-
-if not meson.is_subproject() and libsingularity_dep.type_name() == 'internal'
-  libsingularity_vapi_dir = join_paths(meson.project_build_root(), 'subprojects', 'libsingularity')
-  add_project_arguments(['--vapidir=' + libsingularity_vapi_dir], language: 'vala')
-endif
 
 gnome = import('gnome')
 resources = gnome.compile_resources(

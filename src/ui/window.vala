@@ -75,9 +75,9 @@ namespace Singularity.Apps.Draw {
             set_content (content_stack);
             install_actions ();
             close_request.connect (on_close_request);
-            var drop = new DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY);
+            var drop = new DropTarget (typeof (Sit.FileList), Sit.DragAction.COPY);
             drop.drop.connect ((value, x, y) => {
-                var list = (Gdk.FileList) value.get_boxed ();
+                var list = (Sit.FileList) value.get_boxed ();
                 foreach (var file in list.get_files ()) {
                     app.open_file (file, this);
                     break;
@@ -128,7 +128,7 @@ namespace Singularity.Apps.Draw {
                 try {
                     restored = Formats.load (local);
                 } catch (Error e) {
-                    show_error (_("Can't Open"), _("Can't open \"%s\": %s").printf (Path.get_basename (local), e.message));
+                    show_error (_("Can't Open"), _("Can't open \"%s\": %s").printf (GLib.Path.get_basename (local), e.message));
                     return;
                 }
             } else {
@@ -720,7 +720,7 @@ namespace Singularity.Apps.Draw {
             if (path == null) return;
             try {
                 Formats.write_atomic (path, Ora.save (doc));
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -740,7 +740,7 @@ namespace Singularity.Apps.Draw {
                 Rect area = mode == 0 ? SvgWriter.page_area (doc.page) : SvgWriter.content_area (doc.page, only);
                 var surf = Export.render_area (doc.page, area, scale, !jpeg && transparent, only);
                 Formats.write_atomic (path, jpeg ? Pixels.jpeg (surf, quality) : Pixels.png (surf));
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -1108,7 +1108,7 @@ namespace Singularity.Apps.Draw {
         private void update_title () {
             if (doc == null) return;
             cloud_watch ();
-            string name = doc.path != null ? Path.get_basename (doc.path) : (doc.title != "" ? doc.title : _("Untitled Drawing"));
+            string name = doc.path != null ? GLib.Path.get_basename (doc.path) : (doc.title != "" ? doc.title : _("Untitled Drawing"));
             set_title ((doc.modified ? "* " : "") + name);
             ribbon.sync_history (doc);
             var ua = lookup_action ("undo") as SimpleAction;
@@ -1190,12 +1190,12 @@ namespace Singularity.Apps.Draw {
             apply_editor_font (view, item.style);
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((keyval, code, state) => {
-                if (keyval == Gdk.Key.Escape || ((keyval == Gdk.Key.Return || keyval == Gdk.Key.KP_Enter) && (state & Gdk.ModifierType.CONTROL_MASK) != 0)) {
+                if (keyval == Sit.Key.Escape || ((keyval == Sit.Key.Return || keyval == Sit.Key.KP_Enter) && (state & Sit.ModifierType.CONTROL_MASK) != 0)) {
                     end_text_edit (true);
                     canvas.grab_focus ();
                     return true;
                 }
-                if (keyval == Gdk.Key.Tab && tb != null && editing_row >= 0) {
+                if (keyval == Sit.Key.Tab && tb != null && editing_row >= 0) {
                     int r = editing_row, c = editing_col + 1;
                     if (c >= tb.cols) {
                         c = 0;
@@ -1409,7 +1409,7 @@ namespace Singularity.Apps.Draw {
 
         private void show_context_menu (double x, double y) {
             var menu = new ContextMenu (canvas);
-            var rect = Gdk.Rectangle ();
+            var rect = Sit.Rectangle ();
             rect.x = (int) x;
             rect.y = (int) y;
             rect.width = 1;
@@ -1644,7 +1644,7 @@ namespace Singularity.Apps.Draw {
         }
 
         private string base_name () {
-            string b = doc.path != null ? Path.get_basename (doc.path) : (doc.title != "" ? doc.title : (app.illustration_mode ? _("Illustration") : _("Drawing")));
+            string b = doc.path != null ? GLib.Path.get_basename (doc.path) : (doc.title != "" ? doc.title : (app.illustration_mode ? _("Illustration") : _("Drawing")));
             int dot = b.last_index_of (".");
             if (dot > 0) b = b.substring (0, dot);
             return b;
@@ -1657,17 +1657,17 @@ namespace Singularity.Apps.Draw {
             if (target != "" && !Formats.kind_for_path (target).can_save ()) throw new IOError.INVALID_ARGUMENT ("Draw cannot save this format");
             if (target == "") {
                 var dir = Environment.get_user_special_dir (UserDirectory.DOCUMENTS) ?? Environment.get_home_dir ();
-                target = Path.build_filename (dir, base_name () + (app.illustration_mode ? ".svg" : ".odg"));
-            } else if (!Path.is_absolute (target)) {
+                target = GLib.Path.build_filename (dir, base_name () + (app.illustration_mode ? ".svg" : ".odg"));
+            } else if (!GLib.Path.is_absolute (target)) {
                 var dir = Environment.get_user_special_dir (UserDirectory.DOCUMENTS) ?? Environment.get_home_dir ();
-                target = Path.build_filename (dir, target);
+                target = GLib.Path.build_filename (dir, target);
             }
             if (Formats.kind_for_path (target) == FileKind.ORA && paint != null) paint.commit_floating ();
             Formats.save (doc, target);
             doc.mark_saved (target);
             if (Singularity.Runtime.file_history_enabled ()) RecentManager.get_default ().add_item (File.new_for_path (target).get_uri ());
             update_title ();
-            add_toast (new Toast (_("Saved as %s").printf (Path.get_basename (target))));
+            add_toast (new Toast (_("Saved as %s").printf (GLib.Path.get_basename (target))));
             cloud_sync_now.begin (true);
             return target;
         }
@@ -1713,7 +1713,7 @@ namespace Singularity.Apps.Draw {
                 doc.mark_saved (target);
                 if (Singularity.Runtime.file_history_enabled ()) RecentManager.get_default ().add_item (File.new_for_path (target).get_uri ());
                 update_title ();
-                add_toast (new Toast (_("Saved as %s").printf (Path.get_basename (target))));
+                add_toast (new Toast (_("Saved as %s").printf (GLib.Path.get_basename (target))));
                 cloud_sync_now.begin (true);
                 return true;
             } catch (Error e) {
@@ -1768,7 +1768,7 @@ namespace Singularity.Apps.Draw {
                         Formats.save (doc, path);
                         break;
                 }
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -1782,7 +1782,7 @@ namespace Singularity.Apps.Draw {
             try {
                 Formats.write_atomic (path, Pptx.save (doc));
                 int n = Pptx.slides_for (doc).size;
-                add_toast (new Toast (ngettext ("Exported %d slide to %s", "Exported %d slides to %s", n).printf (n, Path.get_basename (path))));
+                add_toast (new Toast (ngettext ("Exported %d slide to %s", "Exported %d slides to %s", n).printf (n, GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -1795,7 +1795,7 @@ namespace Singularity.Apps.Draw {
                 Gee.List<Item>? only = mode == 2 ? canvas.selection : null;
                 Rect area = mode == 0 ? SvgWriter.page_area (doc.page) : SvgWriter.content_area (doc.page, only);
                 Export.png (doc.page, path, area, scale, transparent, only);
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -2700,7 +2700,7 @@ namespace Singularity.Apps.Draw {
             if (path == null) return;
             try {
                 Formats.write_atomic (path, Vsdx.save_stencil (st));
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -2779,7 +2779,7 @@ namespace Singularity.Apps.Draw {
             if (path == null) return;
             try {
                 Formats.write_atomic (path, (html ? rep.to_html () : rep.to_csv ()).data);
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -2790,7 +2790,7 @@ namespace Singularity.Apps.Draw {
             if (path == null) return;
             try {
                 Formats.write_atomic (path, HtmlExport.write (doc).data);
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }
@@ -2828,7 +2828,7 @@ namespace Singularity.Apps.Draw {
             if (path == null) return;
             try {
                 Formats.write_atomic (path, DataImport.to_csv (items).data);
-                add_toast (new Toast (_("Exported %s").printf (Path.get_basename (path))));
+                add_toast (new Toast (_("Exported %s").printf (GLib.Path.get_basename (path))));
             } catch (Error e) {
                 show_error (_("Can't Export"), e.message);
             }

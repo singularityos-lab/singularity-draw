@@ -94,7 +94,7 @@ namespace Singularity.Apps.Draw {
         }
 
         private static void rgb (Cairo.Context cr, string hex, double alpha) {
-            var c = Gdk.RGBA ();
+            var c = Sit.RGBA ();
             if (!c.parse (hex)) c.parse ("#1c71d8");
             cr.set_source_rgba (c.red, c.green, c.blue, alpha);
         }
@@ -594,13 +594,13 @@ namespace Singularity.Apps.Draw {
                 b.clicked.connect (() => {
                     var fd = new FileDialog ();
                     fd.title = create ? _("Choose a Shared Folder") : _("Choose the Shared Folder");
-                    string cloud = Path.build_filename (Environment.get_home_dir (), "Cloud");
+                    string cloud = GLib.Path.build_filename (Environment.get_home_dir (), "Cloud");
                     if (FileUtils.test (cloud, FileTest.IS_DIR)) fd.initial_folder = File.new_for_path (cloud);
                     fd.select_folder.begin (win, null, (o, res) => {
                         try {
                             var folder = fd.select_folder.end (res);
                             if (folder == null || folder.get_path () == null) return;
-                            start_folder (win, Path.build_filename (folder.get_path (), ".draw-live"), create);
+                            start_folder (win, GLib.Path.build_filename (folder.get_path (), ".draw-live"), create);
                             dlg.close ();
                             toast (win, create ? _("The drawing is shared in the folder.") : _("Joined the shared drawing."));
                         } catch (Error e) {
