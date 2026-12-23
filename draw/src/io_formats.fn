@@ -233,11 +233,7 @@ fn FormatsLoad(path String) Result<Document, values.Fault> {
     return .Ok(doc)
 }
 
-fn FormatsAsText(data values.Octets) String {
-    const sb = cells.NewWriter()
-    sb.Append(cells.Substring(data.Text(), 0, data.Size()))
-    return sb.Text()
-}
+fn FormatsAsText(data values.Octets) String { values.TextFrom(data, 0) }
 
 fn FormatsLoadData(data values.Octets, path String) Result<Document, values.Fault> {
     var doc = NoDocument()
