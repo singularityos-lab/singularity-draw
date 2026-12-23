@@ -591,7 +591,7 @@ fn RendererDrawOrgPhoto(cr sit.Canvas, s Shape) void {
     var path = RendererPhotoPath(s.base)
     if path.IsNone() return
     if strings.StartsWith(cells.OrEmpty(path), "file://") {
-        path = values.EitherText(platform.FileForUri(cells.OrEmpty(path)).GetPath(), path)
+        path = values.EitherText(platform.FileForUri(cells.OrEmpty(path)).GetPath(), cells.CopyOption(path))
     }
     if RendererPhotos().IsNull() {
         SetRendererPhotos(cells.TextMap<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }))
@@ -828,9 +828,9 @@ fn RendererUnderlineMisspelled(cr sit.Canvas, layout drawing.TextLayout, text St
             if cells.CharCount(w) > 1 && !RendererSpeller().Call(w) {
                 const a = layout.IndexToPosition(start)
                 const b = layout.IndexToPosition(start + cells.Length(w) - 1)
-                var x1 = x + f64.From(a.X) / f64.From(1024)
-                var x2 = x + f64.From(b.X + b.Width) / f64.From(1024)
-                const yy = y + f64.From(a.Y + a.Height) / f64.From(1024) - 1.0
+                var x1 = x + values.RealOfI64(a.X) / 1024.0
+                var x2 = x + values.RealOfI64(b.X + b.Width) / 1024.0
+                const yy = y + values.RealOfI64(a.Y + a.Height) / 1024.0 - 1.0
                 if x2 < x1 {
                     const t = x1
                     x1 = x2

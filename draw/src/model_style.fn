@@ -284,7 +284,7 @@ methods TextHAlign {
     }
 
     fn ToId(self) String {
-        return "left" if self == TextHAlign.Left else ("right" if self == TextHAlign.Right else "center")
+        return "left" if self.Value() == TextHAlign.Left.Value() else ("right" if self.Value() == TextHAlign.Right.Value() else "center")
     }
 }
 
@@ -315,7 +315,7 @@ methods TextVAlign {
     }
 
     fn ToId(self) String {
-        return "top" if self == TextVAlign.Top else ("bottom" if self == TextVAlign.Bottom else "middle")
+        return "top" if self.Value() == TextVAlign.Top.Value() else ("bottom" if self.Value() == TextVAlign.Bottom.Value() else "middle")
     }
 }
 

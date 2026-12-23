@@ -988,7 +988,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
             img.SetBytes(values.DecodeBase64(values.Replaced(values.Replaced(payload, " ", ""), "\n", "")))
         } else {
             const dec = platform.UriUnescape(payload, "")
-            img.SetBytes(values.OctetsOfText(cells.OrEmpty(values.EitherText($dec, .Some(strings.Copy(payload))))))
+            img.SetBytes(values.OctetsOfText(cells.OrEmpty(values.EitherText(cells.CopyOption(dec), .Some(strings.Copy(payload))))))
         }
         if img.Bytes().Size() == 0 return
         img.SetMime(strings.Copy(mime) if mime != "" else ImageShapeSniffMime(img.Bytes()))

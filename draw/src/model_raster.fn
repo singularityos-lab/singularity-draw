@@ -117,7 +117,7 @@ methods BlendMode {
     }
 
     fn ToOra(self) String {
-        return "svg:src-over" if self == BlendMode.Normal else "svg:" + self.ToId()
+        return "svg:src-over" if self.Value() == BlendMode.Normal.Value() else "svg:" + self.ToId()
     }
 
     fn Label(self) String {

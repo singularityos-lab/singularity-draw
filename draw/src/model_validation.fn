@@ -19,7 +19,7 @@ methods IssueSeverity {
     }
 
     fn Label(self) String {
-        return i18n.Tr("Error") if self == IssueSeverity.Error else i18n.Tr("Warning")
+        return i18n.Tr("Error") if self.Value() == IssueSeverity.Error.Value() else i18n.Tr("Warning")
     }
 }
 

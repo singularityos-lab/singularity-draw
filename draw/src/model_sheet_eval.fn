@@ -846,7 +846,7 @@ fn SheetEvalResolve(ctx SheetContext, name String) SheetValue {
             const sname = "Property" if head == "Prop" else strings.Copy(head)
             const sec = sh.Section(sname, -1)
             const defCell = "Action" if head == "Actions" else ("Address" if head == "Hyperlink" else "Value")
-            return SheetEvalRowCell(ctx, sec, sec.RowNamed(rest) if !sec.IsNull() else NoSheetRow(), cells.OrEmpty(values.EitherText(subCell, .Some(strings.Copy(defCell)))))
+            return SheetEvalRowCell(ctx, sec, sec.RowNamed(rest) if !sec.IsNull() else NoSheetRow(), cells.OrEmpty(values.EitherText(cells.CopyOption(subCell), .Some(strings.Copy(defCell)))))
         }
         if head == "Controls" || head == "Connections" || head == "Scratch" {
             const sname2 = "Connection" if head == "Connections" else strings.Copy(head)

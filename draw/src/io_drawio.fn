@@ -394,7 +394,7 @@ fn DrawioInflate(b64 String) Result<String, values.Fault> {
     const s = FormatsAsText(buf)
     if strings.StartsWith(cells.Strip(s), "<") return .Ok(s)
     const u = platform.UriUnescape(s, "")
-    return .Ok(cells.OrEmpty(values.EitherText($u, .Some(strings.Copy(s)))))
+    return .Ok(cells.OrEmpty(values.EitherText(cells.CopyOption(u), .Some(strings.Copy(s)))))
 }
 
 fn DrawioDeflate(xml String) Result<String, values.Fault> {
@@ -1021,7 +1021,7 @@ fn DrawioMakeShape(c Cell, kind String, ox f64, oy f64) Shape {
                     img.SetBytes(values.DecodeBase64(payload))
                 } else {
                     const dec = platform.UriUnescape(payload, "")
-                    img.SetBytes(values.OctetsOfText(cells.OrEmpty(values.EitherText($dec, .Some(strings.Copy(payload))))))
+                    img.SetBytes(values.OctetsOfText(cells.OrEmpty(values.EitherText(cells.CopyOption(dec), .Some(strings.Copy(payload))))))
                 }
             }
         } else {

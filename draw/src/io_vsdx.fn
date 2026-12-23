@@ -2062,10 +2062,7 @@ fn VsdxWriterPagePpi(p Page) f64 {
 }
 
 fn VsdxWriterMasterKind(it Item) bool {
-    match it.sort {
-        Shape(_): {}
-        _: { return false }
-    }
+    if !it.IsShape() return false
     const s = it.AsShape()
     if s.Kind() == "" || strings.StartsWith(s.Kind(), "master:") return false
     return !ShapeLibraryFind(s.Kind()).IsNull()

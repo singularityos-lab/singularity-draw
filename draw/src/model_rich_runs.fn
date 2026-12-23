@@ -222,14 +222,14 @@ fn RichRunsParse(markup String) cells.List<TextRun> {
             }
             match iter.Get("size") {
                 Some(value): { match value {
-                    Size(points): { r.SetSize(f64.From(points) / 1024.0) }
+                    Size(points): { r.SetSize(values.RealOfI64(points) / 1024.0) }
                     _: {}
                 } }
                 None: {}
             }
             match iter.Get("absolute-size") {
                 Some(value): { match value {
-                    AbsoluteSize(pixels): { r.SetSize(f64.From(pixels) / 1024.0 / PxPerPt()) }
+                    AbsoluteSize(pixels): { r.SetSize(values.RealOfI64(pixels) / 1024.0 / PxPerPt()) }
                     _: {}
                 } }
                 None: {}
@@ -242,7 +242,7 @@ fn RichRunsParse(markup String) cells.List<TextRun> {
     if covered < size {
         runs.Add(NewTextRun(cells.Substring(plain, covered, -1)))
     }
-    return RichRunsNormalize(runs)
+    return Normalize(runs)
 }
 
 fn offsetOf(byte u32) i32 {

@@ -24,7 +24,7 @@ methods RouteKind {
     }
 
     fn ToId(self) String {
-        return "straight" if self == RouteKind.Straight else ("curved" if self == RouteKind.Curved else "orthogonal")
+        return "straight" if self.Value() == RouteKind.Straight.Value() else ("curved" if self.Value() == RouteKind.Curved.Value() else "orthogonal")
     }
 }
 
@@ -240,6 +240,21 @@ methods itemSort {
         }
     }
 
+    fn name(self) String {
+        match self {
+            Plain: "Item"
+            Shape(_): "Shape"
+            GanttShape(_): "GanttShape"
+            PathShape(_): "PathShape"
+            ImageShape(_): "ImageShape"
+            RasterItem(_): "RasterItem"
+            TableShape(_): "TableShape"
+            SheetShape(_): "SheetShape"
+            Group(_): "Group"
+            Connector(_): "Connector"
+        }
+    }
+
     fn isShape(self) bool {
         match self {
             Shape(_held): true
@@ -381,20 +396,7 @@ struct Item implements cells.Handle<Item> {
     fn Id(self) u64 { self.cell.Id() }
 
     /// Names the concrete kind of the item.
-    fn SortName(self) String {
-        match self.sort {
-            Plain: "Item"
-            Shape(_): "Shape"
-            GanttShape(_): "GanttShape"
-            PathShape(_): "PathShape"
-            ImageShape(_): "ImageShape"
-            RasterItem(_): "RasterItem"
-            TableShape(_): "TableShape"
-            SheetShape(_): "SheetShape"
-            Group(_): "Group"
-            Connector(_): "Connector"
-        }
-    }
+    fn SortName(self) String { self.sort.name() }
 
     fn IdValue(self) String { cells.Read(self.cell, fn(data itemData) String { strings.Copy(data.id) }) }
 
@@ -598,7 +600,7 @@ struct Item implements cells.Handle<Item> {
                 failure = .Some(values.NewFault("GLib.MarkupError.PARSE", markup.Message))
                 break
             }
-            plain = .Some(markup.Text)
+            plain = .Some(strings.Copy(markup.Text))
             break
         }
         match failure {

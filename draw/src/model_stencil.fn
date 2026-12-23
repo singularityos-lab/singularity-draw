@@ -809,7 +809,7 @@ fn UserStencilsReload() void {
         }
         for name in got.Items() {
             if strings.EndsWith(name, ".sdstencil") {
-                names.Add(name)
+                names.Add(strings.Copy(name))
             }
         }
         names.Sort(strings.Compare)
@@ -1057,20 +1057,21 @@ fn StencilImportIsMxlibrary(data values.Octets) bool {
     return strings.StartsWith(head, "<mxlibrary") || strings.StartsWith(head, "[{") || strings.StartsWith(head, "<?xml") && strings.Contains(head, "<mxlibrary")
 }
 
-fn StencilImportJsonText(text String) String {
+fn StencilImportJsonText(text String) Result<String, values.Fault> {
     const a = cells.IndexOf(text, "<mxlibrary", 0)
-    if a < 0 return cells.Strip(text)
+    if a < 0 return .Ok(cells.Strip(text))
     const b = cells.IndexOf(text, ">", a)
     const e = values.LastIndexOf(text, "</mxlibrary>", 0)
     if b < 0 || e < 0 || e <= b {
         return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a draw.io library.")))
     }
-    return cells.Strip(DrawioDecodeEntities(cells.Substring(text, b + 1, e - b - 1)))
+    return .Ok(cells.Strip(DrawioDecodeEntities(cells.Substring(text, b + 1, e - b - 1))))
 }
 
 fn StencilImportLoadMxlibrary(text String) Result<UserStencil, values.Fault> {
     const parser = jsondoc.NewParser()
-    const got = parser.LoadFromData(StencilImportJsonText(text)) else fault { return .Err(fault) }
+    const held = StencilImportJsonText(text) else fault { return .Err(fault) }
+    const got = parser.LoadFromData(held) else fault { return .Err(fault) }
     const root = parser.GetRoot()
     if root.IsNull() || root.GetNodeType() != jsondoc.NodeType.Array {
         return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a draw.io library.")))

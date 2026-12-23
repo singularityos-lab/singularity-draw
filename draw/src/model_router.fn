@@ -620,7 +620,7 @@ fn offerNode(heap cells.List<RouterNode>, node RouterNode) void {
         const above = (at - 1) / 2
         const parent = heap.At(above)
         if node.F() >= parent.F() break
-        heap.Set(at, parent)
+        heap.Set(at, $parent)
         at = above
     }
     heap.Set(at, node.Clone())
@@ -640,9 +640,9 @@ fn pollNode(heap cells.List<RouterNode>) RouterNode {
         }
         const child = heap.At(below)
         if last.F() <= child.F() break
-        heap.Set(at, child)
+        heap.Set(at, $child)
         at = below
     }
-    heap.Set(at, last)
+    heap.Set(at, $last)
     first
 }

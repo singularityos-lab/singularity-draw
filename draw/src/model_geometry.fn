@@ -122,7 +122,7 @@ struct Rect {
 
     fn Union(self, o Rect) Rect {
         if self.IsEmpty() return o
-        if o.IsEmpty() return self
+        if o.IsEmpty() return NewRect(self.X, self.Y, self.W, self.H)
         const nx = numeric.Min(self.X, o.X)
         const ny = numeric.Min(self.Y, o.Y)
         return NewRect(nx, ny, numeric.Max(self.X2(), o.X2()) - nx, numeric.Max(self.Y2(), o.Y2()) - ny)
@@ -154,13 +154,6 @@ struct Rect {
 
 fn ZeroRect() Rect {
     Rect { X = 0.0 Y = 0.0 W = 0.0 H = 0.0 }
-}
-
-fn valueRect(from Option<Rect>) Rect {
-    match from {
-        Some(held): held
-        None: panic("no value")
-    }
 }
 
 fn NewRect(x f64, y f64, w f64, h f64) Rect {

@@ -206,21 +206,19 @@ struct GanttShape implements cells.Handle<GanttShape> {
     }
 
     fn Range(self, &first platform.Date, &last platform.Date) bool {
-        first = platform.NoDate()
-        last = platform.NoDate()
+        var low = platform.NoDate()
+        var high = platform.NoDate()
         var any = false
         for t in self.Tasks().Items() {
             const s = t.StartDate()
             const f = t.FinishDate()
             if s.IsNull() || f.IsNull() continue
-            if !any || s.Compare(first) < 0 {
-                first = s
-            }
-            if !any || f.Compare(last) > 0 {
-                last = f
-            }
+            if !any || s.Compare(low) < 0 { low = s }
+            if !any || f.Compare(high) > 0 { high = f }
             any = true
         }
+        first = low
+        last = high
         return any
     }
 
