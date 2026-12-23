@@ -1,0 +1,1600 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+enum PartMode {
+    FillStroke
+    FillOnly
+    Stroke
+    FillDark
+    FillShade
+}
+
+methods PartMode {
+    fn Value(self) i32 {
+        match self {
+            FillStroke: 0
+            FillOnly: 1
+            Stroke: 2
+            FillDark: 3
+            FillShade: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PartModeOf(value i32) PartMode {
+    if value == 1 return PartMode.FillOnly
+    if value == 2 return PartMode.Stroke
+    if value == 3 return PartMode.FillDark
+    if value == 4 return PartMode.FillShade
+    PartMode.FillStroke
+}
+
+struct geomPartData {
+    path PathData
+    mode PartMode
+    color Option<String>
+}
+
+struct GeomPart implements cells.Handle<GeomPart> {
+    cell cells.Cell<geomPartData>
+
+    fn Clone(self) GeomPart { GeomPart { cell = self.cell.Clone() } }
+
+    fn Same(self, other GeomPart) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Path(self) PathData { cells.Read(self.cell, fn(data geomPartData) PathData { data.path.Clone() }) }
+
+    fn SetPath(self, value PathData) void { self.cell.Edit(fn(&data geomPartData) void capture(value) { data.path = value.Clone() }) }
+
+    fn Mode(self) PartMode { cells.Read(self.cell, fn(data geomPartData) PartMode { data.mode }) }
+
+    fn SetMode(self, value PartMode) void { self.cell.Edit(fn(&data geomPartData) void capture(value) { data.mode = value }) }
+
+    fn Color(self) Option<String> { cells.Read(self.cell, fn(data geomPartData) Option<String> { cells.CopyOption(data.color) }) }
+
+    fn SetColor(self, value Option<String>) void { self.cell.Edit(fn(&data geomPartData) void capture(value) { data.color = cells.CopyOption(value) }) }
+
+    fn ResolveColor(self, st Style) Option<String> {
+        if self.Color().IsNone() return .None
+        const subject = self.Color()
+        if cells.IsText(subject, "@fill") return .Some(st.Fill())
+        if cells.IsText(subject, "@fill2") return .Some(st.Fill2())
+        if cells.IsText(subject, "@stroke") return .Some(st.Stroke())
+        if cells.IsText(subject, "@text") return .Some(st.TextColor())
+        if cells.IsText(subject, "@light") return .Some("#ffffff")
+        if cells.IsText(subject, "@dark") {
+            return .Some(Mix("#1e1e1e" if IsNone(.Some(st.Stroke())) else st.Stroke(), "#000000", 0.25))
+        }
+        if cells.IsText(subject, "@shade") {
+            return .Some(Mix("#ffffff" if IsNone(.Some(st.Fill())) else st.Fill(), "#1f2a36", 0.16))
+        }
+        if cells.IsText(subject, "@tint") {
+            return .Some(Mix("#ffffff" if IsNone(.Some(st.Fill())) else st.Fill(), "#ffffff", 0.55))
+        }
+        return self.Color()
+    }
+}
+
+fn NoGeomPart() GeomPart { GeomPart { cell = cells.NullCell<geomPartData>() } }
+
+fn geomPartFields() geomPartData {
+
+    geomPartData {
+        path = NoPathData()
+        mode = PartMode.FillStroke
+        color = .None
+    }
+}
+
+fn freshGeomPart() GeomPart {
+
+    GeomPart { cell = cells.NewCell(geomPartFields()) }
+}
+
+fn NewGeomPart(path PathData, mode PartMode, color Option<String>) GeomPart {
+    const made = freshGeomPart()
+    made.SetPath(path.Clone())
+    made.SetMode(mode)
+    made.SetColor(cells.CopyOption(color))
+    made
+}
+
+struct geometryData {
+    parts cells.List<GeomPart>
+    textRect Rect
+}
+
+struct Geometry implements cells.Handle<Geometry> {
+    cell cells.Cell<geometryData>
+
+    fn Clone(self) Geometry { Geometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other Geometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Parts(self) cells.List<GeomPart> { cells.Read(self.cell, fn(data geometryData) cells.List<GeomPart> { data.parts.Clone() }) }
+
+    fn SetParts(self, value cells.List<GeomPart>) void { self.cell.Edit(fn(&data geometryData) void capture(value) { data.parts = value.Clone() }) }
+
+    fn TextRect(self) Rect { cells.Read(self.cell, fn(data geometryData) Rect { data.textRect }) }
+
+    fn SetTextRect(self, value Rect) void { self.cell.Edit(fn(&data geometryData) void capture(value) { data.textRect = value }) }
+
+    fn Add(self, p PathData, mode PartMode, color Option<String>) void {
+        self.Parts().Add(NewGeomPart(p, mode, color))
+    }
+}
+
+fn NoGeometry() Geometry { Geometry { cell = cells.NullCell<geometryData>() } }
+
+fn geometryFields() geometryData {
+
+    geometryData {
+        parts = cells.Handles<GeomPart>()
+        textRect = ZeroRect()
+    }
+}
+
+fn freshGeometry() Geometry {
+
+    Geometry { cell = cells.NewCell(geometryFields()) }
+}
+
+fn NewGeometry() Geometry {
+    const made = freshGeometry()
+    made
+}
+
+struct libEntryData {
+    kind String
+    name String
+    category String
+    w f64
+    h f64
+    keywords String
+    master StencilMaster
+}
+
+struct LibEntry implements cells.Handle<LibEntry> {
+    cell cells.Cell<libEntryData>
+
+    fn Clone(self) LibEntry { LibEntry { cell = self.cell.Clone() } }
+
+    fn Same(self, other LibEntry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data libEntryData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data libEntryData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data libEntryData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data libEntryData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Category(self) String { cells.Read(self.cell, fn(data libEntryData) String { strings.Copy(data.category) }) }
+
+    fn SetCategory(self, value String) void { self.cell.Edit(fn(&data libEntryData) void capture(value) { data.category = strings.Copy(value) }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data libEntryData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data libEntryData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data libEntryData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data libEntryData) void capture(value) { data.h = value }) }
+
+    fn Keywords(self) String { cells.Read(self.cell, fn(data libEntryData) String { strings.Copy(data.keywords) }) }
+
+    fn SetKeywords(self, value String) void { self.cell.Edit(fn(&data libEntryData) void capture(value) { data.keywords = strings.Copy(value) }) }
+
+    fn Master(self) StencilMaster { cells.Read(self.cell, fn(data libEntryData) StencilMaster { data.master.Clone() }) }
+
+    fn SetMaster(self, value StencilMaster) void { self.cell.Edit(fn(&data libEntryData) void capture(value) { data.master = value.Clone() }) }
+}
+
+fn NoLibEntry() LibEntry { LibEntry { cell = cells.NullCell<libEntryData>() } }
+
+fn libEntryFields() libEntryData {
+
+    libEntryData {
+        kind = ""
+        name = ""
+        category = ""
+        w = 0.0
+        h = 0.0
+        keywords = ""
+        master = NoStencilMaster()
+    }
+}
+
+fn freshLibEntry() LibEntry {
+
+    LibEntry { cell = cells.NewCell(libEntryFields()) }
+}
+
+fn NewLibEntry(category String, kind String, name String, w f64, h f64, keywords String) LibEntry {
+    const made = freshLibEntry()
+    made.SetCategory(strings.Copy(category))
+    made.SetKind(strings.Copy(kind))
+    made.SetName(strings.Copy(name))
+    made.SetW(w)
+    made.SetH(h)
+    made.SetKeywords(strings.Copy(keywords))
+    made
+}
+
+struct libCategoryData {
+    id String
+    name String
+    icon String
+    group String
+    user bool
+}
+
+struct LibCategory implements cells.Handle<LibCategory> {
+    cell cells.Cell<libCategoryData>
+
+    fn Clone(self) LibCategory { LibCategory { cell = self.cell.Clone() } }
+
+    fn Same(self, other LibCategory) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data libCategoryData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data libCategoryData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data libCategoryData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data libCategoryData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Icon(self) String { cells.Read(self.cell, fn(data libCategoryData) String { strings.Copy(data.icon) }) }
+
+    fn SetIcon(self, value String) void { self.cell.Edit(fn(&data libCategoryData) void capture(value) { data.icon = strings.Copy(value) }) }
+
+    fn Group(self) String { cells.Read(self.cell, fn(data libCategoryData) String { strings.Copy(data.group) }) }
+
+    fn SetGroup(self, value String) void { self.cell.Edit(fn(&data libCategoryData) void capture(value) { data.group = strings.Copy(value) }) }
+
+    fn User(self) bool { cells.Read(self.cell, fn(data libCategoryData) bool { data.user }) }
+
+    fn SetUser(self, value bool) void { self.cell.Edit(fn(&data libCategoryData) void capture(value) { data.user = value }) }
+}
+
+fn NoLibCategory() LibCategory { LibCategory { cell = cells.NullCell<libCategoryData>() } }
+
+fn libCategoryFields() libCategoryData {
+
+    libCategoryData {
+        id = ""
+        name = ""
+        icon = ""
+        group = ""
+        user = false
+    }
+}
+
+fn freshLibCategory() LibCategory {
+
+    LibCategory { cell = cells.NewCell(libCategoryFields()) }
+}
+
+fn NewLibCategory(id String, name String, icon String, group String) LibCategory {
+    const made = freshLibCategory()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made.SetIcon(strings.Copy(icon))
+    made.SetGroup(strings.Copy(group))
+    made
+}
+
+struct shapeLibraryData {
+    made bool
+}
+
+struct ShapeLibrary implements cells.Handle<ShapeLibrary> {
+    cell cells.Cell<shapeLibraryData>
+
+    fn Clone(self) ShapeLibrary { ShapeLibrary { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeLibrary) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoShapeLibrary() ShapeLibrary { ShapeLibrary { cell = cells.NullCell<shapeLibraryData>() } }
+
+fn shapeLibraryFields() shapeLibraryData {
+
+    shapeLibraryData {
+        made = true
+    }
+}
+
+fn freshShapeLibrary() ShapeLibrary {
+
+    ShapeLibrary { cell = cells.NewCell(shapeLibraryFields()) }
+}
+
+fn NewShapeLibrary() ShapeLibrary {
+    const made = freshShapeLibrary()
+    made
+}
+
+@threadlocal
+var shapeLibraryEntriesValueKept cells.List<LibEntry> = cells.NullList<LibEntry>()
+
+fn ShapeLibraryEntriesValue() cells.List<LibEntry> { shapeLibraryEntriesValueKept.With(fn(value cells.List<LibEntry>) cells.List<LibEntry> { value.Clone() }) }
+
+fn SetShapeLibraryEntriesValue(fresh cells.List<LibEntry>) void {
+    shapeLibraryEntriesValueKept.Edit(fn(&value cells.List<LibEntry>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var shapeLibraryCategoriesValueKept cells.List<LibCategory> = cells.NullList<LibCategory>()
+
+fn ShapeLibraryCategoriesValue() cells.List<LibCategory> { shapeLibraryCategoriesValueKept.With(fn(value cells.List<LibCategory>) cells.List<LibCategory> { value.Clone() }) }
+
+fn SetShapeLibraryCategoriesValue(fresh cells.List<LibCategory>) void {
+    shapeLibraryCategoriesValueKept.Edit(fn(&value cells.List<LibCategory>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var shapeLibraryIndexKept cells.Map<String, LibEntry> = cells.NullMap<String, LibEntry>()
+
+fn ShapeLibraryIndex() cells.Map<String, LibEntry> { shapeLibraryIndexKept.With(fn(value cells.Map<String, LibEntry>) cells.Map<String, LibEntry> { value.Clone() }) }
+
+fn SetShapeLibraryIndex(fresh cells.Map<String, LibEntry>) void {
+    shapeLibraryIndexKept.Edit(fn(&value cells.Map<String, LibEntry>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn ShapeLibraryCategories() cells.List<LibCategory> {
+    if ShapeLibraryCategoriesValue().IsNull() {
+        SetShapeLibraryCategoriesValue(cells.Handles<LibCategory>())
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("basic", i18n.Tr("Basic Shapes"), "draw-shapes-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("arrows", i18n.Tr("Arrows"), "draw-arrow-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("flowchart", i18n.Tr("Flowchart"), "draw-flowchart-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("containers", i18n.Tr("Containers and Swimlanes"), "draw-swimlane-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("uml", i18n.Tr("UML"), "draw-uml-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("bpmn", i18n.Tr("BPMN"), "draw-bpmn-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("network", i18n.Tr("Network"), "draw-network-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("org", i18n.Tr("Org Chart"), "draw-org-symbolic", ""))
+        ShapeLibraryCategoriesValue().Add(NewLibCategory("project", i18n.Tr("Project Schedule"), "x-office-calendar-symbolic", Schedule()))
+        for c in ShapeLibraryCategoriesValue().Items() {
+            if c.Group() == "" {
+                c.SetGroup(General())
+            }
+        }
+        for c2 in StencilsCategories().Items() {
+            var exists = false
+            for o in ShapeLibraryCategoriesValue().Items() {
+                if o.IdValue() == c2.IdValue() {
+                    exists = true
+                }
+            }
+            if !exists {
+                ShapeLibraryCategoriesValue().Add(c2.Clone())
+            }
+        }
+    }
+    const all = cells.Handles<LibCategory>()
+    all.AddAll(ShapeLibraryCategoriesValue())
+    all.AddAll(UserStencilsCategories())
+    return all
+}
+
+fn ShapeLibraryEntries() cells.List<LibEntry> {
+    if !ShapeLibraryEntriesValue().IsNull() return ShapeLibraryEntriesValue()
+    const l = cells.Handles<LibEntry>()
+    l.Add(NewLibEntry("basic", "rectangle", i18n.Tr("Rectangle"), 120.0, 70.0, "box square"))
+    l.Add(NewLibEntry("basic", "rounded-rectangle", i18n.Tr("Rounded Rectangle"), 120.0, 70.0, "box"))
+    l.Add(NewLibEntry("basic", "ellipse", i18n.Tr("Ellipse"), 120.0, 80.0, "oval"))
+    l.Add(NewLibEntry("basic", "circle", i18n.Tr("Circle"), 80.0, 80.0, "round"))
+    l.Add(NewLibEntry("basic", "triangle", i18n.Tr("Triangle"), 90.0, 80.0, ""))
+    l.Add(NewLibEntry("basic", "right-triangle", i18n.Tr("Right Triangle"), 90.0, 80.0, ""))
+    l.Add(NewLibEntry("basic", "diamond", i18n.Tr("Diamond"), 100.0, 80.0, "rhombus"))
+    l.Add(NewLibEntry("basic", "parallelogram", i18n.Tr("Parallelogram"), 120.0, 60.0, ""))
+    l.Add(NewLibEntry("basic", "trapezoid", i18n.Tr("Trapezoid"), 120.0, 60.0, ""))
+    l.Add(NewLibEntry("basic", "pentagon", i18n.Tr("Pentagon"), 90.0, 86.0, ""))
+    l.Add(NewLibEntry("basic", "hexagon", i18n.Tr("Hexagon"), 110.0, 80.0, ""))
+    l.Add(NewLibEntry("basic", "octagon", i18n.Tr("Octagon"), 90.0, 90.0, "stop"))
+    l.Add(NewLibEntry("basic", "star", i18n.Tr("Star"), 90.0, 86.0, ""))
+    l.Add(NewLibEntry("basic", "star4", i18n.Tr("Four-Point Star"), 80.0, 80.0, "sparkle"))
+    l.Add(NewLibEntry("basic", "cross", i18n.Tr("Cross"), 80.0, 80.0, "plus"))
+    l.Add(NewLibEntry("basic", "heart", i18n.Tr("Heart"), 80.0, 72.0, "love"))
+    l.Add(NewLibEntry("basic", "cloud", i18n.Tr("Cloud"), 130.0, 84.0, ""))
+    l.Add(NewLibEntry("basic", "cube", i18n.Tr("Cube"), 100.0, 90.0, "box 3d"))
+    l.Add(NewLibEntry("basic", "cylinder", i18n.Tr("Cylinder"), 80.0, 100.0, "can drum"))
+    l.Add(NewLibEntry("basic", "donut", i18n.Tr("Ring"), 90.0, 90.0, "donut circle"))
+    l.Add(NewLibEntry("basic", "frame", i18n.Tr("Frame"), 120.0, 90.0, "border"))
+    l.Add(NewLibEntry("basic", "note", i18n.Tr("Note"), 110.0, 90.0, "sticky folded"))
+    l.Add(NewLibEntry("basic", "callout", i18n.Tr("Callout"), 130.0, 90.0, "speech balloon"))
+    l.Add(NewLibEntry("basic", "text", i18n.Tr("Text"), 120.0, 30.0, "label"))
+    l.Add(NewLibEntry("basic", "line-shape", i18n.Tr("Line"), 120.0, 0.0, "rule"))
+    l.Add(NewLibEntry("arrows", "arrow-right", i18n.Tr("Right Arrow"), 120.0, 60.0, ""))
+    l.Add(NewLibEntry("arrows", "arrow-left", i18n.Tr("Left Arrow"), 120.0, 60.0, ""))
+    l.Add(NewLibEntry("arrows", "arrow-up", i18n.Tr("Up Arrow"), 60.0, 120.0, ""))
+    l.Add(NewLibEntry("arrows", "arrow-down", i18n.Tr("Down Arrow"), 60.0, 120.0, ""))
+    l.Add(NewLibEntry("arrows", "arrow-left-right", i18n.Tr("Left and Right Arrow"), 140.0, 60.0, "double"))
+    l.Add(NewLibEntry("arrows", "arrow-up-down", i18n.Tr("Up and Down Arrow"), 60.0, 140.0, "double"))
+    l.Add(NewLibEntry("arrows", "arrow-quad", i18n.Tr("Four-Way Arrow"), 110.0, 110.0, "cross move"))
+    l.Add(NewLibEntry("arrows", "arrow-notched", i18n.Tr("Notched Arrow"), 120.0, 60.0, ""))
+    l.Add(NewLibEntry("arrows", "chevron", i18n.Tr("Chevron"), 100.0, 60.0, "step"))
+    l.Add(NewLibEntry("arrows", "arrow-pentagon", i18n.Tr("Pentagon Arrow"), 120.0, 60.0, "step process"))
+    l.Add(NewLibEntry("arrows", "arrow-uturn", i18n.Tr("U-Turn Arrow"), 110.0, 100.0, "return"))
+    l.Add(NewLibEntry("flowchart", "process", i18n.Tr("Process"), 120.0, 60.0, "step action"))
+    l.Add(NewLibEntry("flowchart", "decision", i18n.Tr("Decision"), 120.0, 80.0, "if condition diamond"))
+    l.Add(NewLibEntry("flowchart", "terminator", i18n.Tr("Start or End"), 120.0, 50.0, "terminal begin stop"))
+    l.Add(NewLibEntry("flowchart", "data", i18n.Tr("Data"), 120.0, 60.0, "input output io"))
+    l.Add(NewLibEntry("flowchart", "predefined-process", i18n.Tr("Predefined Process"), 120.0, 60.0, "subroutine"))
+    l.Add(NewLibEntry("flowchart", "document", i18n.Tr("Document"), 120.0, 70.0, "report"))
+    l.Add(NewLibEntry("flowchart", "multi-document", i18n.Tr("Multiple Documents"), 120.0, 76.0, "reports"))
+    l.Add(NewLibEntry("flowchart", "manual-input", i18n.Tr("Manual Input"), 120.0, 60.0, "keyboard"))
+    l.Add(NewLibEntry("flowchart", "manual-operation", i18n.Tr("Manual Operation"), 120.0, 60.0, ""))
+    l.Add(NewLibEntry("flowchart", "preparation", i18n.Tr("Preparation"), 120.0, 60.0, "hexagon setup"))
+    l.Add(NewLibEntry("flowchart", "delay", i18n.Tr("Delay"), 100.0, 60.0, "wait"))
+    l.Add(NewLibEntry("flowchart", "display", i18n.Tr("Display"), 120.0, 60.0, "screen"))
+    l.Add(NewLibEntry("flowchart", "database", i18n.Tr("Database"), 80.0, 90.0, "stored data disk"))
+    l.Add(NewLibEntry("flowchart", "direct-access", i18n.Tr("Direct Access Storage"), 120.0, 60.0, "drum"))
+    l.Add(NewLibEntry("flowchart", "stored-data", i18n.Tr("Stored Data"), 120.0, 60.0, ""))
+    l.Add(NewLibEntry("flowchart", "internal-storage", i18n.Tr("Internal Storage"), 90.0, 80.0, "memory"))
+    l.Add(NewLibEntry("flowchart", "card", i18n.Tr("Card"), 110.0, 70.0, "punched"))
+    l.Add(NewLibEntry("flowchart", "punched-tape", i18n.Tr("Punched Tape"), 120.0, 70.0, "tape"))
+    l.Add(NewLibEntry("flowchart", "on-page", i18n.Tr("On-Page Reference"), 50.0, 50.0, "connector circle"))
+    l.Add(NewLibEntry("flowchart", "off-page", i18n.Tr("Off-Page Reference"), 60.0, 60.0, "connector"))
+    l.Add(NewLibEntry("flowchart", "summing-junction", i18n.Tr("Summing Junction"), 60.0, 60.0, ""))
+    l.Add(NewLibEntry("flowchart", "or", i18n.Tr("Or"), 60.0, 60.0, ""))
+    l.Add(NewLibEntry("flowchart", "collate", i18n.Tr("Collate"), 60.0, 70.0, ""))
+    l.Add(NewLibEntry("flowchart", "sort", i18n.Tr("Sort"), 60.0, 70.0, ""))
+    l.Add(NewLibEntry("flowchart", "merge", i18n.Tr("Merge"), 80.0, 60.0, ""))
+    l.Add(NewLibEntry("flowchart", "extract", i18n.Tr("Extract"), 80.0, 60.0, ""))
+    l.Add(NewLibEntry("flowchart", "loop-limit", i18n.Tr("Loop Limit"), 120.0, 60.0, "loop"))
+    l.Add(NewLibEntry("flowchart", "annotation", i18n.Tr("Annotation"), 110.0, 60.0, "comment bracket"))
+    l.Add(NewLibEntry("containers", "container", i18n.Tr("Container"), 320.0, 220.0, "group box"))
+    l.Add(NewLibEntry("containers", "swimlane-h", i18n.Tr("Horizontal Swimlane"), 520.0, 140.0, "lane"))
+    l.Add(NewLibEntry("containers", "swimlane-v", i18n.Tr("Vertical Swimlane"), 200.0, 420.0, "lane"))
+    l.Add(NewLibEntry("containers", "pool", i18n.Tr("Pool"), 560.0, 260.0, "swimlane"))
+    l.Add(NewLibEntry("containers", "group-box", i18n.Tr("Titled Box"), 300.0, 200.0, "frame"))
+    l.Add(NewLibEntry("containers", "pool-v", i18n.Tr("Vertical Pool"), 460.0, 520.0, "swimlane cross-functional"))
+    l.Add(NewLibEntry("containers", "cff-phase", i18n.Tr("Phase"), 300.0, 450.0, "separator milestone stage cross-functional"))
+    l.Add(NewLibEntry("containers", "cff-phase-h", i18n.Tr("Horizontal Phase"), 450.0, 200.0, "separator milestone stage cross-functional"))
+    l.Add(NewLibEntry("uml", "uml-class", i18n.Tr("Class"), 160.0, 110.0, "object"))
+    l.Add(NewLibEntry("uml", "uml-interface", i18n.Tr("Interface"), 160.0, 90.0, ""))
+    l.Add(NewLibEntry("uml", "uml-object", i18n.Tr("Object"), 140.0, 50.0, "instance"))
+    l.Add(NewLibEntry("uml", "uml-actor", i18n.Tr("Actor"), 40.0, 80.0, "user person"))
+    l.Add(NewLibEntry("uml", "uml-usecase", i18n.Tr("Use Case"), 140.0, 70.0, "ellipse"))
+    l.Add(NewLibEntry("uml", "uml-package", i18n.Tr("Package"), 160.0, 110.0, "folder namespace"))
+    l.Add(NewLibEntry("uml", "uml-component", i18n.Tr("Component"), 150.0, 80.0, "module"))
+    l.Add(NewLibEntry("uml", "uml-node", i18n.Tr("Node"), 150.0, 100.0, "device 3d"))
+    l.Add(NewLibEntry("uml", "uml-note", i18n.Tr("Note"), 130.0, 70.0, "comment"))
+    l.Add(NewLibEntry("uml", "uml-state", i18n.Tr("State"), 130.0, 60.0, ""))
+    l.Add(NewLibEntry("uml", "uml-initial", i18n.Tr("Initial State"), 30.0, 30.0, "start"))
+    l.Add(NewLibEntry("uml", "uml-final", i18n.Tr("Final State"), 34.0, 34.0, "end"))
+    l.Add(NewLibEntry("uml", "uml-decision", i18n.Tr("Decision"), 40.0, 40.0, "merge branch"))
+    l.Add(NewLibEntry("uml", "uml-fork", i18n.Tr("Fork or Join"), 140.0, 8.0, "bar synchronization"))
+    l.Add(NewLibEntry("uml", "uml-lifeline", i18n.Tr("Lifeline"), 110.0, 300.0, "sequence"))
+    l.Add(NewLibEntry("uml", "uml-activation", i18n.Tr("Activation"), 14.0, 90.0, "sequence execution"))
+    l.Add(NewLibEntry("bpmn", "bpmn-task", i18n.Tr("Task"), 120.0, 80.0, "activity"))
+    l.Add(NewLibEntry("bpmn", "bpmn-subprocess", i18n.Tr("Subprocess"), 120.0, 80.0, "collapsed"))
+    l.Add(NewLibEntry("bpmn", "bpmn-start", i18n.Tr("Start Event"), 40.0, 40.0, "event"))
+    l.Add(NewLibEntry("bpmn", "bpmn-intermediate", i18n.Tr("Intermediate Event"), 40.0, 40.0, "event"))
+    l.Add(NewLibEntry("bpmn", "bpmn-end", i18n.Tr("End Event"), 40.0, 40.0, "event"))
+    l.Add(NewLibEntry("bpmn", "bpmn-timer", i18n.Tr("Timer Event"), 40.0, 40.0, "clock event"))
+    l.Add(NewLibEntry("bpmn", "bpmn-message", i18n.Tr("Message Event"), 40.0, 40.0, "mail event"))
+    l.Add(NewLibEntry("bpmn", "bpmn-gateway", i18n.Tr("Exclusive Gateway"), 50.0, 50.0, "xor"))
+    l.Add(NewLibEntry("bpmn", "bpmn-gateway-parallel", i18n.Tr("Parallel Gateway"), 50.0, 50.0, "and"))
+    l.Add(NewLibEntry("bpmn", "bpmn-gateway-inclusive", i18n.Tr("Inclusive Gateway"), 50.0, 50.0, "or"))
+    l.Add(NewLibEntry("bpmn", "bpmn-gateway-event", i18n.Tr("Event-Based Gateway"), 50.0, 50.0, ""))
+    l.Add(NewLibEntry("bpmn", "bpmn-data-object", i18n.Tr("Data Object"), 40.0, 54.0, "file"))
+    l.Add(NewLibEntry("bpmn", "bpmn-data-store", i18n.Tr("Data Store"), 56.0, 50.0, "database"))
+    l.Add(NewLibEntry("bpmn", "bpmn-pool", i18n.Tr("Pool"), 600.0, 200.0, "participant lane"))
+    l.Add(NewLibEntry("bpmn", "bpmn-group", i18n.Tr("Group"), 240.0, 160.0, ""))
+    l.Add(NewLibEntry("bpmn", "bpmn-annotation", i18n.Tr("Text Annotation"), 110.0, 50.0, "comment"))
+    l.Add(NewLibEntry("network", "net-server", i18n.Tr("Server"), 50.0, 70.0, "host rack"))
+    l.Add(NewLibEntry("network", "net-desktop", i18n.Tr("Desktop Computer"), 70.0, 60.0, "pc workstation"))
+    l.Add(NewLibEntry("network", "net-laptop", i18n.Tr("Laptop"), 76.0, 50.0, "notebook"))
+    l.Add(NewLibEntry("network", "net-phone", i18n.Tr("Mobile Phone"), 34.0, 60.0, "smartphone"))
+    l.Add(NewLibEntry("network", "net-router", i18n.Tr("Router"), 70.0, 44.0, "gateway"))
+    l.Add(NewLibEntry("network", "net-switch", i18n.Tr("Switch"), 90.0, 34.0, "hub"))
+    l.Add(NewLibEntry("network", "net-firewall", i18n.Tr("Firewall"), 70.0, 56.0, "security wall"))
+    l.Add(NewLibEntry("network", "net-wireless", i18n.Tr("Wireless Access Point"), 60.0, 54.0, "wifi ap"))
+    l.Add(NewLibEntry("network", "net-cloud", i18n.Tr("Internet"), 110.0, 70.0, "cloud"))
+    l.Add(NewLibEntry("network", "net-database", i18n.Tr("Database Server"), 56.0, 70.0, "sql"))
+    l.Add(NewLibEntry("network", "net-storage", i18n.Tr("Storage"), 60.0, 66.0, "nas san disk"))
+    l.Add(NewLibEntry("network", "net-printer", i18n.Tr("Printer"), 64.0, 56.0, ""))
+    l.Add(NewLibEntry("network", "net-user", i18n.Tr("User"), 46.0, 56.0, "person client"))
+    l.Add(NewLibEntry("org", "org-person", i18n.Tr("Person"), 180.0, 64.0, "employee"))
+    l.Add(NewLibEntry("org", "org-manager", i18n.Tr("Manager"), 180.0, 64.0, "executive head"))
+    l.Add(NewLibEntry("org", "org-assistant", i18n.Tr("Assistant"), 160.0, 56.0, "staff"))
+    l.Add(NewLibEntry("org", "org-position", i18n.Tr("Position"), 150.0, 50.0, "vacancy role"))
+    l.Add(NewLibEntry("org", "org-team", i18n.Tr("Team"), 170.0, 60.0, "department group"))
+    l.Add(NewLibEntry("project", "gantt", i18n.Tr("Gantt Chart"), 720.0, 212.0, "schedule project plan tasks timeline"))
+    for d in StencilsAll().Items() {
+        l.Add(d.Entry())
+    }
+    SetShapeLibraryEntriesValue(l.Clone())
+    SetShapeLibraryIndex(cells.TextMap<LibEntry>(fn(value LibEntry) LibEntry { value.Clone() }))
+    for e in l.Items() {
+        if !ShapeLibraryIndex().Has(e.Kind()) {
+            ShapeLibraryIndex().Set(e.Kind(), e.Clone())
+        }
+    }
+    return l
+}
+
+fn ShapeLibraryAllEntries() cells.List<LibEntry> {
+    const list = cells.Handles<LibEntry>()
+    list.AddAll(ShapeLibraryEntries())
+    list.AddAll(UserStencilsEntries())
+    return list
+}
+
+fn ShapeLibraryFind(kind String) LibEntry {
+    discard ShapeLibraryEntries()
+    if ShapeLibraryIndex().Has(kind) return values.ValueOr<LibEntry>(ShapeLibraryIndex().Get(kind), NoLibEntry())
+    if strings.StartsWith(kind, "master:") return UserStencilsFindEntry(kind)
+    return NoLibEntry()
+}
+
+fn ShapeLibraryDisplayName(kind String) String {
+    const e = ShapeLibraryFind(kind)
+    if !e.IsNull() return e.Name()
+    if kind == "path" return i18n.Tr("Path")
+    if kind == "image" return i18n.Tr("Image")
+    if kind == "table" return i18n.Tr("Table")
+    return i18n.Tr("Shape")
+}
+
+fn ShapeLibraryIsContainer(kind String) bool {
+    const def = StencilsFind(kind)
+    if !def.IsNull() return def.Container()
+    if kind == "container" || kind == "swimlane-h" || kind == "swimlane-v" || kind == "pool" || kind == "pool-v" || kind == "group-box" || kind == "bpmn-pool" || kind == "bpmn-group" || kind == "uml-package" {
+        return true
+    }
+    return false
+}
+
+fn ShapeLibraryTextBelow(kind String) bool {
+    const def = StencilsFind(kind)
+    if !def.IsNull() return def.Below()
+    return strings.StartsWith(kind, "net-") || kind == "uml-actor" || kind == "uml-initial" || kind == "uml-final" || kind == "bpmn-start" || kind == "bpmn-intermediate" || kind == "bpmn-end" || kind == "bpmn-timer" || kind == "bpmn-message" || strings.StartsWith(kind, "bpmn-gateway") || kind == "bpmn-data-object" || kind == "bpmn-data-store" || kind == "uml-decision"
+}
+
+fn ShapeLibraryApplyDefaults(s Shape) void {
+    const st = s.base.Style()
+    const def = StencilsFind(s.Kind())
+    if !def.IsNull() {
+        def.ApplyDefaults(st)
+        return
+    }
+    const subject = s.Kind()
+    if subject == "text" {
+        st.SetFillKind(FillKind.None)
+        st.SetStroke("none")
+    }
+    if subject == "line-shape" {
+        st.SetFillKind(FillKind.None)
+    }
+    if subject == "uml-actor" || subject == "annotation" || subject == "bpmn-annotation" || subject == "uml-lifeline" {
+        st.SetFillKind(FillKind.None)
+    }
+    if subject == "uml-initial" || subject == "uml-fork" {
+        st.SetFill(st.Stroke())
+    }
+    if subject == "bpmn-end" {
+        st.SetStrokeWidth(3.5)
+        st.SetStroke("#b3261e")
+        st.SetFill("#fdecea")
+    }
+    if subject == "bpmn-start" {
+        st.SetStroke("#2e7d32")
+        st.SetFill("#eaf6ec")
+    }
+    if subject == "bpmn-task" || subject == "bpmn-subprocess" || subject == "uml-state" {
+        st.SetCornerRadius(10.0)
+    }
+    if subject == "rounded-rectangle" {
+        st.SetCornerRadius(12.0)
+    }
+    if subject == "note" || subject == "uml-note" {
+        st.SetFill("#fff6c9")
+        st.SetStroke("#b59a2b")
+    }
+    if subject == "bpmn-group" {
+        st.SetFillKind(FillKind.None)
+        st.SetDash(DashKind.DashDot)
+        st.SetCornerRadius(10.0)
+        st.SetValign(TextVAlign.Top)
+    }
+    if subject == "container" || subject == "group-box" || subject == "uml-package" {
+        st.SetFill("#f4f8fc")
+        st.SetValign(TextVAlign.Top)
+        st.SetCornerRadius(8.0 if s.Kind() == "container" else 0.0)
+    }
+    if subject == "swimlane-h" || subject == "swimlane-v" || subject == "pool" || subject == "pool-v" || subject == "bpmn-pool" {
+        st.SetFill("#f4f8fc")
+        st.SetBold(true)
+    }
+    if subject == "cff-phase" || subject == "cff-phase-h" {
+        st.SetFill("#e9eef4")
+        st.SetDash(DashKind.Dash)
+        st.SetValign(TextVAlign.Top)
+    }
+    if subject == "org-manager" {
+        st.SetFill2("#3a6ea5")
+    }
+    if subject == "uml-class" || subject == "uml-interface" {
+        st.SetHalign(TextHAlign.Left)
+        st.SetValign(TextVAlign.Top)
+    }
+    if strings.StartsWith(s.Kind(), "net-") {
+        st.SetFill("#dcebf7")
+        st.SetStroke("#2f5f8f")
+    }
+}
+
+fn ShapeLibraryDefaultText(kind String) String {
+    const def = StencilsFind(kind)
+    if !def.IsNull() return def.TextDefault()
+    if kind == "uml-class" return "ClassName\n--\n+ attribute: Type\n--\n+ operation(): Type"
+    if kind == "uml-interface" return "«interface»\nName\n--\n+ operation(): Type"
+    if kind == "uml-object" return "object : Class"
+    if kind == "uml-package" return "package"
+    if kind == "uml-lifeline" return ":Object"
+    if kind == "org-person" return "Name\nTitle"
+    if kind == "org-manager" return "Name\nManager"
+    if kind == "org-assistant" return "Name\nAssistant"
+    if kind == "org-position" return "Position"
+    if kind == "org-team" return "Team"
+    if kind == "pool" || kind == "bpmn-pool" || kind == "pool-v" return "Pool"
+    if kind == "cff-phase" || kind == "cff-phase-h" return "Phase"
+    if kind == "swimlane-h" || kind == "swimlane-v" return "Lane"
+    if kind == "container" return "Container"
+    if kind == "group-box" return "Title"
+    if kind == "text" return "Text"
+    return ""
+}
+
+fn ShapeLibraryPorts(kind String, w f64, h f64) cells.List<Point> {
+    const def = StencilsFind(kind)
+    if !def.IsNull() && def.Ports().Size() > 0 return def.Ports().Copy()
+    if kind == "triangle" {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.5, 0.0))
+        items.Add(NewPoint(0.75, 0.5))
+        items.Add(NewPoint(0.5, 1.0))
+        items.Add(NewPoint(0.25, 0.5))
+        return items.Clone()
+    }
+    if kind == "right-triangle" {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.0, 0.0))
+        items.Add(NewPoint(0.5, 0.5))
+        items.Add(NewPoint(0.5, 1.0))
+        items.Add(NewPoint(0.0, 0.5))
+        return items.Clone()
+    }
+    if kind == "line-shape" {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.0, 0.5))
+        items.Add(NewPoint(0.5, 0.5))
+        items.Add(NewPoint(1.0, 0.5))
+        return items.Clone()
+    }
+    if kind == "uml-lifeline" {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.5, 0.0))
+        items.Add(NewPoint(1.0, 0.08))
+        items.Add(NewPoint(0.5, 1.0))
+        items.Add(NewPoint(0.0, 0.08))
+        return items.Clone()
+    }
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(NewPoint(0.5, 0.0))
+    items.Add(NewPoint(1.0, 0.5))
+    items.Add(NewPoint(0.5, 1.0))
+    items.Add(NewPoint(0.0, 0.5))
+    return items.Clone()
+}
+
+fn ShapeLibraryUnit(d String, w f64, h f64) PathData {
+    const p = PathDataParseSvg(d)
+    p.Scale(w, h)
+    return p
+}
+
+fn ShapeLibraryPoly(w f64, h f64, xy cells.List<f64>, closed bool) PathData {
+    const p = NewPathData()
+    var i = 0
+    while i + 1 < xy.Size() {
+        if i == 0 {
+            p.MoveTo(xy.At(i) * w, xy.At(i + 1) * h)
+        } else {
+            p.LineTo(xy.At(i) * w, xy.At(i + 1) * h)
+        }
+        i += 2
+    }
+    if closed {
+        p.Close()
+    }
+    return p
+}
+
+fn ShapeLibraryLine(x1 f64, y1 f64, x2 f64, y2 f64) PathData {
+    const p = NewPathData()
+    p.MoveTo(x1, y1)
+    p.LineTo(x2, y2)
+    return p
+}
+
+fn ShapeLibraryRegular(w f64, h f64, n i32, start f64) PathData {
+    const p = NewPathData()
+    for i in range(0, n, 1) {
+        const a = start + f64.From(i * 2) * numeric.Pi() / f64.From(n)
+        const x = w / 2.0 + w / 2.0 * numeric.Cos(a)
+        const y = h / 2.0 + h / 2.0 * numeric.Sin(a)
+        if i == 0 {
+            p.MoveTo(x, y)
+        } else {
+            p.LineTo(x, y)
+        }
+    }
+    p.Close()
+    return p
+}
+
+fn ShapeLibraryStar(w f64, h f64, n i32, inner f64) PathData {
+    const p = NewPathData()
+    for i in range(0, n * 2, 1) {
+        const a = -numeric.Pi() / 2.0 + f64.From(i) * numeric.Pi() / f64.From(n)
+        const r = 1.0 if i % 2 == 0 else inner
+        const x = w / 2.0 + w / 2.0 * r * numeric.Cos(a)
+        const y = h / 2.0 + h / 2.0 * r * numeric.Sin(a)
+        if i == 0 {
+            p.MoveTo(x, y)
+        } else {
+            p.LineTo(x, y)
+        }
+    }
+    p.Close()
+    return p
+}
+
+fn ShapeLibraryBuild(kind String, w f64, h f64, st Style) Geometry {
+    const def = StencilsFind(kind)
+    if !def.IsNull() return def.Build(w, h, st)
+    const g = NewGeometry()
+    const pad = 4.0
+    g.SetTextRect(NewRect(pad, pad, numeric.Max(w - 2.0 * pad, 1.0), numeric.Max(h - 2.0 * pad, 1.0)))
+    const r = st.CornerRadius()
+    if kind == "rectangle" || kind == "process" || kind == "container" || kind == "bpmn-task" || kind == "uml-state" || kind == "org-position" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, r), PartMode.FillStroke, .None)
+    }
+    if kind == "rounded-rectangle" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, r if r > 0.0 else numeric.Min(w, h) * 0.15), PartMode.FillStroke, .None)
+    }
+    if kind == "text" {
+        g.SetTextRect(NewRect(0.0, 0.0, w, h))
+        if st.HasFill() || st.HasStroke() {
+            g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, r), PartMode.FillStroke, .None)
+        }
+    }
+    if kind == "line-shape" {
+        g.Add(ShapeLibraryLine(0.0, h / 2.0, w, h / 2.0), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(0.0, h / 2.0 - 22.0, w, 20.0))
+    }
+    if kind == "ellipse" || kind == "circle" || kind == "uml-usecase" {
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.15, h * 0.15, w * 0.7, h * 0.7))
+    }
+    if kind == "on-page" {
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0), PartMode.FillStroke, .None)
+    }
+    if kind == "triangle" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.5, 0.0, 1.0, 1.0, 0.0, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.25, h * 0.45, w * 0.5, h * 0.5))
+    }
+    if kind == "right-triangle" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.0, 1.0, 1.0, 0.0, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, h * 0.5, w * 0.5, h * 0.45))
+    }
+    if kind == "diamond" || kind == "decision" || kind == "uml-decision" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.5, 0.0, 1.0, 0.5, 0.5, 1.0, 0.0, 0.5]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.2, h * 0.2, w * 0.6, h * 0.6))
+    }
+    if kind == "parallelogram" || kind == "data" {
+        const o = numeric.Min(w * 0.2, h * 0.6)
+        const pg = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(o, 0.0))
+        items.Add(NewPoint(w, 0.0))
+        items.Add(NewPoint(w - o, h))
+        items.Add(NewPoint(0.0, h))
+        pg.AddPolygon(items, true)
+        g.Add(pg, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(o, pad, numeric.Max(w - 2.0 * o, 1.0), h - 2.0 * pad))
+    }
+    if kind == "trapezoid" {
+        const t = numeric.Min(w * 0.2, h * 0.6)
+        const tp = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(t, 0.0))
+        items.Add(NewPoint(w - t, 0.0))
+        items.Add(NewPoint(w, h))
+        items.Add(NewPoint(0.0, h))
+        tp.AddPolygon(items, true)
+        g.Add(tp, PartMode.FillStroke, .None)
+    }
+    if kind == "manual-operation" {
+        const mo = numeric.Min(w * 0.15, h * 0.5)
+        const mp = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.0, 0.0))
+        items.Add(NewPoint(w, 0.0))
+        items.Add(NewPoint(w - mo, h))
+        items.Add(NewPoint(mo, h))
+        mp.AddPolygon(items, true)
+        g.Add(mp, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(mo, pad, w - 2.0 * mo, h - 2.0 * pad))
+    }
+    if kind == "pentagon" {
+        g.Add(ShapeLibraryRegular(w, h, 5, -numeric.Pi() / 2.0), PartMode.FillStroke, .None)
+    }
+    if kind == "hexagon" || kind == "preparation" {
+        const hx = numeric.Min(w * 0.25, h * 0.5)
+        const hp = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(hx, 0.0))
+        items.Add(NewPoint(w - hx, 0.0))
+        items.Add(NewPoint(w, h / 2.0))
+        items.Add(NewPoint(w - hx, h))
+        items.Add(NewPoint(hx, h))
+        items.Add(NewPoint(0.0, h / 2.0))
+        hp.AddPolygon(items, true)
+        g.Add(hp, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(hx * 0.6, pad, w - hx * 1.2, h - 2.0 * pad))
+    }
+    if kind == "octagon" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.29, 0.0, 0.71, 0.0, 1.0, 0.29, 1.0, 0.71, 0.71, 1.0, 0.29, 1.0, 0.0, 0.71, 0.0, 0.29]), true), PartMode.FillStroke, .None)
+    }
+    if kind == "star" {
+        g.Add(ShapeLibraryStar(w, h, 5, 0.42), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.3, h * 0.35, w * 0.4, h * 0.35))
+    }
+    if kind == "star4" {
+        g.Add(ShapeLibraryStar(w, h, 4, 0.38), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.3, h * 0.3, w * 0.4, h * 0.4))
+    }
+    if kind == "cross" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.33, 0.0, 0.67, 0.0, 0.67, 0.33, 1.0, 0.33, 1.0, 0.67, 0.67, 0.67, 0.67, 1.0, 0.33, 1.0, 0.33, 0.67, 0.0, 0.67, 0.0, 0.33, 0.33, 0.33]), true), PartMode.FillStroke, .None)
+    }
+    if kind == "heart" {
+        g.Add(ShapeLibraryUnit("M0.5 0.22 C0.5 0.06 0.3 -0.03 0.15 0.06 C-0.01 0.16 -0.02 0.42 0.12 0.56 L0.5 0.98 L0.88 0.56 C1.02 0.42 1.01 0.16 0.85 0.06 C0.7 -0.03 0.5 0.06 0.5 0.22 Z", w, h), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.2, h * 0.2, w * 0.6, h * 0.45))
+    }
+    if kind == "cloud" || kind == "net-cloud" {
+        g.Add(ShapeLibraryUnit("M0.25 0.92 C0.06 0.92 0.0 0.66 0.15 0.56 C0.06 0.34 0.28 0.14 0.44 0.26 C0.52 0.04 0.83 0.06 0.84 0.34 C1.02 0.36 1.04 0.72 0.86 0.84 C0.84 0.92 0.8 0.92 0.76 0.92 Z", w, h), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.18, h * 0.34, w * 0.64, h * 0.5))
+    }
+    if kind == "cube" || kind == "uml-node" {
+        const d = numeric.Min(w, h) * 0.18
+        const front = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.0, d))
+        items.Add(NewPoint(w - d, d))
+        items.Add(NewPoint(w - d, h))
+        items.Add(NewPoint(0.0, h))
+        front.AddPolygon(items, true)
+        const top = NewPathData()
+        const items2 = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items2.Add(NewPoint(0.0, d))
+        items2.Add(NewPoint(d, 0.0))
+        items2.Add(NewPoint(w, 0.0))
+        items2.Add(NewPoint(w - d, d))
+        top.AddPolygon(items2, true)
+        const side = NewPathData()
+        const items3 = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items3.Add(NewPoint(w - d, d))
+        items3.Add(NewPoint(w, 0.0))
+        items3.Add(NewPoint(w, h - d))
+        items3.Add(NewPoint(w - d, h))
+        side.AddPolygon(items3, true)
+        g.Add(front, PartMode.FillStroke, .None)
+        g.Add(top, PartMode.FillShade, .None)
+        g.Add(side, PartMode.FillShade, .None)
+        g.SetTextRect(NewRect(pad, d + pad, w - d - 2.0 * pad, h - d - 2.0 * pad))
+    }
+    if kind == "cylinder" || kind == "database" || kind == "net-database" {
+        const e = numeric.Min(h * 0.12, w * 0.3)
+        const body = NewPathData()
+        body.MoveTo(0.0, e)
+        body.LineTo(0.0, h - e)
+        body.CurveTo(0.0, h - e + e * 1.33, w, h - e + e * 1.33, w, h - e)
+        body.LineTo(w, e)
+        body.CurveTo(w, e - e * 1.33, 0.0, e - e * 1.33, 0.0, e)
+        body.Close()
+        g.Add(body, PartMode.FillStroke, .None)
+        const rim = NewPathData()
+        rim.MoveTo(0.0, e)
+        rim.CurveTo(0.0, e + e * 1.33, w, e + e * 1.33, w, e)
+        g.Add(rim, PartMode.Stroke, .None)
+        if kind == "net-database" {
+            for i in range(1, 2 + 1, 1) {
+                const yy = e + (h - 2.0 * e) * f64.From(i) / 3.0
+                const band = NewPathData()
+                band.MoveTo(0.0, yy)
+                band.CurveTo(0.0, yy + e * 1.33, w, yy + e * 1.33, w, yy)
+                g.Add(band, PartMode.Stroke, .None)
+            }
+            g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+        } else {
+            g.SetTextRect(NewRect(pad, 2.0 * e + pad, w - 2.0 * pad, h - 3.0 * e - 2.0 * pad))
+        }
+    }
+    if kind == "direct-access" {
+        const ex = numeric.Min(w * 0.12, h * 0.3)
+        const drum = NewPathData()
+        drum.MoveTo(ex, 0.0)
+        drum.LineTo(w - ex, 0.0)
+        drum.CurveTo(w - ex + ex * 1.33, 0.0, w - ex + ex * 1.33, h, w - ex, h)
+        drum.LineTo(ex, h)
+        drum.CurveTo(ex - ex * 1.33, h, ex - ex * 1.33, 0.0, ex, 0.0)
+        drum.Close()
+        g.Add(drum, PartMode.FillStroke, .None)
+        const drim = NewPathData()
+        drim.MoveTo(w - ex, 0.0)
+        drim.CurveTo(w - ex - ex * 1.33, 0.0, w - ex - ex * 1.33, h, w - ex, h)
+        g.Add(drim, PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(ex, pad, w - 3.0 * ex, h - 2.0 * pad))
+    }
+    if kind == "stored-data" {
+        const sd = numeric.Min(w * 0.15, h * 0.4)
+        const sp = NewPathData()
+        sp.MoveTo(sd, 0.0)
+        sp.LineTo(w, 0.0)
+        sp.CurveTo(w - sd * 1.33, 0.0, w - sd * 1.33, h, w, h)
+        sp.LineTo(sd, h)
+        sp.CurveTo(-sd * 0.33, h, -sd * 0.33, 0.0, sd, 0.0)
+        sp.Close()
+        g.Add(sp, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(sd, pad, w - 2.0 * sd, h - 2.0 * pad))
+    }
+    if kind == "donut" {
+        const dn = NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0)
+        const hole = NewPathDataEllipse(w / 2.0, h / 2.0, w * 0.28, h * 0.28)
+        hole.Reverse()
+        dn.Append(hole)
+        g.Add(dn, PartMode.FillStroke, .None)
+    }
+    if kind == "frame" {
+        const fw = numeric.Min(w, h) * 0.12
+        const fr = NewPathDataRect(0.0, 0.0, w, h)
+        const inner = NewPathDataRect(fw, fw, w - 2.0 * fw, h - 2.0 * fw)
+        inner.Reverse()
+        fr.Append(inner)
+        g.Add(fr, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(fw + pad, fw + pad, w - 2.0 * fw - 2.0 * pad, h - 2.0 * fw - 2.0 * pad))
+    }
+    if kind == "note" || kind == "uml-note" || kind == "bpmn-data-object" {
+        const f = numeric.Min(numeric.Min(w, h) * 0.25, 18.0)
+        const np = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.0, 0.0))
+        items.Add(NewPoint(w - f, 0.0))
+        items.Add(NewPoint(w, f))
+        items.Add(NewPoint(w, h))
+        items.Add(NewPoint(0.0, h))
+        np.AddPolygon(items, true)
+        g.Add(np, PartMode.FillStroke, .None)
+        const fold = NewPathData()
+        const items2 = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items2.Add(NewPoint(w - f, 0.0))
+        items2.Add(NewPoint(w - f, f))
+        items2.Add(NewPoint(w, f))
+        fold.AddPolygon(items2, true)
+        g.Add(fold, PartMode.FillShade, .None)
+        if kind == "bpmn-data-object" {
+            g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+        }
+    }
+    if kind == "callout" {
+        const cp = NewPathData()
+        const bh = h * 0.72
+        const rr = numeric.Min(r if r > 0.0 else 10.0, numeric.Min(w, bh) / 2.0)
+        cp.AddRoundRect(0.0, 0.0, w, bh, rr)
+        const bodyC = NewPathData()
+        bodyC.MoveTo(rr, 0.0)
+        bodyC.LineTo(w - rr, 0.0)
+        bodyC.CurveTo(w - rr * 0.45, 0.0, w, rr * 0.45, w, rr)
+        bodyC.LineTo(w, bh - rr)
+        bodyC.CurveTo(w, bh - rr * 0.45, w - rr * 0.45, bh, w - rr, bh)
+        bodyC.LineTo(w * 0.42, bh)
+        bodyC.LineTo(w * 0.2, h)
+        bodyC.LineTo(w * 0.26, bh)
+        bodyC.LineTo(rr, bh)
+        bodyC.CurveTo(rr * 0.45, bh, 0.0, bh - rr * 0.45, 0.0, bh - rr)
+        bodyC.LineTo(0.0, rr)
+        bodyC.CurveTo(0.0, rr * 0.45, rr * 0.45, 0.0, rr, 0.0)
+        bodyC.Close()
+        g.Add(bodyC, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, pad, w - 2.0 * pad, bh - 2.0 * pad))
+    }
+    if kind == "arrow-right" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.25, 0.62, 0.25, 0.62, 0.0, 1.0, 0.5, 0.62, 1.0, 0.62, 0.75, 0.0, 0.75]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, h * 0.25, w * 0.7, h * 0.5))
+    }
+    if kind == "arrow-left" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([1.0, 0.25, 0.38, 0.25, 0.38, 0.0, 0.0, 0.5, 0.38, 1.0, 0.38, 0.75, 1.0, 0.75]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.3, h * 0.25, w * 0.7 - pad, h * 0.5))
+    }
+    if kind == "arrow-up" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.25, 1.0, 0.25, 0.38, 0.0, 0.38, 0.5, 0.0, 1.0, 0.38, 0.75, 0.38, 0.75, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.25, h * 0.38, w * 0.5, h * 0.6))
+    }
+    if kind == "arrow-down" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.25, 0.0, 0.25, 0.62, 0.0, 0.62, 0.5, 1.0, 1.0, 0.62, 0.75, 0.62, 0.75, 0.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.25, pad, w * 0.5, h * 0.6))
+    }
+    if kind == "arrow-left-right" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.5, 0.25, 0.0, 0.25, 0.25, 0.75, 0.25, 0.75, 0.0, 1.0, 0.5, 0.75, 1.0, 0.75, 0.75, 0.25, 0.75, 0.25, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.22, h * 0.25, w * 0.56, h * 0.5))
+    }
+    if kind == "arrow-up-down" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.5, 0.0, 1.0, 0.25, 0.75, 0.25, 0.75, 0.75, 1.0, 0.75, 0.5, 1.0, 0.0, 0.75, 0.25, 0.75, 0.25, 0.25, 0.0, 0.25]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.25, h * 0.25, w * 0.5, h * 0.5))
+    }
+    if kind == "arrow-quad" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.5, 0.0, 0.66, 0.16, 0.57, 0.16, 0.57, 0.43, 0.84, 0.43, 0.84, 0.34, 1.0, 0.5, 0.84, 0.66, 0.84, 0.57, 0.57, 0.57, 0.57, 0.84, 0.66, 0.84, 0.5, 1.0, 0.34, 0.84, 0.43, 0.84, 0.43, 0.57, 0.16, 0.57, 0.16, 0.66, 0.0, 0.5, 0.16, 0.34, 0.16, 0.43, 0.43, 0.43, 0.43, 0.16, 0.34, 0.16]), true), PartMode.FillStroke, .None)
+    }
+    if kind == "arrow-notched" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.25, 0.62, 0.25, 0.62, 0.0, 1.0, 0.5, 0.62, 1.0, 0.62, 0.75, 0.0, 0.75, 0.12, 0.5]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.12, h * 0.25, w * 0.6, h * 0.5))
+    }
+    if kind == "chevron" {
+        const cv = numeric.Min(w * 0.3, h * 0.5)
+        const ch = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.0, 0.0))
+        items.Add(NewPoint(w - cv, 0.0))
+        items.Add(NewPoint(w, h / 2.0))
+        items.Add(NewPoint(w - cv, h))
+        items.Add(NewPoint(0.0, h))
+        items.Add(NewPoint(cv, h / 2.0))
+        ch.AddPolygon(items, true)
+        g.Add(ch, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(cv, pad, w - 2.0 * cv, h - 2.0 * pad))
+    }
+    if kind == "arrow-pentagon" {
+        const pa = numeric.Min(w * 0.3, h * 0.5)
+        const pp = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.0, 0.0))
+        items.Add(NewPoint(w - pa, 0.0))
+        items.Add(NewPoint(w, h / 2.0))
+        items.Add(NewPoint(w - pa, h))
+        items.Add(NewPoint(0.0, h))
+        pp.AddPolygon(items, true)
+        g.Add(pp, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, pad, w - pa - pad, h - 2.0 * pad))
+    }
+    if kind == "arrow-uturn" {
+        const up = NewPathData()
+        up.MoveTo(0.0, h)
+        up.LineTo(0.0, h * 0.45)
+        up.ArcTo(w * 0.4, h * 0.45, w * 0.4, h * 0.45, numeric.Pi(), 2.0 * numeric.Pi(), true)
+        up.LineTo(w * 0.8, h * 0.62)
+        up.LineTo(w, h * 0.62)
+        up.LineTo(w * 0.7, h)
+        up.LineTo(w * 0.4, h * 0.62)
+        up.LineTo(w * 0.6, h * 0.62)
+        up.LineTo(w * 0.6, h * 0.45)
+        up.ArcTo(w * 0.4, h * 0.45, w * 0.2, h * 0.22, 2.0 * numeric.Pi(), numeric.Pi(), true)
+        up.LineTo(w * 0.2, h)
+        up.Close()
+        g.Add(up, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(0.0, h + 4.0, w, 20.0))
+    }
+    if kind == "terminator" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, h / 2.0), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(h * 0.3, pad, w - h * 0.6, h - 2.0 * pad))
+    }
+    if kind == "predefined-process" {
+        const pv = numeric.Min(w * 0.1, 14.0)
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        g.Add(ShapeLibraryLine(pv, 0.0, pv, h), PartMode.Stroke, .None)
+        g.Add(ShapeLibraryLine(w - pv, 0.0, w - pv, h), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(pv + pad, pad, w - 2.0 * pv - 2.0 * pad, h - 2.0 * pad))
+    }
+    if kind == "document" {
+        g.Add(ShapeLibraryUnit("M0 0 L1 0 L1 0.83 C0.75 0.72 0.62 0.72 0.5 0.86 C0.38 1.0 0.2 1.02 0 0.9 Z", w, h), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, pad, w - 2.0 * pad, h * 0.78 - pad))
+    }
+    if kind == "multi-document" {
+        const back2 = ShapeLibraryUnit("M0.12 0 L1 0 L1 0.72 C0.97 0.71 0.95 0.71 0.94 0.71 L0.94 0.1 L0.12 0.1 Z", w, h)
+        const back1 = ShapeLibraryUnit("M0.06 0.06 L0.94 0.06 L0.94 0.78 C0.91 0.77 0.89 0.77 0.88 0.77 L0.88 0.16 L0.06 0.16 Z", w, h)
+        const fronts = ShapeLibraryUnit("M0 0.12 L0.88 0.12 L0.88 0.86 C0.66 0.76 0.55 0.76 0.44 0.88 C0.34 1.0 0.18 1.02 0 0.93 Z", w, h)
+        g.Add(back2, PartMode.FillStroke, .None)
+        g.Add(back1, PartMode.FillStroke, .None)
+        g.Add(fronts, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, h * 0.12 + pad, w * 0.88 - 2.0 * pad, h * 0.66))
+    }
+    if kind == "manual-input" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.3, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, h * 0.3, w - 2.0 * pad, h * 0.7 - pad))
+    }
+    if kind == "delay" {
+        const dl = NewPathData()
+        const rad = numeric.Min(h / 2.0, w / 2.0)
+        dl.MoveTo(0.0, 0.0)
+        dl.LineTo(w - rad, 0.0)
+        dl.ArcTo(w - rad, h / 2.0, rad, h / 2.0, -numeric.Pi() / 2.0, numeric.Pi() / 2.0, true)
+        dl.LineTo(0.0, h)
+        dl.Close()
+        g.Add(dl, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, pad, w - rad * 0.6 - pad, h - 2.0 * pad))
+    }
+    if kind == "display" {
+        const dp = NewPathData()
+        const dr = numeric.Min(w * 0.18, h / 2.0)
+        dp.MoveTo(dr, 0.0)
+        dp.LineTo(w - dr, 0.0)
+        dp.CurveTo(w - dr * 0.1, 0.0, w, h * 0.3, w, h / 2.0)
+        dp.CurveTo(w, h * 0.7, w - dr * 0.1, h, w - dr, h)
+        dp.LineTo(dr, h)
+        dp.LineTo(0.0, h / 2.0)
+        dp.Close()
+        g.Add(dp, PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(dr, pad, w - 2.0 * dr, h - 2.0 * pad))
+    }
+    if kind == "internal-storage" {
+        const iv = numeric.Min(w, h) * 0.18
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        g.Add(ShapeLibraryLine(iv, 0.0, iv, h), PartMode.Stroke, .None)
+        g.Add(ShapeLibraryLine(0.0, iv, w, iv), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(iv + pad, iv + pad, w - iv - 2.0 * pad, h - iv - 2.0 * pad))
+    }
+    if kind == "card" {
+        const cc = numeric.Min(w, h) * 0.25
+        const cardp = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(cc, 0.0))
+        items.Add(NewPoint(w, 0.0))
+        items.Add(NewPoint(w, h))
+        items.Add(NewPoint(0.0, h))
+        items.Add(NewPoint(0.0, cc))
+        cardp.AddPolygon(items, true)
+        g.Add(cardp, PartMode.FillStroke, .None)
+    }
+    if kind == "punched-tape" {
+        g.Add(ShapeLibraryUnit("M0 0.1 C0.12 0.26 0.37 0.26 0.5 0.1 C0.62 -0.06 0.87 -0.06 1 0.1 L1 0.9 C0.87 0.74 0.62 0.74 0.5 0.9 C0.37 1.06 0.12 1.06 0 0.9 Z", w, h), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, h * 0.2, w - 2.0 * pad, h * 0.6))
+    }
+    if kind == "off-page" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.0, 1.0, 0.0, 1.0, 0.62, 0.5, 1.0, 0.0, 0.62]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, pad, w - 2.0 * pad, h * 0.6))
+    }
+    if kind == "summing-junction" {
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0), PartMode.FillStroke, .None)
+        const k = 0.7071
+        g.Add(ShapeLibraryLine(w / 2.0 - w / 2.0 * k, h / 2.0 - h / 2.0 * k, w / 2.0 + w / 2.0 * k, h / 2.0 + h / 2.0 * k), PartMode.Stroke, .None)
+        g.Add(ShapeLibraryLine(w / 2.0 + w / 2.0 * k, h / 2.0 - h / 2.0 * k, w / 2.0 - w / 2.0 * k, h / 2.0 + h / 2.0 * k), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-20.0, h + 4.0, w + 40.0, 20.0))
+    }
+    if kind == "or" {
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0), PartMode.FillStroke, .None)
+        g.Add(ShapeLibraryLine(w / 2.0, 0.0, w / 2.0, h), PartMode.Stroke, .None)
+        g.Add(ShapeLibraryLine(0.0, h / 2.0, w, h / 2.0), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-20.0, h + 4.0, w + 40.0, 20.0))
+    }
+    if kind == "collate" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(-20.0, h + 4.0, w + 40.0, 20.0))
+    }
+    if kind == "sort" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.5, 0.0, 1.0, 0.5, 0.5, 1.0, 0.0, 0.5]), true), PartMode.FillStroke, .None)
+        g.Add(ShapeLibraryLine(0.0, h / 2.0, w, h / 2.0), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-20.0, h + 4.0, w + 40.0, 20.0))
+    }
+    if kind == "merge" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.0, 0.0, 1.0, 0.0, 0.5, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.2, pad, w * 0.6, h * 0.5))
+    }
+    if kind == "extract" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.5, 0.0, 1.0, 1.0, 0.0, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(w * 0.2, h * 0.5, w * 0.6, h * 0.5 - pad))
+    }
+    if kind == "loop-limit" {
+        const lc = numeric.Min(w * 0.15, h * 0.4)
+        const ll = NewPathData()
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(lc, 0.0))
+        items.Add(NewPoint(w - lc, 0.0))
+        items.Add(NewPoint(w, lc))
+        items.Add(NewPoint(w, h))
+        items.Add(NewPoint(0.0, h))
+        items.Add(NewPoint(0.0, lc))
+        ll.AddPolygon(items, true)
+        g.Add(ll, PartMode.FillStroke, .None)
+    }
+    if kind == "annotation" || kind == "bpmn-annotation" {
+        const br = NewPathData()
+        const bw = numeric.Min(w * 0.12, 12.0)
+        br.MoveTo(bw, 0.0)
+        br.LineTo(0.0, 0.0)
+        br.LineTo(0.0, h)
+        br.LineTo(bw, h)
+        g.Add(br, PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(bw, pad, w - bw - pad, h - 2.0 * pad))
+    }
+    if kind == "swimlane-h" || kind == "pool" || kind == "bpmn-pool" {
+        const hw = numeric.Min(30.0, w * 0.3)
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        const header = NewPathDataRect(0.0, 0.0, hw, h)
+        g.Add(header, PartMode.FillShade, .None)
+        g.Add(ShapeLibraryLine(hw, 0.0, hw, h), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(0.0, 0.0, hw, h))
+    }
+    if kind == "pool-v" || kind == "swimlane-v" {
+        const hh = numeric.Min(30.0, h * 0.3)
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(0.0, 0.0, w, hh), PartMode.FillShade, .None)
+        g.Add(ShapeLibraryLine(0.0, hh, w, hh), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(pad, 0.0, w - 2.0 * pad, hh))
+    }
+    if kind == "cff-phase" {
+        const phh = numeric.Min(26.0, h * 0.3)
+        g.Add(NewPathDataRect(0.0, 0.0, w, phh), PartMode.FillShade, .None)
+        g.Add(ShapeLibraryLine(w, phh, w, h), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(pad, 0.0, w - 2.0 * pad, phh))
+    }
+    if kind == "cff-phase-h" {
+        const phw = numeric.Min(26.0, w * 0.3)
+        g.Add(NewPathDataRect(0.0, 0.0, phw, h), PartMode.FillShade, .None)
+        g.Add(ShapeLibraryLine(phw, h, w, h), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(0.0, 0.0, phw, h))
+    }
+    if kind == "group-box" {
+        const gh = numeric.Min(28.0, h * 0.3)
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(0.0, 0.0, w, gh), PartMode.FillShade, .None)
+        g.Add(ShapeLibraryLine(0.0, gh, w, gh), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(pad * 2.0, 0.0, w - 4.0 * pad, gh))
+    }
+    if kind == "bpmn-group" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, r if r > 0.0 else 10.0), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad * 2.0, pad, w - 4.0 * pad, 22.0))
+    }
+    if kind == "uml-class" || kind == "uml-interface" {
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(0.0, 0.0, w, h))
+    }
+    if kind == "uml-object" {
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+    }
+    if kind == "uml-actor" {
+        const hr = numeric.Min(w * 0.3, h * 0.13)
+        g.Add(NewPathDataEllipse(w / 2.0, hr + 1.0, hr, hr), PartMode.FillStroke, .None)
+        const stick = NewPathData()
+        stick.MoveTo(w / 2.0, 2.0 * hr + 1.0)
+        stick.LineTo(w / 2.0, h * 0.64)
+        stick.MoveTo(0.0, h * 0.36)
+        stick.LineTo(w, h * 0.36)
+        stick.MoveTo(0.0, h)
+        stick.LineTo(w / 2.0, h * 0.64)
+        stick.LineTo(w, h)
+        g.Add(stick, PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-40.0, h + 4.0, w + 80.0, 20.0))
+    }
+    if kind == "uml-package" {
+        const tabw = numeric.Min(w * 0.4, 70.0)
+        const tabh = numeric.Min(h * 0.2, 20.0)
+        const tab = NewPathDataRect(0.0, 0.0, tabw, tabh)
+        g.Add(NewPathDataRect(0.0, tabh, w, h - tabh), PartMode.FillStroke, .None)
+        g.Add(tab, PartMode.FillShade, .None)
+        g.SetTextRect(NewRect(pad, tabh + pad, w - 2.0 * pad, 22.0))
+    }
+    if kind == "uml-component" {
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        const bx = w - 26.0
+        const by = 8.0
+        const icon = NewPathDataRect(bx, by, 16.0, 20.0)
+        g.Add(icon, PartMode.Stroke, .None)
+        g.Add(NewPathDataRect(bx - 4.0, by + 4.0, 8.0, 4.0), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(bx - 4.0, by + 12.0, 8.0, 4.0), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(pad, pad, w - 34.0, h - 2.0 * pad))
+    }
+    if kind == "uml-initial" {
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0), PartMode.FillDark, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "uml-final" {
+        const ring = NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0)
+        g.Add(ring, PartMode.FillStroke, .None)
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w * 0.3, h * 0.3), PartMode.FillDark, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "uml-fork" {
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillDark, .None)
+        g.SetTextRect(NewRect(0.0, -24.0, w, 20.0))
+    }
+    if kind == "uml-lifeline" {
+        const lh = numeric.Min(40.0, h * 0.3)
+        g.Add(NewPathDataRect(0.0, 0.0, w, lh), PartMode.FillStroke, .None)
+        const dashline = NewPathData()
+        var yy = lh
+        while yy < h {
+            dashline.MoveTo(w / 2.0, yy)
+            dashline.LineTo(w / 2.0, numeric.Min(yy + 6.0, h))
+            yy = yy + 11.0
+        }
+        g.Add(dashline, PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(pad, 0.0, w - 2.0 * pad, lh))
+    }
+    if kind == "uml-activation" {
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+    }
+    if kind == "bpmn-subprocess" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, r if r > 0.0 else 10.0), PartMode.FillStroke, .None)
+        const ms = 12.0
+        const mk = NewPathDataRect(w / 2.0 - ms / 2.0, h - ms - 3.0, ms, ms)
+        g.Add(mk, PartMode.Stroke, .None)
+        g.Add(ShapeLibraryLine(w / 2.0 - ms / 2.0 + 3.0, h - ms / 2.0 - 3.0, w / 2.0 + ms / 2.0 - 3.0, h - ms / 2.0 - 3.0), PartMode.Stroke, .None)
+        g.Add(ShapeLibraryLine(w / 2.0, h - ms, w / 2.0, h - 6.0), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(pad, pad, w - 2.0 * pad, h - ms - 2.0 * pad))
+    }
+    if kind == "bpmn-start" || kind == "bpmn-end" {
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "bpmn-intermediate" || kind == "bpmn-timer" || kind == "bpmn-message" {
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0, h / 2.0), PartMode.FillStroke, .None)
+        g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w / 2.0 - 3.0, h / 2.0 - 3.0), PartMode.Stroke, .None)
+        if kind == "bpmn-timer" {
+            g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w * 0.3, h * 0.3), PartMode.Stroke, .None)
+            const hands = NewPathData()
+            hands.MoveTo(w / 2.0, h * 0.28)
+            hands.LineTo(w / 2.0, h / 2.0)
+            hands.LineTo(w * 0.66, h * 0.58)
+            g.Add(hands, PartMode.Stroke, .None)
+        } else {
+            if kind == "bpmn-message" {
+                const env = NewPathDataRect(w * 0.28, h * 0.34, w * 0.44, h * 0.32)
+                g.Add(env, PartMode.Stroke, .None)
+                const flap = NewPathData()
+                flap.MoveTo(w * 0.28, h * 0.34)
+                flap.LineTo(w / 2.0, h * 0.52)
+                flap.LineTo(w * 0.72, h * 0.34)
+                g.Add(flap, PartMode.Stroke, .None)
+            }
+        }
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "bpmn-gateway" || kind == "bpmn-gateway-parallel" || kind == "bpmn-gateway-inclusive" || kind == "bpmn-gateway-event" {
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.5, 0.0, 1.0, 0.5, 0.5, 1.0, 0.0, 0.5]), true), PartMode.FillStroke, .None)
+        if kind == "bpmn-gateway" {
+            const xm = NewPathData()
+            xm.MoveTo(w * 0.34, h * 0.34)
+            xm.LineTo(w * 0.66, h * 0.66)
+            xm.MoveTo(w * 0.66, h * 0.34)
+            xm.LineTo(w * 0.34, h * 0.66)
+            g.Add(xm, PartMode.Stroke, .None)
+        } else {
+            if kind == "bpmn-gateway-parallel" {
+                const pm = NewPathData()
+                pm.MoveTo(w / 2.0, h * 0.28)
+                pm.LineTo(w / 2.0, h * 0.72)
+                pm.MoveTo(w * 0.28, h / 2.0)
+                pm.LineTo(w * 0.72, h / 2.0)
+                g.Add(pm, PartMode.Stroke, .None)
+            } else {
+                if kind == "bpmn-gateway-inclusive" {
+                    g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w * 0.2, h * 0.2), PartMode.Stroke, .None)
+                } else {
+                    g.Add(NewPathDataEllipse(w / 2.0, h / 2.0, w * 0.24, h * 0.24), PartMode.Stroke, .None)
+                    g.Add(ShapeLibraryRegular(w * 0.28, h * 0.28, 5, -numeric.Pi() / 2.0).Transformed(sit.NewMatrix(1.0, 0.0, 0.0, 1.0, w * 0.36, h * 0.36)), PartMode.Stroke, .None)
+                }
+            }
+        }
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "bpmn-data-store" {
+        const de = h * 0.14
+        const ds = NewPathData()
+        ds.MoveTo(0.0, de)
+        ds.LineTo(0.0, h - de)
+        ds.CurveTo(0.0, h - de + de * 1.33, w, h - de + de * 1.33, w, h - de)
+        ds.LineTo(w, de)
+        ds.CurveTo(w, de - de * 1.33, 0.0, de - de * 1.33, 0.0, de)
+        ds.Close()
+        g.Add(ds, PartMode.FillStroke, .None)
+        for i in range(0, 3, 1) {
+            const yv = de + f64.From(i * 5)
+            const b2 = NewPathData()
+            b2.MoveTo(0.0, yv)
+            b2.CurveTo(0.0, yv + de * 1.33, w, yv + de * 1.33, w, yv)
+            g.Add(b2, PartMode.Stroke, .None)
+        }
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-server" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, 4.0), PartMode.FillStroke, .None)
+        for i in range(1, 3 + 1, 1) {
+            const sy = h * 0.18 * f64.From(i)
+            g.Add(ShapeLibraryLine(w * 0.15, sy, w * 0.62, sy), PartMode.Stroke, .None)
+            g.Add(NewPathDataEllipse(w * 0.8, sy, 2.2, 2.2), PartMode.FillDark, .None)
+        }
+        g.Add(ShapeLibraryLine(0.0, h * 0.72, w, h * 0.72), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-desktop" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h * 0.72, 3.0), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(w * 0.08, h * 0.08, w * 0.84, h * 0.56), PartMode.FillShade, .None)
+        g.Add(NewPathDataRect(w * 0.44, h * 0.72, w * 0.12, h * 0.16), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRoundRect(w * 0.25, h * 0.88, w * 0.5, h * 0.12, 2.0), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-laptop" {
+        g.Add(NewPathDataRoundRect(w * 0.1, 0.0, w * 0.8, h * 0.78, 3.0), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(w * 0.16, h * 0.08, w * 0.68, h * 0.62), PartMode.FillShade, .None)
+        g.Add(ShapeLibraryPoly(w, h, cells.RealsOf([0.04, 0.8, 0.96, 0.8, 1.0, 1.0, 0.0, 1.0]), true), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-phone" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, numeric.Min(w, h) * 0.18), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(w * 0.12, h * 0.12, w * 0.76, h * 0.7), PartMode.FillShade, .None)
+        g.Add(NewPathDataEllipse(w / 2.0, h * 0.91, 2.5, 2.5), PartMode.FillDark, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-router" {
+        const re = h * 0.22
+        const rb = NewPathData()
+        rb.MoveTo(0.0, re)
+        rb.LineTo(0.0, h - re)
+        rb.CurveTo(0.0, h - re + re * 1.33, w, h - re + re * 1.33, w, h - re)
+        rb.LineTo(w, re)
+        rb.CurveTo(w, re - re * 1.33, 0.0, re - re * 1.33, 0.0, re)
+        rb.Close()
+        g.Add(rb, PartMode.FillStroke, .None)
+        const rt = NewPathDataEllipse(w / 2.0, re, w / 2.0, re)
+        g.Add(rt, PartMode.FillShade, .None)
+        const ar = NewPathData()
+        ar.MoveTo(w * 0.3, re - re * 0.4)
+        ar.LineTo(w * 0.7, re + re * 0.4)
+        ar.MoveTo(w * 0.7, re - re * 0.4)
+        ar.LineTo(w * 0.3, re + re * 0.4)
+        g.Add(ar, PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-switch" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, 4.0), PartMode.FillStroke, .None)
+        const sa = NewPathData()
+        sa.MoveTo(w * 0.2, h * 0.35)
+        sa.LineTo(w * 0.8, h * 0.35)
+        sa.MoveTo(w * 0.72, h * 0.22)
+        sa.LineTo(w * 0.8, h * 0.35)
+        sa.LineTo(w * 0.72, h * 0.48)
+        sa.MoveTo(w * 0.8, h * 0.65)
+        sa.LineTo(w * 0.2, h * 0.65)
+        sa.MoveTo(w * 0.28, h * 0.52)
+        sa.LineTo(w * 0.2, h * 0.65)
+        sa.LineTo(w * 0.28, h * 0.78)
+        g.Add(sa, PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-firewall" {
+        g.Add(NewPathDataRect(0.0, 0.0, w, h), PartMode.FillStroke, .None)
+        const bricks = NewPathData()
+        const rowsN = 4
+        for i in range(1, rowsN, 1) {
+            bricks.MoveTo(0.0, h * f64.From(i) / f64.From(rowsN))
+            bricks.LineTo(w, h * f64.From(i) / f64.From(rowsN))
+        }
+        for i in range(0, rowsN, 1) {
+            const y0 = h * f64.From(i) / f64.From(rowsN)
+            const y1 = h * f64.From(i + 1) / f64.From(rowsN)
+            for j in range(1, 3, 1) {
+                const xx = w * (f64.From(j) / 3.0 + (0.0 if i % 2 == 0 else -1.0 / 6.0))
+                bricks.MoveTo(xx, y0)
+                bricks.LineTo(xx, y1)
+            }
+        }
+        g.Add(bricks, PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-wireless" {
+        g.Add(NewPathDataRoundRect(w * 0.2, h * 0.62, w * 0.6, h * 0.38, 3.0), PartMode.FillStroke, .None)
+        const waves = NewPathData()
+        for i in range(1, 3 + 1, 1) {
+            const wr = w * 0.12 * f64.From(i)
+            waves.ArcTo(w / 2.0, h * 0.55, wr, wr * 0.9, -numeric.Pi() * 0.8, -numeric.Pi() * 0.2, false)
+        }
+        g.Add(waves, PartMode.Stroke, .None)
+        g.Add(NewPathDataEllipse(w / 2.0, h * 0.55, 2.5, 2.5), PartMode.FillDark, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-storage" {
+        for i in range(2, 0 - 1, -1) {
+            const sy0 = h * f64.From(i) / 3.0
+            const se = h * 0.1
+            const disk = NewPathData()
+            disk.MoveTo(0.0, sy0 + se)
+            disk.LineTo(0.0, sy0 + h / 3.0 - se * 0.2)
+            disk.CurveTo(0.0, sy0 + h / 3.0 + se, w, sy0 + h / 3.0 + se, w, sy0 + h / 3.0 - se * 0.2)
+            disk.LineTo(w, sy0 + se)
+            disk.CurveTo(w, sy0 + se - se * 1.33, 0.0, sy0 + se - se * 1.33, 0.0, sy0 + se)
+            disk.Close()
+            g.Add(disk, PartMode.FillStroke, .None)
+        }
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-printer" {
+        g.Add(NewPathDataRect(w * 0.22, 0.0, w * 0.56, h * 0.4), PartMode.FillOnly, .None)
+        g.Add(NewPathDataRect(w * 0.22, 0.0, w * 0.56, h * 0.4), PartMode.Stroke, .None)
+        g.Add(NewPathDataRoundRect(0.0, h * 0.3, w, h * 0.46, 4.0), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(w * 0.22, h * 0.62, w * 0.56, h * 0.38), PartMode.FillStroke, .None)
+        g.Add(ShapeLibraryLine(w * 0.3, h * 0.78, w * 0.7, h * 0.78), PartMode.Stroke, .None)
+        g.Add(ShapeLibraryLine(w * 0.3, h * 0.88, w * 0.62, h * 0.88), PartMode.Stroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "net-user" || kind == "org-avatar" {
+        g.Add(NewPathDataEllipse(w / 2.0, h * 0.26, w * 0.24, h * 0.24), PartMode.FillStroke, .None)
+        g.Add(ShapeLibraryUnit("M0 1 C0 0.68 0.2 0.54 0.5 0.54 C0.8 0.54 1 0.68 1 1 Z", w, h), PartMode.FillStroke, .None)
+        g.SetTextRect(NewRect(-30.0, h + 4.0, w + 60.0, 20.0))
+    }
+    if kind == "org-person" || kind == "org-manager" || kind == "org-assistant" || kind == "org-team" {
+        const orr = r if r > 0.0 else 8.0
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, orr), PartMode.FillStroke, .None)
+        if kind == "org-manager" {
+            const bandM = NewPathData()
+            bandM.MoveTo(orr, 0.0)
+            bandM.LineTo(w - orr, 0.0)
+            bandM.CurveTo(w - orr * 0.45, 0.0, w, orr * 0.45, w, orr)
+            bandM.LineTo(w, 6.0)
+            bandM.LineTo(0.0, 6.0)
+            bandM.LineTo(0.0, orr)
+            bandM.CurveTo(0.0, orr * 0.45, orr * 0.45, 0.0, orr, 0.0)
+            bandM.Close()
+            g.Add(bandM, PartMode.FillDark, .None)
+        }
+        if kind == "org-assistant" {
+            g.Add(ShapeLibraryLine(0.0, h - 4.0, w, h - 4.0), PartMode.Stroke, .None)
+        }
+        const av = numeric.Min(h - 16.0, 40.0)
+        if kind == "org-team" {
+            g.Add(NewPathDataEllipse(12.0 + av * 0.35, h / 2.0 - av * 0.1, av * 0.2, av * 0.2), PartMode.FillShade, .None)
+            g.Add(NewPathDataEllipse(12.0 + av * 0.75, h / 2.0 - av * 0.1, av * 0.2, av * 0.2), PartMode.FillShade, .None)
+            g.Add(ShapeLibraryUnit("M0 1 C0 0.6 0.25 0.5 0.5 0.5 C0.75 0.5 1 0.6 1 1 Z", av * 1.1, av * 0.45).Transformed(sit.NewMatrix(1.0, 0.0, 0.0, 1.0, 12.0 - av * 0.0, h / 2.0 + av * 0.05)), PartMode.FillShade, .None)
+        } else {
+            g.Add(NewPathDataEllipse(12.0 + av / 2.0, h / 2.0, av / 2.0, av / 2.0), PartMode.FillShade, .None)
+            g.Add(NewPathDataEllipse(12.0 + av / 2.0, h / 2.0 - av * 0.12, av * 0.17, av * 0.17), PartMode.FillOnly, .None)
+            g.Add(ShapeLibraryUnit("M0.22 0.86 C0.28 0.66 0.38 0.6 0.5 0.6 C0.62 0.6 0.72 0.66 0.78 0.86 C0.7 0.94 0.6 0.98 0.5 0.98 C0.4 0.98 0.3 0.94 0.22 0.86 Z", av, av).Transformed(sit.NewMatrix(1.0, 0.0, 0.0, 1.0, 12.0, h / 2.0 - av / 2.0)), PartMode.FillOnly, .None)
+        }
+        const tx = 12.0 + av * (1.2 if kind == "org-team" else 1.0) + 10.0
+        g.SetTextRect(NewRect(tx, 4.0, numeric.Max(w - tx - 6.0, 10.0), h - 8.0))
+    }
+    if kind != "rectangle" && kind != "process" && kind != "container" && kind != "bpmn-task" && kind != "uml-state" && kind != "org-position" && kind != "rounded-rectangle" && kind != "text" && kind != "line-shape" && kind != "ellipse" && kind != "circle" && kind != "uml-usecase" && kind != "on-page" && kind != "triangle" && kind != "right-triangle" && kind != "diamond" && kind != "decision" && kind != "uml-decision" && kind != "parallelogram" && kind != "data" && kind != "trapezoid" && kind != "manual-operation" && kind != "pentagon" && kind != "hexagon" && kind != "preparation" && kind != "octagon" && kind != "star" && kind != "star4" && kind != "cross" && kind != "heart" && kind != "cloud" && kind != "net-cloud" && kind != "cube" && kind != "uml-node" && kind != "cylinder" && kind != "database" && kind != "net-database" && kind != "direct-access" && kind != "stored-data" && kind != "donut" && kind != "frame" && kind != "note" && kind != "uml-note" && kind != "bpmn-data-object" && kind != "callout" && kind != "arrow-right" && kind != "arrow-left" && kind != "arrow-up" && kind != "arrow-down" && kind != "arrow-left-right" && kind != "arrow-up-down" && kind != "arrow-quad" && kind != "arrow-notched" && kind != "chevron" && kind != "arrow-pentagon" && kind != "arrow-uturn" && kind != "terminator" && kind != "predefined-process" && kind != "document" && kind != "multi-document" && kind != "manual-input" && kind != "delay" && kind != "display" && kind != "internal-storage" && kind != "card" && kind != "punched-tape" && kind != "off-page" && kind != "summing-junction" && kind != "or" && kind != "collate" && kind != "sort" && kind != "merge" && kind != "extract" && kind != "loop-limit" && kind != "annotation" && kind != "bpmn-annotation" && kind != "swimlane-h" && kind != "pool" && kind != "bpmn-pool" && kind != "pool-v" && kind != "swimlane-v" && kind != "cff-phase" && kind != "cff-phase-h" && kind != "group-box" && kind != "bpmn-group" && kind != "uml-class" && kind != "uml-interface" && kind != "uml-object" && kind != "uml-actor" && kind != "uml-package" && kind != "uml-component" && kind != "uml-initial" && kind != "uml-final" && kind != "uml-fork" && kind != "uml-lifeline" && kind != "uml-activation" && kind != "bpmn-subprocess" && kind != "bpmn-start" && kind != "bpmn-end" && kind != "bpmn-intermediate" && kind != "bpmn-timer" && kind != "bpmn-message" && kind != "bpmn-gateway" && kind != "bpmn-gateway-parallel" && kind != "bpmn-gateway-inclusive" && kind != "bpmn-gateway-event" && kind != "bpmn-data-store" && kind != "net-server" && kind != "net-desktop" && kind != "net-laptop" && kind != "net-phone" && kind != "net-router" && kind != "net-switch" && kind != "net-firewall" && kind != "net-wireless" && kind != "net-storage" && kind != "net-printer" && kind != "net-user" && kind != "org-avatar" && kind != "org-person" && kind != "org-manager" && kind != "org-assistant" && kind != "org-team" {
+        g.Add(NewPathDataRoundRect(0.0, 0.0, w, h, r), PartMode.FillStroke, .None)
+    }
+    return g
+}

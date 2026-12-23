@@ -1,0 +1,350 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.text as strings
+
+struct dataGraphicsData {
+    made bool
+}
+
+struct DataGraphics implements cells.Handle<DataGraphics> {
+    cell cells.Cell<dataGraphicsData>
+
+    fn Clone(self) DataGraphics { DataGraphics { cell = self.cell.Clone() } }
+
+    fn Same(self, other DataGraphics) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDataGraphics() DataGraphics { DataGraphics { cell = cells.NullCell<dataGraphicsData>() } }
+
+fn dataGraphicsFields() dataGraphicsData {
+
+    dataGraphicsData {
+        made = true
+    }
+}
+
+fn freshDataGraphics() DataGraphics {
+
+    DataGraphics { cell = cells.NewCell(dataGraphicsFields()) }
+}
+
+fn NewDataGraphics() DataGraphics {
+    const made = freshDataGraphics()
+    made
+}
+
+fn DataGraphicsIconSets() cells.List<String> {
+    return cells.TextsOf(["traffic", "arrows", "flags", "stars", "checks"])
+}
+
+fn DataGraphicsIconSetLabel(id String) String {
+    if id == "arrows" return i18n.Tr("Trend Arrows")
+    if id == "flags" return i18n.Tr("Flags")
+    if id == "stars" return i18n.Tr("Stars")
+    if id == "checks" return i18n.Tr("Check Marks")
+    return i18n.Tr("Traffic Lights")
+}
+
+fn DataGraphicsKinds() cells.List<String> {
+    return cells.TextsOf(["text", "bar", "icon", "color"])
+}
+
+fn DataGraphicsKindLabel(id String) String {
+    if id == "bar" return i18n.Tr("Data Bar")
+    if id == "icon" return i18n.Tr("Icon Set")
+    if id == "color" return i18n.Tr("Color by Value")
+    return i18n.Tr("Text Callout")
+}
+
+fn DataGraphicsPositions() cells.List<String> {
+    return cells.TextsOf(["top-right", "top-left", "top-center", "bottom-center", "bottom-left", "bottom-right", "left", "right", "center"])
+}
+
+fn DataGraphicsPositionLabel(id String) String {
+    if id == "top-left" return i18n.Tr("Top Left")
+    if id == "top-center" return i18n.Tr("Top")
+    if id == "bottom-center" return i18n.Tr("Bottom")
+    if id == "bottom-left" return i18n.Tr("Bottom Left")
+    if id == "bottom-right" return i18n.Tr("Bottom Right")
+    if id == "left" return i18n.Tr("Left")
+    if id == "right" return i18n.Tr("Right")
+    if id == "center" return i18n.Tr("Center")
+    return i18n.Tr("Top Right")
+}
+
+fn DataGraphicsGraphicOf(page Page, it Item) DataGraphic {
+    if it.DataGraphic() == "" || page.GraphicsRef().IsNull() return NoDataGraphic()
+    for g in page.GraphicsRef().Items() {
+        if g.IdValue() == it.DataGraphic() return g
+    }
+    return NoDataGraphic()
+}
+
+fn DataGraphicsNum(s String, &v f64) bool {
+    const t = values.Replaced(values.Replaced(cells.Strip(s), "%", ""), ",", ".")
+    return values.TryReal(t, &v)
+}
+
+fn DataGraphicsMatches(r DataGraphicRule, valueValue String) bool {
+    var a = 0.0
+    var b = 0.0
+    const numericValue = DataGraphicsNum(valueValue, &a) && DataGraphicsNum(r.Value(), &b)
+    const subject = r.Op()
+    if subject == "=" {
+        return a == b if numericValue else platform.CaseFold(valueValue) == platform.CaseFold(r.Value())
+    }
+    if subject == "!=" {
+        return a != b if numericValue else platform.CaseFold(valueValue) != platform.CaseFold(r.Value())
+    }
+    if subject == ">" return numericValue && a > b
+    if subject == ">=" return numericValue && a >= b
+    if subject == "<" return numericValue && a < b
+    if subject == "<=" return numericValue && a <= b
+    if subject == "contains" {
+        return strings.Contains(platform.CaseFold(valueValue), platform.CaseFold(r.Value()))
+    }
+    return false
+}
+
+fn DataGraphicsFillOverride(page Page, it Item) Option<String> {
+    const g = DataGraphicsGraphicOf(page, it)
+    if g.IsNull() return .None
+    for gi in g.Items().Items() {
+        if gi.Kind() != "color" continue
+        const v = it.GetField(gi.Field())
+        if v.IsNone() continue
+        for r in gi.Rules().Items() {
+            if DataGraphicsMatches(r, cells.OrEmpty(v)) && r.Color() != "" return .Some(r.Color())
+        }
+        var d = 0.0
+        if gi.Rules().Size() == 0 && DataGraphicsNum(cells.OrEmpty(v), &d) && gi.Max() > gi.Min() {
+            const t = numeric.Clamp((d - gi.Min()) / (gi.Max() - gi.Min()), 0.0, 1.0)
+            return .Some(RgbHex(Mix("#ffffff", gi.Color(), t)))
+        }
+    }
+    return .None
+}
+
+fn DataGraphicsIconIndex(gi DataGraphicItem, valueValue String) i32 {
+    var i = 0
+    while i < gi.Rules().Size() {
+        if DataGraphicsMatches(gi.Rules().At(i), valueValue) {
+            const n = numeric.ParseInt(gi.Rules().At(i).Icon())
+            return n if gi.Rules().At(i).Icon() != "" else i
+        }
+        i += 1
+    }
+    var d = 0.0
+    if !DataGraphicsNum(valueValue, &d) || gi.Max() <= gi.Min() return -1
+    const t = (d - gi.Min()) / (gi.Max() - gi.Min())
+    if t < 1.0 / 3.0 return 0
+    if t < 2.0 / 3.0 return 1
+    return 2
+}
+
+fn DataGraphicsAnchor(b Rect, pos String, w f64, h f64) Point {
+    if pos == "top-left" return NewPoint(b.X - w / 2.0, b.Y - h / 2.0)
+    if pos == "top-center" return NewPoint(b.Cx() - w / 2.0, b.Y - h - 4.0)
+    if pos == "bottom-center" return NewPoint(b.Cx() - w / 2.0, b.Y2() + 4.0)
+    if pos == "bottom-left" return NewPoint(b.X - w / 2.0, b.Y2() - h / 2.0)
+    if pos == "bottom-right" return NewPoint(b.X2() - w / 2.0, b.Y2() - h / 2.0)
+    if pos == "left" return NewPoint(b.X - w - 4.0, b.Cy() - h / 2.0)
+    if pos == "right" return NewPoint(b.X2() + 4.0, b.Cy() - h / 2.0)
+    if pos == "center" return NewPoint(b.Cx() - w / 2.0, b.Cy() - h / 2.0)
+    return NewPoint(b.X2() - w / 2.0, b.Y - h / 2.0)
+}
+
+fn DataGraphicsDrawPage(cr sit.Canvas, page Page) void {
+    if page.GraphicsRef().IsNull() || page.GraphicsRef().Size() == 0 return
+    for it in page.AllItems().Items() {
+        if it.DataGraphic() == "" || !page.ItemVisible(page.TopLevel(it)) continue
+        const g = DataGraphicsGraphicOf(page, it)
+        if !g.IsNull() {
+            DataGraphicsDrawItem(cr, it, g)
+        }
+    }
+}
+
+fn DataGraphicsDrawItem(cr sit.Canvas, it Item, g DataGraphic) void {
+    const b = it.Bounds()
+    var stack = 0
+    for gi in g.Items().Items() {
+        const v = it.GetField(gi.Field())
+        if v.IsNone() || gi.Kind() == "color" continue
+        cr.Save()
+        const subject = gi.Kind()
+        if subject == "bar" {
+            while true {
+                var d = 0.0
+                if !DataGraphicsNum(cells.OrEmpty(v), &d) break
+                const t = numeric.Clamp((d - gi.Min()) / (gi.Max() - gi.Min()), 0.0, 1.0) if gi.Max() > gi.Min() else 0.0
+                const bw = numeric.Max(b.W * 0.8, 40.0)
+                const bh = 9.0
+                var p = DataGraphicsAnchor(b, "bottom-center" if gi.Position() == "top-right" else gi.Position(), bw, bh)
+                p.Y = p.Y + f64.From(stack) * (bh + 3.0)
+                cr.SetSourceRgba(1.0, 1.0, 1.0, 0.95)
+                cr.Rectangle(p.X, p.Y, bw, bh)
+                cr.Fill()
+                var c = ZeroRgba()
+                if ColorsParse(.Some(gi.Color()), &c) {
+                    c.Apply(cr, 1.0)
+                }
+                cr.Rectangle(p.X, p.Y, bw * t, bh)
+                cr.Fill()
+                cr.SetSourceRgba(0.2, 0.2, 0.2, 0.8)
+                cr.SetLineWidth(0.8)
+                cr.Rectangle(p.X, p.Y, bw, bh)
+                cr.Stroke()
+                stack += 1
+                break
+            }
+        }
+        if subject == "icon" {
+            while true {
+                const idx = DataGraphicsIconIndex(gi, cells.OrEmpty(v))
+                if idx < 0 break
+                const sz = 16.0
+                const p = DataGraphicsAnchor(b, gi.Position(), sz, sz)
+                DataGraphicsDrawIcon(cr, gi.IconSet(), idx, p.X, p.Y, sz)
+                break
+            }
+        }
+        if subject != "bar" && subject != "icon" {
+            const st = NewStyle()
+            st.SetFontSize(8.0)
+            st.SetBold(true)
+            const layout = RendererMakeLayout(cr, st, cells.OrEmpty(v), 0.0, false)
+            var lw = 0
+            var lh = 0
+            const size = layout.PixelSize()
+            lw = size.Width
+            lh = size.Height
+            const w = f64.From(lw + 8)
+            const h = f64.From(lh + 4)
+            const p = DataGraphicsAnchor(b, gi.Position(), w, h)
+            cr.NewPath()
+            cr.Rectangle(p.X, p.Y, w, h)
+            var c = ZeroRgba()
+            if !ColorsParse(.Some(gi.Color()), &c) {
+                c = NewRgba(0.23, 0.43, 0.65, 1.0)
+            }
+            c.Apply(cr, 1.0)
+            cr.Fill()
+            cr.SetSourceRgb(1.0, 1.0, 1.0)
+            cr.MoveTo(p.X + 4.0, p.Y + 2.0)
+            layout.Show(cr)
+        }
+        cr.Restore()
+    }
+}
+
+fn DataGraphicsDrawIcon(cr sit.Canvas, set String, idx i32, x f64, y f64, sz f64) void {
+    const traffic = cells.TextsOf(["#c62828", "#f5c518", "#2e7d32"])
+    const cx = x + sz / 2.0
+    const cy = y + sz / 2.0
+    const r = sz / 2.0
+    cr.Save()
+    cr.SetLineWidth(1.0)
+    if set == "arrows" {
+        const cols = cells.TextsOf(["#c62828", "#b8930b", "#2e7d32"])
+        var c = ZeroRgba()
+        discard ColorsParse(.Some(cols.At(numeric.ClampInt(idx, 0, 2))), &c)
+        c.Apply(cr, 1.0)
+        cr.Translate(cx, cy)
+        cr.Rotate(numeric.Pi() / 2.0 if idx <= 0 else (0.0 if idx == 1 else -numeric.Pi() / 2.0))
+        cr.MoveTo(-r * 0.8, -r * 0.3)
+        cr.LineTo(r * 0.1, -r * 0.3)
+        cr.LineTo(r * 0.1, -r * 0.8)
+        cr.LineTo(r * 0.9, 0.0)
+        cr.LineTo(r * 0.1, r * 0.8)
+        cr.LineTo(r * 0.1, r * 0.3)
+        cr.LineTo(-r * 0.8, r * 0.3)
+        cr.ClosePath()
+        cr.Fill()
+    }
+    if set == "flags" {
+        var c = ZeroRgba()
+        discard ColorsParse(.Some(traffic.At(numeric.ClampInt(idx, 0, 2))), &c)
+        cr.SetSourceRgb(0.25, 0.25, 0.25)
+        cr.MoveTo(x + sz * 0.2, y + sz)
+        cr.LineTo(x + sz * 0.2, y)
+        cr.Stroke()
+        c.Apply(cr, 1.0)
+        cr.MoveTo(x + sz * 0.2, y)
+        cr.LineTo(x + sz * 0.95, y + sz * 0.25)
+        cr.LineTo(x + sz * 0.2, y + sz * 0.5)
+        cr.ClosePath()
+        cr.Fill()
+    }
+    if set == "stars" {
+        const n = numeric.ClampInt(idx + 1, 1, 5)
+        const ss = sz * 0.7
+        for i in range(0, n, 1) {
+            cr.SetSourceRgb(0.96, 0.77, 0.09)
+            const sx = x + f64.From(i) * ss * 0.9 + ss / 2.0
+            const sy = cy
+            for k in range(0, 10, 1) {
+                const a = -numeric.Pi() / 2.0 + f64.From(k) * numeric.Pi() / 5.0
+                const rr = ss / 2.0 if k % 2 == 0 else ss / 5.0
+                if k == 0 {
+                    cr.MoveTo(sx + rr * numeric.Cos(a), sy + rr * numeric.Sin(a))
+                } else {
+                    cr.LineTo(sx + rr * numeric.Cos(a), sy + rr * numeric.Sin(a))
+                }
+            }
+            cr.ClosePath()
+            cr.Fill()
+        }
+    }
+    if set == "checks" {
+        while true {
+            if idx >= 2 {
+                cr.SetSourceRgb(0.18, 0.49, 0.2)
+                cr.SetLineWidth(sz * 0.18)
+                cr.MoveTo(x + sz * 0.15, cy)
+                cr.LineTo(x + sz * 0.42, y + sz * 0.8)
+                cr.LineTo(x + sz * 0.9, y + sz * 0.2)
+            } else {
+                if idx == 1 {
+                    cr.SetSourceRgb(0.72, 0.58, 0.04)
+                    cr.SetLineWidth(sz * 0.18)
+                    cr.MoveTo(x + sz * 0.5, y + sz * 0.15)
+                    cr.LineTo(x + sz * 0.5, y + sz * 0.6)
+                    cr.Stroke()
+                    cr.Arc(x + sz * 0.5, y + sz * 0.85, sz * 0.09, 0.0, 2.0 * numeric.Pi())
+                    cr.Fill()
+                    break
+                } else {
+                    cr.SetSourceRgb(0.78, 0.16, 0.16)
+                    cr.SetLineWidth(sz * 0.18)
+                    cr.MoveTo(x + sz * 0.2, y + sz * 0.2)
+                    cr.LineTo(x + sz * 0.8, y + sz * 0.8)
+                    cr.MoveTo(x + sz * 0.8, y + sz * 0.2)
+                    cr.LineTo(x + sz * 0.2, y + sz * 0.8)
+                }
+            }
+            cr.Stroke()
+            break
+        }
+    }
+    if set != "arrows" && set != "flags" && set != "stars" && set != "checks" {
+        var c = ZeroRgba()
+        discard ColorsParse(.Some(traffic.At(numeric.ClampInt(idx, 0, 2))), &c)
+        cr.Arc(cx, cy, r, 0.0, 2.0 * numeric.Pi())
+        c.Apply(cr, 1.0)
+        cr.FillPreserve()
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 0.35)
+        cr.Stroke()
+    }
+    cr.Restore()
+}

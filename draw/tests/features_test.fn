@@ -1,0 +1,727 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+fn featuresTmp(name String) String {
+    return values.JoinPath([values.TemporaryDirectory(), strings.Copy(name)])
+}
+
+fn featuresShape(d Document, kind String, x f64, y f64, text String) featuresShape {
+    const e = ShapeLibraryFind(kind)
+    const s = NewShape(kind, x, y, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0)
+    ShapeLibraryApplyDefaults(s)
+    s.base.SetText(strings.Copy(text))
+    d.AddItem(s.base, -1)
+    return s
+}
+
+fn featuresJoinItems(d Document, a Item, b Item, text String) Connector {
+    const c = NewConnector()
+    c.Src().SetItemId(a.IdValue())
+    c.Dst().SetItemId(b.IdValue())
+    c.base.SetText(strings.Copy(text))
+    d.AddItem(c.base, -1)
+    return c
+}
+
+fn featuresTestJumps() void {
+    const d = NewDocument()
+    const a = NewConnector()
+    a.SetRoute(RouteKind.Straight)
+    a.Src().SetX(0.0)
+    a.Src().SetY(100.0)
+    a.Dst().SetX(400.0)
+    a.Dst().SetY(100.0)
+    d.AddItem(a.base, -1)
+    const b = NewConnector()
+    b.SetRoute(RouteKind.Straight)
+    b.Src().SetX(200.0)
+    b.Src().SetY(0.0)
+    b.Dst().SetX(200.0)
+    b.Dst().SetY(300.0)
+    d.AddItem(b.base, -1)
+    RouterRouteAll(d.Page())
+    var jm = LineJumpsCompute(d.Page())
+    values.Assert(jm.Total() == 1)
+    values.Assert(!jm.GetJumps(a).IsNull() && jm.GetJumps(a).Size() == 1)
+    const p = LineJumpsJumpedPath(a, jm.GetJumps(a), JumpStyle.Arc, 6.0)
+    var curve = false
+    for seg in p.Segs().Items() {
+        if seg.Kind() == SegKind.Curve {
+            curve = true
+        }
+    }
+    values.Assert(curve)
+    const gap = LineJumpsJumpedPath(a, jm.GetJumps(a), JumpStyle.Gap, 6.0)
+    var moves = 0
+    for seg in gap.Segs().Items() {
+        if seg.Kind() == SegKind.Move {
+            moves += 1
+        }
+    }
+    values.Assert(moves == 2)
+    d.Page().SetJumpsVertical(true)
+    jm = LineJumpsCompute(d.Page())
+    values.Assert(!jm.GetJumps(b).IsNull() && jm.GetJumps(b).Size() == 1)
+    const surf = drawing.NewPicture(400, 300)
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(1.0, 1.0, 1.0)
+    cr.Paint()
+    d.Page().SetJumpsVertical(false)
+    RendererDrawPage(cr, d.Page(), NewRenderOptions())
+    discard drawing.StatusOf(surf.WritePng(featuresTmp("feature-jumps.png")))
+}
+
+fn featuresTestValidation() void {
+    const d = NewDocument()
+    const start = featuresShape(d, "terminator", 0.0, 0.0, "Start")
+    const dec = featuresShape(d, "decision", 0.0, 100.0, "Ok?")
+    const step = featuresShape(d, "process", 0.0, 250.0, "")
+    const lonely = featuresShape(d, "process", 400.0, 400.0, "Alone")
+    discard featuresJoinItems(d, start.base, dec.base, "")
+    discard featuresJoinItems(d, dec.base, step.base, "")
+    const dangling = NewConnector()
+    dangling.Src().SetItemId(step.base.IdValue())
+    dangling.Dst().SetX(500.0)
+    dangling.Dst().SetY(500.0)
+    d.AddItem(dangling.base, -1)
+    RouterRouteAll(d.Page())
+    const issues = ValidatorRun(d, cells.NullList<String>())
+    const rules = cells.TextSet()
+    for i in issues.Items() {
+        discard rules.Add(i.Rule())
+    }
+    values.Assert(rules.Contains("flow-decision-branches"))
+    values.Assert(rules.Contains("flow-unconnected"))
+    values.Assert(rules.Contains("flow-no-text"))
+    values.Assert(rules.Contains("dangling-connector"))
+    discard d.IgnoredIssues().Add("rule:flow-unconnected")
+    for i in ValidatorRun(d, cells.NullList<String>()).Items() {
+        values.Assert(i.Rule() != "flow-unconnected")
+    }
+    if lonely.base.IdValue() == "" {
+        panic("not reached")
+    }
+    const b = NewDocument()
+    const s = featuresShape(b, "bpmn-start", 0.0, 0.0, "")
+    const t = featuresShape(b, "bpmn-task", 100.0, 0.0, "Work")
+    const e = featuresShape(b, "bpmn-end", 300.0, 0.0, "")
+    discard featuresJoinItems(b, t.base, s.base, "")
+    discard featuresJoinItems(b, t.base, e.base, "")
+    const gw = featuresShape(b, "bpmn-gateway", 200.0, 200.0, "")
+    discard featuresJoinItems(b, t.base, gw.base, "")
+    discard featuresJoinItems(b, gw.base, e.base, "")
+    const br = cells.TextSet()
+    for i in ValidatorRun(b, cells.NullList<String>()).Items() {
+        discard br.Add(i.Rule())
+    }
+    values.Assert(br.Contains("bpmn-start-incoming"))
+    values.Assert(br.Contains("bpmn-gateway-useless"))
+    values.Assert(ValidatorDetect(b).Contains("bpmn"))
+    const u = NewDocument()
+    const c1 = featuresShape(u, "uml-class", 0.0, 0.0, "Shape")
+    const c2 = featuresShape(u, "uml-class", 300.0, 0.0, "Shape")
+    const g1 = featuresJoinItems(u, c1.base, c2.base, "")
+    g1.base.Style().SetArrowEnd(ArrowKind.TriangleOpen)
+    const g2 = featuresJoinItems(u, c2.base, c1.base, "")
+    g2.base.Style().SetArrowEnd(ArrowKind.TriangleOpen)
+    const ur = cells.TextSet()
+    for i in ValidatorRun(u, cells.NullList<String>()).Items() {
+        discard ur.Add(i.Rule())
+    }
+    values.Assert(ur.Contains("uml-duplicate-class"))
+    values.Assert(ur.Contains("uml-generalization-cycle"))
+}
+
+fn featuresTestSwimlanes() void {
+    const d = NewDocument()
+    const pool = SwimlanesInsert(d, 0.0, 0.0, false, 3, "Process")
+    var lanes = SwimlanesLanes(d.Page(), pool)
+    values.Assert(lanes.Size() == 3)
+    const h0 = pool.H()
+    const step = featuresShape(d, "process", lanes.At(1).X() + 40.0, lanes.At(1).Y() + 30.0, "Step")
+    d.AssignContainer(step)
+    values.Assert(step.base.ContainerId() == lanes.At(1).base.IdValue())
+    const yBefore = step.Y()
+    discard SwimlanesAddLane(d, pool, 1, "New")
+    lanes = SwimlanesLanes(d.Page(), pool)
+    values.Assert(lanes.Size() == 4)
+    values.Assert(lanes.At(1).base.Text() == "New")
+    values.Assert(pool.H() > h0)
+    values.Assert(step.Y() > yBefore)
+    discard SwimlanesMoveLane(d, lanes.At(1), 1)
+    lanes = SwimlanesLanes(d.Page(), pool)
+    values.Assert(lanes.At(2).base.Text() == "New")
+    SwimlanesRemoveLane(d, lanes.At(2))
+    values.Assert(SwimlanesLanes(d.Page(), pool).Size() == 3)
+    const ph = SwimlanesAddPhase(d, pool, "Later")
+    values.Assert(SwimlanesPhases(d.Page(), pool).Size() == 2)
+    values.Assert(ph.H() == pool.H())
+    SwimlanesSetOrientation(d, pool, true)
+    values.Assert(pool.Kind() == "pool-v")
+    for l in SwimlanesLanes(d.Page(), pool).Items() {
+        values.Assert(l.Kind() == "swimlane-v")
+    }
+}
+
+fn featuresWriteXlsx(path String) Result<bool, values.Fault> {
+    const z = NewZipWriter()
+    const done = z.AddText("[Content_Types].xml", "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>", true) else fault { return .Err(fault) }
+    discard done
+    const done2 = z.AddText("xl/workbook.xml", "<?xml version=\"1.0\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Staff\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>", true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = z.AddText("xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>", true) else fault { return .Err(fault) }
+    discard done3
+    const done4 = z.AddText("xl/sharedStrings.xml", "<?xml version=\"1.0\"?><sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Name</t></si><si><t>Load</t></si><si><t>Web</t></si><si><t>Db</t></si></sst>", true) else fault { return .Err(fault) }
+    discard done4
+    const done5 = z.AddText("xl/worksheets/sheet1.xml", "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c><c r=\"B2\"><v>80</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>3</v></c><c r=\"B3\"><v>35</v></c></row></sheetData></worksheet>", true) else fault { return .Err(fault) }
+    discard done5
+    const done6 = FormatsWriteAtomic(path, z.Finish()) else fault { return .Err(fault) }
+    discard done6
+    .Ok(true)
+}
+
+fn featuresWriteOds(path String) Result<bool, values.Fault> {
+    const z = NewZipWriter()
+    const done = z.AddText("mimetype", "application/vnd.oasis.opendocument.spreadsheet", false) else fault { return .Err(fault) }
+    discard done
+    const done2 = z.AddText("content.xml", "<?xml version=\"1.0\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"><office:body><office:spreadsheet><table:table table:name=\"Sheet1\"><table:table-row><table:table-cell><text:p>Name</text:p></table:table-cell><table:table-cell><text:p>Load</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell><text:p>Web</text:p></table:table-cell><table:table-cell office:value=\"42\"><text:p>42</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>", true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = FormatsWriteAtomic(path, z.Finish()) else fault { return .Err(fault) }
+    discard done3
+    .Ok(true)
+}
+
+fn featuresTestDataSources() void {
+    var failure Option<values.Fault> = .None
+    while true {
+        const csv = featuresTmp("feature-data.csv")
+        const done = values.WriteFile(csv, values.OctetsOfText("Name,Load,Owner\nWeb,80,Ops\nDb,35,Data\n")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const d = NewDocument()
+        const web = featuresShape(d, "process", 0.0, 0.0, "Web")
+        const db = featuresShape(d, "process", 200.0, 0.0, "Db")
+        const src = NewDataSource()
+        src.SetIdValue("ds1")
+        src.SetKind(DataSourcesKindForPath(csv))
+        src.SetPath(strings.Copy(csv))
+        src.SetName("data.csv")
+        src.SetKeyColumn("Name")
+        const got = DataSourcesLoad(src) else fault {
+            failure = .Some(fault)
+            break
+        }
+        src.SetTable(got.Clone())
+        d.DataSources().Add(src.Clone())
+        values.Assert(DataSourcesAutoLink(d.Page(), src) == 2)
+        values.Assert(cells.IsText(web.base.GetField("Load"), "80"))
+        values.Assert(web.base.DataSource() == "ds1" && web.base.DataKey() == "Web")
+        const done2 = values.WriteFile(csv, values.OctetsOfText("Name,Load,Owner\nWeb,95,Ops\nCache,10,Ops\n")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done2
+        const got2 = DataSourcesRefresh(d, src) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const r = got2.Clone()
+        values.Assert(r.Updated() == 1)
+        values.Assert(r.Missing() == 1)
+        values.Assert(cells.IsText(web.base.GetField("Load"), "95"))
+        if db.base.IdValue() == "" {
+            panic("not reached")
+        }
+        const xlsx = featuresTmp("feature-data.xlsx")
+        const done3 = featuresWriteXlsx(xlsx) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done3
+        const got3 = DataSourcesSheets(xlsx) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const sheets = got3.Clone()
+        values.Assert(sheets.Size() == 1 && sheets.At(0) == "Staff")
+        const got4 = DataSourcesReadXlsx(xlsx, "Staff") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const xt = got4.Clone()
+        values.Assert(xt.Header().Size() == 2 && xt.Header().At(1) == "Load")
+        values.Assert(xt.Rows().Size() == 2 && xt.Cell(xt.Rows().At(1), 0) == "Db" && xt.Cell(xt.Rows().At(1), 1) == "35")
+        const ods = featuresTmp("feature-data.ods")
+        const done4 = featuresWriteOds(ods) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done4
+        const got5 = DataSourcesReadOds(ods, "") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const ot = got5.Clone()
+        values.Assert(ot.Rows().Size() == 1 && ot.Cell(ot.Rows().At(0), 1) == "42")
+        const dbp = featuresTmp("feature-data.db")
+        discard values.RemoveFile(dbp)
+        var sdb = sqlite.NoDatabase()
+        var made = sqlite.NilDatabase()
+        const code = sqlite.Open(dbp, &made)
+        sdb = made.Clone()
+        values.Assert(code == sqlite.Ok())
+        values.Assert(sdb.Exec("CREATE TABLE servers (name TEXT, load INTEGER); INSERT INTO servers VALUES ('Web', 70), ('Db', 20);") == sqlite.Ok())
+        const got6 = DataSourcesReadSqlite(dbp, "SELECT name, load FROM servers ORDER BY name") else fault {
+            failure = .Some(fault)
+            break
+        }
+        const st = got6.Clone()
+        values.Assert(st.Header().At(0) == "name" && st.Rows().Size() == 2 && st.Cell(st.Rows().At(0), 0) == "Db")
+        const got7 = DataSourcesSheets(dbp) else fault {
+            failure = .Some(fault)
+            break
+        }
+        values.Assert(got7.At(0) == "servers")
+        const proc = NewDataSource()
+        proc.SetIdValue("ds2")
+        proc.SetName("steps")
+        proc.SetTable(CsvTableParse("ID,Description,Next Step ID,featuresShape Type,Function\n1,Start,2,Start,Sales\n2,Check,3,Decision,Ops\n3,Ship,,Process,Ops\n", true))
+        const pd = NewDocument()
+        pd.DataSources().Add(proc.Clone())
+        const m = ProcessMapGuess(proc.Table())
+        const items = DataSourcesBuildProcess(pd, proc, m, 0.0, 0.0)
+        var shapes = 0
+        var conns = 0
+        for it in items.Items() {
+            if it.IsConnector() {
+                conns += 1
+            } else {
+                if it.DataSource() == "ds2" {
+                    shapes += 1
+                }
+            }
+        }
+        values.Assert(shapes == 3 && conns == 2)
+        proc.SetTable(CsvTableParse("ID,Description,Next Step ID,featuresShape Type,Function\n1,Start,2,Start,Sales\n2,Check again,4,Decision,Ops\n4,Deliver,,Process,Ops\n", true))
+        const procCsv = featuresTmp("feature-proc.csv")
+        const done5 = values.WriteFile(procCsv, values.OctetsOfText(DataImportToCsvTable(proc.Table()))) else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done5
+        proc.SetPath(strings.Copy(procCsv))
+        proc.SetKind("csv")
+        const got8 = DataSourcesRefresh(pd, proc) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const pr = got8.Clone()
+        values.Assert(pr.Added() == 1 && pr.Removed() == 1)
+        var found = false
+        for it in pd.Page().AllItems().Items() {
+            if it.Text() == "Check again" {
+                found = true
+            }
+        }
+        values.Assert(found)
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("data: " + e.Message)
+        }
+        None: {}
+    }
+}
+
+fn featuresTestGraphics() void {
+    const d = NewDocument()
+    const s = featuresShape(d, "process", 20.0, 20.0, "Web")
+    s.base.SetField("Load", "80")
+    s.base.SetField("State", "Down")
+    const g = NewDataGraphic()
+    g.SetIdValue("dg1")
+    g.SetName("Health")
+    const bar = NewDataGraphicItem()
+    bar.SetField("Load")
+    bar.SetKind("bar")
+    g.Items().Add(bar.Clone())
+    const icon = NewDataGraphicItem()
+    icon.SetField("Load")
+    icon.SetKind("icon")
+    g.Items().Add(icon.Clone())
+    const color = NewDataGraphicItem()
+    color.SetField("State")
+    color.SetKind("color")
+    const rule = NewDataGraphicRule()
+    rule.SetOp("=")
+    rule.SetValue("down")
+    rule.SetColor("#e5534b")
+    color.Rules().Add(rule.Clone())
+    g.Items().Add(color.Clone())
+    d.DataGraphics().Add(g.Clone())
+    s.base.SetDataGraphic("dg1")
+    d.LinkBackgrounds()
+    values.Assert(cells.IsText(DataGraphicsFillOverride(d.Page(), s.base), "#e5534b"))
+    values.Assert(DataGraphicsIconIndex(icon, "80") == 2)
+    values.Assert(DataGraphicsIconIndex(icon, "10") == 0)
+    const surf = drawing.NewPicture(220, 160)
+    const cr = surf.Canvas()
+    RendererDrawPage(cr, d.Page(), NewRenderOptions())
+    const px = surf.Load().Octets()
+    const stride = surf.Width() * 4
+    const off = values.IntOfF64(s.Cy()) * stride + values.IntOfF64(s.X() + 10.0) * 4
+    values.Assert(i32.From(px.At(off + 2)) > 200 && i32.From(px.At(off + 1)) < 120)
+    discard drawing.StatusOf(surf.WritePng(featuresTmp("feature-graphics.png")))
+    const xml = NativeFormatSerializeDocument(d)
+    const got = NativeFormatParseDocument(xml) else fault { panic(fault.Message) }
+    const back = got.Clone()
+    values.Assert(back.DataGraphics().Size() == 1 && back.DataGraphics().At(0).Items().Size() == 3)
+    values.Assert(back.Page().Items().At(0).DataGraphic() == "dg1")
+}
+
+fn featuresTestNativeRoundtrip() void {
+    const d = NewDocument()
+    const a = featuresShape(d, "process", 0.0, 0.0, "A")
+    a.base.SetMarkup("<b>A</b>")
+    a.base.SetAltTitle("Alt title")
+    a.base.SetAltText("Longer description")
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(NewPoint(0.25, 0.0))
+    items.Add(NewPoint(1.0, 0.75))
+    a.SetCustomPorts(items.Clone())
+    const callout = featuresShape(d, "rectangle", 200.0, 0.0, "Note")
+    callout.SetCalloutTarget(a.base.IdValue())
+    const c = CommentCreate("Looks good")
+    c.SetIdValue("c1")
+    c.SetItemId(a.base.IdValue())
+    c.Replies().Add(CommentCreate("Thanks"))
+    d.Page().Comments().Add(c.Clone())
+    d.Page().Guides().Add(NewPageGuide(true, 120.0))
+    d.Page().SetScaleUnits("m")
+    d.Page().SetScaleWorld(1.0)
+    d.Page().SetScalePaper(1.0)
+    d.Page().SetJumpStyle(JumpStyle.Gap)
+    d.Page().SetPrintTilesX(2)
+    d.Page().SetPrintTilesY(3)
+    const bg = d.AddPage(-1, .Some("Letterhead"))
+    bg.SetIsBackground(true)
+    d.Page().SetBackPage(bg.IdValue())
+    d.SetThemeId("harbor")
+    d.SetThemeVariant(2)
+    const g = GanttShapeSample()
+    d.AddItem(g.base.base, -1)
+    const got = NativeFormatParseDocument(NativeFormatSerializeDocument(d)) else fault { panic(fault.Message) }
+    const back = got.Clone()
+    const p = back.Pages().At(0)
+    const ra = p.Find(a.base.IdValue()).AsShape()
+    values.Assert(ra.base.AltTitle() == "Alt title" && ra.base.AltText() == "Longer description")
+    values.Assert(ra.base.Markup() == "<b>A</b>" && ra.base.HasRichText())
+    ra.base.SetText("B")
+    values.Assert(!ra.base.HasRichText())
+    values.Assert(!ra.CustomPorts().IsNull() && ra.CustomPorts().Size() == 2 && ra.Ports().At(1).Y == 0.75)
+    values.Assert(p.Find(callout.base.IdValue()).AsShape().CalloutTarget() == a.base.IdValue())
+    values.Assert(p.Comments().Size() == 1 && p.Comments().At(0).Replies().Size() == 1 && p.Comments().At(0).Text() == "Looks good")
+    values.Assert(p.Guides().Size() == 1 && p.Guides().At(0).Vertical() && p.Guides().At(0).Pos() == 120.0)
+    values.Assert(p.HasScale() && p.JumpStyle() == JumpStyle.Gap && p.PrintTilesY() == 3)
+    values.Assert(back.Pages().At(1).IsBackground() && p.BackPage() == back.Pages().At(1).IdValue())
+    values.Assert(back.ThemeId() == "harbor" && back.ThemeVariant() == 2)
+    var rg = NoGanttShape()
+    for it in p.Items().Items() {
+        if it.IsGanttShape() {
+            rg = it.AsGanttShape()
+        }
+    }
+    values.Assert(!rg.IsNull() && rg.Tasks().Size() == g.Tasks().Size() && rg.Tasks().At(2).Depends() == g.Tasks().At(2).Depends())
+}
+
+fn featuresTestBackgroundRender() void {
+    const d = NewDocument()
+    d.Page().SetWidth(200.0)
+    d.Page().SetHeight(100.0)
+    const bg = d.AddPage(-1, .Some("Background"))
+    bg.SetIsBackground(true)
+    d.Page().SetBackPage(bg.IdValue())
+    const r = NewShape("rectangle", 0.0, 0.0, 200.0, 100.0)
+    r.base.Style().SetFill("#ff0000")
+    r.base.Style().SetStroke("none")
+    bg.Items().Add(r.base.Clone())
+    d.LinkBackgrounds()
+    const surf = ExportRenderArea(d.Page(), NewRect(0.0, 0.0, 200.0, 100.0), 1.0, false, cells.NullList<Item>())
+    const px = surf.Load().Octets()
+    const off = 50 * surf.Width() * 4 + 100 * 4
+    values.Assert(i32.From(px.At(off + 2)) > 240 && i32.From(px.At(off + 1)) < 20)
+    const svg = SvgWriterWritePage(d.Page(), SvgWriterPageArea(d.Page()), true, cells.NullList<Item>(), -1)
+    values.Assert(strings.Contains(svg, "#ff0000"))
+    const done = ExportPdf(d, featuresTmp("feature-bg.pdf"), true, false) else fault { panic(fault.Message) }
+    discard done
+    var pdf = values.NoOctets()
+    const got = values.ReadFile(featuresTmp("feature-bg.pdf")) else fault { panic(fault.Message) }
+    pdf = got.Clone()
+    values.Assert(pdf.Size() > 200 && i32.From(pdf.At(0)) == 37)
+    values.Assert(d.ForegroundPages().Size() == 1)
+}
+
+fn featuresTestTheme() void {
+    const d = NewDocument()
+    const s = featuresShape(d, "process", 0.0, 0.0, "A")
+    d.SetThemeId("ember")
+    ThemeStyleNewItem(d, s.base)
+    const t = ThemeFind("ember", 0)
+    values.Assert(s.base.Style().QuickColor() == 1)
+    values.Assert(s.base.Style().Fill() == t.Accents().At(0))
+    s.base.Style().SetQuickStyle(QuickStyle.Subtle.Value())
+    d.SetThemeVariant(1)
+    ThemeApplyDocument(d)
+    values.Assert(s.base.Style().Stroke() == t.Variant(1).Accents().At(0))
+    const dark = t.Variant(3)
+    values.Assert(Luminance(dark.Background()) < 0.3)
+}
+
+fn featuresTestShapeOps() void {
+    const a = NewShape("rectangle", 0.0, 0.0, 100.0, 100.0)
+    const b = NewShape("rectangle", 50.0, 0.0, 100.0, 100.0)
+    const list = cells.Handles<Shape>()
+    list.Add(a.Clone())
+    list.Add(b.Clone())
+    const frags = ShapeOpsFragment(list)
+    values.Assert(frags.Size() == 3)
+    var total = 0.0
+    for f in frags.Items() {
+        total += numeric.Abs(PathBooleanArea(f))
+    }
+    values.Assert(numeric.Abs(total - 15000.0) < 50.0)
+    const comb = ShapeOpsCombine(list)
+    values.Assert(numeric.Abs(numeric.Abs(PathBooleanArea(comb)) - 10000.0) < 100.0)
+    const off = ShapeOpsOffset(a, 10.0)
+    const ob = off.Bounds()
+    values.Assert(numeric.Abs(ob.W - 120.0) < 1.0 && numeric.Abs(ob.X + 10.0) < 1.0)
+    const inner = ShapeOpsOffset(a, -10.0)
+    values.Assert(numeric.Abs(inner.Bounds().W - 80.0) < 1.0)
+    const line = NewPathShape()
+    const lp = NewPathData()
+    lp.MoveTo(-20.0, 50.0)
+    lp.LineTo(170.0, 50.0)
+    line.SetPagePath(lp)
+    const tl = cells.Handles<Shape>()
+    tl.Add(line.base.Clone())
+    tl.Add(a.Clone())
+    var open = 0
+    for p in ShapeOpsTrim(tl).Items() {
+        if !p.HasClosedSubpath() {
+            open += 1
+        }
+    }
+    values.Assert(open == 3)
+}
+
+fn featuresTestReportMergeHtml() void {
+    const d = NewDocument()
+    const a = featuresShape(d, "process", 0.0, 0.0, "A")
+    a.base.SetField("Cost", "10")
+    a.base.SetField("Team", "X")
+    const b = featuresShape(d, "process", 200.0, 0.0, "B")
+    b.base.SetField("Cost", "30")
+    b.base.SetField("Team", "X")
+    const fields = cells.Texts()
+    fields.Add("Cost")
+    const rep = ShapeReportBuild(d.Page().AllItems(), true, false, fields, "Team", true)
+    values.Assert(rep.Rows().Size() == 5)
+    values.Assert(rep.Rows().At(2).At(2) == "40")
+    values.Assert(strings.Contains(rep.ToHtml(), "<table>"))
+    values.Assert(rep.ToTable().Rows() == 6)
+    const got = NativeFormatParseDocument(NativeFormatSerializeDocument(d)) else fault { panic(fault.Message) }
+    const other = got.Clone()
+    other.Page().Find(a.base.IdValue()).SetText("A changed")
+    const added = NewShape("ellipse", 400.0, 0.0, 50.0, 50.0)
+    added.base.SetIdValue("zz1")
+    other.Page().Items().Add(added.base.Clone())
+    const res = DrawingMergeCompare(d, other)
+    values.Assert(res.Added() == 1 && res.Changed() == 1)
+    DrawingMergeApply(d, other, res)
+    values.Assert(d.Page().Find(a.base.IdValue()).Text() == "A changed")
+    values.Assert(!d.Page().Find("zz1").IsNull())
+    d.Page().Find(a.base.IdValue()).SetLink("https://example.org")
+    b.base.SetLink("page:Page 1")
+    b.base.SetAltTitle("Box B")
+    const html = HtmlExportWrite(d)
+    values.Assert(strings.Contains(html, "<!DOCTYPE html>"))
+    values.Assert(strings.Contains(html, "href=\"https://example.org\""))
+    values.Assert(strings.Contains(html, "data-page=\"Page 1\""))
+    values.Assert(strings.Contains(html, "<title>Box B</title>"))
+    values.Assert(strings.Contains(html, "\"Cost\":\"30\""))
+    const done = values.WriteFile(featuresTmp("feature-export.html"), values.OctetsOfText(html)) else fault { panic(fault.Message) }
+    discard done
+}
+
+fn featuresTestUserStencils() void {
+    SetDraw.UserStencilsDirOverride(.Some(featuresTmp("stencils-user")))
+    discard values.MakeDirectories(cells.OrEmpty(UserStencilsDirOverride()))
+    UserStencilsReload()
+    const st = UserStencilsCreate("Team Kit")
+    const items = cells.Handles<Item>()
+    const s = NewShape("process", 100.0, 100.0, 120.0, 60.0)
+    s.base.SetText("Step")
+    items.Add(s.base.Clone())
+    const m = StencilMasterFromItems("My Step", items)
+    m.SetIdValue(st.NewMasterId())
+    st.Masters().Add(m.Clone())
+    const done = UserStencilsSave(st) else fault { panic(fault.Message) }
+    discard done
+    UserStencilsReload()
+    const again = UserStencilsFind(st.IdValue())
+    values.Assert(!again.IsNull() && again.Masters().Size() == 1)
+    const kind = UserStencilsKindFor(again, again.Masters().At(0))
+    const e = ShapeLibraryFind(kind)
+    values.Assert(!e.IsNull() && e.Name() == "My Step")
+    const its = again.Masters().At(0).Items()
+    values.Assert(its.Size() == 1 && its.At(0).Text() == "Step" && its.At(0).AsShape().X() == 0.0)
+    var listed = false
+    for c in ShapeLibraryCategories().Items() {
+        if c.IdValue() == "user:" + st.IdValue() {
+            listed = true
+        }
+    }
+    values.Assert(listed)
+}
+
+fn featuresTestGantt() void {
+    const g = NewGanttShape()
+    const a = NewGanttTask()
+    a.SetName("A")
+    a.SetStart("2026-01-05")
+    a.SetDuration(5)
+    const b = NewGanttTask()
+    b.SetName("B")
+    b.SetStart("2026-01-01")
+    b.SetDuration(3)
+    b.SetDepends("1")
+    g.Tasks().Add(a.Clone())
+    g.Tasks().Add(b.Clone())
+    g.Schedule()
+    values.Assert(b.Start() == "2026-01-10")
+    values.Assert(g.TotalDays() == 8)
+    g.base.SetW(600.0)
+    g.FitHeight()
+    const surf = drawing.NewPicture(620, 140)
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(1.0, 1.0, 1.0)
+    cr.Paint()
+    RendererDrawShape(cr, g.base, NewRenderOptions())
+    discard drawing.StatusOf(surf.WritePng(featuresTmp("feature-gantt.png")))
+}
+
+fn featuresTestSplitAndAutoconnect() void {
+    const d = NewDocument()
+    const a = featuresShape(d, "process", 0.0, 0.0, "A")
+    const b = featuresShape(d, "process", 400.0, 0.0, "B")
+    const c = featuresJoinItems(d, a.base, b.base, "")
+    RouterRouteAll(d.Page())
+    const mid = featuresShape(d, "decision", 200.0, 0.0, "M")
+    mid.SetX(260.0 - mid.W() / 2.0)
+    mid.SetY(30.0 - mid.H() / 2.0)
+    values.Assert(d.SplitConnector(mid, 6.0))
+    RouterRouteAll(d.Page())
+    values.Assert(d.Page().Connectors().Size() == 2)
+    values.Assert(c.Src().ItemId() == a.base.IdValue() && c.Dst().ItemId() == mid.base.IdValue())
+    var found = false
+    for cc in d.Page().Connectors().Items() {
+        if cc.Src().ItemId() == mid.base.IdValue() && cc.Dst().ItemId() == b.base.IdValue() {
+            found = true
+        }
+    }
+    values.Assert(found)
+    values.Assert(!d.SplitConnector(mid, 6.0))
+}
+
+fn featuresTestTemplates() void {
+    for info in TemplatesList().Items() {
+        const d = TemplatesBuild(info.IdValue())
+        values.Assert(d.Page().Items().Size() > 0)
+        const surf = drawing.NewPicture(560, 400)
+        const cr = surf.Canvas()
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Paint()
+        d.LinkBackgrounds()
+        RendererDrawThumbnail(cr, d.Page(), 560.0, 400.0, true)
+        discard drawing.StatusOf(surf.WritePng(featuresTmp("feature-template-" + info.IdValue() + ".png")))
+    }
+}
+
+
+test "features jumps" {
+    values.UseLocale()
+    featuresTestJumps()
+}
+
+test "features validation" {
+    values.UseLocale()
+    featuresTestValidation()
+}
+
+test "features swimlanes" {
+    values.UseLocale()
+    featuresTestSwimlanes()
+}
+
+test "features data-sources" {
+    values.UseLocale()
+    featuresTestDataSources()
+}
+
+test "features graphics" {
+    values.UseLocale()
+    featuresTestGraphics()
+}
+
+test "features native" {
+    values.UseLocale()
+    featuresTestNativeRoundtrip()
+}
+
+test "features background" {
+    values.UseLocale()
+    featuresTestBackgroundRender()
+}
+
+test "features theme" {
+    values.UseLocale()
+    featuresTestTheme()
+}
+
+test "features shape-ops" {
+    values.UseLocale()
+    featuresTestShapeOps()
+}
+
+test "features report-merge-html" {
+    values.UseLocale()
+    featuresTestReportMergeHtml()
+}
+
+test "features user-stencils" {
+    values.UseLocale()
+    featuresTestUserStencils()
+}
+
+test "features gantt" {
+    values.UseLocale()
+    featuresTestGantt()
+}
+
+test "features split-connector" {
+    values.UseLocale()
+    featuresTestSplitAndAutoconnect()
+}
+
+test "features templates" {
+    values.UseLocale()
+    featuresTestTemplates()
+}

@@ -1,0 +1,1429 @@
+package draw
+
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+enum AlignKind {
+    Left
+    Center
+    Right
+    Top
+    Middle
+    Bottom
+}
+
+methods AlignKind {
+    fn Value(self) i32 {
+        match self {
+            Left: 0
+            Center: 1
+            Right: 2
+            Top: 3
+            Middle: 4
+            Bottom: 5
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn AlignKindOf(value i32) AlignKind {
+    if value == 1 return AlignKind.Center
+    if value == 2 return AlignKind.Right
+    if value == 3 return AlignKind.Top
+    if value == 4 return AlignKind.Middle
+    if value == 5 return AlignKind.Bottom
+    AlignKind.Left
+}
+
+struct snapshotData {
+    pages cells.List<Page>
+    pageIndex i32
+    label String
+    selection cells.List<String>
+    mergeable bool
+    time i64
+    themeId String
+    themeVariant i32
+    dataSources cells.List<DataSource>
+    dataGraphics cells.List<DataGraphic>
+}
+
+struct Snapshot implements cells.Handle<Snapshot> {
+    cell cells.Cell<snapshotData>
+
+    fn Clone(self) Snapshot { Snapshot { cell = self.cell.Clone() } }
+
+    fn Same(self, other Snapshot) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pages(self) cells.List<Page> { cells.Read(self.cell, fn(data snapshotData) cells.List<Page> { data.pages.Clone() }) }
+
+    fn SetPages(self, value cells.List<Page>) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.pages = value.Clone() }) }
+
+    fn PageIndex(self) i32 { cells.Read(self.cell, fn(data snapshotData) i32 { data.pageIndex }) }
+
+    fn SetPageIndex(self, value i32) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.pageIndex = value }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data snapshotData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.label = strings.Copy(value) }) }
+
+    fn Selection(self) cells.List<String> { cells.Read(self.cell, fn(data snapshotData) cells.List<String> { data.selection.Clone() }) }
+
+    fn SetSelection(self, value cells.List<String>) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.selection = value.Clone() }) }
+
+    fn Mergeable(self) bool { cells.Read(self.cell, fn(data snapshotData) bool { data.mergeable }) }
+
+    fn SetMergeable(self, value bool) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.mergeable = value }) }
+
+    fn Time(self) i64 { cells.Read(self.cell, fn(data snapshotData) i64 { data.time }) }
+
+    fn SetTime(self, value i64) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.time = value }) }
+
+    fn ThemeId(self) String { cells.Read(self.cell, fn(data snapshotData) String { strings.Copy(data.themeId) }) }
+
+    fn SetThemeId(self, value String) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.themeId = strings.Copy(value) }) }
+
+    fn ThemeVariant(self) i32 { cells.Read(self.cell, fn(data snapshotData) i32 { data.themeVariant }) }
+
+    fn SetThemeVariant(self, value i32) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.themeVariant = value }) }
+
+    fn DataSources(self) cells.List<DataSource> { cells.Read(self.cell, fn(data snapshotData) cells.List<DataSource> { data.dataSources.Clone() }) }
+
+    fn SetDataSources(self, value cells.List<DataSource>) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.dataSources = value.Clone() }) }
+
+    fn DataGraphics(self) cells.List<DataGraphic> { cells.Read(self.cell, fn(data snapshotData) cells.List<DataGraphic> { data.dataGraphics.Clone() }) }
+
+    fn SetDataGraphics(self, value cells.List<DataGraphic>) void { self.cell.Edit(fn(&data snapshotData) void capture(value) { data.dataGraphics = value.Clone() }) }
+}
+
+fn NoSnapshot() Snapshot { Snapshot { cell = cells.NullCell<snapshotData>() } }
+
+fn snapshotFields() snapshotData {
+
+    snapshotData {
+        pages = cells.Handles<Page>()
+        pageIndex = 0
+        label = ""
+        selection = cells.Texts()
+        mergeable = false
+        time = 0
+        themeId = ""
+        themeVariant = 0
+        dataSources = cells.Handles<DataSource>()
+        dataGraphics = cells.Handles<DataGraphic>()
+    }
+}
+
+fn freshSnapshot() Snapshot {
+
+    Snapshot { cell = cells.NewCell(snapshotFields()) }
+}
+
+fn NewSnapshot() Snapshot {
+    const made = freshSnapshot()
+    made
+}
+
+struct callbackData {
+    run fn() void
+}
+
+struct Callback implements cells.Handle<Callback> {
+    cell cells.Cell<callbackData>
+
+    fn Clone(self) Callback { Callback { cell = self.cell.Clone() } }
+
+    fn Same(self, other Callback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data callbackData) void { runCallback(data.run) }) }
+}
+
+fn NoCallback() Callback { Callback { cell = cells.NullCell<callbackData>() } }
+
+fn NewCallback($run fn() void) Callback { Callback { cell = cells.NewCell<callbackData>(callbackData { run = run }) } }
+
+fn runCallback(call fn() void) void { call() }
+
+struct documentData {
+    pages cells.List<Page>
+    path Option<String>
+    pageIndex i32
+    gridSize f64
+    units String
+    title String
+    themeId String
+    themeVariant i32
+    customTheme Theme
+    dataSources cells.List<DataSource>
+    dataGraphics cells.List<DataGraphic>
+    validationRules String
+    ignoredIssues cells.Set<String>
+    nextId i32
+    undoStack cells.List<Snapshot>
+    redoStack cells.List<Snapshot>
+    pending Snapshot
+    selectionHint cells.List<String>
+    liveTag String
+    modified bool
+    changedEvent cells.Signal<bool>
+    pagesChangedEvent cells.Signal<bool>
+    restoredEvent cells.Signal<cells.List<String>>
+    noticeEvent cells.Signal<String>
+}
+
+struct Document implements cells.Handle<Document> {
+    cell cells.Cell<documentData>
+
+    fn Clone(self) Document { Document { cell = self.cell.Clone() } }
+
+    fn Same(self, other Document) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pages(self) cells.List<Page> { cells.Read(self.cell, fn(data documentData) cells.List<Page> { data.pages.Clone() }) }
+
+    fn SetPages(self, value cells.List<Page>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.pages = value.Clone() }) }
+
+    fn Path(self) Option<String> { cells.Read(self.cell, fn(data documentData) Option<String> { cells.CopyOption(data.path) }) }
+
+    fn SetPath(self, value Option<String>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.path = cells.CopyOption(value) }) }
+
+    fn PageIndex(self) i32 { cells.Read(self.cell, fn(data documentData) i32 { data.pageIndex }) }
+
+    fn SetPageIndex(self, value i32) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.pageIndex = value }) }
+
+    fn GridSize(self) f64 { cells.Read(self.cell, fn(data documentData) f64 { data.gridSize }) }
+
+    fn SetGridSize(self, value f64) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.gridSize = value }) }
+
+    fn Units(self) String { cells.Read(self.cell, fn(data documentData) String { strings.Copy(data.units) }) }
+
+    fn SetUnits(self, value String) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.units = strings.Copy(value) }) }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data documentData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn ThemeId(self) String { cells.Read(self.cell, fn(data documentData) String { strings.Copy(data.themeId) }) }
+
+    fn SetThemeId(self, value String) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.themeId = strings.Copy(value) }) }
+
+    fn ThemeVariant(self) i32 { cells.Read(self.cell, fn(data documentData) i32 { data.themeVariant }) }
+
+    fn SetThemeVariant(self, value i32) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.themeVariant = value }) }
+
+    fn CustomTheme(self) Theme { cells.Read(self.cell, fn(data documentData) Theme { data.customTheme.Clone() }) }
+
+    fn SetCustomTheme(self, value Theme) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.customTheme = value.Clone() }) }
+
+    fn DataSources(self) cells.List<DataSource> { cells.Read(self.cell, fn(data documentData) cells.List<DataSource> { data.dataSources.Clone() }) }
+
+    fn SetDataSources(self, value cells.List<DataSource>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.dataSources = value.Clone() }) }
+
+    fn DataGraphics(self) cells.List<DataGraphic> { cells.Read(self.cell, fn(data documentData) cells.List<DataGraphic> { data.dataGraphics.Clone() }) }
+
+    fn SetDataGraphics(self, value cells.List<DataGraphic>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.dataGraphics = value.Clone() }) }
+
+    fn ValidationRules(self) String { cells.Read(self.cell, fn(data documentData) String { strings.Copy(data.validationRules) }) }
+
+    fn SetValidationRules(self, value String) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.validationRules = strings.Copy(value) }) }
+
+    fn IgnoredIssues(self) cells.Set<String> { cells.Read(self.cell, fn(data documentData) cells.Set<String> { data.ignoredIssues.Clone() }) }
+
+    fn SetIgnoredIssues(self, value cells.Set<String>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.ignoredIssues = value.Clone() }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data documentData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.nextId = value }) }
+
+    fn UndoStack(self) cells.List<Snapshot> { cells.Read(self.cell, fn(data documentData) cells.List<Snapshot> { data.undoStack.Clone() }) }
+
+    fn SetUndoStack(self, value cells.List<Snapshot>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.undoStack = value.Clone() }) }
+
+    fn RedoStack(self) cells.List<Snapshot> { cells.Read(self.cell, fn(data documentData) cells.List<Snapshot> { data.redoStack.Clone() }) }
+
+    fn SetRedoStack(self, value cells.List<Snapshot>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.redoStack = value.Clone() }) }
+
+    fn Pending(self) Snapshot { cells.Read(self.cell, fn(data documentData) Snapshot { data.pending.Clone() }) }
+
+    fn SetPending(self, value Snapshot) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.pending = value.Clone() }) }
+
+    fn SelectionHint(self) cells.List<String> { cells.Read(self.cell, fn(data documentData) cells.List<String> { data.selectionHint.Clone() }) }
+
+    fn SetSelectionHint(self, value cells.List<String>) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.selectionHint = value.Clone() }) }
+
+    fn LiveTag(self) String { cells.Read(self.cell, fn(data documentData) String { strings.Copy(data.liveTag) }) }
+
+    fn SetLiveTag(self, value String) void { self.cell.Edit(fn(&data documentData) void capture(value) { data.liveTag = strings.Copy(value) }) }
+
+    fn Modified(self) bool { cells.Read(self.cell, fn(data documentData) bool { data.modified }) }
+
+    fn SetModified(self, value bool) void {
+        if self.Modified() == value return
+        self.cell.Edit(fn(&data documentData) void capture(value) { data.modified = value })
+        self.EmitNotice("modified")
+    }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn OnPagesChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.pagesChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitPagesChanged(self) void { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.pagesChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetPagesChanged(self, id u64) void { cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.pagesChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnRestored(self, $handler fn(cells.List<String>) void) u64 { cells.Read(self.cell, fn(data documentData) cells.Signal<cells.List<String>> { data.restoredEvent.Clone() }).Connect($handler) }
+
+    fn EmitRestored(self, selection cells.List<String>) void { cells.Read(self.cell, fn(data documentData) cells.Signal<cells.List<String>> { data.restoredEvent.Clone() }).Emit(selection) }
+
+    fn ForgetRestored(self, id u64) void { cells.Read(self.cell, fn(data documentData) cells.Signal<cells.List<String>> { data.restoredEvent.Clone() }).Disconnect(id) }
+
+    fn OnNotice(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data documentData) cells.Signal<String> { data.noticeEvent.Clone() }).Connect($handler) }
+
+    fn EmitNotice(self, property String) void { cells.Read(self.cell, fn(data documentData) cells.Signal<String> { data.noticeEvent.Clone() }).Emit(property) }
+
+    fn ForgetNotice(self, id u64) void { cells.Read(self.cell, fn(data documentData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id) }
+
+    /// Calls the handler each time this property is set.
+    fn OnNotify(self, name String, $handler fn() void) u64 {
+        const wanted = strings.Copy(name)
+        self.OnNotice(fn(property String) void capture($handler, $wanted) { if property == wanted { handler() } })
+    }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data documentData) cells.Signal<bool> { data.pagesChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data documentData) cells.Signal<cells.List<String>> { data.restoredEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data documentData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Page(self) Page {
+        if self.PageIndex() < 0 || self.PageIndex() >= self.Pages().Size() {
+            self.SetPageIndex(0)
+        }
+        return self.Pages().At(self.PageIndex())
+    }
+
+    fn CanUndo(self) bool {
+        return self.UndoStack().Size() > 0
+    }
+
+    fn CanRedo(self) bool {
+        return self.RedoStack().Size() > 0
+    }
+
+    fn UndoLabel(self) String {
+        return self.UndoStack().At(self.UndoStack().Size() - 1).Label() if self.UndoStack().Size() > 0 else ""
+    }
+
+    fn RedoLabel(self) String {
+        return self.RedoStack().At(self.RedoStack().Size() - 1).Label() if self.RedoStack().Size() > 0 else ""
+    }
+
+    fn NewId(self, prefix String) String {
+        while true {
+            const before = self.NextId()
+            self.SetNextId(self.NextId() + 1)
+            const id = prefix + format.I32(before) + self.LiveTag()
+            var used = false
+            for p in self.Pages().Items() {
+                if !p.Find(id).IsNull() {
+                    used = true
+                    break
+                }
+            }
+            if !used return id
+        }
+        panic("not reached")
+    }
+
+    fn SyncIds(self) void {
+        var max = 0
+        for p in self.Pages().Items() {
+            for it in p.AllItems().Items() {
+                var digits = ""
+                var i = cells.Length(it.IdValue()) - 1
+                while i >= 0 && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(it.IdValue(), i)))) {
+                    digits = values.ByteText(cells.ByteAt(it.IdValue(), i)) + digits
+                    i -= 1
+                }
+                if digits != "" && cells.Length(digits) < 9 {
+                    max = numeric.MaxInt(max, numeric.ParseInt(digits))
+                }
+            }
+        }
+        self.SetNextId(max + 1)
+    }
+
+    fn EnsureIds(self) void {
+        const seen = cells.TextSet()
+        for p in self.Pages().Items() {
+            for it in p.AllItems().Items() {
+                if it.IdValue() == "" || seen.Has(it.IdValue()) {
+                    it.SetIdValue(self.NewId("s"))
+                }
+                discard seen.Add(it.IdValue())
+            }
+        }
+    }
+
+    fn TakeSnapshot(self, label String) Snapshot {
+        const s = NewSnapshot()
+        s.SetLabel(strings.Copy(label))
+        s.SetPageIndex(self.PageIndex())
+        for p in self.Pages().Items() {
+            s.Pages().Add(p.Duplicate())
+        }
+        s.SetSelection(self.SelectionHint().Copy())
+        s.SetThemeId(self.ThemeId())
+        s.SetThemeVariant(self.ThemeVariant())
+        for d in self.DataSources().Items() {
+            s.DataSources().Add(d.Copy())
+        }
+        for g in self.DataGraphics().Items() {
+            s.DataGraphics().Add(g.Copy())
+        }
+        return s
+    }
+
+    fn Begin(self, label String) void {
+        if self.Pending().IsNull() {
+            self.SetPending(self.TakeSnapshot(label))
+        }
+    }
+
+    fn MergePending(self) void {
+        if !self.Pending().IsNull() {
+            self.Pending().SetMergeable(true)
+        }
+    }
+
+    fn InEdit(self) bool {
+        return !self.Pending().IsNull()
+    }
+
+    fn Commit(self) void {
+        if self.Pending().IsNull() return
+        const now = values.MonotonicMicros()
+        self.Pending().SetTime(now)
+        var merge = false
+        if self.Pending().Mergeable() && self.UndoStack().Size() > 0 {
+            const last = self.UndoStack().At(self.UndoStack().Size() - 1)
+            merge = last.Mergeable() && last.Label() == self.Pending().Label() && now - last.Time() < 1500000
+            if merge {
+                last.SetTime(now)
+            }
+        }
+        if !merge {
+            self.UndoStack().Add(self.Pending())
+        }
+        while self.UndoStack().Size() > DocumentUndoLimit() {
+            discard self.UndoStack().RemoveAt(0)
+        }
+        self.RedoStack().Clear()
+        self.SetPending(NoSnapshot())
+        ShapeSheetRecalcPage(self.Page())
+        RouterRouteAll(self.Page())
+        self.LinkBackgrounds()
+        self.SetModified(true)
+        self.EmitChanged()
+    }
+
+    fn Cancel(self) void {
+        self.SetPending(NoSnapshot())
+    }
+
+    fn RevertPending(self) void {
+        if self.Pending().IsNull() return
+        const s = self.Pending()
+        self.SetPending(NoSnapshot())
+        self.Restore(s)
+    }
+
+    fn Edit(self, label String, cb Callback) void {
+        self.Begin(label)
+        cb.Call()
+        self.Commit()
+    }
+
+    fn Restore(self, s Snapshot) void {
+        self.Pages().Clear()
+        for p in s.Pages().Items() {
+            self.Pages().Add(p.Duplicate())
+        }
+        self.SetPageIndex(numeric.ClampInt(s.PageIndex(), 0, self.Pages().Size() - 1))
+        self.SetThemeId(s.ThemeId())
+        self.SetThemeVariant(s.ThemeVariant())
+        self.DataSources().Clear()
+        for d in s.DataSources().Items() {
+            self.DataSources().Add(d.Copy())
+        }
+        self.DataGraphics().Clear()
+        for g in s.DataGraphics().Items() {
+            self.DataGraphics().Add(g.Copy())
+        }
+        for p2 in self.Pages().Items() {
+            RouterRouteAll(p2)
+        }
+        self.LinkBackgrounds()
+        self.EmitPagesChanged()
+        self.EmitRestored(s.Selection())
+        self.EmitChanged()
+    }
+
+    fn Undo(self) void {
+        if self.UndoStack().Size() == 0 return
+        const s = self.UndoStack().RemoveAt(self.UndoStack().Size() - 1)
+        self.RedoStack().Add(self.TakeSnapshot(s.Label()))
+        self.Restore(s)
+        self.SetModified(true)
+    }
+
+    fn Redo(self) void {
+        if self.RedoStack().Size() == 0 return
+        const s = self.RedoStack().RemoveAt(self.RedoStack().Size() - 1)
+        self.UndoStack().Add(self.TakeSnapshot(s.Label()))
+        self.Restore(s)
+        self.SetModified(true)
+    }
+
+    fn History(self) cells.List<Snapshot> {
+        const list = cells.Handles<Snapshot>()
+        list.AddAll(self.UndoStack())
+        list.AddAll(self.RedoStack())
+        if !self.Pending().IsNull() {
+            list.Add(self.Pending())
+        }
+        return list
+    }
+
+    fn ClearHistory(self) void {
+        self.UndoStack().Clear()
+        self.RedoStack().Clear()
+        self.SetPending(NoSnapshot())
+    }
+
+    fn SaveHistory(self) appcore.Variant {
+        const items = cells.NewList<appcore.Variant>(fn(value appcore.Variant) appcore.Variant { value.Clone() }, fn(left appcore.Variant, right appcore.Variant) bool { false })
+        items.Add(self.SaveSnapshots(self.UndoStack()))
+        items.Add(self.SaveSnapshots(self.RedoStack()))
+        return appcore.VariantTuple(items)
+    }
+
+    fn SaveSnapshots(self, list cells.List<Snapshot>) appcore.Variant {
+        const b = appcore.NewVariantBuilder("a(ssasb)")
+        for s in list.Items() {
+            const d = NewDocument()
+            d.Pages().Clear()
+            d.Pages().AddAll(s.Pages())
+            d.SetPageIndex(s.PageIndex())
+            d.SetThemeId(s.ThemeId())
+            d.SetThemeVariant(s.ThemeVariant())
+            d.DataSources().AddAll(s.DataSources())
+            d.DataGraphics().AddAll(s.DataGraphics())
+            b.AddValue(appcore.VariantTuple(appcore.VariantsOf([appcore.VariantString(s.Label()), appcore.VariantString(NativeFormatSerializeDocument(d)), appcore.VariantStrv(s.Selection()), appcore.VariantBoolean(s.Mergeable())])))
+        }
+        return b.End()
+    }
+
+    fn RestoreHistory(self, history appcore.Variant) Result<bool, values.Fault> {
+        const got = DocumentLoadSnapshots(history.GetChildValue(0)) else fault { return .Err(fault) }
+        const undo = got.Clone()
+        const got2 = DocumentLoadSnapshots(history.GetChildValue(1)) else fault { return .Err(fault) }
+        const redo = got2.Clone()
+        self.ClearHistory()
+        self.UndoStack().AddAll(undo)
+        self.RedoStack().AddAll(redo)
+        .Ok(true)
+    }
+
+    fn NotifyChanged(self) void {
+        RouterRouteAll(self.Page())
+        self.EmitChanged()
+    }
+
+    fn AddPage(self, index i32, name Option<String>) Page {
+        var index2 = index
+        const p = NewPage(cells.Or(name, i18n.Fill1(i18n.Tr("Page %d"), format.I32(self.Pages().Size() + 1))))
+        p.SetIdValue(self.NewPageId())
+        const cur = self.Page()
+        p.SetWidth(cur.Width())
+        p.SetHeight(cur.Height())
+        if index2 < 0 || index2 > self.Pages().Size() {
+            index2 = self.Pages().Size()
+        }
+        self.Pages().Insert(index2, p.Clone())
+        return p
+    }
+
+    fn NewPageId(self) String {
+        var n = 1
+        while true {
+            const before = n
+            n += 1
+            const id = "page" + format.I32(before) + self.LiveTag()
+            var used = false
+            for p in self.Pages().Items() {
+                if p.IdValue() == id {
+                    used = true
+                }
+            }
+            if !used return id
+        }
+        panic("not reached")
+    }
+
+    fn DuplicatePage(self, src Page) Page {
+        const p = src.Duplicate()
+        p.SetIdValue(self.NewPageId())
+        p.SetName(i18n.Fill1(i18n.Tr("%s (Copy)"), src.Name()))
+        const map = cells.TextTable()
+        for it in p.AllItems().Items() {
+            const nid = self.NewId("s")
+            map.Set(it.IdValue(), strings.Copy(nid))
+        }
+        DocumentRemapIds(p.AllItems(), map)
+        self.Pages().Insert(self.Pages().IndexOf(src) + 1, p.Clone())
+        return p
+    }
+
+    fn CloneWithNewIds(self, src cells.List<Item>) cells.List<Item> {
+        const outItems = cells.Handles<Item>()
+        for it in src.Items() {
+            outItems.Add(it.Duplicate())
+        }
+        const all = cells.Handles<Item>()
+        for it2 in outItems.Items() {
+            all.Add(it2.Clone())
+            const g = it2.AsGroup()
+            if !g.IsNull() {
+                g.Collect(all)
+            }
+        }
+        const map = cells.TextTable()
+        for it3 in all.Items() {
+            map.Set(it3.IdValue(), self.NewId("s"))
+        }
+        DocumentRemapIds(all, map)
+        return outItems
+    }
+
+    fn AddItem(self, item Item, index i32) void {
+        if item.IdValue() == "" {
+            item.SetIdValue(self.NewId("s"))
+        }
+        if item.LayerId() == "" || self.Page().FindLayer(item.LayerId()).IsNull() {
+            item.SetLayerId(self.Page().ActiveLayer())
+        }
+        const sh = item.AsShape()
+        if !sh.IsNull() {
+            self.AssignContainer(sh)
+        }
+        if index < 0 || index > self.Page().Items().Size() {
+            self.Page().Items().Add(item.Clone())
+        } else {
+            self.Page().Items().Insert(index, item.Clone())
+        }
+    }
+
+    fn AssignContainer(self, s Shape) void {
+        s.base.SetContainerId("")
+        var best = NoShape()
+        const b = s.Bounds()
+        for it in self.Page().Items().Items() {
+            const c = it.AsShape()
+            if c.IsNull() || c.Same(s) || !c.IsContainer() || c.Rotation() != 0.0 continue
+            if c.W() * c.H() <= s.W() * s.H() continue
+            if c.Box().ContainsRect(b) && (best.IsNull() || c.W() * c.H() < best.W() * best.H()) {
+                best = c.Clone()
+            }
+        }
+        if !best.IsNull() {
+            s.base.SetContainerId(best.base.IdValue())
+        }
+    }
+
+    fn DeleteItems(self, sel cells.List<Item>) void {
+        const ids = cells.TextSet()
+        for it in sel.Items() {
+            discard ids.Add(it.IdValue())
+            const g = it.AsGroup()
+            if !g.IsNull() {
+                const all = cells.Handles<Item>()
+                g.Collect(all)
+                for a in all.Items() {
+                    discard ids.Add(a.IdValue())
+                }
+            }
+        }
+        for it2 in sel.Items() {
+            self.Page().Remove(it2)
+        }
+        for c in self.Page().Connectors().Items() {
+            if ids.Has(c.Src().ItemId()) {
+                c.Src().SetItemId("")
+                c.Src().SetPort(-1)
+            }
+            if ids.Has(c.Dst().ItemId()) {
+                c.Dst().SetItemId("")
+                c.Dst().SetPort(-1)
+            }
+        }
+        for it3 in self.Page().AllItems().Items() {
+            if ids.Has(it3.ContainerId()) {
+                it3.SetContainerId("")
+            }
+        }
+    }
+
+    fn MoveItems(self, sel cells.List<Item>, dx f64, dy f64) void {
+        const moved = cells.NewSet<Item>(fn(value Item) Item { value.Clone() }, fn(left Item, right Item) bool { left.Same(right) }, fn(value Item) u64 { value.Id() })
+        for it in sel.Items() {
+            if moved.Has(it) continue
+            it.MoveBy(dx, dy)
+            discard moved.Add(it.Clone())
+            const s = it.AsShape()
+            if !s.IsNull() && s.IsContainer() {
+                for m in self.MembersRecursive(s).Items() {
+                    if moved.Has(m.base) || sel.Contains(m.base) continue
+                    m.MoveBy(dx, dy)
+                    discard moved.Add(m.base.Clone())
+                }
+            }
+        }
+        const ids = cells.TextSet()
+        for it2 in moved.Keys().Items() {
+            discard ids.Add(it2.IdValue())
+        }
+        for it3 in self.Page().AllItems().Items() {
+            const cs = it3.AsShape()
+            if !cs.IsNull() && cs.CalloutTarget() != "" && ids.Has(cs.CalloutTarget()) && !moved.Has(cs.base) {
+                cs.MoveBy(dx, dy)
+                discard moved.Add(cs.base.Clone())
+            }
+        }
+    }
+
+    fn MembersRecursive(self, container Shape) cells.List<Shape> {
+        const list = cells.Handles<Shape>()
+        const queue = cells.Handles<Shape>()
+        queue.Add(container.Clone())
+        while queue.Size() > 0 {
+            const c = queue.RemoveAt(0)
+            for m in self.Page().MembersOf(c).Items() {
+                if list.Contains(m) || m.Same(container) continue
+                list.Add(m.Clone())
+                if m.IsContainer() {
+                    queue.Add(m.Clone())
+                }
+            }
+        }
+        return list
+    }
+
+    fn Reorder(self, sel cells.List<Item>, mode i32) void {
+        const list = self.Page().Items()
+        const chosen = cells.Handles<Item>()
+        for it in list.Items() {
+            if sel.Contains(it) {
+                chosen.Add(it.Clone())
+            }
+        }
+        if chosen.Size() == 0 return
+        if mode == 2 {
+            for it2 in chosen.Items() {
+                discard list.Remove(it2)
+            }
+            list.AddAll(chosen)
+        }
+        if mode == -2 {
+            for it2 in chosen.Items() {
+                discard list.Remove(it2)
+            }
+            values.InsertAll(list, 0, chosen)
+        }
+        if mode == 1 {
+            for i in range(list.Size() - 2, 0 - 1, -1) {
+                if chosen.Contains(list.At(i)) && !chosen.Contains(list.At(i + 1)) {
+                    const tmp = list.At(i + 1)
+                    list.Set(i + 1, list.At(i))
+                    list.Set(i, tmp.Clone())
+                }
+            }
+        }
+        if mode == -1 {
+            for i in range(1, list.Size(), 1) {
+                if chosen.Contains(list.At(i)) && !chosen.Contains(list.At(i - 1)) {
+                    const tmp = list.At(i - 1)
+                    list.Set(i - 1, list.At(i))
+                    list.Set(i, tmp.Clone())
+                }
+            }
+        }
+    }
+
+    fn Align(self, sel cells.List<Item>, kind AlignKind, reference Option<Rect>) void {
+        const movable = cells.Handles<Item>()
+        for it in sel.Items() {
+            if !it.IsConnector() {
+                movable.Add(it.Clone())
+            }
+        }
+        if movable.Size() == 0 return
+        const found = reference
+        const r = valueRect(found) if !found.IsNone() else valueRect(.Some(DocumentSelectionBounds(movable)))
+        for it2 in movable.Items() {
+            const b = it2.Bounds()
+            var dx = 0.0
+            var dy = 0.0
+            match kind {
+                Left: {
+                    dx = r.X - b.X
+                }
+                Center: {
+                    dx = r.Cx() - b.Cx()
+                }
+                Right: {
+                    dx = r.X2() - b.X2()
+                }
+                Top: {
+                    dy = r.Y - b.Y
+                }
+                Middle: {
+                    dy = r.Cy() - b.Cy()
+                }
+                Bottom: {
+                    dy = r.Y2() - b.Y2()
+                }
+            }
+            const one = cells.Handles<Item>()
+            one.Add(it2.Clone())
+            self.MoveItems(one, dx, dy)
+        }
+    }
+
+    fn Distribute(self, sel cells.List<Item>, horizontal bool) void {
+        const list = cells.Handles<Item>()
+        for it in sel.Items() {
+            if !it.IsConnector() {
+                list.Add(it.Clone())
+            }
+        }
+        if list.Size() < 3 return
+        if horizontal {
+            list.Sort(fn(a Item, b Item) i32 {
+                -1 if a.Bounds().Cx() < b.Bounds().Cx() else (1 if a.Bounds().Cx() > b.Bounds().Cx() else 0)
+            })
+        } else {
+            list.Sort(fn(a Item, b Item) i32 {
+                -1 if a.Bounds().Cy() < b.Bounds().Cy() else (1 if a.Bounds().Cy() > b.Bounds().Cy() else 0)
+            })
+        }
+        const first = list.At(0).Bounds()
+        const last = list.At(list.Size() - 1).Bounds()
+        var total = 0.0
+        for it2 in list.Items() {
+            total += it2.Bounds().W if horizontal else it2.Bounds().H
+        }
+        const span = last.X2() - first.X if horizontal else last.Y2() - first.Y
+        const gap = (span - total) / f64.From(list.Size() - 1)
+        var pos = first.X if horizontal else first.Y
+        for it3 in list.Items() {
+            const b = it3.Bounds()
+            const one = cells.Handles<Item>()
+            one.Add(it3.Clone())
+            if horizontal {
+                self.MoveItems(one, pos - b.X, 0.0)
+                pos += b.W + gap
+            } else {
+                self.MoveItems(one, 0.0, pos - b.Y)
+                pos += b.H + gap
+            }
+        }
+    }
+
+    fn MatchSize(self, sel cells.List<Item>, width bool, height bool, reference Shape) void {
+        for it in sel.Items() {
+            const s = it.AsShape()
+            if s.IsNull() || s.Same(reference) continue
+            const cx = s.Cx()
+            const cy = s.Cy()
+            if width {
+                s.SetW(reference.W())
+            }
+            if height {
+                s.SetH(reference.H())
+            }
+            s.SetX(cx - s.W() / 2.0)
+            s.SetY(cy - s.H() / 2.0)
+        }
+    }
+
+    fn Group(self, sel cells.List<Item>) Group {
+        const chosen = cells.Handles<Item>()
+        for it in self.Page().Items().Items() {
+            if sel.Contains(it) {
+                chosen.Add(it.Clone())
+            }
+        }
+        if chosen.Size() < 2 return NoGroup()
+        var index = self.Page().Items().IndexOf(chosen.At(chosen.Size() - 1))
+        const g = NewGroup()
+        g.base.SetIdValue(self.NewId("g"))
+        g.base.SetLayerId(chosen.At(0).LayerId())
+        for it2 in chosen.Items() {
+            discard self.Page().Items().Remove(it2)
+            g.Children().Add(it2.Clone())
+        }
+        index = numeric.MinInt(index - chosen.Size() + 1, self.Page().Items().Size())
+        self.Page().Items().Insert(numeric.MaxInt(index, 0), g.base.Clone())
+        return g
+    }
+
+    fn Ungroup(self, sel cells.List<Item>) cells.List<Item> {
+        const released = cells.Handles<Item>()
+        for it in sel.Items() {
+            const g = it.AsGroup()
+            if g.IsNull() || !self.Page().Items().Contains(g.base) continue
+            var index = self.Page().Items().IndexOf(g.base)
+            discard self.Page().Items().Remove(g.base)
+            for c in g.Children().Items() {
+                const before = index
+                index += 1
+                self.Page().Items().Insert(before, c.Clone())
+                released.Add(c.Clone())
+            }
+        }
+        return released
+    }
+
+    fn RotateItems(self, sel cells.List<Item>, degrees f64) void {
+        const r = DocumentSelectionBounds(sel)
+        const cx = r.Cx()
+        const cy = r.Cy()
+        for it in sel.Items() {
+            self.RotateItem(it, degrees, cx, cy, sel.Size() > 1)
+        }
+    }
+
+    fn RotateItem(self, it Item, degrees f64, cx f64, cy f64, around bool) void {
+        const g = it.AsGroup()
+        if !g.IsNull() {
+            for c in g.Children().Items() {
+                self.RotateItem(c, degrees, cx, cy, true)
+            }
+            return
+        }
+        const s = it.AsShape()
+        if !s.IsNull() {
+            if around {
+                const a = degrees * numeric.Pi() / 180.0
+                const ox = s.Cx() - cx
+                const oy = s.Cy() - cy
+                const nx = cx + ox * numeric.Cos(a) - oy * numeric.Sin(a)
+                const ny = cy + ox * numeric.Sin(a) + oy * numeric.Cos(a)
+                s.SetX(nx - s.W() / 2.0)
+                s.SetY(ny - s.H() / 2.0)
+            }
+            s.SetRotation(DocumentNormalizeAngle(s.Rotation() + degrees))
+            return
+        }
+        const c = it.AsConnector()
+        if !c.IsNull() && around {
+            const a = degrees * numeric.Pi() / 180.0
+            if !c.Src().Attached() {
+                var result f64 = c.Src().X()
+                var result2 f64 = c.Src().Y()
+                DocumentRotatePoint(&result, &result2, cx, cy, a)
+                c.Src().SetX(result)
+                c.Src().SetY(result2)
+            }
+            if !c.Dst().Attached() {
+                var result f64 = c.Dst().X()
+                var result2 f64 = c.Dst().Y()
+                DocumentRotatePoint(&result, &result2, cx, cy, a)
+                c.Dst().SetX(result)
+                c.Dst().SetY(result2)
+            }
+            var i = 0
+            while i < c.Waypoints().Size() {
+                var result f64 = c.Waypoints().At(i).X
+                var result2 f64 = c.Waypoints().At(i).Y
+                DocumentRotatePoint(&result, &result2, cx, cy, a)
+                var changed = c.Waypoints().At(i)
+                changed.X = result
+                c.Waypoints().Set(i, changed)
+                var changed2 = c.Waypoints().At(i)
+                changed2.Y = result2
+                c.Waypoints().Set(i, changed2)
+                i += 1
+            }
+        }
+    }
+
+    fn FlipItems(self, sel cells.List<Item>, horizontal bool) void {
+        const r = DocumentSelectionBounds(sel)
+        for it in sel.Items() {
+            self.FlipItem(it, horizontal, r, sel.Size() > 1)
+        }
+    }
+
+    fn FlipItem(self, it Item, horizontal bool, r Rect, around bool) void {
+        const g = it.AsGroup()
+        if !g.IsNull() {
+            for c in g.Children().Items() {
+                self.FlipItem(c, horizontal, r, true)
+            }
+            return
+        }
+        const s = it.AsShape()
+        if !s.IsNull() {
+            if around {
+                if horizontal {
+                    s.SetX(r.X + r.X2() - s.X() - s.W())
+                } else {
+                    s.SetY(r.Y + r.Y2() - s.Y() - s.H())
+                }
+            }
+            if horizontal {
+                s.SetFlipH(!s.FlipH())
+            } else {
+                s.SetFlipV(!s.FlipV())
+            }
+            if s.Rotation() != 0.0 {
+                s.SetRotation(DocumentNormalizeAngle(-s.Rotation()))
+            }
+            return
+        }
+        const c = it.AsConnector()
+        if !c.IsNull() {
+            if !c.Src().Attached() {
+                if horizontal {
+                    c.Src().SetX(r.X + r.X2() - c.Src().X())
+                } else {
+                    c.Src().SetY(r.Y + r.Y2() - c.Src().Y())
+                }
+            }
+            if !c.Dst().Attached() {
+                if horizontal {
+                    c.Dst().SetX(r.X + r.X2() - c.Dst().X())
+                } else {
+                    c.Dst().SetY(r.Y + r.Y2() - c.Dst().Y())
+                }
+            }
+            for i in range(0, c.Waypoints().Size(), 1) {
+                if horizontal {
+                    var changed = c.Waypoints().At(i)
+                    changed.X = r.X + r.X2() - c.Waypoints().At(i).X
+                    c.Waypoints().Set(i, changed)
+                } else {
+                    var changed = c.Waypoints().At(i)
+                    changed.Y = r.Y + r.Y2() - c.Waypoints().At(i).Y
+                    c.Waypoints().Set(i, changed)
+                }
+            }
+        }
+    }
+
+    fn ScaleItems(self, sel cells.List<Item>, from Rect, to Rect) void {
+        const sx = to.W / from.W if from.W > 1e-6 else 1.0
+        const sy = to.H / from.H if from.H > 1e-6 else 1.0
+        for it in sel.Items() {
+            DocumentScaleItem(it, from, to, sx, sy)
+        }
+    }
+
+    fn FindText(self, needle String, caseSensitive bool, allPages bool, &inPages cells.List<Page>) cells.List<Item> {
+        const result = cells.Handles<Item>()
+        inPages = cells.Handles<Page>()
+        if needle == "" return result
+        const n = strings.Copy(needle) if caseSensitive else platform.CaseFold(needle)
+        var chosen cells.List<Page> = cells.NullList<Page>()
+        if allPages {
+            chosen = self.Pages()
+        } else {
+            const items = cells.Handles<Page>()
+            items.Add(self.Page())
+            chosen = items.Clone()
+        }
+        const list = chosen.Clone()
+        for p in list.Items() {
+            for it in p.AllItems().Items() {
+                var hit = false
+                const t = it.DisplayText() if caseSensitive else platform.CaseFold(it.DisplayText())
+                if strings.Contains(t, n) {
+                    hit = true
+                }
+                const tb = it.AsTableShape()
+                if !hit && !tb.IsNull() {
+                    for cell in tb.Cells().Items() {
+                        if strings.Contains(strings.Copy(cell) if caseSensitive else platform.CaseFold(cell), n) {
+                            hit = true
+                        }
+                    }
+                }
+                if !hit {
+                    for f in it.Fields().Items() {
+                        if strings.Contains(f.Value() if caseSensitive else platform.CaseFold(f.Value()), n) {
+                            hit = true
+                        }
+                    }
+                }
+                if hit {
+                    result.Add(it.Clone())
+                    inPages.Add(p.Clone())
+                }
+            }
+        }
+        return result
+    }
+
+    fn ReplaceText(self, needle String, replacement String, caseSensitive bool, allPages bool) i32 {
+        if needle == "" return 0
+        var count = 0
+        var chosen cells.List<Page> = cells.NullList<Page>()
+        if allPages {
+            chosen = self.Pages()
+        } else {
+            const items = cells.Handles<Page>()
+            items.Add(self.Page())
+            chosen = items.Clone()
+        }
+        const list = chosen.Clone()
+        for p in list.Items() {
+            for it in p.AllItems().Items() {
+                var n = 0
+                it.SetText(DocumentReplaceIn(it.Text(), needle, replacement, caseSensitive, &n))
+                count += n
+                const tb = it.AsTableShape()
+                if !tb.IsNull() {
+                    var i = 0
+                    while i < tb.Cells().Size() {
+                        tb.Cells().Set(i, DocumentReplaceIn(tb.Cells().At(i), needle, replacement, caseSensitive, &n))
+                        count += n
+                        i += 1
+                    }
+                }
+            }
+        }
+        return count
+    }
+
+    fn Theme(self) Theme {
+        if self.ThemeId() == "" return NoTheme()
+        if self.ThemeId() == "file" && !self.CustomTheme().IsNull() {
+            return self.CustomTheme().Variant(self.ThemeVariant()) if self.ThemeVariant() > 0 else self.CustomTheme()
+        }
+        return ThemeFind(self.ThemeId(), self.ThemeVariant())
+    }
+
+    fn FindPage(self, id String) Page {
+        for p in self.Pages().Items() {
+            if p.IdValue() == id return p
+        }
+        return NoPage()
+    }
+
+    fn BackgroundOf(self, p Page) Page {
+        if p.BackPage() == "" return NoPage()
+        const bg = self.FindPage(p.BackPage())
+        if bg.IsNull() || bg.Same(p) return NoPage()
+        return bg
+    }
+
+    fn LinkBackgrounds(self) void {
+        for p in self.Pages().Items() {
+            p.SetBackRef(self.BackgroundOf(p))
+            p.SetGraphicsRef(self.DataGraphics())
+        }
+    }
+
+    fn ForegroundPages(self) cells.List<Page> {
+        const list = cells.Handles<Page>()
+        for p in self.Pages().Items() {
+            if !p.IsBackground() {
+                list.Add(p.Clone())
+            }
+        }
+        return list
+    }
+
+    fn FindSource(self, id String) DataSource {
+        for d in self.DataSources().Items() {
+            if d.IdValue() == id return d
+        }
+        return NoDataSource()
+    }
+
+    fn FindGraphic(self, id String) DataGraphic {
+        for g in self.DataGraphics().Items() {
+            if g.IdValue() == id return g
+        }
+        return NoDataGraphic()
+    }
+
+    fn SplitConnector(self, s Shape, tolerance f64) bool {
+        if s.IsContainer() || self.Page().ConnectorsOf(s.base.IdValue()).Size() > 0 return false
+        var hit = NoConnector()
+        for c in self.Page().Connectors().Items() {
+            if c.Src().ItemId() == s.base.IdValue() || c.Dst().ItemId() == s.base.IdValue() continue
+            if c.Path().DistanceTo(s.Cx(), s.Cy()) <= tolerance {
+                hit = c.Clone()
+                break
+            }
+        }
+        if hit.IsNull() return false
+        const second = hit.Duplicate().AsConnector()
+        second.base.SetIdValue(self.NewId("s"))
+        second.base.SetText("")
+        second.SetWaypoints(cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false }))
+        second.SetSrc(NewEndpoint(0.0, 0.0))
+        second.Src().SetItemId(s.base.IdValue())
+        second.SetDst(hit.Dst().Copy())
+        hit.SetDst(NewEndpoint(0.0, 0.0))
+        hit.Dst().SetItemId(s.base.IdValue())
+        hit.SetWaypoints(cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false }))
+        const list = self.Page().ListOf(hit.base)
+        const index = list.IndexOf(hit.base)
+        second.base.SetLayerId(hit.base.LayerId())
+        list.Insert(index + 1 if index >= 0 else list.Size(), second.base.Clone())
+        return true
+    }
+
+    fn MarkSaved(self, p String) void {
+        self.SetPath(.Some(strings.Copy(p)))
+        self.SetModified(false)
+    }
+}
+
+fn NoDocument() Document { Document { cell = cells.NullCell<documentData>() } }
+
+fn documentFields() documentData {
+
+    documentData {
+        pages = cells.Handles<Page>()
+        path = .None
+        pageIndex = 0
+        gridSize = 10.0
+        units = "px"
+        title = ""
+        themeId = ""
+        themeVariant = 0
+        customTheme = NoTheme()
+        dataSources = cells.Handles<DataSource>()
+        dataGraphics = cells.Handles<DataGraphic>()
+        validationRules = ""
+        ignoredIssues = cells.TextSet()
+        nextId = 1
+        undoStack = cells.Handles<Snapshot>()
+        redoStack = cells.Handles<Snapshot>()
+        pending = NoSnapshot()
+        selectionHint = cells.Texts()
+        liveTag = ""
+        modified = false
+        changedEvent = cells.NewSignal<bool>()
+        pagesChangedEvent = cells.NewSignal<bool>()
+        restoredEvent = cells.NewSignal<cells.List<String>>()
+        noticeEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshDocument() Document {
+
+    Document { cell = cells.NewCell(documentFields()) }
+}
+
+fn NewDocument() Document {
+    const made = freshDocument()
+    const p = NewPage(i18n.Tr("Page 1"))
+    p.SetIdValue("page1")
+    made.Pages().Add(p.Clone())
+    made
+}
+
+fn DocumentUndoLimit() i32 { 200 }
+
+fn DocumentLoadSnapshots(list appcore.Variant) Result<cells.List<Snapshot>, values.Fault> {
+    const result = cells.Handles<Snapshot>()
+    const it = appcore.NewVariantIter(list)
+    var label Option<String> = .None
+    var text Option<String> = .None
+    var selection = appcore.NoVariant()
+    var mergeable = false
+    while true {
+        const entry = it.NextValue()
+        if !entry.IsNull() {
+            label = .Some(entry.GetChildValue(0).GetString())
+            text = .Some(entry.GetChildValue(1).GetString())
+            selection = entry.GetChildValue(2).Clone()
+            mergeable = entry.GetChildValue(3).GetBoolean()
+        }
+        if !(!entry.IsNull()) break
+        const got = NativeFormatParseDocument(cells.OrEmpty(text)) else fault { return .Err(fault) }
+        const d = got.Clone()
+        const s = NewSnapshot()
+        s.SetLabel(cells.OrEmpty(label))
+        s.Pages().AddAll(d.Pages())
+        s.SetPageIndex(d.PageIndex())
+        s.SetThemeId(d.ThemeId())
+        s.SetThemeVariant(d.ThemeVariant())
+        s.DataSources().AddAll(d.DataSources())
+        s.DataGraphics().AddAll(d.DataGraphics())
+        s.SetSelection(selection.GetStrv())
+        s.SetMergeable(mergeable)
+        result.Add(s.Clone())
+    }
+    return .Ok(result)
+}
+
+fn DocumentRemapIds(items cells.List<Item>, map cells.Map<String, String>) void {
+    for it in items.Items() {
+        if map.Has(it.IdValue()) {
+            it.SetIdValue(cells.OrEmpty(map.Get(it.IdValue())))
+        }
+        if it.ContainerId() != "" && map.Has(it.ContainerId()) {
+            it.SetContainerId(cells.OrEmpty(map.Get(it.ContainerId())))
+        }
+        const c = it.AsConnector()
+        if !c.IsNull() {
+            if c.Src().ItemId() != "" {
+                c.Src().SetItemId(cells.OrEmpty(map.Get(c.Src().ItemId()) if map.Has(c.Src().ItemId()) else .Some("")))
+            }
+            if c.Dst().ItemId() != "" {
+                c.Dst().SetItemId(cells.OrEmpty(map.Get(c.Dst().ItemId()) if map.Has(c.Dst().ItemId()) else .Some("")))
+            }
+        }
+    }
+}
+
+fn DocumentSelectionBounds(sel cells.List<Item>) Rect {
+    var r = NewRectEmpty()
+    for it in sel.Items() {
+        r = r.Union(it.Bounds())
+    }
+    return r
+}
+
+fn DocumentRotatePoint(&x f64, &y f64, cx f64, cy f64, a f64) void {
+    const ox = x - cx
+    const oy = y - cy
+    x = cx + ox * numeric.Cos(a) - oy * numeric.Sin(a)
+    y = cy + ox * numeric.Sin(a) + oy * numeric.Cos(a)
+}
+
+fn DocumentNormalizeAngle(a f64) f64 {
+    var a2 = a
+    a2 = numeric.Mod(a2, 360.0)
+    if a2 < 0.0 {
+        a2 = a2 + 360.0
+    }
+    if numeric.Abs(a2 - 360.0) < 1e-9 {
+        a2 = 0.0
+    }
+    return a2
+}
+
+fn DocumentScaleItem(it Item, from Rect, to Rect, sx f64, sy f64) void {
+    const g = it.AsGroup()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            DocumentScaleItem(c, from, to, sx, sy)
+        }
+        return
+    }
+    const s = it.AsShape()
+    if !s.IsNull() {
+        const ncx = to.X + (s.Cx() - from.X) * sx
+        const ncy = to.Y + (s.Cy() - from.Y) * sy
+        const swap = DocumentRotatedQuarter(s.Rotation())
+        const nw = s.W() * (sy if swap else sx)
+        const nh = s.H() * (sx if swap else sy)
+        s.SetW(numeric.Abs(nw))
+        s.SetH(numeric.Abs(nh))
+        s.SetX(ncx - s.W() / 2.0)
+        s.SetY(ncy - s.H() / 2.0)
+        return
+    }
+    const c = it.AsConnector()
+    if !c.IsNull() {
+        if !c.Src().Attached() {
+            c.Src().SetX(to.X + (c.Src().X() - from.X) * sx)
+            c.Src().SetY(to.Y + (c.Src().Y() - from.Y) * sy)
+        }
+        if !c.Dst().Attached() {
+            c.Dst().SetX(to.X + (c.Dst().X() - from.X) * sx)
+            c.Dst().SetY(to.Y + (c.Dst().Y() - from.Y) * sy)
+        }
+        for i in range(0, c.Waypoints().Size(), 1) {
+            var changed = c.Waypoints().At(i)
+            changed.X = to.X + (c.Waypoints().At(i).X - from.X) * sx
+            c.Waypoints().Set(i, changed)
+            var changed2 = c.Waypoints().At(i)
+            changed2.Y = to.Y + (c.Waypoints().At(i).Y - from.Y) * sy
+            c.Waypoints().Set(i, changed2)
+        }
+    }
+}
+
+fn DocumentRotatedQuarter(r f64) bool {
+    const m = numeric.Mod(DocumentNormalizeAngle(r), 180.0)
+    return numeric.Abs(m - 90.0) < 45.0
+}
+
+fn DocumentReplaceIn(text String, needle String, replacement String, caseSensitive bool, &count i32) String {
+    count = 0
+    if needle == "" return strings.Copy(text)
+    const sb = cells.NewWriter()
+    const hay = strings.Copy(text) if caseSensitive else values.Down(text)
+    const nd = strings.Copy(needle) if caseSensitive else values.Down(needle)
+    var i = 0
+    while true {
+        const j = cells.IndexOf(hay, nd, i)
+        if j < 0 || cells.Length(hay) != cells.Length(text) {
+            if j >= 0 && cells.Length(hay) != cells.Length(text) {
+                const r = values.Replaced(text, needle, replacement)
+                count = 1 if r != text else 0
+                return r
+            }
+            break
+        }
+        sb.Append(cells.Substring(text, i, j - i))
+        sb.Append(replacement)
+        i = j + cells.Length(nd)
+        count += 1
+    }
+    sb.Append(cells.Substring(text, i, -1))
+    return sb.Text()
+}
+
+fn onePage(page Page) cells.List<Page> {
+    const made = cells.Handles<Page>()
+    made.Add(page.Clone())
+    made
+}
+
+fn oneItem(item Item) cells.List<Item> {
+    const made = cells.Handles<Item>()
+    made.Add(item.Clone())
+    made
+}

@@ -1,0 +1,648 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct End {
+    P Point
+    Dir Point
+    Box Rect
+    HasBox bool
+    Id String
+
+    fn Clone(self) End {
+        End {
+            P = self.P
+            Dir = self.Dir
+            Box = self.Box
+            HasBox = self.HasBox
+            Id = strings.Copy(self.Id)
+        }
+    }
+}
+
+fn ZeroEnd() End {
+    End { P = ZeroPoint() Dir = ZeroPoint() Box = ZeroRect() HasBox = false Id = "" }
+}
+
+fn valueEnd(from Option<End>) End {
+    match from {
+        Some(held): held.Clone()
+        None: panic("no value")
+    }
+}
+
+struct routerNodeData {
+    xi i32
+    yi i32
+    dir i32
+    g f64
+    f f64
+    prev RouterNode
+}
+
+struct RouterNode implements cells.Handle<RouterNode> {
+    cell cells.Cell<routerNodeData>
+
+    fn Clone(self) RouterNode { RouterNode { cell = self.cell.Clone() } }
+
+    fn Same(self, other RouterNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Xi(self) i32 { cells.Read(self.cell, fn(data routerNodeData) i32 { data.xi }) }
+
+    fn SetXi(self, value i32) void { self.cell.Edit(fn(&data routerNodeData) void capture(value) { data.xi = value }) }
+
+    fn Yi(self) i32 { cells.Read(self.cell, fn(data routerNodeData) i32 { data.yi }) }
+
+    fn SetYi(self, value i32) void { self.cell.Edit(fn(&data routerNodeData) void capture(value) { data.yi = value }) }
+
+    fn Dir(self) i32 { cells.Read(self.cell, fn(data routerNodeData) i32 { data.dir }) }
+
+    fn SetDir(self, value i32) void { self.cell.Edit(fn(&data routerNodeData) void capture(value) { data.dir = value }) }
+
+    fn G(self) f64 { cells.Read(self.cell, fn(data routerNodeData) f64 { data.g }) }
+
+    fn SetG(self, value f64) void { self.cell.Edit(fn(&data routerNodeData) void capture(value) { data.g = value }) }
+
+    fn F(self) f64 { cells.Read(self.cell, fn(data routerNodeData) f64 { data.f }) }
+
+    fn SetF(self, value f64) void { self.cell.Edit(fn(&data routerNodeData) void capture(value) { data.f = value }) }
+
+    fn Prev(self) RouterNode { cells.Read(self.cell, fn(data routerNodeData) RouterNode { data.prev.Clone() }) }
+
+    fn SetPrev(self, value RouterNode) void { self.cell.Edit(fn(&data routerNodeData) void capture(value) { data.prev = value.Clone() }) }
+}
+
+fn NoRouterNode() RouterNode { RouterNode { cell = cells.NullCell<routerNodeData>() } }
+
+fn routerNodeFields() routerNodeData {
+
+    routerNodeData {
+        xi = 0
+        yi = 0
+        dir = 0
+        g = 0.0
+        f = 0.0
+        prev = NoRouterNode()
+    }
+}
+
+fn freshRouterNode() RouterNode {
+
+    RouterNode { cell = cells.NewCell(routerNodeFields()) }
+}
+
+fn NewRouterNode() RouterNode {
+    const made = freshRouterNode()
+    made
+}
+
+struct routerData {
+    made bool
+}
+
+struct Router implements cells.Handle<Router> {
+    cell cells.Cell<routerData>
+
+    fn Clone(self) Router { Router { cell = self.cell.Clone() } }
+
+    fn Same(self, other Router) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoRouter() Router { Router { cell = cells.NullCell<routerData>() } }
+
+fn routerFields() routerData {
+
+    routerData {
+        made = true
+    }
+}
+
+fn freshRouter() Router {
+
+    Router { cell = cells.NewCell(routerFields()) }
+}
+
+fn NewRouter() Router {
+    const made = freshRouter()
+    made
+}
+
+fn RouterMargin() f64 { 14.0 }
+
+fn RouterBendCost() f64 { 24.0 }
+
+fn RouterMaxObstacles() i32 { 80 }
+
+fn RouterRouteAll(page Page) void {
+    for c in page.Connectors().Items() {
+        RouterRoute(page, c)
+    }
+}
+
+fn RouterRouteAttached(page Page, ids cells.List<String>) void {
+    for c in page.Connectors().Items() {
+        if ids.Contains(c.Src().ItemId()) || ids.Contains(c.Dst().ItemId()) || ids.Contains(c.base.IdValue()) {
+            RouterRoute(page, c)
+        }
+    }
+}
+
+fn RouterAnchorOf(page Page, e Endpoint) Point {
+    if e.Attached() {
+        const it = page.Find(e.ItemId())
+        const s = it.AsShape()
+        if !s.IsNull() {
+            return s.PortPoint(e.Port()) if e.Port() >= 0 else NewPoint(s.Cx(), s.Cy())
+        }
+        if !it.IsNull() {
+            const b = it.Bounds()
+            return NewPoint(b.Cx(), b.Cy())
+        }
+    }
+    return NewPoint(e.X(), e.Y())
+}
+
+fn RouterResolve(page Page, e Endpoint, toward Point, kind RouteKind) End {
+    var end = ZeroEnd()
+    end.P = NewPoint(e.X(), e.Y())
+    end.Dir = NewPoint(0.0, 0.0)
+    end.HasBox = false
+    end.Id = e.ItemId()
+    if !e.Attached() return end
+    const it = page.Find(e.ItemId())
+    if it.IsNull() || it.IsConnector() {
+        e.SetItemId("")
+        e.SetPort(-1)
+        end.Id = ""
+        return end
+    }
+    end.Box = it.Bounds()
+    end.HasBox = true
+    const s = it.AsShape()
+    if s.IsNull() {
+        end.P = RouterPerimeterRect(end.Box, toward)
+        end.Dir = RouterSideDir(end.Box, end.P)
+        e.SetX(end.P.X)
+        e.SetY(end.P.Y)
+        return end
+    }
+    if e.Port() >= 0 && e.Port() < s.Ports().Size() {
+        end.P = s.PortPoint(e.Port())
+        end.Dir = s.PortDirection(e.Port())
+    } else {
+        if kind == RouteKind.Straight {
+            end.P = RouterPerimeter(s, toward)
+            end.Dir = NewPoint(0.0, 0.0)
+        } else {
+            var best = -1
+            var bestScore = -numeric.Infinity()
+            const ports = s.Ports()
+            var vx = toward.X - s.Cx()
+            var vy = toward.Y - s.Cy()
+            var vl = numeric.Hypot(vx, vy)
+            if vl < 1e-6 {
+                vx = 0.0
+                vy = 1.0
+                vl = 1.0
+            }
+            for i in range(0, ports.Size(), 1) {
+                const d = s.PortDirection(i)
+                if d.X == 0.0 && d.Y == 0.0 continue
+                const pp = s.PortPoint(i)
+                const score = (d.X * vx + d.Y * vy) / vl - numeric.Hypot(toward.X - pp.X, toward.Y - pp.Y) / 10000.0
+                if score > bestScore {
+                    bestScore = score
+                    best = i
+                }
+            }
+            if best >= 0 {
+                end.P = s.PortPoint(best)
+                end.Dir = s.PortDirection(best)
+            } else {
+                end.P = RouterPerimeter(s, toward)
+            }
+        }
+    }
+    e.SetX(end.P.X)
+    e.SetY(end.P.Y)
+    return end
+}
+
+fn RouterSideDir(b Rect, p Point) Point {
+    const dl = numeric.Abs(p.X - b.X)
+    const dr = numeric.Abs(p.X - b.X2())
+    const dt = numeric.Abs(p.Y - b.Y)
+    const db = numeric.Abs(p.Y - b.Y2())
+    const m = numeric.Min(numeric.Min(dl, dr), numeric.Min(dt, db))
+    if m == dl return NewPoint(-1.0, 0.0)
+    if m == dr return NewPoint(1.0, 0.0)
+    if m == dt return NewPoint(0.0, -1.0)
+    return NewPoint(0.0, 1.0)
+}
+
+fn RouterPerimeterRect(b Rect, toward Point) Point {
+    const cx = b.Cx()
+    const cy = b.Cy()
+    const dx = toward.X - cx
+    const dy = toward.Y - cy
+    if numeric.Abs(dx) < 1e-9 && numeric.Abs(dy) < 1e-9 return NewPoint(cx, b.Y)
+    const tx = b.W / 2.0 / numeric.Abs(dx) if dx != 0.0 else numeric.Infinity()
+    const ty = b.H / 2.0 / numeric.Abs(dy) if dy != 0.0 else numeric.Infinity()
+    const t = numeric.Min(tx, ty)
+    return NewPoint(cx + dx * t, cy + dy * t)
+}
+
+fn RouterPerimeter(s Shape, toward Point) Point {
+    const cx = s.Cx()
+    const cy = s.Cy()
+    const dx = toward.X - cx
+    const dy = toward.Y - cy
+    const len = numeric.Hypot(dx, dy)
+    if len < 1e-6 return NewPoint(cx, cy - s.H() / 2.0)
+    const far = (s.W() + s.H()) * 2.0 + len
+    const a = NewPoint(cx, cy)
+    const b = NewPoint(cx + dx / len * far, cy + dy / len * far)
+    var bestT = -1.0
+    for poly in s.PageOutline().Flatten(0.5).Items() {
+        const n = poly.Pts().Size()
+        for i in range(0, n, 1) {
+            const p = poly.Pts().At(i)
+            const q = poly.Pts().At((i + 1) % n)
+            var t = 0.0
+            var u = 0.0
+            if RouterSegIntersect(a, b, p, q, &t, &u) && t > bestT {
+                bestT = t
+            }
+        }
+    }
+    if bestT < 0.0 return RouterPerimeterRect(s.Bounds(), toward)
+    return NewPoint(a.X + (b.X - a.X) * bestT, a.Y + (b.Y - a.Y) * bestT)
+}
+
+fn RouterSegIntersect(a Point, b Point, c Point, d Point, &t f64, &u f64) bool {
+    t = 0.0
+    u = 0.0
+    const rx = b.X - a.X
+    const ry = b.Y - a.Y
+    const sx = d.X - c.X
+    const sy = d.Y - c.Y
+    const den = rx * sy - ry * sx
+    if numeric.Abs(den) < 1e-12 return false
+    const qx = c.X - a.X
+    const qy = c.Y - a.Y
+    t = (qx * sy - qy * sx) / den
+    u = (qx * ry - qy * rx) / den
+    return t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0
+}
+
+fn RouterRoute(page Page, c Connector) void {
+    const a0 = RouterAnchorOf(page, c.Src())
+    const b0 = RouterAnchorOf(page, c.Dst())
+    const towardSrc = c.Waypoints().At(0) if c.Waypoints().Size() > 0 else b0
+    const towardDst = c.Waypoints().At(c.Waypoints().Size() - 1) if c.Waypoints().Size() > 0 else a0
+    const s = RouterResolve(page, c.Src(), towardSrc, c.Route())
+    const d = RouterResolve(page, c.Dst(), towardDst, c.Route())
+    if c.Route() == RouteKind.Straight {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(s.P)
+        var pts = items.Clone()
+        for w in c.Waypoints().Items() {
+            pts.Add(w)
+        }
+        pts.Add(d.P)
+        c.SetPoints(pts.Copy())
+        return
+    }
+    var result = cells.NullList<Point>()
+    if c.Waypoints().Size() > 0 {
+        result = RouterElbowThrough(s, d, c.Waypoints())
+    } else {
+        const obstacles = RouterCollectObstacles(page, c, s, d)
+        result = RouterOrthogonal(s, d, obstacles)
+    }
+    c.SetPoints(RouterSimplify(result))
+}
+
+fn RouterCollectObstacles(page Page, c Connector, s End, d End) cells.List<Rect> {
+    const list = cells.NewList<Rect>(fn(value Rect) Rect { value }, fn(left Rect, right Rect) bool { false })
+    var region = NewRect(s.P.X, s.P.Y, 0.0, 0.0).Include(d.P.X, d.P.Y)
+    if s.HasBox {
+        region = region.Union(s.Box)
+    }
+    if d.HasBox {
+        region = region.Union(d.Box)
+    }
+    region = region.Inflate(240.0)
+    for it in page.Items().Items() {
+        if it.IsConnector() || !page.ItemVisible(it) continue
+        const sh = it.AsShape()
+        if !sh.IsNull() && (sh.IsContainer() || sh.Kind() == "text" || sh.Kind() == "line-shape") continue
+        const b = it.Bounds()
+        if !b.Intersects(region) continue
+        var inf = b.Inflate(RouterMargin())
+        if it.IdValue() != s.Id && RouterStrictlyInside(inf, s.P) continue
+        if it.IdValue() != d.Id && RouterStrictlyInside(inf, d.P) continue
+        if it.IdValue() == s.Id || it.IdValue() == d.Id {
+            inf = b.Inflate(RouterMargin() - 0.5)
+        }
+        list.Add(inf)
+        if list.Size() > RouterMaxObstacles() break
+    }
+    return list
+}
+
+fn RouterStrictlyInside(r Rect, p Point) bool {
+    return p.X > r.X + 1e-6 && p.X < r.X2() - 1e-6 && p.Y > r.Y + 1e-6 && p.Y < r.Y2() - 1e-6
+}
+
+fn RouterStub(e End) Point {
+    if e.Dir.X == 0.0 && e.Dir.Y == 0.0 return e.P
+    return NewPoint(e.P.X + e.Dir.X * RouterMargin(), e.P.Y + e.Dir.Y * RouterMargin())
+}
+
+fn RouterDirIndex(dx f64, dy f64) i32 {
+    if numeric.Abs(dx) > numeric.Abs(dy) {
+        return 0 if dx > 0.0 else 2
+    }
+    if numeric.Abs(dy) > 1e-9 {
+        return 1 if dy > 0.0 else 3
+    }
+    return -1
+}
+
+fn RouterOrthogonal(s End, d End, obstacles cells.List<Rect>) cells.List<Point> {
+    const s1 = RouterStub(s)
+    const d1 = RouterStub(d)
+    const xsSet = cells.Reals()
+    const ysSet = cells.Reals()
+    addSorted(xsSet, RouterRound2(s1.X))
+    addSorted(xsSet, RouterRound2(d1.X))
+    addSorted(ysSet, RouterRound2(s1.Y))
+    addSorted(ysSet, RouterRound2(d1.Y))
+    addSorted(xsSet, RouterRound2((s1.X + d1.X) / 2.0))
+    addSorted(ysSet, RouterRound2((s1.Y + d1.Y) / 2.0))
+    for r in obstacles.Items() {
+        addSorted(xsSet, RouterRound2(r.X))
+        addSorted(xsSet, RouterRound2(r.X2()))
+        addSorted(ysSet, RouterRound2(r.Y))
+        addSorted(ysSet, RouterRound2(r.Y2()))
+    }
+    var xs = cells.Reals()
+    var ys = cells.Reals()
+    for v in xsSet.Items() {
+        xs.Add(v)
+    }
+    for v in ysSet.Items() {
+        ys.Add(v)
+    }
+    const nx = xs.Size()
+    const ny = ys.Size()
+    const sxi = RouterIndexOf(xs, RouterRound2(s1.X))
+    const syi = RouterIndexOf(ys, RouterRound2(s1.Y))
+    const dxi = RouterIndexOf(xs, RouterRound2(d1.X))
+    const dyi = RouterIndexOf(ys, RouterRound2(d1.Y))
+    const startDir = RouterDirIndex(s.Dir.X, s.Dir.Y)
+    const endDir = RouterDirIndex(-d.Dir.X, -d.Dir.Y)
+    const blocked = values.FlagsFilled(nx * ny, false)
+    for i in range(0, nx, 1) {
+        for j in range(0, ny, 1) {
+            const p = NewPoint(xs.At(i), ys.At(j))
+            for r2 in obstacles.Items() {
+                if RouterStrictlyInside(r2, p) {
+                    blocked.Set(i * ny + j, true)
+                    break
+                }
+            }
+        }
+    }
+    blocked.Set(sxi * ny + syi, false)
+    blocked.Set(dxi * ny + dyi, false)
+    const best = cells.IntMap<f64>(fn(value f64) f64 { value })
+    const open = cells.Handles<RouterNode>()
+    const first = NewRouterNode()
+    first.SetXi(sxi)
+    first.SetYi(syi)
+    first.SetDir(startDir)
+    first.SetG(0.0)
+    first.SetF(numeric.Abs(xs.At(dxi) - xs.At(sxi)) + numeric.Abs(ys.At(dyi) - ys.At(syi)))
+    offerNode(open, first.Clone())
+    var found = NoRouterNode()
+    const dxs = cells.IntsOf([1, 0, -1, 0])
+    const dys = cells.IntsOf([0, 1, 0, -1])
+    var guard = 0
+    while true {
+        var holds = !open.IsEmpty()
+        if holds {
+            const before = guard
+            guard += 1
+            holds = before < 60000
+        }
+        if !holds break
+        const cur = pollNode(open)
+        const key = (cur.Xi() * ny + cur.Yi()) * 5 + (cur.Dir() + 1)
+        if best.Has(key) && values.ValueOr<f64>(best.Get(key), values.Gap()) < cur.G() - 1e-9 continue
+        if cur.Xi() == dxi && cur.Yi() == dyi {
+            found = cur.Clone()
+            break
+        }
+        for k in range(0, 4, 1) {
+            if cur.Dir() >= 0 && k == (cur.Dir() + 2) % 4 continue
+            const ni = cur.Xi() + dxs.At(k)
+            const nj = cur.Yi() + dys.At(k)
+            if ni < 0 || nj < 0 || ni >= nx || nj >= ny continue
+            if blocked.At(ni * ny + nj) continue
+            const mid = NewPoint((xs.At(cur.Xi()) + xs.At(ni)) / 2.0, (ys.At(cur.Yi()) + ys.At(nj)) / 2.0)
+            var hit = false
+            for r2 in obstacles.Items() {
+                if RouterStrictlyInside(r2, mid) {
+                    hit = true
+                    break
+                }
+            }
+            if hit continue
+            const step = numeric.Abs(xs.At(ni) - xs.At(cur.Xi())) + numeric.Abs(ys.At(nj) - ys.At(cur.Yi()))
+            var g = cur.G() + step + (RouterBendCost() if cur.Dir() >= 0 && cur.Dir() != k else 0.0)
+            if ni == dxi && nj == dyi && endDir >= 0 && k != endDir {
+                g += RouterBendCost()
+            }
+            const nkey = (ni * ny + nj) * 5 + (k + 1)
+            if best.Has(nkey) && values.ValueOr<f64>(best.Get(nkey), values.Gap()) <= g + 1e-9 continue
+            best.Set(nkey, g)
+            const n = NewRouterNode()
+            n.SetXi(ni)
+            n.SetYi(nj)
+            n.SetDir(k)
+            n.SetG(g)
+            n.SetF(g + numeric.Abs(xs.At(dxi) - xs.At(ni)) + numeric.Abs(ys.At(dyi) - ys.At(nj)))
+            n.SetPrev(cur.Clone())
+            offerNode(open, n.Clone())
+        }
+    }
+    var pts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    if found.IsNull() return RouterElbow(s.P, s1, d1, d.P, s.Dir)
+    const rev = cells.Handles<RouterNode>()
+    var n = found.Clone()
+    while !n.IsNull() {
+        rev.Add(n.Clone())
+        n = n.Prev()
+    }
+    pts.Add(s.P)
+    for i in range(rev.Size() - 1, 0 - 1, -1) {
+        pts.Add(NewPoint(xs.At(rev.At(i).Xi()), ys.At(rev.At(i).Yi())))
+    }
+    pts.Add(d.P)
+    return pts.Copy()
+}
+
+fn RouterElbow(a Point, a1 Point, b1 Point, b Point, adir Point) cells.List<Point> {
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(a)
+    items.Add(a1)
+    var pts = items.Clone()
+    if adir.Y != 0.0 {
+        pts.Add(NewPoint(a1.X, b1.Y))
+    } else {
+        pts.Add(NewPoint(b1.X, a1.Y))
+    }
+    pts.Add(b1)
+    pts.Add(b)
+    return pts.Copy()
+}
+
+fn RouterElbowThrough(s End, d End, waypoints cells.List<Point>) cells.List<Point> {
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(s.P)
+    var pts = items.Clone()
+    var prev = RouterStub(s)
+    pts.Add(prev)
+    var horizontalFirst = s.Dir.Y == 0.0
+    for w in waypoints.Items() {
+        if horizontalFirst {
+            pts.Add(NewPoint(w.X, prev.Y))
+        } else {
+            pts.Add(NewPoint(prev.X, w.Y))
+        }
+        pts.Add(w)
+        prev = w
+        horizontalFirst = !horizontalFirst
+    }
+    const d1 = RouterStub(d)
+    if d.Dir.X != 0.0 {
+        pts.Add(NewPoint(prev.X, d1.Y))
+    } else {
+        pts.Add(NewPoint(d1.X, prev.Y))
+    }
+    pts.Add(d1)
+    pts.Add(d.P)
+    return pts.Copy()
+}
+
+fn RouterRound2(v f64) f64 {
+    return numeric.Round(v * 100.0) / 100.0
+}
+
+fn RouterIndexOf(arr cells.List<f64>, v f64) i32 {
+    for i in range(0, arr.Size(), 1) {
+        if numeric.Abs(arr.At(i) - v) < 1e-6 return i
+    }
+    return 0
+}
+
+fn RouterSimplify(pts cells.List<Point>) cells.List<Point> {
+    var outPts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    for p in pts.Items() {
+        const n = outPts.Size()
+        if n > 0 && numeric.Abs(outPts.At(n - 1).X - p.X) < 0.01 && numeric.Abs(outPts.At(n - 1).Y - p.Y) < 0.01 continue
+        if n >= 2 {
+            const a = outPts.At(n - 2)
+            const b = outPts.At(n - 1)
+            const cr = (b.X - a.X) * (p.Y - b.Y) - (b.Y - a.Y) * (p.X - b.X)
+            const dot = (b.X - a.X) * (p.X - b.X) + (b.Y - a.Y) * (p.Y - b.Y)
+            if numeric.Abs(cr) < 0.01 && dot >= 0.0 {
+                outPts.Set(n - 1, p)
+                continue
+            }
+        }
+        outPts.Add(p)
+    }
+    return outPts.Copy()
+}
+
+fn RouterSmooth(pts cells.List<Point>) PathData {
+    const p = NewPathData()
+    if pts.Size() == 0 return p
+    p.MoveTo(pts.At(0).X, pts.At(0).Y)
+    if pts.Size() == 2 {
+        p.LineTo(pts.At(1).X, pts.At(1).Y)
+        return p
+    }
+    var cx = pts.At(0).X
+    var cy = pts.At(0).Y
+    for i in range(1, pts.Size() - 1, 1) {
+        const ctrl = pts.At(i)
+        var target = ZeroPoint()
+        if i == pts.Size() - 2 {
+            target = pts.At(i + 1)
+        } else {
+            target = NewPoint((pts.At(i).X + pts.At(i + 1).X) / 2.0, (pts.At(i).Y + pts.At(i + 1).Y) / 2.0)
+        }
+        p.CurveTo(cx + 2.0 / 3.0 * (ctrl.X - cx), cy + 2.0 / 3.0 * (ctrl.Y - cy), target.X + 2.0 / 3.0 * (ctrl.X - target.X), target.Y + 2.0 / 3.0 * (ctrl.Y - target.Y), target.X, target.Y)
+        cx = target.X
+        cy = target.Y
+    }
+    return p
+}
+
+fn addSorted(sorted cells.List<f64>, value f64) void {
+    var at = 0
+    while at < sorted.Size() && sorted.At(at) < value {
+        at += 1
+    }
+    if at < sorted.Size() && sorted.At(at) == value return
+    sorted.Insert(at, value)
+}
+
+fn offerNode(heap cells.List<RouterNode>, node RouterNode) void {
+    heap.Add(node.Clone())
+    var at = heap.Size() - 1
+    while at > 0 {
+        const above = (at - 1) / 2
+        const parent = heap.At(above)
+        if node.F() >= parent.F() break
+        heap.Set(at, parent)
+        at = above
+    }
+    heap.Set(at, node.Clone())
+}
+
+fn pollNode(heap cells.List<RouterNode>) RouterNode {
+    const first = heap.At(0)
+    const last = heap.RemoveAt(heap.Size() - 1)
+    const size = heap.Size()
+    if size == 0 return first
+    var at = 0
+    while true {
+        var below = at * 2 + 1
+        if below >= size break
+        if below + 1 < size && heap.At(below + 1).F() < heap.At(below).F() {
+            below += 1
+        }
+        const child = heap.At(below)
+        if last.F() <= child.F() break
+        heap.Set(at, child)
+        at = below
+    }
+    heap.Set(at, last)
+    first
+}

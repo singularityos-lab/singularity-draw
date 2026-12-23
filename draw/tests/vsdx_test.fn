@@ -1,0 +1,1139 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+fn vsdxNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn vsdxTinyPng() values.Octets {
+    const pix = drawing.NewPicture(8, 4)
+    const paint = pix.Canvas()
+    paint.SetSourceRgb(0.2, 0.4, 0.8)
+    paint.Paint()
+    var buf = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        buf = pix.Png()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("not reached")
+        }
+        None: {}
+    }
+    return buf
+}
+
+fn vsdxRichDoc() Document {
+    const d = NewDocument()
+    d.SetTitle("Visio Round Trip")
+    d.SetGridSize(12.0)
+    const p = d.Page()
+    p.SetName("Main")
+    p.SetWidth(1056.0)
+    p.SetHeight(816.0)
+    p.SetBackground("#fafafa")
+    p.Layers().Add(NewLayer("layer2", "Notes"))
+    p.Layers().At(1).SetLocked(true)
+    p.Layers().At(1).SetPrintable(false)
+    p.SetActiveLayer("layer2")
+    const a = NewShape("process", 100.0, 120.0, 140.0, 70.0)
+    a.base.SetText("Start {Name}")
+    a.base.Style().SetFill("#ffeeaa")
+    a.base.Style().SetStroke("#aa3300")
+    a.base.Style().SetStrokeWidth(2.5)
+    a.base.Style().SetDash(DashKind.Dash)
+    a.base.Style().SetBold(true)
+    a.base.Style().SetItalic(true)
+    a.base.Style().SetFontSize(14.0)
+    a.base.Style().SetFontFamily("Serif")
+    a.base.Style().SetHalign(TextHAlign.Left)
+    a.base.Style().SetValign(TextVAlign.Top)
+    a.base.Style().SetShadow(true)
+    a.base.SetField("Name", "Ada & <Co>")
+    a.base.SetField("Cost", "12.5")
+    d.AddItem(a.base, -1)
+    const b = NewShape("decision", 420.0, 300.0, 120.0, 90.0)
+    b.SetRotation(30.0)
+    b.SetFlipH(true)
+    b.base.Style().SetFillKind(FillKind.Linear)
+    b.base.Style().SetFill("#ff0000")
+    b.base.Style().SetFill2("#0000ff80")
+    b.base.Style().SetGradientAngle(45.0)
+    b.base.SetLayerId("layer2")
+    b.base.SetText("Line one\nLine two")
+    d.AddItem(b.base, -1)
+    const c = NewConnector()
+    c.Src().SetItemId(a.base.IdValue())
+    c.Src().SetPort(1)
+    c.Dst().SetItemId(b.base.IdValue())
+    c.base.SetText("yes")
+    c.base.Style().SetArrowStart(ArrowKind.DiamondOpen)
+    c.base.Style().SetArrowEnd(ArrowKind.Triangle)
+    c.SetLabelPos(0.3)
+    d.AddItem(c.base, -1)
+    const free = NewConnector()
+    free.SetRoute(RouteKind.Straight)
+    free.Src().SetX(700.0)
+    free.Src().SetY(100.0)
+    free.Dst().SetX(800.0)
+    free.Dst().SetY(200.0)
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(NewPoint(760.0, 110.0))
+    free.SetWaypoints(items.Clone())
+    d.AddItem(free.base, -1)
+    const curved = NewConnector()
+    curved.SetRoute(RouteKind.Curved)
+    curved.Src().SetItemId(b.base.IdValue())
+    curved.Dst().SetX(900.0)
+    curved.Dst().SetY(500.0)
+    d.AddItem(curved.base, -1)
+    const ps = NewPathShape()
+    const path = NewPathData()
+    path.MoveTo(600.0, 600.0)
+    path.CurveTo(620.0, 560.0, 680.0, 560.0, 700.0, 600.0)
+    path.LineTo(650.0, 680.0)
+    path.Close()
+    ps.SetPagePath(path)
+    ps.base.base.Style().SetFill("#00ff00")
+    d.AddItem(ps.base.base, -1)
+    const line = NewPathShape()
+    const lp = NewPathData()
+    lp.MoveTo(50.0, 700.0)
+    lp.LineTo(300.0, 700.0)
+    line.SetPagePath(lp)
+    line.base.base.Style().SetArrowEnd(ArrowKind.Open)
+    d.AddItem(line.base.base, -1)
+    const g1 = NewShape("ellipse", 100.0, 500.0, 60.0, 40.0)
+    const g2 = NewShape("star", 200.0, 520.0, 50.0, 50.0)
+    g2.SetFlipV(true)
+    d.AddItem(g1.base, -1)
+    d.AddItem(g2.base, -1)
+    const items2 = cells.Handles<Item>()
+    items2.Add(g1.base.Clone())
+    items2.Add(g2.base.Clone())
+    const grp = d.Group(items2)
+    grp.base.SetName("Pair")
+    const img = NewImageShape()
+    img.SetBytes(vsdxTinyPng())
+    img.base.SetX(820.0)
+    img.base.SetY(600.0)
+    img.base.SetW(80.0)
+    img.base.SetH(60.0)
+    d.AddItem(img.base.base, -1)
+    const tb = NewTableShape(2, 3)
+    tb.base.SetX(300.0)
+    tb.base.SetY(40.0)
+    tb.base.SetW(240.0)
+    tb.base.SetH(60.0)
+    tb.SetCell(0, 0, "Head")
+    tb.SetCell(1, 2, "Val")
+    d.AddItem(tb.base.base, -1)
+    const lane = NewShape("swimlane-h", 20.0, 20.0, 900.0, 260.0)
+    lane.base.SetText("Lane")
+    lane.base.SetLocked(true)
+    d.AddItem(lane.base, 0)
+    a.base.SetContainerId(lane.base.IdValue())
+    a.base.SetLink("https://example.org")
+    const p2 = d.AddPage(-1, .Some("Second"))
+    d.SetPageIndex(1)
+    const s2 = NewShape("cylinder", 10.0, 10.0, 80.0, 100.0)
+    s2.base.SetText("DB")
+    d.AddItem(s2.base, -1)
+    d.SetPageIndex(0)
+    p2.SetHeight(500.0)
+    for pg in d.Pages().Items() {
+        RouterRouteAll(pg)
+    }
+    return d
+}
+
+fn vsdxCompareItems(x Item, y Item) void {
+    values.Assert(a.SortName() == b.SortName())
+    values.Assert(x.IdValue() == y.IdValue())
+    values.Assert(x.Name() == y.Name())
+    values.Assert(x.LayerId() == y.LayerId())
+    values.Assert(x.Text() == y.Text())
+    values.Assert(x.Locked() == y.Locked())
+    values.Assert(x.ContainerId() == y.ContainerId())
+    values.Assert(x.Link() == y.Link())
+    values.Assert(x.Style().Serialize() == y.Style().Serialize())
+    values.Assert(x.Fields().Size() == y.Fields().Size())
+    for i in range(0, x.Fields().Size(), 1) {
+        values.Assert(x.Fields().At(i).Key() == y.Fields().At(i).Key())
+        values.Assert(x.Fields().At(i).Value() == y.Fields().At(i).Value())
+    }
+    const sx = x.AsShape()
+    if !sx.IsNull() {
+        const sy = y.AsShape()
+        values.Assert(sx.Kind() == sy.Kind())
+        values.Assert(vsdxNear(sx.X(), sy.X(), 0.01) && vsdxNear(sx.Y(), sy.Y(), 0.01) && vsdxNear(sx.W(), sy.W(), 0.01) && vsdxNear(sx.H(), sy.H(), 0.01))
+        values.Assert(vsdxNear(sx.Rotation(), sy.Rotation(), 0.01) && sx.FlipH() == sy.FlipH() && sx.FlipV() == sy.FlipV())
+    }
+    const px = x.AsPathShape()
+    if !px.IsNull() {
+        const py = y.AsPathShape()
+        values.Assert(px.Path().Segs().Size() == py.Path().Segs().Size())
+        for i in range(0, px.Path().Segs().Size(), 1) {
+            values.Assert(vsdxNear(px.Path().Segs().At(i).X(), py.Path().Segs().At(i).X(), 0.01) && vsdxNear(px.Path().Segs().At(i).Y(), py.Path().Segs().At(i).Y(), 0.01))
+        }
+        values.Assert(vsdxNear(px.NaturalW(), py.NaturalW(), 0.01) && vsdxNear(px.NaturalH(), py.NaturalH(), 0.01))
+    }
+    const ix = x.AsImageShape()
+    if !ix.IsNull() {
+        const iy = y.AsImageShape()
+        values.Assert(ix.Bytes().Size() == iy.Bytes().Size())
+        for i in range(0, ix.Bytes().Size(), 1) {
+            values.Assert(i32.From(ix.Bytes().At(i)) == i32.From(iy.Bytes().At(i)))
+        }
+        values.Assert(ix.Mime() == iy.Mime())
+    }
+    const tx = x.AsTableShape()
+    if !tx.IsNull() {
+        const ty = y.AsTableShape()
+        values.Assert(tx.Rows() == ty.Rows() && tx.Cols() == ty.Cols())
+        for i in range(0, tx.Cells().Size(), 1) {
+            values.Assert(tx.Cells().At(i) == ty.Cells().At(i))
+        }
+        values.Assert(tx.HeaderRow() == ty.HeaderRow() && tx.HeaderFill() == ty.HeaderFill())
+    }
+    const cx = x.AsConnector()
+    if !cx.IsNull() {
+        const cy = y.AsConnector()
+        values.Assert(cx.Route() == cy.Route())
+        values.Assert(cx.Src().ItemId() == cy.Src().ItemId() && cx.Src().Port() == cy.Src().Port())
+        values.Assert(cx.Dst().ItemId() == cy.Dst().ItemId() && cx.Dst().Port() == cy.Dst().Port())
+        if !cx.Src().Attached() {
+            values.Assert(vsdxNear(cx.Src().X(), cy.Src().X(), 0.01) && vsdxNear(cx.Src().Y(), cy.Src().Y(), 0.01))
+        }
+        if !cx.Dst().Attached() {
+            values.Assert(vsdxNear(cx.Dst().X(), cy.Dst().X(), 0.01) && vsdxNear(cx.Dst().Y(), cy.Dst().Y(), 0.01))
+        }
+        values.Assert(cx.Waypoints().Size() == cy.Waypoints().Size())
+        for i in range(0, cx.Waypoints().Size(), 1) {
+            values.Assert(vsdxNear(cx.Waypoints().At(i).X, cy.Waypoints().At(i).X, 0.01) && vsdxNear(cx.Waypoints().At(i).Y, cy.Waypoints().At(i).Y, 0.01))
+        }
+        values.Assert(vsdxNear(cx.LabelPos(), cy.LabelPos(), 0.01))
+    }
+    const gx = x.AsGroup()
+    if !gx.IsNull() {
+        const gy = y.AsGroup()
+        values.Assert(gx.Children().Size() == gy.Children().Size())
+        for i in range(0, gx.Children().Size(), 1) {
+            vsdxCompareItems(gx.Children().At(i), gy.Children().At(i))
+        }
+    }
+}
+
+fn vsdxTestRoundTrip() void {
+    const d = vsdxRichDoc()
+    var data = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = VsdxSave(d) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("save: " + e.Message)
+        }
+        None: {}
+    }
+    const dir = values.JoinPath([values.TemporaryDirectory(), "vsdx-out"])
+    discard values.MakeDirectories(dir)
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const done = values.WriteFile(values.JoinPath([strings.Copy(dir), "roundtrip.vsdx"]), data) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    var zip = NoZipReader()
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const got = NewZipReader(data) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        zip = got.Clone()
+        break
+    }
+    match failure3 {
+        Some(e): {
+            panic("zip: " + e.Message)
+        }
+        None: {}
+    }
+    values.Assert(zip.Has("[Content_Types].xml"))
+    values.Assert(zip.Has("visio/document.xml"))
+    values.Assert(zip.Has("visio/pages/page1.xml") && zip.Has("visio/pages/page2.xml"))
+    values.Assert(zip.Has("visio/media/image1.png"))
+    values.Assert(zip.Has("visio/pages/_rels/page1.xml.rels"))
+    var page1 Option<String> = .Some("")
+    var failure4 Option<values.Fault> = .None
+    while true {
+        const got = zip.ReadText("visio/pages/page1.xml") else fault {
+            failure4 = .Some(fault)
+            break
+        }
+        page1 = cells.CopyOption(got)
+        break
+    }
+    match failure4 {
+        Some(e): {
+            panic("read: " + e.Message)
+        }
+        None: {}
+    }
+    values.Assert(strings.Contains(cells.OrEmpty(page1), "<Connects>") && strings.Contains(cells.OrEmpty(page1), "Connections.X2"))
+    values.Assert(strings.Contains(cells.OrEmpty(page1), "RelCubBezTo"))
+    var r = NoDocument()
+    var failure5 Option<values.Fault> = .None
+    while true {
+        const got = VsdxLoad(data) else fault {
+            failure5 = .Some(fault)
+            break
+        }
+        r = got.Clone()
+        break
+    }
+    match failure5 {
+        Some(e): {
+            panic("load: " + e.Message)
+        }
+        None: {}
+    }
+    values.Assert(r.Title() == d.Title() && vsdxNear(r.GridSize(), 12.0, 0.01))
+    values.Assert(r.Pages().Size() == 2)
+    values.Assert(r.PageIndex() == 0)
+    for pi in range(0, 2, 1) {
+        const a = d.Pages().At(pi)
+        const b = r.Pages().At(pi)
+        values.Assert(a.IdValue() == b.IdValue() && a.Name() == b.Name() && a.Background() == b.Background())
+        values.Assert(vsdxNear(a.Width(), b.Width(), 0.01) && vsdxNear(a.Height(), b.Height(), 0.01))
+        values.Assert(a.Layers().Size() == b.Layers().Size())
+        for i in range(0, a.Layers().Size(), 1) {
+            values.Assert(a.Layers().At(i).IdValue() == b.Layers().At(i).IdValue() && a.Layers().At(i).Name() == b.Layers().At(i).Name())
+            values.Assert(a.Layers().At(i).Visible() == b.Layers().At(i).Visible() && a.Layers().At(i).Locked() == b.Layers().At(i).Locked())
+            values.Assert(a.Layers().At(i).Printable() == b.Layers().At(i).Printable())
+        }
+        values.Assert(a.ActiveLayer() == b.ActiveLayer())
+        values.Assert(a.Items().Size() == b.Items().Size())
+        for i in range(0, a.Items().Size(), 1) {
+            vsdxCompareItems(a.Items().At(i), b.Items().At(i))
+        }
+    }
+}
+
+fn vsdxTestRealFileShapes() void {
+    const d = NewDocument()
+    const s = NewShape("rectangle", 96.0, 96.0, 192.0, 96.0)
+    s.SetRotation(90.0)
+    s.base.Style().SetFill("#336699")
+    s.base.SetText("Box")
+    d.AddItem(s.base, -1)
+    const t = NewShape("triangle", 400.0, 400.0, 100.0, 80.0)
+    t.SetFlipH(true)
+    d.AddItem(t.base, -1)
+    var data = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = VsdxSave(d) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("save: " + e.Message)
+        }
+        None: {}
+    }
+    const w = NewZipWriter()
+    var stripped Option<String> = .Some("")
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = NewZipReader(data) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        const zip = got.Clone()
+        const got2 = zip.ReadText("visio/pages/page1.xml") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        stripped = cells.CopyOption(got2)
+        for n in zip.Names().Keys().Items() {
+            if n == "visio/document.xml" {
+                const got3 = zip.ReadText(n) else fault {
+                    failure2 = .Some(fault)
+                    break
+                }
+                var doc = cells.CopyOption(got3)
+                const a = cells.IndexOf(cells.OrEmpty(doc), "<DocumentSheet", 0)
+                const b = cells.IndexOf(cells.OrEmpty(doc), "</DocumentSheet>", 0)
+                doc = .Some(cells.Substring(cells.OrEmpty(doc), 0, a) + cells.Substring(cells.OrEmpty(doc), b + cells.Length("</DocumentSheet>"), -1))
+                const done = w.AddText(n, cells.OrEmpty(doc), true) else fault {
+                    failure2 = .Some(fault)
+                    break
+                }
+                discard done
+            } else {
+                const got3 = zip.Read(n) else fault {
+                    failure2 = .Some(fault)
+                    break
+                }
+                const done = w.Add(n, got3, true) else fault {
+                    failure2 = .Some(fault)
+                    break
+                }
+                discard done
+            }
+        }
+        if !failure2.IsNone() break
+        break
+    }
+    match failure2 {
+        Some(e): {
+            panic("zip: " + e.Message)
+        }
+        None: {}
+    }
+    var r = NoDocument()
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const got = VsdxLoad(w.Finish()) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        r = got.Clone()
+        break
+    }
+    match failure3 {
+        Some(e): {
+            panic("load: " + e.Message)
+        }
+        None: {}
+    }
+    values.Assert(!cells.IsText(stripped, ""))
+    values.Assert(r.Page().Items().Size() == 2)
+    const rs = r.Page().Items().At(0).AsShape()
+    values.Assert(!rs.IsNull() && rs.Kind() == "rectangle")
+    values.Assert(vsdxNear(rs.X(), 96.0, 0.05) && vsdxNear(rs.Y(), 96.0, 0.05) && vsdxNear(rs.W(), 192.0, 0.05) && vsdxNear(rs.H(), 96.0, 0.05))
+    values.Assert(vsdxNear(rs.Rotation(), 90.0, 0.01))
+    values.Assert(rs.base.Style().Fill() == "#336699")
+    values.Assert(rs.base.Text() == "Box")
+    const rt = r.Page().Items().At(1).AsShape()
+    values.Assert(!rt.IsNull() && rt.Kind() == "triangle")
+    values.Assert(vsdxNear(rt.X(), 400.0, 0.05) && vsdxNear(rt.Y(), 400.0, 0.05))
+    values.Assert(rt.FlipH())
+    const pp = rt.PageOutline()
+    const tp = t.PageOutline()
+    values.Assert(vsdxNear(pp.Segs().At(0).X(), tp.Segs().At(0).X(), 0.05) && vsdxNear(pp.Segs().At(0).Y(), tp.Segs().At(0).Y(), 0.05))
+    values.Assert(vsdxNear(pp.Segs().At(1).X(), tp.Segs().At(1).X(), 0.05) && vsdxNear(pp.Segs().At(1).Y(), tp.Segs().At(1).Y(), 0.05))
+}
+
+fn vsdxAddTree(w ZipWriter, root String, rel String) Result<bool, values.Fault> {
+    const found = values.ListDirectory(values.JoinPath([strings.Copy(root), strings.Copy(rel)])) else fault { return .Err(fault) }
+    for name in found.Items() {
+        const r Option<String> = .Some(strings.Copy(name)) if rel == "" else .Some(rel + "/" + name)
+        const full = values.JoinPath([strings.Copy(root), cells.OrEmpty(r)])
+        if values.IsDirectory(full) {
+            const done = vsdxAddTree(w, root, cells.OrEmpty(r)) else fault { return .Err(fault) }
+            discard done
+        } else {
+            var data = values.NoOctets()
+            const got = values.ReadFile(full) else fault { return .Err(fault) }
+            data = got.Clone()
+            const done = w.Add(cells.OrEmpty(r), data, true) else fault { return .Err(fault) }
+            discard done
+        }
+    }
+    .Ok(true)
+}
+
+fn vsdxByName(items cells.List<Item>, prefix String) Item {
+    for it in items.Items() {
+        if strings.StartsWith(it.Name(), prefix) return it
+    }
+    return NoItem()
+}
+
+fn vsdxTestFixture() void {
+    const root = values.EnvironmentText("DRAW_FIXTURES")
+    values.Assert(!root.IsNone())
+    const w = NewZipWriter()
+    var failure Option<values.Fault> = .None
+    while true {
+        const done = vsdxAddTree(w, values.JoinPath([cells.OrEmpty(root), "vsdx", "flowchart"]), "") else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("fixture: " + e.Message)
+        }
+        None: {}
+    }
+    var d = NoDocument()
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = FormatsLoadData(w.Finish(), "flowchart.vsdx") else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        d = got.Clone()
+        break
+    }
+    match failure2 {
+        Some(e): {
+            panic("load: " + e.Message)
+        }
+        None: {}
+    }
+    values.Assert(d.Pages().Size() == 3)
+    values.Assert(d.Pages().At(2).IsBackground() && d.Pages().At(2).Name() == "Background-1")
+    values.Assert(!d.Pages().At(0).IsBackground() && !d.Pages().At(1).IsBackground())
+    const p = d.Pages().At(0)
+    values.Assert(p.Name() == "Process Flow")
+    values.Assert(vsdxNear(p.Width(), f64.From(11 * 96), 0.01) && vsdxNear(p.Height(), 8.5 * 96.0, 0.01))
+    values.Assert(p.Layers().Size() == 2 && p.Layers().At(1).Name() == "Annotations" && !p.Layers().At(1).Visible())
+    const start = vsdxByName(p.Items(), "Start").AsShape()
+    values.Assert(!start.IsNull() && start.Kind() == "terminator")
+    values.Assert(vsdxNear(start.W(), 1.5 * 96.0, 0.1) && vsdxNear(start.H(), 0.75 * 96.0, 0.1))
+    values.Assert(vsdxNear(start.X(), (2.0 - 0.75) * 96.0, 0.1) && vsdxNear(start.Y(), (8.5 - 7.0 - 0.375) * 96.0, 0.1))
+    values.Assert(start.base.Text() == "Begin")
+    values.Assert(start.base.Style().Fill() == "#c6e0b4")
+    values.Assert(start.base.Style().Bold())
+    values.Assert(vsdxNear(start.base.Style().FontSize(), 14.0, 0.01))
+    const check = vsdxByName(p.Items(), "Check").AsShape()
+    values.Assert(!check.IsNull() && check.Kind() == "decision")
+    values.Assert(check.base.Text() == "OK?")
+    values.Assert(vsdxNear(check.base.Style().StrokeWidth(), 0.02083333 * 96.0, 0.01))
+    values.Assert(check.base.Style().Stroke() == "#1f4e79")
+    values.Assert(check.base.Style().TextColor() == "#333333")
+    values.Assert(vsdxNear(check.base.Style().FontSize(), 10.0, 0.01))
+    values.Assert(start.base.Style().TextColor() == "#333333")
+    const tri = vsdxByName(p.Items(), "Tri").AsPathShape()
+    values.Assert(!tri.IsNull())
+    values.Assert(tri.Path().Segs().Size() == 5)
+    values.Assert(vsdxNear(tri.Path().Segs().At(2).X(), 0.8 * 96.0, 0.01) && vsdxNear(tri.Path().Segs().At(2).Y(), 0.0, 0.01))
+    values.Assert(tri.base.base.Style().Fill() == "#ffc000")
+    const custom = vsdxByName(p.Items(), "Custom").AsPathShape()
+    values.Assert(!custom.IsNull())
+    values.Assert(vsdxNear(custom.base.Rotation(), f64.From(360 - 45), 0.01))
+    const cb = custom.base.Bounds()
+    values.Assert(!cb.IsEmpty())
+    values.Assert(custom.Path().Segs().Size() >= 5)
+    values.Assert(custom.base.base.Text() == "Custom\nshape")
+    values.Assert(custom.base.base.Style().FillKind() == FillKind.None || custom.base.base.Style().FillKind() == FillKind.Solid)
+    const arc = vsdxByName(p.Items(), "Arcs").AsPathShape()
+    values.Assert(!arc.IsNull())
+    const ab = arc.PagePath().Bounds()
+    values.Assert(ab.W > 40.0 && ab.H > 20.0)
+    const conn = vsdxByName(p.Items(), "Dynamic connector").AsConnector()
+    values.Assert(!conn.IsNull())
+    values.Assert(conn.Src().ItemId() == start.base.IdValue() && conn.Dst().ItemId() == check.base.IdValue())
+    values.Assert(conn.Route() == RouteKind.Orthogonal)
+    values.Assert(conn.base.Style().ArrowEnd() != ArrowKind.None)
+    values.Assert(conn.base.Text() == "go")
+    const line = vsdxByName(p.Items(), "Line").AsConnector()
+    values.Assert(!line.IsNull() && line.Route() == RouteKind.Straight)
+    values.Assert(vsdxNear(line.Src().X(), f64.From(1 * 96), 0.1) && vsdxNear(line.Src().Y(), (8.5 - 1.0) * 96.0, 0.1))
+    values.Assert(vsdxNear(line.Dst().X(), f64.From(4 * 96), 0.1) && vsdxNear(line.Dst().Y(), (8.5 - 1.0) * 96.0, 0.1))
+    const grp = vsdxByName(p.Items(), "Legend").AsGroup()
+    values.Assert(!grp.IsNull() && grp.Children().Size() == 2)
+    const gc = grp.Children().At(0).AsShape()
+    values.Assert(!gc.IsNull() && gc.Kind() == "ellipse")
+    values.Assert(vsdxNear(gc.Cx(), (f64.From(8 - 1) + 0.5) * 96.0, 0.1) && vsdxNear(gc.Cy(), (8.5 - (1.5 - 0.5 + 0.5)) * 96.0, 0.1))
+    const gt = grp.Children().At(1).AsShape()
+    values.Assert(!gt.IsNull() && gt.base.Text() == "Legend text")
+    const note = vsdxByName(p.Items(), "Note").AsShape()
+    values.Assert(!note.IsNull() && note.base.LayerId() == p.Layers().At(1).IdValue())
+    values.Assert(cells.IsText(note.base.GetField("Owner"), "Bob"))
+    values.Assert(cells.IsText(note.base.GetField("Cost"), "42"))
+    const img = vsdxByName(p.Items(), "Picture").AsImageShape()
+    values.Assert(!img.IsNull() && img.Bytes().Size() > 0 && img.Mime() == "image/png")
+    values.Assert(vsdxNear(img.base.W(), 96.0, 0.1))
+    const p2 = d.Pages().At(1)
+    values.Assert(p2.Name() == "Second" && p2.Items().Size() == 1)
+    const circle = p2.Items().At(0).AsShape()
+    values.Assert(!circle.IsNull() && circle.Kind() == "ellipse")
+}
+
+fn vsdxStripOwn(data values.Octets) values.Octets {
+    const w = NewZipWriter()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NewZipReader(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const zip = got.Clone()
+        for n in zip.Names().Keys().Items() {
+            if n == "visio/document.xml" {
+                const got2 = zip.ReadText(n) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                var doc = cells.CopyOption(got2)
+                const a = cells.IndexOf(cells.OrEmpty(doc), "<DocumentSheet", 0)
+                const b = cells.IndexOf(cells.OrEmpty(doc), "</DocumentSheet>", 0)
+                doc = .Some(cells.Substring(cells.OrEmpty(doc), 0, a) + cells.Substring(cells.OrEmpty(doc), b + cells.Length("</DocumentSheet>"), -1))
+                const done = w.AddText(n, cells.OrEmpty(doc), true) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            } else {
+                const got2 = zip.Read(n) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const done = w.Add(n, got2, true) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            }
+        }
+        if !failure.IsNone() break
+        return w.Finish()
+    }
+    match failure {
+        Some(e): {
+            panic("strip: " + e.Message)
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn vsdxPart(data values.Octets, name String) String {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NewZipReader(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const zip = got.Clone()
+        const got2 = zip.ReadText(name) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return cells.Or(got2, "")
+    }
+    match failure {
+        Some(e): {
+            return ""
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn vsdxFixture(name String) values.Octets {
+    const root = values.EnvironmentText("DRAW_FIXTURES")
+    values.Assert(!root.IsNone())
+    var data = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(values.JoinPath([cells.OrEmpty(root), "vsdx", "poi", strings.Copy(name)])) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("fixture " + name + ": " + e.Message)
+        }
+        None: {}
+    }
+    return data
+}
+
+fn vsdxRenderPages(d Document, prefix String) void {
+    const dir = values.JoinPath([values.TemporaryDirectory(), "vsdx-out"])
+    discard values.MakeDirectories(dir)
+    d.LinkBackgrounds()
+    var i = 0
+    while i < d.Pages().Size() {
+        const p = d.Pages().At(i)
+        const sc = numeric.Min(1.0, 1400.0 / numeric.Max(p.Width(), p.Height()))
+        const surf = drawing.NewPicture(values.IntOfF64(p.Width() * sc) + 1, values.IntOfF64(p.Height() * sc) + 1)
+        const cr = surf.Canvas()
+        cr.Scale(sc, sc)
+        RendererDrawPage(cr, p, NewRenderOptions())
+        discard drawing.StatusOf(surf.WritePng(values.JoinPath([strings.Copy(dir), prefix + "-p" + format.I32(i + 1) + ".png"])))
+        i += 1
+    }
+}
+
+fn vsdxCountFormulas(d Document, &sheetShapes i32) i32 {
+    var n = 0
+    sheetShapes = 0
+    for p in d.Pages().Items() {
+        for it in p.AllItems().Items() {
+            if it.IsSheetShape() {
+                sheetShapes += 1
+            }
+            if it.Sheet().IsNull() continue
+            for c in it.Sheet().Cells().Items() {
+                if c.HasFormula() {
+                    n += 1
+                }
+            }
+            for sec in it.Sheet().Sections().Items() {
+                for r in sec.Rows().Items() {
+                    for c in r.Cells().Items() {
+                        if c.HasFormula() {
+                            n += 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return n
+}
+
+fn vsdxTestPoiFiles() void {
+    const names = cells.TextsOf(["test.vsdx", "60973.vsdx", "60489.vsdx", "github260.vsdx", "test_text_extraction.vsdx"])
+    for name in names.Items() {
+        var d = NoDocument()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = FormatsLoadData(vsdxFixture(name), name) else fault {
+                failure = .Some(fault)
+                break
+            }
+            d = got.Clone()
+            break
+        }
+        match failure {
+            Some(e): {
+                panic("load " + name + ": " + e.Message)
+            }
+            None: {}
+        }
+        var smart = 0
+        const formulas = vsdxCountFormulas(d, &smart)
+        var items = 0
+        for p in d.Pages().Items() {
+            items += p.AllItems().Size()
+        }
+        values.Print("vsdx: " + name + " pages=" + format.I32(d.Pages().Size()) + " items=" + format.I32(items) + " formulas=" + format.I32(formulas) + " smart=" + format.I32(smart) + " theme=" + d.ThemeId() + "\n")
+        values.Assert(items > 0)
+        vsdxRenderPages(d, values.Replaced(name, ".vsdx", ""))
+        const got = VsdxSave(d) else fault { panic(fault.Message) }
+        const got2 = VsdxLoad(got) else fault { panic(fault.Message) }
+        const again = got2.Clone()
+        values.Assert(again.Pages().Size() == d.Pages().Size())
+    }
+    const got = FormatsLoadData(vsdxFixture("test.vsdx"), "test.vsdx") else fault { panic(fault.Message) }
+    const t = got.Clone()
+    values.Assert(t.ThemeId() == "file" && !t.CustomTheme().IsNull())
+    values.Assert(t.CustomTheme().Accents().At(0) == "#5b9bd5")
+    values.Assert(t.CustomTheme().Font() != "")
+    var smart = 0
+    values.Assert(vsdxCountFormulas(t, &smart) > 10)
+    const got2 = FormatsLoadData(vsdxFixture("60489.vsdx"), "60489.vsdx") else fault { panic(fault.Message) }
+    const th = got2.Clone()
+    for p in th.Pages().Items() {
+        for it in p.AllItems().Items() {
+            values.Assert(it.Style().FontFamily() != "Themed")
+        }
+    }
+    const got3 = FormatsLoadData(vsdxFixture("60973.vsdx"), "60973.vsdx") else fault { panic(fault.Message) }
+    const big = got3.Clone()
+    const sizes = cells.Reals()
+    for p in big.Pages().Items() {
+        for it in p.AllItems().Items() {
+            sizes.Add(it.Bounds().W)
+        }
+    }
+    const t0 = values.MonotonicMicros()
+    for p in big.Pages().Items() {
+        SheetEvalRecalcPage(p)
+    }
+    const t1 = values.MonotonicMicros()
+    values.Print("vsdx: 60973 recalc of all pages " + values.Fixed(values.RealOfI64(t1 - t0) / 1000.0, 1) + " ms\n")
+    var k = 0
+    var moved = 0
+    for p in big.Pages().Items() {
+        for it in p.AllItems().Items() {
+            const before = k
+            k += 1
+            if numeric.Abs(it.Bounds().W - sizes.At(before)) > 0.5 {
+                moved += 1
+            }
+        }
+    }
+    values.Print("vsdx: 60973 items resized by recalc " + format.I32(moved) + "\n")
+    values.Assert(moved == 0)
+    const got4 = VsdxLoadStencil(vsdxFixture("60973.vsdx")) else fault { panic(fault.Message) }
+    const st = got4.Clone()
+    values.Print("vsdx: 60973 masters as stencil=" + format.I32(st.Masters().Size()) + "\n")
+    values.Assert(st.Masters().Size() > 3)
+    for m in st.Masters().Items() {
+        values.Assert(m.Name() != "")
+        values.Assert(m.Items().Size() > 0)
+    }
+}
+
+fn vsdxFeatureDoc() Document {
+    const d = NewDocument()
+    d.SetThemeId("harbor")
+    d.SetThemeVariant(2)
+    const p = d.Page()
+    p.SetName("Front")
+    p.SetScalePaper(1.0)
+    p.SetScalePaperUnits("cm")
+    p.SetScaleWorld(1.0)
+    p.SetScaleUnits("m")
+    p.SetJumpStyle(JumpStyle.Square)
+    p.SetJumpsVertical(true)
+    p.SetJumpSize(1.5)
+    p.Guides().Add(NewPageGuide(true, 192.0))
+    p.Guides().Add(NewPageGuide(false, 288.0))
+    const a = NewShape("process", 96.0, 96.0, 192.0, 96.0)
+    a.base.SetText("Alpha")
+    a.base.SetAltTitle("Alpha box")
+    a.base.SetAltText("First step of the process")
+    a.base.SetLink("https://example.org/doc")
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(NewPoint(0.25, 0.0))
+    items.Add(NewPoint(1.0, 0.75))
+    a.SetCustomPorts(items.Clone())
+    a.base.Style().SetQuickColor(2)
+    a.base.Style().SetQuickStyle(2)
+    d.AddItem(a.base, -1)
+    const b = NewShape("decision", 480.0, 96.0, 144.0, 96.0)
+    b.base.SetLink("page:Back")
+    d.AddItem(b.base, -1)
+    const c = NewConnector()
+    c.Src().SetItemId(a.base.IdValue())
+    c.Src().SetPort(1)
+    c.Dst().SetItemId(b.base.IdValue())
+    d.AddItem(c.base, -1)
+    const sm = NewSheetShape()
+    sm.base.base.SetSheet(NewShapeSheet())
+    discard sm.base.base.Sheet().SetCell("Width", "1", .None, .None)
+    discard sm.base.base.Sheet().SetCell("Height", "1", .Some("Width*0.5"), .None)
+    const g = sm.base.base.Sheet().EnsureSection("Geometry", 0)
+    const k = cells.TextsOf(["MoveTo", "LineTo", "LineTo", "LineTo"])
+    const xf = cells.TextsOf(["Width*0", "Width*1", "Width*0.5", "Width*0"])
+    const yf = cells.TextsOf(["Height*0", "Height*0", "Height*1", "Height*0"])
+    for i in range(0, 4, 1) {
+        const r = NewSheetRow()
+        r.SetIx(i + 1)
+        r.SetKind(.Some(k.At(i)))
+        discard r.SetCell("X", "0", .Some(xf.At(i)), .None)
+        discard r.SetCell("Y", "0", .Some(yf.At(i)), .None)
+        g.Rows().Add(r.Clone())
+    }
+    sm.base.SetX(96.0)
+    sm.base.SetY(400.0)
+    sm.base.SetW(192.0)
+    sm.base.SetH(96.0)
+    d.AddItem(sm.base.base, -1)
+    const cm = CommentCreate("Check this step")
+    cm.SetIdValue("c1")
+    cm.SetAuthor("Ada Lovelace")
+    cm.SetItemId(a.base.IdValue())
+    cm.SetX(300.0)
+    cm.SetY(90.0)
+    const reply = CommentCreate("Done")
+    reply.SetIdValue("c2")
+    reply.SetAuthor("Alan Turing")
+    cm.Replies().Add(reply.Clone())
+    p.Comments().Add(cm.Clone())
+    const back = d.AddPage(-1, .Some("Back"))
+    back.SetIsBackground(true)
+    const logo = NewShape("ellipse", 20.0, 20.0, 60.0, 60.0)
+    d.SetPageIndex(1)
+    d.AddItem(logo.base, -1)
+    d.SetPageIndex(0)
+    p.SetBackPage(back.IdValue())
+    ShapeSheetRecalcPage(p)
+    return d
+}
+
+fn vsdxCheckFeatures(r Document, ownValue bool) void {
+    values.Assert(r.Pages().Size() == 2)
+    const p = r.Pages().At(0)
+    const back = r.Pages().At(1)
+    values.Assert(back.IsBackground() && !p.IsBackground())
+    values.Assert(p.BackPage() == back.IdValue())
+    values.Assert(p.HasScale() && p.ScaleUnits() == "m" && p.ScalePaperUnits() == "cm")
+    values.Assert(vsdxNear(p.ScaleRatio(), 100.0, 1e-6))
+    values.Assert(p.JumpStyle() == JumpStyle.Square && p.JumpsVertical())
+    values.Assert(vsdxNear(p.JumpSize(), 1.5, 0.01))
+    values.Assert(p.Guides().Size() == 2)
+    var gv = false
+    var gh = false
+    for gd in p.Guides().Items() {
+        if gd.Vertical() && vsdxNear(gd.Pos(), 192.0, 0.1) {
+            gv = true
+        }
+        if !gd.Vertical() && vsdxNear(gd.Pos(), 288.0, 0.1) {
+            gh = true
+        }
+    }
+    values.Assert(gv && gh)
+    var a = NoShape()
+    var b = NoShape()
+    var sm = NoShape()
+    for it in p.Items().Items() {
+        const s = it.AsShape()
+        if s.IsNull() continue
+        if s.base.Text() == "Alpha" {
+            a = s.Clone()
+        } else {
+            if !s.base.Sheet().IsNull() && !s.base.Sheet().GetCell("Height").IsNull() && s.base.Sheet().GetCell("Height").HasFormula() {
+                sm = s.Clone()
+            } else {
+                if s.Kind() == "decision" {
+                    b = s.Clone()
+                }
+            }
+        }
+    }
+    values.Assert(!a.IsNull() && !b.IsNull() && !sm.IsNull())
+    values.Assert(sm.base.IsSheetShape() if ownValue else sm.base.IsPathShape())
+    values.Assert(a.Kind() == "process")
+    values.Assert(vsdxNear(a.X(), 96.0, 0.05) && vsdxNear(a.W(), 192.0, 0.05) && vsdxNear(a.H(), 96.0, 0.05))
+    values.Assert(a.base.AltTitle() == "Alpha box" && a.base.AltText() == "First step of the process")
+    values.Assert(a.base.Link() == "https://example.org/doc")
+    values.Assert(b.base.Link() == "page:Back")
+    values.Assert(!a.CustomPorts().IsNull() && a.CustomPorts().Size() == 2)
+    values.Assert(vsdxNear(a.CustomPorts().At(1).X, 1.0, 0.001) && vsdxNear(a.CustomPorts().At(1).Y, 0.75, 0.001))
+    values.Assert(a.base.Style().QuickColor() == 2 && a.base.Style().QuickStyle() == 2)
+    values.Assert(vsdxNear(sm.W(), 192.0, 0.05) && vsdxNear(sm.H(), 96.0, 0.05))
+    values.Assert(cells.IsText(sm.base.Sheet().GetCell("Height").Formula(), "Width*0.5"))
+    sm.SetW(384.0)
+    ShapeSheetRecalcPage(p)
+    values.Assert(vsdxNear(sm.H(), 192.0, 0.05))
+    const geo = sm.Geometry()
+    values.Assert(vsdxNear(geo.Parts().At(0).Path().Bounds().W, 384.0, 0.05))
+    var c = NoConnector()
+    for it in p.Items().Items() {
+        if it.IsConnector() {
+            c = it.AsConnector()
+        }
+    }
+    values.Assert(!c.IsNull() && c.Src().ItemId() == a.base.IdValue() && c.Dst().ItemId() == b.base.IdValue())
+    values.Assert(c.Src().Port() == 1)
+    values.Assert(p.Comments().Size() >= 1)
+    const cm = p.Comments().At(0)
+    values.Assert(cm.Text() == "Check this step" && cm.Author() == "Ada Lovelace")
+    values.Assert(cm.ItemId() == a.base.IdValue())
+    if ownValue {
+        values.Assert(cm.Replies().Size() == 1 && cm.Replies().At(0).Author() == "Alan Turing")
+        values.Assert(r.ThemeId() == "harbor" && r.ThemeVariant() == 2)
+    } else {
+        values.Assert(p.Comments().Size() == 2)
+        values.Assert(r.ThemeId() == "file" && !r.CustomTheme().IsNull())
+        const ht = ThemeFind("harbor", 2)
+        values.Assert(r.CustomTheme().Accents().At(0) == ht.Accents().At(0))
+    }
+}
+
+fn vsdxTestWriterFeatures() void {
+    const d = vsdxFeatureDoc()
+    var data = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = VsdxSave(d) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("save: " + e.Message)
+        }
+        None: {}
+    }
+    const dir = values.JoinPath([values.TemporaryDirectory(), "vsdx-out"])
+    discard values.MakeDirectories(dir)
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const done = values.WriteFile(values.JoinPath([strings.Copy(dir), "features.vsdx"]), data) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    const ct = vsdxPart(data, "[Content_Types].xml")
+    values.Assert(strings.Contains(ct, "/visio/masters/masters.xml") && strings.Contains(ct, "application/vnd.ms-visio.master+xml"))
+    values.Assert(strings.Contains(ct, "/visio/theme/theme1.xml") && strings.Contains(ct, "/visio/comments.xml"))
+    const masters = vsdxPart(data, "visio/masters/masters.xml")
+    values.Assert(strings.Contains(masters, "NameU=\"Process\"") && strings.Contains(masters, "NameU=\"Dynamic connector\""))
+    const m1 = vsdxPart(data, "visio/masters/master1.xml")
+    values.Assert(strings.Contains(m1, "F=\"Width*") && strings.Contains(m1, "F=\"Height*"))
+    const page1 = vsdxPart(data, "visio/pages/page1.xml")
+    values.Assert(strings.Contains(page1, "Master=\"1\"") && strings.Contains(page1, "Type=\"Guide\""))
+    values.Assert(strings.Contains(page1, "<Data1>Alpha box</Data1>") && strings.Contains(page1, "N=\"Hyperlink\""))
+    values.Assert(strings.Contains(page1, "F=\"Width*0.5\""))
+    const alpha = cells.IndexOf(page1, "Alpha</Text>", 0)
+    const proc = cells.IndexOf(page1, "Master=\"1\"", 0)
+    values.Assert(alpha > proc)
+    const seg = cells.Substring(page1, proc, alpha - proc)
+    values.Assert(!strings.Contains(seg, "N=\"Geometry\""))
+    const rels = vsdxPart(data, "visio/pages/_rels/page1.xml.rels")
+    values.Assert(strings.Contains(rels, "masters/master1.xml"))
+    const pages = vsdxPart(data, "visio/pages/pages.xml")
+    values.Assert(strings.Contains(pages, "Background=\"1\"") && strings.Contains(pages, "BackPage=\"1\""))
+    values.Assert(strings.Contains(pages, "N=\"DrawingScale\"") && strings.Contains(pages, "U=\"M\""))
+    const theme = vsdxPart(data, "visio/theme/theme1.xml")
+    values.Assert(strings.Contains(theme, "a:clrScheme") && strings.Contains(theme, values.Up(cells.Substring(RgbHex(ThemeFind("harbor", 2).Accents().At(0)), 1, -1))))
+    const comments = vsdxPart(data, "visio/comments.xml")
+    values.Assert(strings.Contains(comments, "Ada Lovelace") && strings.Contains(comments, "Check this step"))
+    var ownValue = NoDocument()
+    var foreign = NoDocument()
+    var failure3 Option<values.Fault> = .None
+    while true {
+        const got = VsdxLoad(data) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        ownValue = got.Clone()
+        const got2 = VsdxLoad(vsdxStripOwn(data)) else fault {
+            failure3 = .Some(fault)
+            break
+        }
+        foreign = got2.Clone()
+        break
+    }
+    match failure3 {
+        Some(e): {
+            panic("load: " + e.Message)
+        }
+        None: {}
+    }
+    vsdxCheckFeatures(ownValue, true)
+    vsdxCheckFeatures(foreign, false)
+    vsdxRenderPages(foreign, "features-foreign")
+}
+
+fn vsdxTestStencilRoundTrip() void {
+    const st = NewUserStencil()
+    st.SetName("Team Shapes")
+    const a = NewShape("process", 0.0, 0.0, 120.0, 60.0)
+    a.base.SetText("Step")
+    a.base.Style().SetFill("#ffcc00")
+    const list = cells.Handles<Item>()
+    list.Add(a.base.Clone())
+    const m1 = StencilMasterFromItems("Yellow Step", list)
+    m1.SetIdValue("m1")
+    m1.SetKeywords("step yellow")
+    st.Masters().Add(m1.Clone())
+    const e1 = NewShape("ellipse", 0.0, 0.0, 40.0, 40.0)
+    const e2 = NewShape("rectangle", 50.0, 0.0, 40.0, 40.0)
+    const two = cells.Handles<Item>()
+    two.Add(e1.base.Clone())
+    two.Add(e2.base.Clone())
+    const m2 = StencilMasterFromItems("Pair", two)
+    m2.SetIdValue("m2")
+    st.Masters().Add(m2.Clone())
+    var data = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = VsdxSaveStencil(st) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("save stencil: " + e.Message)
+        }
+        None: {}
+    }
+    const ct = vsdxPart(data, "[Content_Types].xml")
+    values.Assert(strings.Contains(ct, "application/vnd.ms-visio.stencil.main+xml"))
+    values.Assert(!strings.Contains(ct, "pages.xml"))
+    var r = NoUserStencil()
+    var failure2 Option<values.Fault> = .None
+    while true {
+        const got = VsdxLoadStencil(data) else fault {
+            failure2 = .Some(fault)
+            break
+        }
+        r = got.Clone()
+        break
+    }
+    match failure2 {
+        Some(e): {
+            panic("load stencil: " + e.Message)
+        }
+        None: {}
+    }
+    values.Assert(r.Name() == "Team Shapes")
+    values.Assert(r.Masters().Size() == 2)
+    values.Assert(r.Masters().At(0).Name() == "Yellow Step" && r.Masters().At(0).Keywords() == "step yellow")
+    const items = r.Masters().At(0).Items()
+    values.Assert(items.Size() == 1)
+    const s = items.At(0).AsShape()
+    values.Assert(!s.IsNull() && s.Kind() == "process" && s.base.Text() == "Step" && s.base.Style().Fill() == "#ffcc00")
+    values.Assert(vsdxNear(s.W(), 120.0, 0.05) && vsdxNear(s.H(), 60.0, 0.05))
+    const pair = r.Masters().At(1).Items()
+    values.Assert(pair.Size() == 1 && pair.At(0).IsGroup() && pair.At(0).AsGroup().Children().Size() == 2)
+}
+
+
+test "vsdx round trip" {
+    values.UseLocale()
+    vsdxTestRoundTrip()
+}
+
+test "vsdx real file shapes" {
+    values.UseLocale()
+    vsdxTestRealFileShapes()
+}
+
+test "vsdx fixture" {
+    values.UseLocale()
+    vsdxTestFixture()
+}
+
+test "vsdx poi files" {
+    values.UseLocale()
+    vsdxTestPoiFiles()
+}
+
+test "vsdx writer features" {
+    values.UseLocale()
+    vsdxTestWriterFeatures()
+}
+
+test "vsdx stencil round trip" {
+    values.UseLocale()
+    vsdxTestStencilRoundTrip()
+}

@@ -1,0 +1,179 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+
+struct floodFillData {
+    made bool
+}
+
+struct FloodFill implements cells.Handle<FloodFill> {
+    cell cells.Cell<floodFillData>
+
+    fn Clone(self) FloodFill { FloodFill { cell = self.cell.Clone() } }
+
+    fn Same(self, other FloodFill) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFloodFill() FloodFill { FloodFill { cell = cells.NullCell<floodFillData>() } }
+
+fn floodFillFields() floodFillData {
+
+    floodFillData {
+        made = true
+    }
+}
+
+fn freshFloodFill() FloodFill {
+
+    FloodFill { cell = cells.NewCell(floodFillFields()) }
+}
+
+fn NewFloodFill() FloodFill {
+    const made = freshFloodFill()
+    made
+}
+
+fn FloodFillMatches(a u32, b u32, tolerance i32) bool {
+    for s in range(0, 32, 8) {
+        const ca = values.IntOfU32((a >> values.UintOfI32(s)) & 0xff)
+        const cb = values.IntOfU32((b >> values.UintOfI32(s)) & 0xff)
+        if values.AbsI32(ca - cb) > tolerance return false
+    }
+    return true
+}
+
+fn FloodFillRegion(source drawing.Picture, sx i32, sy i32, tolerance i32, selection values.Octets) values.Octets {
+    const w = source.Width()
+    const h = source.Height()
+    const outMask = values.NewOctets(w * h)
+    if sx < 0 || sy < 0 || sx >= w || sy >= h return outMask.Copy()
+    if !selection.IsNull() && i32.From(selection.At(sy * w + sx)) == 0 return outMask.Copy()
+    const seed = PixelsGet(source, sx, sy)
+    const stack = cells.Ints()
+    stack.Add(sy * w + sx)
+    while stack.Size() > 0 {
+        const idx = stack.RemoveAt(stack.Size() - 1)
+        const y = idx / w
+        const x = idx % w
+        if i32.From(outMask.At(idx)) != 0 continue
+        var l = x
+        while l > 0 && FloodFillFillable(source, l - 1, y, w, seed, tolerance, outMask, selection) {
+            l -= 1
+        }
+        var r = x
+        while r < w - 1 && FloodFillFillable(source, r + 1, y, w, seed, tolerance, outMask, selection) {
+            r += 1
+        }
+        for i in range(l, r + 1, 1) {
+            outMask.Set(y * w + i, 255)
+        }
+        for dir in range(-1, 1 + 1, 2) {
+            const ny = y + dir
+            if ny < 0 || ny >= h continue
+            var open = false
+            for i in range(l, r + 1, 1) {
+                const f = FloodFillFillable(source, i, ny, w, seed, tolerance, outMask, selection)
+                if f && !open {
+                    stack.Add(ny * w + i)
+                    open = true
+                } else {
+                    if !f {
+                        open = false
+                    }
+                }
+            }
+        }
+    }
+    return outMask.Copy()
+}
+
+fn FloodFillFillable(s drawing.Picture, x i32, y i32, w i32, seed u32, tol i32, done values.Octets, sel values.Octets) bool {
+    const i = y * w + x
+    if i32.From(done.At(i)) != 0 return false
+    if !sel.IsNull() && i32.From(sel.At(i)) == 0 return false
+    return FloodFillMatches(PixelsGet(s, x, y), seed, tol)
+}
+
+fn FloodFillApply(target drawing.Picture, region values.Octets, color Rgba) i32 {
+    const w = target.Width()
+    const h = target.Height()
+    const c = PixelsPack(color)
+    const ca = numeric.Clamp(color.A, 0.0, 1.0)
+    var count = 0
+    for y in range(0, h, 1) {
+        for x in range(0, w, 1) {
+            if i32.From(region.At(y * w + x)) == 0 continue
+            count += 1
+            if ca >= 0.999 {
+                PixelsSet(target, x, y, c)
+                continue
+            }
+            const d = PixelsGet(target, x, y)
+            var o u32 = 0
+            for s in range(0, 32, 8) {
+                const sv = f64.From((c >> values.UintOfI32(s)) & 0xff)
+                const dv = f64.From((d >> values.UintOfI32(s)) & 0xff)
+                const v = values.UintOfF64(numeric.Clamp(numeric.Round(sv + dv * (1.0 - ca)), 0.0, 255.0))
+                o = o | values.ShlU32(v, values.IntOfU32(values.UintOfI32(s)))
+            }
+            PixelsSet(target, x, y, o)
+        }
+    }
+    return count
+}
+
+fn FloodFillFill(source drawing.Picture, target drawing.Picture, x i32, y i32, color Rgba, tolerance i32, selection values.Octets) i32 {
+    const r = FloodFillRegion(source, x, y, tolerance, selection)
+    return FloodFillApply(target, r, color)
+}
+
+struct colorSamplerData {
+    made bool
+}
+
+struct ColorSampler implements cells.Handle<ColorSampler> {
+    cell cells.Cell<colorSamplerData>
+
+    fn Clone(self) ColorSampler { ColorSampler { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorSampler) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoColorSampler() ColorSampler { ColorSampler { cell = cells.NullCell<colorSamplerData>() } }
+
+fn colorSamplerFields() colorSamplerData {
+
+    colorSamplerData {
+        made = true
+    }
+}
+
+fn freshColorSampler() ColorSampler {
+
+    ColorSampler { cell = cells.NewCell(colorSamplerFields()) }
+}
+
+fn NewColorSampler() ColorSampler {
+    const made = freshColorSampler()
+    made
+}
+
+fn ColorSamplerSample(page Page, x f64, y f64) Rgba {
+    const surf = ExportRenderArea(page, NewRect(numeric.Floor(x), numeric.Floor(y), 1.0, 1.0), 1.0, false, cells.NullList<Item>())
+    return PixelsUnpack(PixelsGet(surf, 0, 0))
+}
+
+fn ColorSamplerSampleSurface(s drawing.Picture, x i32, y i32) Rgba {
+    return PixelsUnpack(PixelsGet(s, x, y))
+}

@@ -1,0 +1,773 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+
+struct techPenData {
+    sb cells.Writer
+    ox f64
+    oy f64
+    k f64
+}
+
+struct TechPen implements cells.Handle<TechPen> {
+    cell cells.Cell<techPenData>
+
+    fn Clone(self) TechPen { TechPen { cell = self.cell.Clone() } }
+
+    fn Same(self, other TechPen) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sb(self) cells.Writer { cells.Read(self.cell, fn(data techPenData) cells.Writer { data.sb.Clone() }) }
+
+    fn SetSb(self, value cells.Writer) void { self.cell.Edit(fn(&data techPenData) void capture(value) { data.sb = value.Clone() }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data techPenData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data techPenData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data techPenData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data techPenData) void capture(value) { data.oy = value }) }
+
+    fn K(self) f64 { cells.Read(self.cell, fn(data techPenData) f64 { data.k }) }
+
+    fn SetK(self, value f64) void { self.cell.Edit(fn(&data techPenData) void capture(value) { data.k = value }) }
+
+    fn Pt(self, u f64, v f64) void {
+        self.Sb().Append(TechPenN(self.Ox() + u * self.K()))
+        self.Sb().AppendChar(32)
+        self.Sb().Append(TechPenN(self.Oy() + v * self.K()))
+        self.Sb().AppendChar(32)
+    }
+
+    fn M(self, u f64, v f64) TechPen {
+        self.Sb().Append("M")
+        self.Pt(u, v)
+        return self.Clone()
+    }
+
+    fn L(self, u f64, v f64) TechPen {
+        self.Sb().Append("L")
+        self.Pt(u, v)
+        return self.Clone()
+    }
+
+    fn C(self, u1 f64, v1 f64, u2 f64, v2 f64, u f64, v f64) TechPen {
+        self.Sb().Append("C")
+        self.Pt(u1, v1)
+        self.Pt(u2, v2)
+        self.Pt(u, v)
+        return self.Clone()
+    }
+
+    fn Q(self, u1 f64, v1 f64, u f64, v f64) TechPen {
+        self.Sb().Append("Q")
+        self.Pt(u1, v1)
+        self.Pt(u, v)
+        return self.Clone()
+    }
+
+    fn A(self, rx f64, ry f64, large bool, sweep bool, u f64, v f64) TechPen {
+        self.Sb().Append("A")
+        self.Sb().Append(TechPenN(rx * self.K()))
+        self.Sb().AppendChar(32)
+        self.Sb().Append(TechPenN(ry * self.K()))
+        self.Sb().Append(" 0 ")
+        self.Sb().Append("1 " if large else "0 ")
+        self.Sb().Append("1 " if sweep else "0 ")
+        self.Pt(u, v)
+        return self.Clone()
+    }
+
+    fn Z(self) TechPen {
+        self.Sb().Append("Z ")
+        return self.Clone()
+    }
+
+    fn Line(self, u1 f64, v1 f64, u2 f64, v2 f64) TechPen {
+        return self.M(u1, v1).L(u2, v2)
+    }
+
+    fn Poly(self, p cells.List<f64>, close bool) TechPen {
+        var i = 0
+        while i + 1 < p.Size() {
+            if i == 0 {
+                discard self.M(p.At(i), p.At(i + 1))
+            } else {
+                discard self.L(p.At(i), p.At(i + 1))
+            }
+            i += 2
+        }
+        if close {
+            discard self.Z()
+        }
+        return self.Clone()
+    }
+
+    fn Rect(self, u f64, v f64, w f64, h f64) TechPen {
+        return self.Poly(cells.RealsOf([u, v, u + w, v, u + w, v + h, u, v + h]), true)
+    }
+
+    fn Round(self, u f64, v f64, w f64, h f64, r f64) TechPen {
+        var r2 = r
+        r2 = numeric.Min(r2, numeric.Min(w, h) / 2.0)
+        discard self.M(u + r2, v).L(u + w - r2, v).A(r2, r2, false, true, u + w, v + r2).L(u + w, v + h - r2).A(r2, r2, false, true, u + w - r2, v + h)
+        discard self.L(u + r2, v + h).A(r2, r2, false, true, u, v + h - r2).L(u, v + r2).A(r2, r2, false, true, u + r2, v).Z()
+        return self.Clone()
+    }
+
+    fn Ellipse(self, cu f64, cv f64, rx f64, ry f64) TechPen {
+        discard self.M(cu - rx, cv).A(rx, ry, false, true, cu + rx, cv).A(rx, ry, false, true, cu - rx, cv).Z()
+        return self.Clone()
+    }
+
+    fn Circle(self, cu f64, cv f64, r f64) TechPen {
+        return self.Ellipse(cu, cv, r, r)
+    }
+
+    fn Arc(self, cu f64, cv f64, r f64, a1 f64, a2 f64) TechPen {
+        const x1 = cu + r * numeric.Cos(a1 * numeric.Pi() / 180.0)
+        const y1 = cv + r * numeric.Sin(a1 * numeric.Pi() / 180.0)
+        const x2 = cu + r * numeric.Cos(a2 * numeric.Pi() / 180.0)
+        const y2 = cv + r * numeric.Sin(a2 * numeric.Pi() / 180.0)
+        const sweep = a2 - a1
+        discard self.M(x1, y1).A(r, r, numeric.Abs(sweep) > 180.0, sweep > 0.0, x2, y2)
+        return self.Clone()
+    }
+
+    fn Star(self, cu f64, cv f64, r1 f64, r2 f64, count i32, start f64) TechPen {
+        for i in range(0, count * 2, 1) {
+            const ang = (start + f64.From(i) * 180.0 / f64.From(count)) * numeric.Pi() / 180.0
+            const r = r1 if i % 2 == 0 else r2
+            if i == 0 {
+                discard self.M(cu + r * numeric.Cos(ang), cv + r * numeric.Sin(ang))
+            } else {
+                discard self.L(cu + r * numeric.Cos(ang), cv + r * numeric.Sin(ang))
+            }
+        }
+        return self.Z()
+    }
+
+    fn Regular(self, cu f64, cv f64, r f64, count i32, start f64) TechPen {
+        for i in range(0, count, 1) {
+            const ang = (start + f64.From(i) * 360.0 / f64.From(count)) * numeric.Pi() / 180.0
+            if i == 0 {
+                discard self.M(cu + r * numeric.Cos(ang), cv + r * numeric.Sin(ang))
+            } else {
+                discard self.L(cu + r * numeric.Cos(ang), cv + r * numeric.Sin(ang))
+            }
+        }
+        return self.Z()
+    }
+
+    fn Zigzag(self, u1 f64, v f64, u2 f64, teeth i32, amp f64) TechPen {
+        discard self.M(u1, v)
+        const step = (u2 - u1) / f64.From(teeth * 2)
+        for i in range(0, teeth * 2, 1) {
+            discard self.L(u1 + step * (f64.From(i) + 0.5), v + (-amp if i % 2 == 0 else amp))
+        }
+        discard self.L(u2, v)
+        return self.Clone()
+    }
+
+    fn Arrow(self, u1 f64, v1 f64, u2 f64, v2 f64, head f64) TechPen {
+        discard self.Line(u1, v1, u2, v2)
+        const ang = numeric.Atan2(v2 - v1, u2 - u1)
+        const a1 = ang + numeric.Pi() * 0.8
+        const a2 = ang - numeric.Pi() * 0.8
+        discard self.M(u2 + head * numeric.Cos(a1), v2 + head * numeric.Sin(a1)).L(u2, v2).L(u2 + head * numeric.Cos(a2), v2 + head * numeric.Sin(a2))
+        return self.Clone()
+    }
+
+    fn Str(self) String {
+        return cells.Strip(self.Sb().Text())
+    }
+}
+
+fn NoTechPen() TechPen { TechPen { cell = cells.NullCell<techPenData>() } }
+
+fn techPenFields() techPenData {
+
+    techPenData {
+        sb = cells.NewWriter()
+        ox = 0.0
+        oy = 0.0
+        k = 0.0
+    }
+}
+
+fn freshTechPen() TechPen {
+
+    TechPen { cell = cells.NewCell(techPenFields()) }
+}
+
+fn NewTechPen(x f64, y f64, size f64) TechPen {
+    const made = freshTechPen()
+    made.SetOx(x)
+    made.SetOy(y)
+    made.SetK(size / 24.0)
+    made
+}
+
+fn TechPenN(v f64) String {
+    return PathDataFmt(v, 2)
+}
+
+struct techGlyphsData {
+    made bool
+}
+
+struct TechGlyphs implements cells.Handle<TechGlyphs> {
+    cell cells.Cell<techGlyphsData>
+
+    fn Clone(self) TechGlyphs { TechGlyphs { cell = self.cell.Clone() } }
+
+    fn Same(self, other TechGlyphs) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTechGlyphs() TechGlyphs { TechGlyphs { cell = cells.NullCell<techGlyphsData>() } }
+
+fn techGlyphsFields() techGlyphsData {
+
+    techGlyphsData {
+        made = true
+    }
+}
+
+fn freshTechGlyphs() TechGlyphs {
+
+    TechGlyphs { cell = cells.NewCell(techGlyphsFields()) }
+}
+
+fn NewTechGlyphs() TechGlyphs {
+    const made = freshTechGlyphs()
+    made
+}
+
+fn TechGlyphsDraw(id String, x f64, y f64, s f64) String {
+    const p = NewTechPen(x, y, s)
+    if id == "globe" {
+        discard p.Circle(12.0, 12.0, 9.0).Ellipse(12.0, 12.0, 4.0, 9.0).Line(3.0, 12.0, 21.0, 12.0).Line(5.0, 7.5, 19.0, 7.5).Line(5.0, 16.5, 19.0, 16.5)
+    }
+    if id == "mail" {
+        discard p.Rect(3.0, 6.0, 18.0, 12.0).M(3.0, 6.0).L(12.0, 13.0).L(21.0, 6.0)
+    }
+    if id == "folder" {
+        discard p.Poly(cells.RealsOf([3.0, 7.0, 9.0, 7.0, 11.0, 9.0, 21.0, 9.0, 21.0, 19.0, 3.0, 19.0]), true)
+    }
+    if id == "database" {
+        discard p.Ellipse(12.0, 6.0, 7.0, 2.5).M(5.0, 6.0).L(5.0, 18.0).A(7.0, 2.5, false, false, 19.0, 18.0).L(19.0, 6.0).M(5.0, 12.0).A(7.0, 2.5, false, false, 19.0, 12.0)
+    }
+    if id == "gear" {
+        discard p.Star(12.0, 12.0, 9.0, 7.0, 8, -90.0).Circle(12.0, 12.0, 3.0)
+    }
+    if id == "swap" {
+        discard p.Arrow(4.0, 9.0, 20.0, 9.0, 3.0).Arrow(20.0, 15.0, 4.0, 15.0, 3.0)
+    }
+    if id == "book" {
+        discard p.Rect(5.0, 4.0, 14.0, 16.0).Line(8.0, 4.0, 8.0, 20.0).Line(11.0, 9.0, 16.0, 9.0).Line(11.0, 12.0, 16.0, 12.0)
+    }
+    if id == "printer" {
+        discard p.Rect(7.0, 4.0, 10.0, 5.0).Rect(3.0, 9.0, 18.0, 8.0).Rect(7.0, 14.0, 10.0, 6.0)
+    }
+    if id == "stack" {
+        discard p.Rect(3.0, 9.0, 12.0, 12.0).Poly(cells.RealsOf([6.0, 9.0, 6.0, 6.0, 18.0, 6.0, 18.0, 18.0, 15.0, 18.0]), false).Poly(cells.RealsOf([9.0, 6.0, 9.0, 3.0, 21.0, 3.0, 21.0, 15.0, 18.0, 15.0]), false)
+    }
+    if id == "vm" {
+        discard p.Rect(3.0, 4.0, 18.0, 13.0).Rect(7.0, 7.0, 10.0, 7.0).Line(9.0, 21.0, 15.0, 21.0).Line(12.0, 17.0, 12.0, 21.0)
+    }
+    if id == "cpu" {
+        discard p.Rect(6.0, 6.0, 12.0, 12.0).Rect(9.0, 9.0, 6.0, 6.0)
+        for i in range(0, 3, 1) {
+            const o = f64.From(8 + i * 4)
+            discard p.Line(o, 3.0, o, 6.0).Line(o, 18.0, o, 21.0).Line(3.0, o, 6.0, o).Line(18.0, o, 21.0, o)
+        }
+    }
+    if id == "scale" {
+        discard p.Rect(8.0, 8.0, 8.0, 8.0).Arrow(8.0, 8.0, 3.0, 3.0, 3.0).Arrow(16.0, 8.0, 21.0, 3.0, 3.0).Arrow(16.0, 16.0, 21.0, 21.0, 3.0).Arrow(8.0, 16.0, 3.0, 21.0, 3.0)
+    }
+    if id == "container" {
+        discard p.Rect(3.0, 12.0, 8.0, 8.0).Rect(13.0, 12.0, 8.0, 8.0).Rect(8.0, 3.0, 8.0, 8.0)
+    }
+    if id == "cluster" {
+        discard p.Regular(12.0, 6.0, 4.0, 6, 0.0).Regular(6.0, 17.0, 4.0, 6, 0.0).Regular(18.0, 17.0, 4.0, 6, 0.0).Line(10.0, 9.5, 8.0, 13.5).Line(14.0, 9.5, 16.0, 13.5).Line(10.0, 17.0, 14.0, 17.0)
+    }
+    if id == "bolt" {
+        discard p.Poly(cells.RealsOf([14.0, 2.0, 5.0, 14.0, 11.0, 14.0, 9.0, 22.0, 19.0, 9.0, 13.0, 9.0]), true)
+    }
+    if id == "app" {
+        discard p.Round(3.0, 4.0, 18.0, 16.0, 2.0).Line(3.0, 8.0, 21.0, 8.0).Rect(6.0, 11.0, 5.0, 6.0).Line(13.0, 12.0, 18.0, 12.0).Line(13.0, 15.0, 18.0, 15.0)
+    }
+    if id == "layers" {
+        discard p.Poly(cells.RealsOf([12.0, 3.0, 21.0, 8.0, 12.0, 13.0, 3.0, 8.0]), true).Poly(cells.RealsOf([3.0, 12.0, 12.0, 17.0, 21.0, 12.0]), false).Poly(cells.RealsOf([3.0, 16.0, 12.0, 21.0, 21.0, 16.0]), false)
+    }
+    if id == "edge" {
+        discard p.Circle(12.0, 12.0, 8.0).Circle(12.0, 12.0, 2.0).Circle(4.0, 4.0, 2.0).Circle(20.0, 4.0, 2.0).Circle(4.0, 20.0, 2.0).Circle(20.0, 20.0, 2.0)
+    }
+    if id == "dns" {
+        discard p.Line(12.0, 3.0, 12.0, 21.0).Poly(cells.RealsOf([5.0, 5.0, 18.0, 5.0, 21.0, 8.0, 18.0, 11.0, 5.0, 11.0]), true).Poly(cells.RealsOf([19.0, 13.0, 6.0, 13.0, 3.0, 16.0, 6.0, 19.0, 19.0, 19.0]), true)
+    }
+    if id == "balancer" {
+        discard p.Circle(12.0, 5.0, 2.5).Arrow(12.0, 8.0, 4.0, 19.0, 3.0).Arrow(12.0, 8.0, 12.0, 19.0, 3.0).Arrow(12.0, 8.0, 20.0, 19.0, 3.0)
+    }
+    if id == "api" {
+        discard p.Poly(cells.RealsOf([8.0, 5.0, 3.0, 12.0, 8.0, 19.0]), false).Poly(cells.RealsOf([16.0, 5.0, 21.0, 12.0, 16.0, 19.0]), false).Line(14.0, 4.0, 10.0, 20.0)
+    }
+    if id == "cloud" {
+        discard p.M(7.0, 18.0).C(2.0, 18.0, 2.0, 11.0, 7.0, 11.0).C(7.0, 6.0, 14.0, 5.0, 15.0, 9.0).C(19.0, 7.0, 22.0, 11.0, 20.0, 14.0).C(23.0, 16.0, 21.0, 18.0, 19.0, 18.0).Z()
+    }
+    if id == "vpc" {
+        discard p.M(7.0, 18.0).C(2.0, 18.0, 2.0, 11.0, 7.0, 11.0).C(7.0, 6.0, 14.0, 5.0, 15.0, 9.0).C(19.0, 7.0, 22.0, 11.0, 20.0, 14.0).C(23.0, 16.0, 21.0, 18.0, 19.0, 18.0).Z().Rect(10.0, 13.0, 5.0, 4.0).Arc(12.5, 13.0, 1.8, 180.0, 360.0)
+    }
+    if id == "nat" {
+        discard p.Arrow(3.0, 7.0, 21.0, 17.0, 3.0).Arrow(3.0, 17.0, 21.0, 7.0, 3.0)
+    }
+    if id == "vpn" {
+        discard p.Rect(8.0, 11.0, 8.0, 7.0).Arc(12.0, 11.0, 3.0, 180.0, 360.0).Line(2.0, 6.0, 22.0, 6.0).Line(2.0, 21.0, 22.0, 21.0)
+    }
+    if id == "link" {
+        discard p.Rect(2.0, 9.0, 6.0, 6.0).Rect(16.0, 9.0, 6.0, 6.0).Line(8.0, 12.0, 16.0, 12.0).Line(4.0, 9.0, 4.0, 6.0).Line(20.0, 9.0, 20.0, 6.0)
+    }
+    if id == "wall" {
+        discard p.Rect(3.0, 5.0, 18.0, 14.0).Line(3.0, 9.7, 21.0, 9.7).Line(3.0, 14.3, 21.0, 14.3).Line(9.0, 5.0, 9.0, 9.7).Line(15.0, 5.0, 15.0, 9.7).Line(12.0, 9.7, 12.0, 14.3).Line(6.0, 9.7, 6.0, 14.3).Line(18.0, 9.7, 18.0, 14.3).Line(9.0, 14.3, 9.0, 19.0).Line(15.0, 14.3, 15.0, 19.0)
+    }
+    if id == "shield" {
+        discard p.M(12.0, 3.0).L(20.0, 6.0).C(20.0, 14.0, 17.0, 19.0, 12.0, 21.0).C(7.0, 19.0, 4.0, 14.0, 4.0, 6.0).Z()
+    }
+    if id == "shieldbolt" {
+        discard p.M(12.0, 3.0).L(20.0, 6.0).C(20.0, 14.0, 17.0, 19.0, 12.0, 21.0).C(7.0, 19.0, 4.0, 14.0, 4.0, 6.0).Z().Poly(cells.RealsOf([13.0, 7.0, 9.0, 13.0, 12.0, 13.0, 11.0, 17.0, 15.0, 11.0, 12.0, 11.0]), true)
+    }
+    if id == "person" {
+        discard p.Circle(12.0, 8.0, 4.0).M(4.0, 21.0).C(4.0, 15.0, 8.0, 13.0, 12.0, 13.0).C(16.0, 13.0, 20.0, 15.0, 20.0, 21.0)
+    }
+    if id == "people" {
+        discard p.Circle(9.0, 8.0, 3.5).M(2.0, 20.0).C(2.0, 15.0, 5.0, 13.0, 9.0, 13.0).C(13.0, 13.0, 16.0, 15.0, 16.0, 20.0).Circle(17.0, 7.0, 3.0).M(15.0, 12.0).C(19.0, 12.0, 22.0, 13.0, 22.0, 18.0)
+    }
+    if id == "iam" {
+        discard p.Circle(10.0, 8.0, 4.0).M(3.0, 21.0).C(3.0, 15.0, 6.0, 13.0, 10.0, 13.0).C(12.0, 13.0, 13.0, 13.5, 14.0, 14.0).Circle(18.0, 15.0, 2.5).Line(18.0, 17.5, 18.0, 22.0).Line(18.0, 20.0, 20.0, 20.0)
+    }
+    if id == "key" {
+        discard p.Circle(7.0, 12.0, 4.0).Line(11.0, 12.0, 21.0, 12.0).Line(18.0, 12.0, 18.0, 16.0).Line(21.0, 12.0, 21.0, 15.0)
+    }
+    if id == "lock" {
+        discard p.Round(5.0, 10.0, 14.0, 11.0, 1.5).M(8.0, 10.0).L(8.0, 7.0).A(4.0, 4.0, false, true, 16.0, 7.0).L(16.0, 10.0).Circle(12.0, 15.0, 1.5)
+    }
+    if id == "certificate" {
+        discard p.Rect(3.0, 4.0, 18.0, 12.0).Line(6.0, 8.0, 18.0, 8.0).Line(6.0, 11.0, 13.0, 11.0).Circle(16.0, 15.0, 3.0).Poly(cells.RealsOf([14.0, 17.5, 13.0, 22.0, 16.0, 20.0, 19.0, 22.0, 18.0, 17.5]), false)
+    }
+    if id == "bucket" {
+        discard p.Ellipse(12.0, 6.0, 8.0, 2.5).M(4.0, 6.0).L(6.0, 19.0).A(6.0, 2.0, false, false, 18.0, 19.0).L(20.0, 6.0)
+    }
+    if id == "disk" {
+        discard p.Ellipse(12.0, 8.0, 8.0, 3.0).M(4.0, 8.0).L(4.0, 16.0).A(8.0, 3.0, false, false, 20.0, 16.0).L(20.0, 8.0).Circle(12.0, 8.0, 1.0)
+    }
+    if id == "archive" {
+        discard p.Rect(3.0, 4.0, 18.0, 5.0).Rect(4.0, 9.0, 16.0, 11.0).Line(9.0, 12.0, 15.0, 12.0)
+    }
+    if id == "backup" {
+        discard p.Arc(12.0, 12.0, 8.0, -150.0, 150.0).M(3.0, 5.0).L(5.0, 9.0).L(9.0, 7.0).Line(12.0, 7.0, 12.0, 12.0).Line(12.0, 12.0, 15.0, 14.0)
+    }
+    if id == "table" {
+        discard p.Rect(3.0, 4.0, 18.0, 16.0).Line(3.0, 9.0, 21.0, 9.0).Line(3.0, 14.0, 21.0, 14.0).Line(9.0, 4.0, 9.0, 20.0).Line(15.0, 4.0, 15.0, 20.0)
+    }
+    if id == "document" {
+        discard p.Poly(cells.RealsOf([5.0, 3.0, 15.0, 3.0, 19.0, 7.0, 19.0, 21.0, 5.0, 21.0]), true).Poly(cells.RealsOf([15.0, 3.0, 15.0, 7.0, 19.0, 7.0]), false).Line(8.0, 11.0, 16.0, 11.0).Line(8.0, 14.0, 16.0, 14.0).Line(8.0, 17.0, 13.0, 17.0)
+    }
+    if id == "cache" {
+        discard p.Rect(3.0, 7.0, 18.0, 10.0).Line(6.0, 17.0, 6.0, 20.0).Line(10.0, 17.0, 10.0, 20.0).Line(14.0, 17.0, 14.0, 20.0).Line(18.0, 17.0, 18.0, 20.0).Poly(cells.RealsOf([13.0, 8.0, 9.0, 13.0, 12.0, 13.0, 11.0, 16.0, 15.0, 11.0, 12.0, 11.0]), true)
+    }
+    if id == "warehouse" {
+        discard p.Poly(cells.RealsOf([2.0, 10.0, 12.0, 4.0, 22.0, 10.0]), false).Rect(4.0, 10.0, 16.0, 10.0).Rect(7.0, 13.0, 3.0, 7.0).Rect(14.0, 13.0, 3.0, 7.0)
+    }
+    if id == "lake" {
+        discard p.M(2.0, 9.0).Q(5.0, 6.0, 8.0, 9.0).Q(11.0, 12.0, 14.0, 9.0).Q(17.0, 6.0, 20.0, 9.0).M(2.0, 14.0).Q(5.0, 11.0, 8.0, 14.0).Q(11.0, 17.0, 14.0, 14.0).Q(17.0, 11.0, 20.0, 14.0).M(2.0, 19.0).Q(5.0, 16.0, 8.0, 19.0).Q(11.0, 22.0, 14.0, 19.0).Q(17.0, 16.0, 20.0, 19.0)
+    }
+    if id == "pipeline" {
+        discard p.Rect(2.0, 9.0, 6.0, 6.0).Rect(16.0, 9.0, 6.0, 6.0).Circle(12.0, 12.0, 3.0).Arrow(8.0, 12.0, 9.0, 12.0, 1.5).Arrow(15.0, 12.0, 16.0, 12.0, 1.5)
+    }
+    if id == "queue" {
+        discard p.Rect(3.0, 8.0, 4.0, 8.0).Rect(9.0, 8.0, 4.0, 8.0).Rect(15.0, 8.0, 4.0, 8.0).Arrow(1.0, 20.0, 23.0, 20.0, 3.0)
+    }
+    if id == "broadcast" {
+        discard p.Circle(12.0, 12.0, 2.0).Arc(12.0, 12.0, 6.0, -45.0, 45.0).Arc(12.0, 12.0, 6.0, 135.0, 225.0).Arc(12.0, 12.0, 10.0, -45.0, 45.0).Arc(12.0, 12.0, 10.0, 135.0, 225.0)
+    }
+    if id == "bus" {
+        discard p.Line(2.0, 12.0, 22.0, 12.0).Circle(6.0, 6.0, 2.0).Circle(18.0, 6.0, 2.0).Circle(6.0, 18.0, 2.0).Circle(18.0, 18.0, 2.0).Line(6.0, 8.0, 6.0, 12.0).Line(18.0, 8.0, 18.0, 12.0).Line(6.0, 12.0, 6.0, 16.0).Line(18.0, 12.0, 18.0, 16.0)
+    }
+    if id == "bell" {
+        discard p.M(6.0, 17.0).L(6.0, 11.0).A(6.0, 6.0, false, true, 18.0, 11.0).L(18.0, 17.0).L(20.0, 19.0).L(4.0, 19.0).Z().Arc(12.0, 19.0, 2.2, 0.0, 180.0)
+    }
+    if id == "workflow" {
+        discard p.Rect(2.0, 3.0, 7.0, 5.0).Rect(15.0, 10.0, 7.0, 5.0).Rect(2.0, 17.0, 7.0, 5.0).M(9.0, 5.5).L(18.5, 5.5).L(18.5, 10.0).M(15.0, 12.5).L(5.5, 12.5).L(5.5, 17.0)
+    }
+    if id == "pulse" {
+        discard p.Rect(2.0, 4.0, 20.0, 16.0).Poly(cells.RealsOf([4.0, 13.0, 8.0, 13.0, 10.0, 8.0, 13.0, 17.0, 15.0, 11.0, 16.0, 13.0, 20.0, 13.0]), false)
+    }
+    if id == "log" {
+        discard p.Rect(4.0, 3.0, 16.0, 18.0).Line(7.0, 7.0, 17.0, 7.0).Line(7.0, 10.0, 17.0, 10.0).Line(7.0, 13.0, 14.0, 13.0).Line(7.0, 16.0, 16.0, 16.0)
+    }
+    if id == "trace" {
+        discard p.Rect(3.0, 4.0, 12.0, 3.0).Rect(7.0, 9.0, 10.0, 3.0).Rect(10.0, 14.0, 10.0, 3.0).Rect(5.0, 19.0, 6.0, 2.0)
+    }
+    if id == "alert" {
+        discard p.Poly(cells.RealsOf([12.0, 3.0, 22.0, 20.0, 2.0, 20.0]), true).Line(12.0, 9.0, 12.0, 14.0).Line(12.0, 16.5, 12.0, 17.5)
+    }
+    if id == "hub" {
+        discard p.Circle(12.0, 14.0, 4.0).Circle(4.0, 6.0, 2.0).Circle(20.0, 6.0, 2.0).Circle(4.0, 21.0, 1.5).Circle(20.0, 21.0, 1.5).Line(6.0, 7.5, 9.0, 11.0).Line(18.0, 7.5, 15.0, 11.0).Line(5.0, 20.0, 9.0, 17.0).Line(19.0, 20.0, 15.0, 17.0).Line(12.0, 10.0, 12.0, 3.0)
+    }
+    if id == "iot" {
+        discard p.Rect(7.0, 10.0, 10.0, 10.0).Rect(10.0, 13.0, 4.0, 4.0).Arc(12.0, 10.0, 4.0, 225.0, 315.0).Arc(12.0, 10.0, 7.0, 225.0, 315.0)
+    }
+    if id == "neural" {
+        discard p.Circle(5.0, 6.0, 2.0).Circle(5.0, 18.0, 2.0).Circle(12.0, 12.0, 2.0).Circle(12.0, 4.0, 2.0).Circle(12.0, 20.0, 2.0).Circle(19.0, 12.0, 2.0)
+        discard p.Line(7.0, 6.0, 10.0, 4.0).Line(7.0, 6.0, 10.0, 12.0).Line(7.0, 18.0, 10.0, 12.0).Line(7.0, 18.0, 10.0, 20.0).Line(14.0, 4.0, 17.0, 12.0).Line(14.0, 12.0, 17.0, 12.0).Line(14.0, 20.0, 17.0, 12.0)
+    }
+    if id == "notebook" {
+        discard p.Rect(6.0, 3.0, 14.0, 18.0).Line(9.0, 3.0, 9.0, 21.0).Line(4.0, 6.0, 8.0, 6.0).Line(4.0, 10.0, 8.0, 10.0).Line(4.0, 14.0, 8.0, 14.0).Line(4.0, 18.0, 8.0, 18.0).Line(12.0, 8.0, 17.0, 8.0)
+    }
+    if id == "chart" {
+        discard p.Line(3.0, 21.0, 21.0, 21.0).Line(3.0, 3.0, 3.0, 21.0).Rect(6.0, 12.0, 3.0, 9.0).Rect(11.0, 7.0, 3.0, 14.0).Rect(16.0, 14.0, 3.0, 7.0)
+    }
+    if id == "search" {
+        discard p.Circle(10.0, 10.0, 6.0).Line(14.5, 14.5, 21.0, 21.0)
+    }
+    if id == "phone" {
+        discard p.Round(7.0, 2.0, 10.0, 20.0, 2.0).Line(10.0, 18.5, 14.0, 18.5)
+    }
+    if id == "building" {
+        discard p.Rect(5.0, 3.0, 14.0, 18.0).Rect(8.0, 6.0, 3.0, 3.0).Rect(13.0, 6.0, 3.0, 3.0).Rect(8.0, 11.0, 3.0, 3.0).Rect(13.0, 11.0, 3.0, 3.0).Rect(10.0, 16.0, 4.0, 5.0)
+    }
+    if id == "cube" {
+        discard p.Poly(cells.RealsOf([12.0, 3.0, 20.0, 7.0, 20.0, 17.0, 12.0, 21.0, 4.0, 17.0, 4.0, 7.0]), true).M(4.0, 7.0).L(12.0, 11.0).L(20.0, 7.0).Line(12.0, 11.0, 12.0, 21.0)
+    }
+    if id == "clock" {
+        discard p.Circle(12.0, 12.0, 9.0).Line(12.0, 12.0, 12.0, 6.0).Line(12.0, 12.0, 16.0, 14.0)
+    }
+    if id == "eye" {
+        discard p.M(2.0, 12.0).Q(12.0, 3.0, 22.0, 12.0).Q(12.0, 21.0, 2.0, 12.0).Z().Circle(12.0, 12.0, 3.0)
+    }
+    if id == "waves" {
+        discard p.Arc(12.0, 16.0, 3.0, 225.0, 315.0).Arc(12.0, 16.0, 7.0, 225.0, 315.0).Arc(12.0, 16.0, 11.0, 225.0, 315.0).Circle(12.0, 17.0, 1.0)
+    }
+    if id == "plug" {
+        discard p.Rect(7.0, 8.0, 10.0, 8.0).Line(10.0, 4.0, 10.0, 8.0).Line(14.0, 4.0, 14.0, 8.0).Line(12.0, 16.0, 12.0, 21.0)
+    }
+    if id == "flame" {
+        discard p.M(12.0, 3.0).C(16.0, 8.0, 19.0, 11.0, 18.0, 16.0).C(17.0, 20.0, 7.0, 20.0, 6.0, 16.0).C(5.0, 12.0, 9.0, 10.0, 10.0, 6.0).C(12.0, 9.0, 13.0, 10.0, 12.0, 3.0).Z()
+    }
+    if id == "compress" {
+        discard p.Arrow(2.0, 7.0, 10.0, 11.0, 3.0).Arrow(2.0, 17.0, 10.0, 13.0, 3.0).Line(12.0, 12.0, 22.0, 12.0).Arrow(17.0, 12.0, 22.0, 12.0, 3.0)
+    }
+    if id == "arrows4" {
+        discard p.Arrow(12.0, 12.0, 12.0, 3.0, 3.0).Arrow(12.0, 12.0, 21.0, 12.0, 3.0).Arrow(12.0, 12.0, 12.0, 21.0, 3.0).Arrow(12.0, 12.0, 3.0, 12.0, 3.0)
+    }
+    if id == "switch" {
+        discard p.Arrow(3.0, 8.0, 21.0, 8.0, 3.0).Arrow(21.0, 16.0, 3.0, 16.0, 3.0)
+    }
+    if id == "router" {
+        discard p.Arrow(5.0, 5.0, 10.0, 10.0, 3.0).Arrow(19.0, 19.0, 14.0, 14.0, 3.0).Arrow(19.0, 5.0, 14.0, 10.0, 3.0).Arrow(5.0, 19.0, 10.0, 14.0, 3.0)
+    }
+    if id == "grid" {
+        discard p.Rect(3.0, 3.0, 8.0, 8.0).Rect(13.0, 3.0, 8.0, 8.0).Rect(3.0, 13.0, 8.0, 8.0).Rect(13.0, 13.0, 8.0, 8.0)
+    }
+    if id == "mobile" {
+        discard p.Round(7.0, 2.0, 10.0, 20.0, 2.0).Line(10.0, 18.5, 14.0, 18.5).Arc(12.0, 10.0, 3.0, 200.0, 340.0)
+    }
+    if id == "service" {
+        discard p.Round(3.0, 6.0, 18.0, 12.0, 3.0).Circle(8.0, 12.0, 2.0).Line(12.0, 10.0, 18.0, 10.0).Line(12.0, 14.0, 16.0, 14.0)
+    }
+    if id == "tape" {
+        discard p.Rect(2.0, 6.0, 20.0, 12.0).Circle(8.0, 12.0, 3.0).Circle(16.0, 12.0, 3.0).Line(8.0, 15.0, 16.0, 15.0)
+    }
+    if id != "globe" && id != "mail" && id != "folder" && id != "database" && id != "gear" && id != "swap" && id != "book" && id != "printer" && id != "stack" && id != "vm" && id != "cpu" && id != "scale" && id != "container" && id != "cluster" && id != "bolt" && id != "app" && id != "layers" && id != "edge" && id != "dns" && id != "balancer" && id != "api" && id != "cloud" && id != "vpc" && id != "nat" && id != "vpn" && id != "link" && id != "wall" && id != "shield" && id != "shieldbolt" && id != "person" && id != "people" && id != "iam" && id != "key" && id != "lock" && id != "certificate" && id != "bucket" && id != "disk" && id != "archive" && id != "backup" && id != "table" && id != "document" && id != "cache" && id != "warehouse" && id != "lake" && id != "pipeline" && id != "queue" && id != "broadcast" && id != "bus" && id != "bell" && id != "workflow" && id != "pulse" && id != "log" && id != "trace" && id != "alert" && id != "hub" && id != "iot" && id != "neural" && id != "notebook" && id != "chart" && id != "search" && id != "phone" && id != "building" && id != "cube" && id != "clock" && id != "eye" && id != "waves" && id != "plug" && id != "flame" && id != "compress" && id != "arrows4" && id != "switch" && id != "router" && id != "grid" && id != "mobile" && id != "service" && id != "tape" {
+        discard p.Rect(4.0, 4.0, 16.0, 16.0)
+    }
+    return p.Str()
+}
+
+struct stencilsNetworkData {
+    made bool
+}
+
+struct StencilsNetwork implements cells.Handle<StencilsNetwork> {
+    cell cells.Cell<stencilsNetworkData>
+
+    fn Clone(self) StencilsNetwork { StencilsNetwork { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilsNetwork) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilsNetwork() StencilsNetwork { StencilsNetwork { cell = cells.NullCell<stencilsNetworkData>() } }
+
+fn stencilsNetworkFields() stencilsNetworkData {
+
+    stencilsNetworkData {
+        made = true
+    }
+}
+
+fn freshStencilsNetwork() StencilsNetwork {
+
+    StencilsNetwork { cell = cells.NewCell(stencilsNetworkFields()) }
+}
+
+fn NewStencilsNetwork() StencilsNetwork {
+    const made = freshStencilsNetwork()
+    made
+}
+
+fn StencilsNetworkRackW() f64 { 152.0 }
+
+fn StencilsNetworkUnit() f64 { 14.0 }
+
+fn StencilsNetworkPen() TechPen {
+    return NewTechPen(0.0, 0.0, 24.0)
+}
+
+fn StencilsNetworkDevice(kind String, name String, w f64, h f64, kw String) StencilDef {
+    return StencilsShape(kind, name, w, h, kw).Box(w, h).Defaults("fill:#dcebf7;stroke:#2f5f8f").LabelBelow().PortsBox()
+}
+
+fn StencilsNetworkServer(kind String, name String, kw String, glyph String) void {
+    const p = StencilsNetworkPen().Round(0.0, 0.0, 50.0, 72.0, 4.0).Str()
+    const bays = StencilsNetworkPen().Line(8.0, 11.0, 34.0, 11.0).Line(8.0, 18.0, 34.0, 18.0).Line(8.0, 25.0, 34.0, 25.0).Str()
+    const leds = StencilsNetworkPen().Circle(41.0, 11.0, 1.6).Circle(41.0, 18.0, 1.6).Circle(41.0, 25.0, 1.6).Str()
+    const d = StencilsNetworkDevice(kind, name, 50.0, 72.0, kw).Fill(p).Line(bays).Solid(leds, "@stroke").Line(StencilsNetworkPen().Line(0.0, 33.0, 50.0, 33.0).Str())
+    if glyph != "" {
+        discard d.Ink(TechGlyphsDraw(glyph, 12.0, 39.0, 26.0), "@stroke")
+    } else {
+        discard d.Line(StencilsNetworkPen().Line(8.0, 45.0, 42.0, 45.0).Line(8.0, 52.0, 42.0, 52.0).Line(8.0, 59.0, 42.0, 59.0).Str())
+    }
+}
+
+fn StencilsNetworkBoxDevice(kind String, name String, w f64, h f64, kw String, glyph String) void {
+    const body = StencilsNetworkPen().Round(0.0, 0.0, w, h, 4.0).Str()
+    const s = numeric.Min(h - 8.0, 26.0)
+    discard StencilsNetworkDevice(kind, name, w, h, kw).Fill(body).Ink(TechGlyphsDraw(glyph, (w - s) / 2.0, (h - s) / 2.0, s), "@stroke")
+}
+
+fn StencilsNetworkLinkShape(kind String, name String, kw String, d String, defaults String) void {
+    discard StencilsShape(kind, name, 120.0, 20.0, kw).Box(120.0, 20.0).Defaults("fill-kind:none;stroke:#2f5f8f;stroke-width:2;" + defaults).Line(d).Label(0.0, -22.0, 120.0, 20.0).Port(0.0, 10.0).Port(120.0, 10.0)
+}
+
+fn StencilsNetworkRegister() void {
+    StencilsUseCategory("network")
+    discard StencilsNetworkDevice("net2-hub", i18n.Tr("Hub"), 90.0, 30.0, "concentrator ports").Fill(StencilsNetworkPen().Round(0.0, 0.0, 90.0, 30.0, 3.0).Str()).Solid(StencilsNetworkPen().Rect(10.0, 12.0, 6.0, 6.0).Rect(22.0, 12.0, 6.0, 6.0).Rect(34.0, 12.0, 6.0, 6.0).Rect(46.0, 12.0, 6.0, 6.0).Rect(58.0, 12.0, 6.0, 6.0).Rect(70.0, 12.0, 6.0, 6.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-modem", i18n.Tr("Modem"), 70.0, 36.0, "dsl cable broadband").Fill(StencilsNetworkPen().Round(0.0, 6.0, 70.0, 30.0, 4.0).Str()).Line(StencilsNetworkPen().Line(14.0, 6.0, 10.0, 0.0).Line(56.0, 6.0, 60.0, 0.0).Str()).Ink(StencilsNetworkPen().Zigzag(18.0, 21.0, 52.0, 4, 4.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-multilayer", i18n.Tr("Layer 3 Switch"), 90.0, 40.0, "l3 multilayer routing switch").Fill(StencilsNetworkPen().Round(0.0, 0.0, 90.0, 40.0, 4.0).Str()).Ink(TechGlyphsDraw("switch", 8.0, 4.0, 32.0), "@stroke").Ink(TechGlyphsDraw("router", 50.0, 4.0, 32.0), "@stroke")
+    discard StencilsNetworkDevice("net2-internet-globe", i18n.Tr("Internet Globe"), 60.0, 60.0, "web www world").Fill(StencilsNetworkPen().Circle(30.0, 30.0, 29.0).Str()).Ink(TechGlyphsDraw("globe", 3.0, 3.0, 54.0), "@stroke")
+    StencilsCategory("network-detail", i18n.Tr("Detailed Network"), "draw-network-symbolic", Network())
+    StencilsNetworkServer("net2-server-web", i18n.Tr("Web Server"), "http www site host", "globe")
+    StencilsNetworkServer("net2-server-mail", i18n.Tr("Mail Server"), "email smtp exchange", "mail")
+    StencilsNetworkServer("net2-server-file", i18n.Tr("File Server"), "share smb nfs", "folder")
+    StencilsNetworkServer("net2-server-db", i18n.Tr("Database Server"), "sql data", "database")
+    StencilsNetworkServer("net2-server-app", i18n.Tr("Application Server"), "middleware backend", "gear")
+    StencilsNetworkServer("net2-server-proxy", i18n.Tr("Proxy Server"), "forward reverse cache", "swap")
+    StencilsNetworkServer("net2-server-directory", i18n.Tr("Directory Server"), "ldap active directory identity", "book")
+    StencilsNetworkServer("net2-server-print", i18n.Tr("Print Server"), "printing spool", "printer")
+    StencilsNetworkServer("net2-server-virtual", i18n.Tr("Virtual Server"), "vm hypervisor virtualization", "stack")
+    StencilsNetworkServer("net2-server-tower", i18n.Tr("Tower Server"), "server generic", "")
+    discard StencilsNetworkDevice("net2-blade", i18n.Tr("Blade Server"), 80.0, 72.0, "chassis enclosure").Fill(StencilsNetworkPen().Round(0.0, 0.0, 80.0, 72.0, 3.0).Str()).Line(StencilsNetworkPen().Line(10.0, 6.0, 10.0, 66.0).Line(20.0, 6.0, 20.0, 66.0).Line(30.0, 6.0, 30.0, 66.0).Line(40.0, 6.0, 40.0, 66.0).Line(50.0, 6.0, 50.0, 66.0).Line(60.0, 6.0, 60.0, 66.0).Line(70.0, 6.0, 70.0, 66.0).Str()).Solid(StencilsNetworkPen().Circle(5.0, 10.0, 1.5).Circle(15.0, 10.0, 1.5).Circle(25.0, 10.0, 1.5).Circle(35.0, 10.0, 1.5).Circle(45.0, 10.0, 1.5).Circle(55.0, 10.0, 1.5).Circle(65.0, 10.0, 1.5).Circle(75.0, 10.0, 1.5).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-mainframe", i18n.Tr("Mainframe"), 90.0, 80.0, "host ibm big iron").Fill(StencilsNetworkPen().Round(0.0, 0.0, 40.0, 80.0, 3.0).Str()).Fill(StencilsNetworkPen().Round(50.0, 0.0, 40.0, 80.0, 3.0).Str()).Line(StencilsNetworkPen().Line(6.0, 12.0, 34.0, 12.0).Line(6.0, 20.0, 34.0, 20.0).Line(56.0, 12.0, 84.0, 12.0).Line(56.0, 20.0, 84.0, 20.0).Line(6.0, 62.0, 34.0, 62.0).Line(56.0, 62.0, 84.0, 62.0).Str()).Shade(StencilsNetworkPen().Rect(8.0, 30.0, 24.0, 22.0).Rect(58.0, 30.0, 24.0, 22.0).Str())
+    discard StencilsNetworkDevice("net2-workstation", i18n.Tr("Workstation"), 80.0, 64.0, "pc desktop computer").Fill(StencilsNetworkPen().Round(0.0, 0.0, 56.0, 42.0, 3.0).Str()).Shade(StencilsNetworkPen().Rect(4.0, 4.0, 48.0, 32.0).Str()).Fill(StencilsNetworkPen().Rect(22.0, 42.0, 12.0, 8.0).Str()).Fill(StencilsNetworkPen().Round(12.0, 50.0, 32.0, 6.0, 2.0).Str()).Fill(StencilsNetworkPen().Round(62.0, 8.0, 18.0, 56.0, 2.0).Str()).Line(StencilsNetworkPen().Line(66.0, 16.0, 76.0, 16.0).Line(66.0, 22.0, 76.0, 22.0).Str())
+    discard StencilsNetworkDevice("net2-thin-client", i18n.Tr("Thin Client"), 76.0, 60.0, "terminal vdi").Fill(StencilsNetworkPen().Round(0.0, 0.0, 56.0, 42.0, 3.0).Str()).Shade(StencilsNetworkPen().Rect(4.0, 4.0, 48.0, 32.0).Str()).Fill(StencilsNetworkPen().Rect(22.0, 42.0, 12.0, 8.0).Str()).Fill(StencilsNetworkPen().Round(12.0, 50.0, 32.0, 6.0, 2.0).Str()).Fill(StencilsNetworkPen().Round(62.0, 30.0, 14.0, 30.0, 2.0).Str())
+    discard StencilsNetworkDevice("net2-tablet", i18n.Tr("Tablet"), 56.0, 72.0, "ipad slate").Fill(StencilsNetworkPen().Round(0.0, 0.0, 56.0, 72.0, 6.0).Str()).Shade(StencilsNetworkPen().Rect(5.0, 7.0, 46.0, 56.0).Str()).Solid(StencilsNetworkPen().Circle(28.0, 67.5, 2.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-ip-phone", i18n.Tr("IP Phone"), 64.0, 56.0, "voip telephone desk phone").Fill(StencilsNetworkPen().Poly(cells.RealsOf([6.0, 14.0, 58.0, 14.0, 64.0, 56.0, 0.0, 56.0]), true).Str()).Fill(StencilsNetworkPen().Round(2.0, 0.0, 20.0, 52.0, 6.0).Str()).Shade(StencilsNetworkPen().Rect(30.0, 20.0, 22.0, 10.0).Str()).Solid(StencilsNetworkPen().Circle(33.0, 38.0, 2.0).Circle(41.0, 38.0, 2.0).Circle(49.0, 38.0, 2.0).Circle(33.0, 46.0, 2.0).Circle(41.0, 46.0, 2.0).Circle(49.0, 46.0, 2.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-smart-tv", i18n.Tr("Smart TV"), 90.0, 60.0, "television display screen").Fill(StencilsNetworkPen().Round(0.0, 0.0, 90.0, 52.0, 3.0).Str()).Shade(StencilsNetworkPen().Rect(4.0, 4.0, 82.0, 44.0).Str()).Line(StencilsNetworkPen().Line(30.0, 60.0, 45.0, 52.0).Line(60.0, 60.0, 45.0, 52.0).Str())
+    discard StencilsNetworkDevice("net2-projector", i18n.Tr("Projector"), 80.0, 44.0, "beamer presentation").Fill(StencilsNetworkPen().Round(0.0, 10.0, 80.0, 30.0, 5.0).Str()).Fill(StencilsNetworkPen().Circle(58.0, 25.0, 10.0).Str()).Line(StencilsNetworkPen().Circle(58.0, 25.0, 5.0).Line(10.0, 40.0, 10.0, 44.0).Line(70.0, 40.0, 70.0, 44.0).Str()).Solid(StencilsNetworkPen().Circle(14.0, 20.0, 2.0).Circle(22.0, 20.0, 2.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-camera", i18n.Tr("Security Camera"), 76.0, 50.0, "cctv ip camera surveillance").Fill(StencilsNetworkPen().Poly(cells.RealsOf([4.0, 6.0, 60.0, 6.0, 70.0, 18.0, 70.0, 28.0, 4.0, 28.0]), true).Str()).Fill(StencilsNetworkPen().Circle(64.0, 23.0, 4.0).Str()).Line(StencilsNetworkPen().Line(20.0, 28.0, 26.0, 42.0).Line(10.0, 46.0, 40.0, 46.0).Str())
+    discard StencilsNetworkDevice("net2-sensor", i18n.Tr("IoT Sensor"), 50.0, 50.0, "internet of things device thermometer").Fill(StencilsNetworkPen().Round(8.0, 18.0, 34.0, 32.0, 4.0).Str()).Ink(TechGlyphsDraw("waves", 13.0, 0.0, 24.0), "@stroke").Solid(StencilsNetworkPen().Circle(25.0, 34.0, 5.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-smartwatch", i18n.Tr("Smartwatch"), 36.0, 60.0, "wearable watch").Fill(StencilsNetworkPen().Rect(9.0, 0.0, 18.0, 60.0).Str()).Fill(StencilsNetworkPen().Round(2.0, 14.0, 32.0, 32.0, 7.0).Str()).Shade(StencilsNetworkPen().Round(6.0, 18.0, 24.0, 24.0, 4.0).Str())
+    StencilsNetworkBoxDevice("net2-switch-l2", i18n.Tr("Layer 2 Switch"), 90.0, 34.0, "ethernet workgroup switch", "switch")
+    StencilsNetworkBoxDevice("net2-switch-core", i18n.Tr("Core Switch"), 90.0, 50.0, "backbone chassis switch", "arrows4")
+    StencilsNetworkBoxDevice("net2-router-box", i18n.Tr("Router"), 80.0, 36.0, "routing gateway edge", "router")
+    discard StencilsNetworkDevice("net2-router-wireless", i18n.Tr("Wireless Router"), 80.0, 50.0, "wifi home router").Fill(StencilsNetworkPen().Round(0.0, 20.0, 80.0, 30.0, 4.0).Str()).Line(StencilsNetworkPen().Line(14.0, 20.0, 8.0, 0.0).Line(66.0, 20.0, 72.0, 0.0).Str()).Ink(TechGlyphsDraw("router", 28.0, 23.0, 24.0), "@stroke")
+    discard StencilsNetworkDevice("net2-access-point", i18n.Tr("Access Point"), 64.0, 46.0, "wifi wireless ap ceiling").Fill(StencilsNetworkPen().M(2.0, 46.0).A(30.0, 22.0, false, true, 62.0, 46.0).Z().Str()).Ink(TechGlyphsDraw("waves", 20.0, 12.0, 24.0), "@stroke")
+    StencilsNetworkBoxDevice("net2-bridge", i18n.Tr("Network Bridge"), 80.0, 34.0, "bridge segment", "swap")
+    discard StencilsNetworkDevice("net2-repeater", i18n.Tr("Repeater"), 70.0, 40.0, "range extender booster").Fill(StencilsNetworkPen().Round(0.0, 8.0, 70.0, 32.0, 4.0).Str()).Line(StencilsNetworkPen().Arc(35.0, 24.0, 8.0, 150.0, 210.0).Arc(35.0, 24.0, 8.0, -30.0, 30.0).Arc(35.0, 24.0, 14.0, 150.0, 210.0).Arc(35.0, 24.0, 14.0, -30.0, 30.0).Str()).Solid(StencilsNetworkPen().Circle(35.0, 24.0, 3.0).Str(), "@stroke")
+    StencilsNetworkBoxDevice("net2-load-balancer", i18n.Tr("Load Balancer"), 80.0, 40.0, "lb traffic distribution adc", "balancer")
+    StencilsNetworkBoxDevice("net2-vpn", i18n.Tr("VPN Concentrator"), 80.0, 40.0, "vpn tunnel remote access", "lock")
+    discard StencilsNetworkDevice("net2-firewall-box", i18n.Tr("Firewall Appliance"), 80.0, 40.0, "security utm ngfw").Fill(StencilsNetworkPen().Round(0.0, 0.0, 80.0, 40.0, 4.0).Str()).Ink(TechGlyphsDraw("wall", 4.0, 4.0, 32.0), "@stroke").Ink(TechGlyphsDraw("flame", 44.0, 4.0, 32.0), "#c62828")
+    discard StencilsNetworkDevice("net2-firewall-cloud", i18n.Tr("Cloud Firewall"), 80.0, 56.0, "security edge").Fill(TechGlyphsDraw("cloud", 0.0, -12.0, 80.0)).Ink(TechGlyphsDraw("wall", 28.0, 24.0, 24.0), "@stroke")
+    StencilsNetworkBoxDevice("net2-ids", i18n.Tr("Intrusion Detection"), 80.0, 40.0, "ids ips intrusion prevention", "eye")
+    StencilsNetworkBoxDevice("net2-proxy-appliance", i18n.Tr("Proxy Appliance"), 80.0, 40.0, "web filter proxy", "swap")
+    StencilsNetworkBoxDevice("net2-gateway", i18n.Tr("Gateway"), 80.0, 40.0, "border gateway edge", "arrows4")
+    StencilsNetworkBoxDevice("net2-wan-optimizer", i18n.Tr("WAN Optimizer"), 80.0, 40.0, "wan acceleration compression", "compress")
+    discard StencilsNetworkDevice("net2-patch-panel", i18n.Tr("Patch Panel"), 110.0, 24.0, "patch ports cabling").Fill(StencilsNetworkPen().Round(0.0, 0.0, 110.0, 24.0, 2.0).Str()).Line(StencilsNetworkPen().Rect(8.0, 7.0, 7.0, 10.0).Rect(19.0, 7.0, 7.0, 10.0).Rect(30.0, 7.0, 7.0, 10.0).Rect(41.0, 7.0, 7.0, 10.0).Rect(62.0, 7.0, 7.0, 10.0).Rect(73.0, 7.0, 7.0, 10.0).Rect(84.0, 7.0, 7.0, 10.0).Rect(95.0, 7.0, 7.0, 10.0).Str())
+    discard StencilsNetworkDevice("net2-fiber", i18n.Tr("Fiber Transceiver"), 80.0, 36.0, "optical fiber media converter").Fill(StencilsNetworkPen().Round(0.0, 0.0, 80.0, 36.0, 4.0).Str()).Ink(StencilsNetworkPen().Zigzag(10.0, 18.0, 70.0, 5, 5.0).Str(), "#e07b39")
+    discard StencilsNetworkDevice("net2-satellite-dish", i18n.Tr("Satellite Dish"), 60.0, 64.0, "vsat satellite uplink").Fill(StencilsNetworkPen().M(6.0, 10.0).Q(8.0, 48.0, 48.0, 44.0).Z().Str()).Line(StencilsNetworkPen().Line(27.0, 27.0, 44.0, 12.0).Line(27.0, 36.0, 20.0, 64.0).Line(10.0, 64.0, 40.0, 64.0).Str()).Solid(StencilsNetworkPen().Circle(46.0, 10.0, 3.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-antenna", i18n.Tr("Antenna"), 40.0, 70.0, "radio mast aerial").Line(StencilsNetworkPen().Line(20.0, 16.0, 20.0, 70.0).Line(8.0, 70.0, 32.0, 70.0).Line(4.0, 4.0, 20.0, 22.0).Line(36.0, 4.0, 20.0, 22.0).Str()).Ink(TechGlyphsDraw("waves", 8.0, 0.0, 24.0), "@stroke")
+    discard StencilsNetworkDevice("net2-cell-tower", i18n.Tr("Cell Tower"), 50.0, 80.0, "mobile base station lte 5g").Line(StencilsNetworkPen().Poly(cells.RealsOf([10.0, 80.0, 25.0, 14.0, 40.0, 80.0]), false).Line(15.0, 58.0, 35.0, 58.0).Line(19.0, 38.0, 31.0, 38.0).Line(15.0, 58.0, 31.0, 38.0).Line(35.0, 58.0, 19.0, 38.0).Str()).Ink(TechGlyphsDraw("waves", 13.0, -4.0, 24.0), "@stroke")
+    StencilsNetworkBoxDevice("net2-ups", i18n.Tr("UPS"), 50.0, 70.0, "uninterruptible power supply battery", "bolt")
+    discard StencilsNetworkDevice("net2-pdu", i18n.Tr("Power Distribution Unit"), 24.0, 90.0, "pdu power strip outlets").Fill(StencilsNetworkPen().Round(0.0, 0.0, 24.0, 90.0, 3.0).Str()).Line(StencilsNetworkPen().Rect(7.0, 10.0, 10.0, 8.0).Rect(7.0, 26.0, 10.0, 8.0).Rect(7.0, 42.0, 10.0, 8.0).Rect(7.0, 58.0, 10.0, 8.0).Rect(7.0, 74.0, 10.0, 8.0).Str())
+    discard StencilsNetworkDevice("net2-nas", i18n.Tr("NAS"), 60.0, 60.0, "network attached storage").Fill(StencilsNetworkPen().Round(0.0, 0.0, 60.0, 60.0, 4.0).Str()).Shade(StencilsNetworkPen().Rect(6.0, 8.0, 10.0, 44.0).Rect(19.0, 8.0, 10.0, 44.0).Rect(32.0, 8.0, 10.0, 44.0).Str()).Solid(StencilsNetworkPen().Circle(51.0, 12.0, 2.0).Circle(51.0, 20.0, 2.0).Str(), "@stroke")
+    discard StencilsNetworkDevice("net2-san", i18n.Tr("SAN"), 70.0, 80.0, "storage area network array").Fill(StencilsNetworkPen().Round(0.0, 0.0, 70.0, 80.0, 3.0).Str()).Shade(StencilsNetworkPen().Rect(6.0, 6.0, 58.0, 12.0).Rect(6.0, 22.0, 58.0, 12.0).Rect(6.0, 38.0, 58.0, 12.0).Rect(6.0, 54.0, 58.0, 12.0).Str()).Line(StencilsNetworkPen().Line(0.0, 72.0, 70.0, 72.0).Str())
+    discard StencilsNetworkDevice("net2-tape-library", i18n.Tr("Tape Library"), 70.0, 80.0, "tape backup lto").Fill(StencilsNetworkPen().Round(0.0, 0.0, 70.0, 80.0, 3.0).Str()).Ink(TechGlyphsDraw("tape", 11.0, 8.0, 48.0), "@stroke").Line(StencilsNetworkPen().Rect(10.0, 56.0, 50.0, 16.0).Line(22.0, 56.0, 22.0, 72.0).Line(34.0, 56.0, 34.0, 72.0).Line(46.0, 56.0, 46.0, 72.0).Str())
+    discard StencilsNetworkDevice("net2-disk-array", i18n.Tr("Disk Array"), 70.0, 60.0, "raid jbod disks").Fill(StencilsNetworkPen().Round(0.0, 0.0, 70.0, 60.0, 3.0).Str()).Ink(TechGlyphsDraw("disk", 4.0, 4.0, 26.0), "@stroke").Ink(TechGlyphsDraw("disk", 38.0, 4.0, 26.0), "@stroke").Ink(TechGlyphsDraw("disk", 4.0, 30.0, 26.0), "@stroke").Ink(TechGlyphsDraw("disk", 38.0, 30.0, 26.0), "@stroke")
+    discard StencilsNetworkDevice("net2-external-disk", i18n.Tr("External Disk"), 50.0, 60.0, "usb drive portable").Fill(StencilsNetworkPen().Round(0.0, 0.0, 50.0, 44.0, 5.0).Str()).Solid(StencilsNetworkPen().Circle(40.0, 36.0, 2.0).Str(), "@stroke").Line(StencilsNetworkPen().M(25.0, 44.0).L(25.0, 52.0).Q(25.0, 60.0, 35.0, 60.0).Str())
+    discard StencilsNetworkDevice("net2-building", i18n.Tr("Building"), 60.0, 70.0, "office site headquarters").Fill(StencilsNetworkPen().Rect(0.0, 0.0, 60.0, 70.0).Str()).Shade(StencilsNetworkPen().Rect(8.0, 8.0, 12.0, 10.0).Rect(24.0, 8.0, 12.0, 10.0).Rect(40.0, 8.0, 12.0, 10.0).Rect(8.0, 26.0, 12.0, 10.0).Rect(24.0, 26.0, 12.0, 10.0).Rect(40.0, 26.0, 12.0, 10.0).Rect(24.0, 50.0, 12.0, 20.0).Str())
+    discard StencilsNetworkDevice("net2-branch", i18n.Tr("Branch Office"), 70.0, 60.0, "remote office site").Fill(StencilsNetworkPen().Poly(cells.RealsOf([0.0, 22.0, 35.0, 0.0, 70.0, 22.0, 70.0, 60.0, 0.0, 60.0]), true).Str()).Shade(StencilsNetworkPen().Rect(10.0, 30.0, 14.0, 12.0).Rect(46.0, 30.0, 14.0, 12.0).Rect(28.0, 40.0, 14.0, 20.0).Str())
+    discard StencilsNetworkDevice("net2-datacenter", i18n.Tr("Data Center"), 90.0, 64.0, "dc colocation facility").Fill(StencilsNetworkPen().Rect(0.0, 10.0, 90.0, 54.0).Str()).Shade(StencilsNetworkPen().Rect(8.0, 18.0, 16.0, 38.0).Rect(29.0, 18.0, 16.0, 38.0).Rect(50.0, 18.0, 16.0, 38.0).Str()).Line(StencilsNetworkPen().Line(0.0, 10.0, 90.0, 10.0).Line(10.0, 26.0, 22.0, 26.0).Line(31.0, 26.0, 43.0, 26.0).Line(52.0, 26.0, 64.0, 26.0).Line(10.0, 34.0, 22.0, 34.0).Line(31.0, 34.0, 43.0, 34.0).Line(52.0, 34.0, 64.0, 34.0).Str()).Ink(TechGlyphsDraw("bolt", 70.0, 22.0, 18.0), "@stroke")
+    discard StencilsNetworkDevice("net2-home", i18n.Tr("Home Office"), 64.0, 60.0, "house remote worker").Fill(StencilsNetworkPen().Poly(cells.RealsOf([0.0, 26.0, 32.0, 0.0, 64.0, 26.0, 56.0, 26.0, 56.0, 60.0, 8.0, 60.0, 8.0, 26.0]), true).Str()).Shade(StencilsNetworkPen().Rect(26.0, 38.0, 12.0, 22.0).Str())
+    discard StencilsNetworkDevice("net2-city", i18n.Tr("City"), 90.0, 60.0, "metro urban town").Fill(StencilsNetworkPen().Poly(cells.RealsOf([0.0, 60.0, 0.0, 30.0, 14.0, 30.0, 14.0, 14.0, 30.0, 14.0, 30.0, 36.0, 40.0, 36.0, 40.0, 4.0, 58.0, 4.0, 58.0, 26.0, 72.0, 26.0, 72.0, 40.0, 90.0, 40.0, 90.0, 60.0]), true).Str()).Line(StencilsNetworkPen().Line(44.0, 12.0, 54.0, 12.0).Line(44.0, 20.0, 54.0, 20.0).Line(18.0, 22.0, 26.0, 22.0).Line(76.0, 46.0, 86.0, 46.0).Str())
+    discard StencilsNetworkDevice("net2-user", i18n.Tr("Network User"), 46.0, 56.0, "person client employee").Fill(StencilsNetworkPen().Circle(23.0, 13.0, 12.0).Str()).Fill(StencilsNetworkPen().M(0.0, 56.0).C(0.0, 36.0, 10.0, 28.0, 23.0, 28.0).C(36.0, 28.0, 46.0, 36.0, 46.0, 56.0).Z().Str())
+    discard StencilsNetworkDevice("net2-users", i18n.Tr("User Group"), 70.0, 56.0, "people team department").Fill(StencilsNetworkPen().Circle(48.0, 12.0, 10.0).Str()).Fill(StencilsNetworkPen().M(28.0, 56.0).C(28.0, 36.0, 38.0, 26.0, 48.0, 26.0).C(60.0, 26.0, 70.0, 36.0, 70.0, 56.0).Z().Str()).Fill(StencilsNetworkPen().Circle(22.0, 16.0, 12.0).Str()).Fill(StencilsNetworkPen().M(0.0, 56.0).C(0.0, 38.0, 10.0, 30.0, 22.0, 30.0).C(34.0, 30.0, 44.0, 38.0, 44.0, 56.0).Z().Str())
+    discard StencilsNetworkDevice("net2-cloud-private", i18n.Tr("Private Cloud"), 100.0, 64.0, "private cloud on premises").Fill(TechGlyphsDraw("cloud", 0.0, -16.0, 100.0)).Ink(TechGlyphsDraw("lock", 38.0, 22.0, 26.0), "@stroke")
+    discard StencilsNetworkDevice("net2-cloud-hybrid", i18n.Tr("Hybrid Cloud"), 100.0, 64.0, "hybrid cloud connected").Fill(TechGlyphsDraw("cloud", 0.0, -16.0, 100.0)).Ink(TechGlyphsDraw("link", 36.0, 20.0, 28.0), "@stroke")
+    discard StencilsNetworkDevice("net2-cloud-public", i18n.Tr("Public Cloud"), 100.0, 64.0, "public cloud provider saas").Fill(TechGlyphsDraw("cloud", 0.0, -16.0, 100.0)).Ink(TechGlyphsDraw("globe", 38.0, 20.0, 28.0), "@stroke")
+    StencilsNetworkLinkShape("net2-link-ethernet", i18n.Tr("Ethernet Link"), "cable lan copper", StencilsNetworkPen().Line(0.0, 10.0, 120.0, 10.0).Str(), "")
+    StencilsNetworkLinkShape("net2-link-fiber", i18n.Tr("Fiber Link"), "optical fiber cable", StencilsNetworkPen().Line(0.0, 10.0, 120.0, 10.0).Str(), "stroke:#e07b39;dash:long-dash")
+    StencilsNetworkLinkShape("net2-link-wireless", i18n.Tr("Wireless Link"), "radio wifi microwave", StencilsNetworkPen().M(0.0, 10.0).L(48.0, 10.0).L(60.0, 2.0).L(60.0, 18.0).L(72.0, 10.0).L(120.0, 10.0).Str(), "")
+    StencilsNetworkLinkShape("net2-link-serial", i18n.Tr("Serial Link"), "rs232 console", StencilsNetworkPen().Line(0.0, 10.0, 120.0, 10.0).Str(), "dash:dash")
+    StencilsNetworkLinkShape("net2-link-comm", i18n.Tr("Communication Link"), "zigzag lightning wan", StencilsNetworkPen().M(0.0, 10.0).L(50.0, 10.0).L(62.0, 2.0).L(58.0, 18.0).L(70.0, 10.0).L(120.0, 10.0).Str(), "stroke-width:2.5")
+    StencilsCategory("rack", i18n.Tr("Rack Diagram"), "draw-network-symbolic", Network())
+    StencilsNetworkRackCabinet("rack-42u", i18n.Tr("Rack Cabinet 42U"), 42)
+    StencilsNetworkRackCabinet("rack-24u", i18n.Tr("Rack Cabinet 24U"), 24)
+    StencilsNetworkRackCabinet("rack-12u", i18n.Tr("Rack Cabinet 12U"), 12)
+    StencilsNetworkRackUnit("rack-server-1u", i18n.Tr("1U Server"), 1, "server pizza box", "server")
+    StencilsNetworkRackUnit("rack-server-2u", i18n.Tr("2U Server"), 2, "server", "server")
+    StencilsNetworkRackUnit("rack-server-4u", i18n.Tr("4U Server"), 4, "server", "server")
+    StencilsNetworkRackUnit("rack-blade", i18n.Tr("Blade Chassis"), 7, "blade enclosure", "blade")
+    StencilsNetworkRackUnit("rack-switch-1u", i18n.Tr("1U Switch"), 1, "switch ports", "ports")
+    StencilsNetworkRackUnit("rack-switch-2u", i18n.Tr("2U Switch"), 2, "switch ports", "ports")
+    StencilsNetworkRackUnit("rack-patch-24", i18n.Tr("Patch Panel 24 Port"), 1, "patch panel", "patch24")
+    StencilsNetworkRackUnit("rack-patch-48", i18n.Tr("Patch Panel 48 Port"), 2, "patch panel", "patch48")
+    StencilsNetworkRackUnit("rack-kvm", i18n.Tr("KVM Switch"), 1, "keyboard video mouse", "kvm")
+    StencilsNetworkRackUnit("rack-ups-2u", i18n.Tr("UPS 2U"), 2, "power battery", "ups")
+    StencilsNetworkRackUnit("rack-shelf", i18n.Tr("Shelf"), 1, "tray", "shelf")
+    StencilsNetworkRackUnit("rack-blank-1u", i18n.Tr("Blank Panel 1U"), 1, "filler", "blank")
+    StencilsNetworkRackUnit("rack-blank-2u", i18n.Tr("Blank Panel 2U"), 2, "filler", "blank")
+    StencilsNetworkRackUnit("rack-cable-manager", i18n.Tr("Cable Manager"), 1, "cable organizer", "cable")
+    StencilsNetworkRackUnit("rack-storage-2u", i18n.Tr("Storage Array 2U"), 2, "disk shelf san", "disks")
+    StencilsNetworkRackUnit("rack-storage-4u", i18n.Tr("Storage Array 4U"), 4, "disk shelf san", "disks")
+    StencilsNetworkRackUnit("rack-router-1u", i18n.Tr("1U Router"), 1, "router", "router")
+    StencilsNetworkRackUnit("rack-firewall-1u", i18n.Tr("1U Firewall"), 1, "firewall security", "firewall")
+    StencilsNetworkRackUnit("rack-tape", i18n.Tr("Tape Drive"), 2, "tape backup", "tape")
+    StencilsNetworkRackUnit("rack-monitor-tray", i18n.Tr("Monitor and Keyboard Tray"), 1, "console lcd drawer", "kvm")
+    discard StencilsShape("rack-pdu-vertical", i18n.Tr("Vertical PDU"), 14.0, 300.0, "power strip zero u").Box(14.0, 300.0).Defaults("fill:#3b4650;stroke:#1b232b").Fill(StencilsNetworkPen().Rect(0.0, 0.0, 14.0, 300.0).Str()).Solid(StencilsNetworkOutlets(), "#dfe6ec").LabelBelow().PortsBox()
+}
+
+fn StencilsNetworkOutlets() String {
+    const p = StencilsNetworkPen()
+    for i in range(0, 14, 1) {
+        discard p.Rect(4.0, f64.From(12 + i * 20), 6.0, 10.0)
+    }
+    return p.Str()
+}
+
+fn StencilsNetworkRackCabinet(kind String, name String, units i32) void {
+    const inner = f64.From(units) * StencilsNetworkUnit()
+    const h = inner + 36.0
+    const w = StencilsNetworkRackW() + 36.0
+    const marks = StencilsNetworkPen()
+    for i in range(1, units, 1) {
+        discard marks.Line(6.0, 18.0 + f64.From(i) * StencilsNetworkUnit(), 14.0, 18.0 + f64.From(i) * StencilsNetworkUnit()).Line(w - 14.0, 18.0 + f64.From(i) * StencilsNetworkUnit(), w - 6.0, 18.0 + f64.From(i) * StencilsNetworkUnit())
+    }
+    discard StencilsShape(kind, name, w, h, "rack cabinet enclosure 19 inch").Box(w, h).Defaults("fill:#f2f4f6;stroke:#39434d;valign:top;font-size:9").Fill(StencilsNetworkPen().Rect(0.0, 0.0, w, h).Str()).Shade(StencilsNetworkPen().Rect(0.0, 0.0, w, 18.0).Rect(0.0, h - 18.0, w, 18.0).Str()).Line(StencilsNetworkPen().Rect(18.0, 18.0, StencilsNetworkRackW(), inner).Str()).Line(marks.Str()).Label(0.0, 0.0, w, 18.0).Text(name).AsContainer().PortsBox()
+}
+
+fn StencilsNetworkRackUnit(kind String, name String, units i32, kw String, style String) void {
+    const h = f64.From(units) * StencilsNetworkUnit()
+    const w = StencilsNetworkRackW()
+    const body = StencilsNetworkPen().Rect(0.0, 0.0, w, h).Str()
+    const ears = StencilsNetworkPen().Circle(4.0, h / 2.0, 1.5).Circle(w - 4.0, h / 2.0, 1.5).Str()
+    const d = StencilsShape(kind, name, w, h, "rack " + kw).Box(w, h).Defaults("fill:#5f6b76;stroke:#232b33;text-color:#ffffff;font-size:7;halign:left").Fill(body).Solid(ears, "#c9d1d8").Label(12.0, 0.0, 60.0, h).PortsBox()
+    const p = StencilsNetworkPen()
+    if style == "server" {
+        for i in range(0, units * 2, 1) {
+            const row = 2.0 + f64.From(i) * (h - 4.0) / f64.From(units * 2)
+            discard p.Rect(76.0, row + 1.0, 12.0, (h - 4.0) / f64.From(units * 2) - 2.0).Rect(92.0, row + 1.0, 12.0, (h - 4.0) / f64.From(units * 2) - 2.0).Rect(108.0, row + 1.0, 12.0, (h - 4.0) / f64.From(units * 2) - 2.0)
+        }
+        discard d.Solid(p.Str(), "#8e9aa5")
+        discard d.Solid(StencilsNetworkPen().Circle(134.0, h / 2.0, 2.0).Str(), "#6fbf5a")
+    }
+    if style == "blade" {
+        for i in range(0, 14, 1) {
+            discard p.Rect(10.0 + f64.From(i) * 9.5, 4.0, 7.5, h - 8.0)
+        }
+        discard d.Solid(p.Str(), "#8e9aa5")
+        discard d.Label(10.0, h - 14.0, 130.0, 12.0)
+    }
+    if style == "ports" {
+        for r in range(0, units, 1) {
+            for i in range(0, 12, 1) {
+                discard p.Rect(f64.From(60 + i * 7), 3.0 + f64.From(r) * StencilsNetworkUnit(), 5.0, StencilsNetworkUnit() - 6.0)
+            }
+        }
+        discard d.Solid(p.Str(), "#1b232b")
+    }
+    if style == "patch24" {
+        for i in range(0, 24, 1) {
+            discard p.Rect(40.0 + f64.From(i) * 4.4, 4.0, 3.2, 6.0)
+        }
+        discard d.Solid(p.Str(), "#1b232b")
+        discard d.Label(10.0, 0.0, 28.0, h)
+    }
+    if style == "patch48" {
+        for r in range(0, 2, 1) {
+            for i in range(0, 24, 1) {
+                discard p.Rect(40.0 + f64.From(i) * 4.4, 4.0 + f64.From(r) * StencilsNetworkUnit(), 3.2, 6.0)
+            }
+        }
+        discard d.Solid(p.Str(), "#1b232b")
+        discard d.Label(10.0, 0.0, 28.0, h)
+    }
+    if style == "kvm" {
+        discard d.Solid(StencilsNetworkPen().Rect(80.0, 3.0, 50.0, h - 6.0).Str(), "#2d3a46")
+    }
+    if style == "ups" {
+        discard d.Solid(StencilsNetworkPen().Rect(90.0, 4.0, 30.0, h - 8.0).Str(), "#2d3a46")
+        discard d.Ink(TechGlyphsDraw("bolt", 126.0, 3.0, h - 6.0), "#f5c518")
+    }
+    if style == "shelf" {
+        discard d.Defaults("fill:#aeb8c1")
+        discard d.Line(StencilsNetworkPen().Line(8.0, h - 3.0, w - 8.0, h - 3.0).Str())
+    }
+    if style == "blank" {
+        discard d.Defaults("fill:#3b4650")
+    }
+    if style == "cable" {
+        for i in range(0, 10, 1) {
+            discard p.Rect(f64.From(14 + i * 13), 2.0, 8.0, h - 4.0)
+        }
+        discard d.Line(p.Str())
+    }
+    if style == "disks" {
+        const n = 12 if units == 2 else 24
+        const per = 12 if units == 2 else 12
+        for i in range(0, n, 1) {
+            discard p.Rect(f64.From(60 + i % per * 7), 3.0 + f64.From(i / per) * (h / 2.0), 5.0, h / f64.From(n / per) - 6.0)
+        }
+        discard d.Solid(p.Str(), "#8e9aa5")
+    }
+    if style == "router" {
+        for i in range(0, 6, 1) {
+            discard p.Rect(f64.From(80 + i * 8), 3.0, 6.0, StencilsNetworkUnit() - 6.0)
+        }
+        discard d.Solid(p.Str(), "#1b232b")
+        discard d.Solid(StencilsNetworkPen().Circle(136.0, h / 2.0, 2.0).Str(), "#6fbf5a")
+    }
+    if style == "firewall" {
+        discard d.Defaults("fill:#8e2f2a")
+        for i in range(0, 4, 1) {
+            discard p.Rect(f64.From(90 + i * 8), 3.0, 6.0, StencilsNetworkUnit() - 6.0)
+        }
+        discard d.Solid(p.Str(), "#1b232b")
+    }
+    if style == "tape" {
+        discard d.Solid(StencilsNetworkPen().Rect(84.0, h / 2.0 - 3.0, 44.0, 6.0).Str(), "#1b232b")
+    }
+}

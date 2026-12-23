@@ -1,0 +1,431 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct textRunData {
+    text String
+    bold bool
+    italic bool
+    underline bool
+    strike bool
+    big bool
+    color String
+    family String
+    size f64
+}
+
+struct TextRun implements cells.Handle<TextRun> {
+    cell cells.Cell<textRunData>
+
+    fn Clone(self) TextRun { TextRun { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextRun) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Bold(self) bool { cells.Read(self.cell, fn(data textRunData) bool { data.bold }) }
+
+    fn SetBold(self, value bool) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.bold = value }) }
+
+    fn Italic(self) bool { cells.Read(self.cell, fn(data textRunData) bool { data.italic }) }
+
+    fn SetItalic(self, value bool) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.italic = value }) }
+
+    fn Underline(self) bool { cells.Read(self.cell, fn(data textRunData) bool { data.underline }) }
+
+    fn SetUnderline(self, value bool) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.underline = value }) }
+
+    fn Strike(self) bool { cells.Read(self.cell, fn(data textRunData) bool { data.strike }) }
+
+    fn SetStrike(self, value bool) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.strike = value }) }
+
+    fn Big(self) bool { cells.Read(self.cell, fn(data textRunData) bool { data.big }) }
+
+    fn SetBig(self, value bool) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.big = value }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Family(self) String { cells.Read(self.cell, fn(data textRunData) String { strings.Copy(data.family) }) }
+
+    fn SetFamily(self, value String) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.family = strings.Copy(value) }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data textRunData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.size = value }) }
+
+    fn CopyFormat(self, text String) TextRun {
+        const r = NewTextRun(text)
+        r.SetBold(self.Bold())
+        r.SetItalic(self.Italic())
+        r.SetUnderline(self.Underline())
+        r.SetStrike(self.Strike())
+        r.SetBig(self.Big())
+        r.SetColor(self.Color())
+        r.SetFamily(self.Family())
+        r.SetSize(self.Size())
+        return r
+    }
+
+    fn SameFormat(self, o TextRun) bool {
+        return self.Bold() == o.Bold() && self.Italic() == o.Italic() && self.Underline() == o.Underline() && self.Strike() == o.Strike() && self.Big() == o.Big() && values.Down(self.Color()) == values.Down(o.Color()) && self.Family() == o.Family() && numeric.Abs(self.Size() - o.Size()) < 0.01
+    }
+
+    fn IsPlain(self) bool {
+        return !self.Bold() && !self.Italic() && !self.Underline() && !self.Strike() && !self.Big() && self.Color() == "" && self.Family() == "" && self.Size() <= 0.0
+    }
+
+    fn FormatKey(self) String {
+        return format.I32(1 if self.Bold() else 0) + format.I32(1 if self.Italic() else 0) + format.I32(1 if self.Underline() else 0) + format.I32(1 if self.Strike() else 0) + format.I32(1 if self.Big() else 0) + "|" + values.Down(self.Color()) + "|" + self.Family() + "|" + values.Fixed(self.Size(), 2)
+    }
+
+    fn EffBold(self, st Style) bool {
+        return self.Bold() || st.Bold()
+    }
+
+    fn EffItalic(self, st Style) bool {
+        return self.Italic() || st.Italic()
+    }
+
+    fn EffUnderline(self, st Style) bool {
+        return self.Underline() || st.Underline()
+    }
+
+    fn EffStrike(self, st Style) bool {
+        return self.Strike() || st.Strike()
+    }
+
+    fn EffColor(self, st Style) String {
+        return self.Color() if self.Color() != "" else st.TextColor()
+    }
+
+    fn EffFamily(self, st Style) String {
+        return self.Family() if self.Family() != "" else st.FontFamily()
+    }
+
+    fn EffSize(self, st Style) f64 {
+        const s = self.Size() if self.Size() > 0.0 else st.FontSize()
+        return s * 1.3 if self.Big() else s
+    }
+}
+
+fn NoTextRun() TextRun { TextRun { cell = cells.NullCell<textRunData>() } }
+
+fn textRunFields() textRunData {
+
+    textRunData {
+        text = ""
+        bold = false
+        italic = false
+        underline = false
+        strike = false
+        big = false
+        color = ""
+        family = ""
+        size = 0.0
+    }
+}
+
+fn freshTextRun() TextRun {
+
+    TextRun { cell = cells.NewCell(textRunFields()) }
+}
+
+fn NewTextRun(text String) TextRun {
+    const made = freshTextRun()
+    made.SetText(strings.Copy(text))
+    made
+}
+
+fn RichRunsParse(markup String) cells.List<TextRun> {
+    const runs = cells.Handles<TextRun>()
+    const read = drawing.ReadMarkup(markup)
+    if read.Message != "" {
+        runs.Add(NewTextRun(markup))
+        return runs
+    }
+    const plain = strings.Copy(read.Text)
+    if plain == "" return runs
+    const size = cells.Length(plain)
+    var attrs = read.Attributes.List()
+    var iter = attrs.Iterator()
+    var covered = 0
+    while true {
+        var start = numeric.MaxInt(offsetOf(iter.Start), covered)
+        const end = numeric.MinInt(offsetOf(iter.End), size)
+        if start < end {
+            if start > covered {
+                runs.Add(NewTextRun(cells.Substring(plain, covered, start - covered)))
+            }
+            const r = NewTextRun(cells.Substring(plain, start, end - start))
+            match iter.Get("weight") {
+                Some(value): { match value {
+                    Weight(weight): { r.SetBold(weight >= 600) }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("style") {
+                Some(value): { match value {
+                    Style(style): { r.SetItalic(style != "normal") }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("underline") {
+                Some(value): { match value {
+                    Underline(kind): { r.SetUnderline(kind != "none") }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("strikethrough") {
+                Some(value): { match value {
+                    Strikethrough(on): { r.SetStrike(on) }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("scale") {
+                Some(value): { match value {
+                    Scale(factor): { r.SetBig(factor > 1.01) }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("foreground") {
+                Some(value): { match value {
+                    Foreground(color): { r.SetColor("#" + values.Hex(u64.From(color[0] >> 8), 2) + values.Hex(u64.From(color[1] >> 8), 2) + values.Hex(u64.From(color[2] >> 8), 2)) }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("family") {
+                Some(value): { match value {
+                    Family(family): { r.SetFamily(family) }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("size") {
+                Some(value): { match value {
+                    Size(points): { r.SetSize(f64.From(points) / 1024.0) }
+                    _: {}
+                } }
+                None: {}
+            }
+            match iter.Get("absolute-size") {
+                Some(value): { match value {
+                    AbsoluteSize(pixels): { r.SetSize(f64.From(pixels) / 1024.0 / PxPerPt()) }
+                    _: {}
+                } }
+                None: {}
+            }
+            runs.Add(r.Clone())
+            covered = end
+        }
+        if !iter.Next(&attrs) break
+    }
+    if covered < size {
+        runs.Add(NewTextRun(cells.Substring(plain, covered, -1)))
+    }
+    return RichRunsNormalize(runs)
+}
+
+fn offsetOf(byte u32) i32 {
+    const offset = i32.From(byte) else { return 2147483647 }
+    offset
+}
+
+fn Normalize(runs cells.List<TextRun>) cells.List<TextRun> {
+    const outRuns = cells.Handles<TextRun>()
+    for r in runs.Items() {
+        if r.Text() == "" continue
+        if outRuns.Size() > 0 && outRuns.At(outRuns.Size() - 1).SameFormat(r) {
+            const held = outRuns.At(outRuns.Size() - 1)
+            held.SetText(held.Text() + r.Text())
+            continue
+        }
+        outRuns.Add(r.CopyFormat(r.Text()))
+    }
+    return outRuns
+}
+
+fn PlainText(runs cells.List<TextRun>) String {
+    const sb = cells.NewWriter()
+    for r in runs.Items() {
+        sb.Append(r.Text())
+    }
+    return sb.Text()
+}
+
+fn AnyFormat(runs cells.List<TextRun>) bool {
+    for r in runs.Items() {
+        if !r.IsPlain() return true
+    }
+    return false
+}
+
+fn ToMarkup(runs cells.List<TextRun>) String {
+    const sb = cells.NewWriter()
+    for r in Normalize(runs).Items() {
+        if r.IsPlain() {
+            sb.Append(cells.EscapeMarkup(r.Text()))
+            continue
+        }
+        const span = cells.NewWriter()
+        if r.Color() != "" {
+            span.Append(" foreground=\"" + cells.EscapeMarkup(RgbHex(r.Color())) + "\"")
+        }
+        if r.Family() != "" {
+            span.Append(" font_family=\"" + cells.EscapeMarkup(r.Family()) + "\"")
+        }
+        if r.Size() > 0.0 {
+            span.Append(" size=\"" + FmtSize(r.Size()) + "pt\"")
+        }
+        var open = ""
+        var close = ""
+        if span.Len() > 0 {
+            open += "<span" + span.Text() + ">"
+            close = "</span>" + close
+        }
+        if r.Bold() {
+            open += "<b>"
+            close = "</b>" + close
+        }
+        if r.Italic() {
+            open += "<i>"
+            close = "</i>" + close
+        }
+        if r.Underline() {
+            open += "<u>"
+            close = "</u>" + close
+        }
+        if r.Strike() {
+            open += "<s>"
+            close = "</s>" + close
+        }
+        if r.Big() {
+            open += "<big>"
+            close = "</big>" + close
+        }
+        sb.Append(open)
+        sb.Append(cells.EscapeMarkup(r.Text()))
+        sb.Append(close)
+    }
+    return sb.Text()
+}
+
+fn FmtSize(v f64) String {
+    var s = values.Fixed(v, 2)
+    if strings.Contains(s, ".") {
+        while strings.EndsWith(s, "0") {
+            s = cells.Substring(s, 0, cells.Length(s) - 1)
+        }
+        if strings.EndsWith(s, ".") {
+            s = cells.Substring(s, 0, cells.Length(s) - 1)
+        }
+    }
+    return s
+}
+
+fn MarkupFrom(runs cells.List<TextRun>, text String) String {
+    const n = Normalize(runs)
+    if !AnyFormat(n) || PlainText(n) != text return ""
+    return ToMarkup(n)
+}
+
+fn Slice(runs cells.List<TextRun>, start i32, len i32) cells.List<TextRun> {
+    const outRuns = cells.Handles<TextRun>()
+    var pos = 0
+    const end = start + len
+    for r in runs.Items() {
+        const rs = pos
+        const re = pos + cells.Length(r.Text())
+        pos = re
+        const a = numeric.MaxInt(rs, start)
+        const b = numeric.MinInt(re, end)
+        if a >= b continue
+        outRuns.Add(r.CopyFormat(cells.Substring(r.Text(), a - rs, b - a)))
+    }
+    return outRuns
+}
+
+fn SplitLines(runs cells.List<TextRun>) cells.List<cells.List<TextRun>> {
+    const lines = cells.Handles<cells.List<TextRun>>()
+    var cur = cells.Handles<TextRun>()
+    for r in runs.Items() {
+        const parts = cells.Split(r.Text(), "\n", 0)
+        for i in range(0, parts.Size(), 1) {
+            if i > 0 {
+                lines.Add(cur.Clone())
+                cur = cells.Handles<TextRun>()
+            }
+            if parts.At(i) != "" {
+                cur.Add(r.CopyFormat(parts.At(i)))
+            }
+        }
+    }
+    lines.Add(cur.Clone())
+    return lines
+}
+
+fn Put(list drawing.TextAttributes, at drawing.Attribute, s u32, e u32) void {
+    var at2 = at.Clone()
+    at2.SetStart(s)
+    at2.SetEnd(e)
+    list.Change(at2)
+}
+
+fn Apply(layout drawing.TextLayout, runs cells.List<TextRun>) void {
+    const attrs = layout.Attributes()
+    const list = attrs.Copy() if !attrs.IsNull() else drawing.NewTextAttributes()
+    var pos = 0
+    for r in runs.Items() {
+        const s = values.UintOfI32(pos)
+        const e = values.UintOfI32(pos + cells.Length(r.Text()))
+        pos += cells.Length(r.Text())
+        if r.IsPlain() continue
+        if r.Bold() {
+            Put(list, drawing.WeightAttribute(sit.FontWeight.Bold), s, e)
+        }
+        if r.Italic() {
+            Put(list, drawing.StyleAttribute(sit.FontStyle.Italic), s, e)
+        }
+        if r.Underline() {
+            Put(list, drawing.UnderlineAttribute("single"), s, e)
+        }
+        if r.Strike() {
+            Put(list, drawing.StrikeAttribute(true), s, e)
+        }
+        if r.Color() != "" {
+            var c = ZeroRgba()
+            if ColorsParse(.Some(r.Color()), &c) {
+                Put(list, drawing.ForegroundAttribute(u32.From(values.UshortOfF64(c.R * 65535.0)), u32.From(values.UshortOfF64(c.G * 65535.0)), u32.From(values.UshortOfF64(c.B * 65535.0))), s, e)
+            }
+        }
+        if r.Family() != "" {
+            Put(list, drawing.FamilyAttribute(r.Family()), s, e)
+        }
+        if r.Size() > 0.0 {
+            Put(list, drawing.AbsoluteSizeAttribute(values.IntOfF64(r.Size() * PxPerPt() * f64.From(1024))), s, e)
+        }
+        if r.Big() {
+            Put(list, drawing.ScaleAttribute(1.3), s, e)
+        }
+    }
+    layout.SetAttributes(list)
+}

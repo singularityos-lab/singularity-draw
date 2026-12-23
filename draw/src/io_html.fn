@@ -1,0 +1,150 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import std.format
+import std.text as strings
+
+struct htmlExportData {
+    made bool
+}
+
+struct HtmlExport implements cells.Handle<HtmlExport> {
+    cell cells.Cell<htmlExportData>
+
+    fn Clone(self) HtmlExport { HtmlExport { cell = self.cell.Clone() } }
+
+    fn Same(self, other HtmlExport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoHtmlExport() HtmlExport { HtmlExport { cell = cells.NullCell<htmlExportData>() } }
+
+fn htmlExportFields() htmlExportData {
+
+    htmlExportData {
+        made = true
+    }
+}
+
+fn freshHtmlExport() HtmlExport {
+
+    HtmlExport { cell = cells.NewCell(htmlExportFields()) }
+}
+
+fn NewHtmlExport() HtmlExport {
+    const made = freshHtmlExport()
+    made
+}
+
+fn HtmlExportEsc(s String) String {
+    return XmlWriterEscape(s, true)
+}
+
+fn HtmlExportWrite(doc Document) String {
+    doc.LinkBackgrounds()
+    var pages = doc.ForegroundPages()
+    if pages.Size() == 0 {
+        pages = doc.Pages()
+    }
+    var title = doc.Title()
+    if title == "" {
+        title = values.BaseName(cells.OrEmpty(doc.Path())) if !doc.Path().IsNone() else i18n.Tr("Drawing")
+    }
+    const sb = cells.NewWriter()
+    sb.Append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+    sb.Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    sb.Append("<meta name=\"generator\" content=\"Singularity Draw\">\n")
+    sb.Append("<title>" + HtmlExportEsc(title) + "</title>\n")
+    sb.Append("<style>\n")
+    sb.Append("body{margin:0;font-family:sans-serif;background:#eef0f3;color:#1e1e1e}\n")
+    sb.Append("header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #d8dce1;position:sticky;top:0;z-index:2}\n")
+    sb.Append("header h1{font-size:16px;margin:0 12px 0 0}\n")
+    sb.Append("nav button{border:1px solid #c9ced6;background:#f7f8fa;border-radius:8px;padding:5px 12px;cursor:pointer;font:inherit}\n")
+    sb.Append("nav button[aria-selected=true]{background:#3a6ea5;color:#fff;border-color:#3a6ea5}\n")
+    sb.Append("main{display:flex;gap:16px;padding:16px;align-items:flex-start}\n")
+    sb.Append(".page{display:none;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);overflow:auto;max-width:100%}\n")
+    sb.Append(".page.active{display:block}\n.page svg{display:block;max-width:100%;height:auto}\n")
+    sb.Append("aside{min-width:220px;max-width:320px;background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 4px rgba(0,0,0,.1);font-size:13px}\n")
+    sb.Append("aside table{border-collapse:collapse;width:100%}aside td{border-top:1px solid #eee;padding:4px;vertical-align:top}\n")
+    sb.Append("[data-shape]{cursor:pointer}\n")
+    sb.Append("</style>\n</head>\n<body>\n<header><h1>" + HtmlExportEsc(title) + "</h1><nav role=\"tablist\">\n")
+    for i in range(0, pages.Size(), 1) {
+        sb.Append("<button role=\"tab\" data-target=\"page-" + format.I32(i + 1) + "\" aria-selected=\"" + ("true" if i == 0 else "false") + "\">" + HtmlExportEsc(pages.At(i).Name()) + "</button>\n")
+    }
+    sb.Append("</nav></header>\n<main>\n<div>\n")
+    const data = cells.NewWriter()
+    data.Append("{")
+    var firstData = true
+    for i in range(0, pages.Size(), 1) {
+        const p = pages.At(i)
+        var svg = SvgWriterWritePage(p, SvgWriterPageArea(p), true, cells.NullList<Item>(), -1)
+        if strings.StartsWith(svg, "<?xml") {
+            svg = cells.Substring(svg, cells.IndexOf(svg, "?>", 0) + 2, -1)
+        }
+        sb.Append("<section class=\"page" + (" active" if i == 0 else "") + "\" id=\"page-" + format.I32(i + 1) + "\" data-name=\"" + HtmlExportEsc(p.Name()) + "\" role=\"tabpanel\" aria-label=\"" + HtmlExportEsc(p.Name()) + "\">\n")
+        sb.Append(svg)
+        sb.Append("\n</section>\n")
+        for it in p.AllItems().Items() {
+            if it.Fields().Size() == 0 continue
+            if !firstData {
+                data.Append(",")
+            }
+            firstData = false
+            data.Append("\"" + HtmlExportJson(it.IdValue()) + "\":{")
+            var f = 0
+            while f < it.Fields().Size() {
+                if f > 0 {
+                    data.Append(",")
+                }
+                data.Append("\"" + HtmlExportJson(it.Fields().At(f).Key()) + "\":\"" + HtmlExportJson(it.Fields().At(f).Value()) + "\"")
+                f += 1
+            }
+            data.Append("}")
+        }
+    }
+    data.Append("}")
+    sb.Append("</div>\n<aside aria-live=\"polite\"><strong>" + HtmlExportEsc(i18n.Tr("Shape Data")) + "</strong><div id=\"details\">" + HtmlExportEsc(i18n.Tr("Select a shape to see its data.")) + "</div></aside>\n")
+    sb.Append("</main>\n<script>\n")
+    sb.Append("const DATA=" + data.Text() + ";\n")
+    sb.Append("function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.target===id));}\n")
+    sb.Append("document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.target)));\n")
+    sb.Append("document.querySelectorAll('a[data-page]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const s=[...document.querySelectorAll('.page')].find(p=>p.dataset.name===a.dataset.page);if(s)show(s.id);}));\n")
+    sb.Append("document.querySelectorAll('svg g[id]').forEach(g=>{if(DATA[g.id]){g.setAttribute('data-shape','');g.addEventListener('click',e=>{e.stopPropagation();const d=DATA[g.id];const t=document.createElement('table');for(const k in d){const r=t.insertRow();r.insertCell().textContent=k;r.insertCell().textContent=d[k];}const box=document.getElementById('details');box.replaceChildren(t);});}});\n")
+    sb.Append("</script>\n</body>\n</html>\n")
+    return sb.Text()
+}
+
+fn HtmlExportJson(s String) String {
+    const sb = cells.NewWriter()
+    var c u32 = 0
+    var i = 0
+    while cells.NextChar(s, &i, &c) {
+        if c == 34 {
+            sb.Append("\\\"")
+        }
+        if c == 92 {
+            sb.Append("\\\\")
+        }
+        if c == 10 {
+            sb.Append("\\n")
+        }
+        if c == 13 {
+        }
+        if c == 60 {
+            sb.Append("\\u003c")
+        }
+        if c != 34 && c != 92 && c != 10 && c != 13 && c != 60 {
+            if c < 0x20 {
+                sb.Append("\\u" + values.Hex(u64.From(c), 4))
+            } else {
+                sb.AppendChar(c)
+            }
+        }
+    }
+    return sb.Text()
+}

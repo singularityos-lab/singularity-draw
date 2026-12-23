@@ -1,0 +1,565 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+struct sheetCellData {
+    name String
+    value String
+    formula Option<String>
+    unit Option<String>
+    inherited bool
+}
+
+struct SheetCell implements cells.Handle<SheetCell> {
+    cell cells.Cell<sheetCellData>
+
+    fn Clone(self) SheetCell { SheetCell { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetCell) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data sheetCellData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data sheetCellData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Value(self) String { cells.Read(self.cell, fn(data sheetCellData) String { strings.Copy(data.value) }) }
+
+    fn SetValue(self, value String) void { self.cell.Edit(fn(&data sheetCellData) void capture(value) { data.value = strings.Copy(value) }) }
+
+    fn Formula(self) Option<String> { cells.Read(self.cell, fn(data sheetCellData) Option<String> { cells.CopyOption(data.formula) }) }
+
+    fn SetFormula(self, value Option<String>) void { self.cell.Edit(fn(&data sheetCellData) void capture(value) { data.formula = cells.CopyOption(value) }) }
+
+    fn Unit(self) Option<String> { cells.Read(self.cell, fn(data sheetCellData) Option<String> { cells.CopyOption(data.unit) }) }
+
+    fn SetUnit(self, value Option<String>) void { self.cell.Edit(fn(&data sheetCellData) void capture(value) { data.unit = cells.CopyOption(value) }) }
+
+    fn Inherited(self) bool { cells.Read(self.cell, fn(data sheetCellData) bool { data.inherited }) }
+
+    fn SetInherited(self, value bool) void { self.cell.Edit(fn(&data sheetCellData) void capture(value) { data.inherited = value }) }
+
+    fn Copy(self) SheetCell {
+        const c = NewSheetCell(self.Name(), self.Value(), self.Formula(), self.Unit())
+        c.SetInherited(self.Inherited())
+        return c
+    }
+
+    fn HasFormula(self) bool {
+        return !self.Formula().IsNone() && !cells.IsText(self.Formula(), "") && !cells.IsText(self.Formula(), "Inh") && !cells.IsText(self.Formula(), "No Formula")
+    }
+
+    fn Number(self, fallback f64) f64 {
+        var d = 0.0
+        if values.TryReal(cells.Strip(self.Value()), &d) return d
+        return fallback
+    }
+}
+
+fn NoSheetCell() SheetCell { SheetCell { cell = cells.NullCell<sheetCellData>() } }
+
+fn sheetCellFields() sheetCellData {
+
+    sheetCellData {
+        name = ""
+        value = ""
+        formula = .None
+        unit = .None
+        inherited = false
+    }
+}
+
+fn freshSheetCell() SheetCell {
+
+    SheetCell { cell = cells.NewCell(sheetCellFields()) }
+}
+
+fn NewSheetCell(name String, valueValue String, formula Option<String>, unit Option<String>) SheetCell {
+    const made = freshSheetCell()
+    made.SetName(strings.Copy(name))
+    made.SetValue(strings.Copy(valueValue))
+    made.SetFormula(cells.CopyOption(formula))
+    made.SetUnit(cells.CopyOption(unit))
+    made
+}
+
+struct sheetRowData {
+    name Option<String>
+    kind Option<String>
+    ix i32
+    deleted bool
+    cells cells.List<SheetCell>
+}
+
+struct SheetRow implements cells.Handle<SheetRow> {
+    cell cells.Cell<sheetRowData>
+
+    fn Clone(self) SheetRow { SheetRow { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetRow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) Option<String> { cells.Read(self.cell, fn(data sheetRowData) Option<String> { cells.CopyOption(data.name) }) }
+
+    fn SetName(self, value Option<String>) void { self.cell.Edit(fn(&data sheetRowData) void capture(value) { data.name = cells.CopyOption(value) }) }
+
+    fn Kind(self) Option<String> { cells.Read(self.cell, fn(data sheetRowData) Option<String> { cells.CopyOption(data.kind) }) }
+
+    fn SetKind(self, value Option<String>) void { self.cell.Edit(fn(&data sheetRowData) void capture(value) { data.kind = cells.CopyOption(value) }) }
+
+    fn Ix(self) i32 { cells.Read(self.cell, fn(data sheetRowData) i32 { data.ix }) }
+
+    fn SetIx(self, value i32) void { self.cell.Edit(fn(&data sheetRowData) void capture(value) { data.ix = value }) }
+
+    fn Deleted(self) bool { cells.Read(self.cell, fn(data sheetRowData) bool { data.deleted }) }
+
+    fn SetDeleted(self, value bool) void { self.cell.Edit(fn(&data sheetRowData) void capture(value) { data.deleted = value }) }
+
+    fn Cells(self) cells.List<SheetCell> { cells.Read(self.cell, fn(data sheetRowData) cells.List<SheetCell> { data.cells.Clone() }) }
+
+    fn SetCells(self, value cells.List<SheetCell>) void { self.cell.Edit(fn(&data sheetRowData) void capture(value) { data.cells = value.Clone() }) }
+
+    fn Copy(self) SheetRow {
+        const r = NewSheetRow()
+        r.SetName(self.Name())
+        r.SetKind(self.Kind())
+        r.SetIx(self.Ix())
+        r.SetDeleted(self.Deleted())
+        for c in self.Cells().Items() {
+            r.Cells().Add(c.Copy())
+        }
+        return r
+    }
+
+    fn GetCell(self, n String) SheetCell {
+        for c in self.Cells().Items() {
+            if c.Name() == n return c
+        }
+        return NoSheetCell()
+    }
+
+    fn SetCell(self, n String, valueValue String, formula Option<String>, unit Option<String>) SheetCell {
+        var c = self.GetCell(n)
+        if c.IsNull() {
+            c = NewSheetCell(n, valueValue, formula, unit)
+            self.Cells().Add(c.Clone())
+        } else {
+            c.SetValue(strings.Copy(valueValue))
+            c.SetFormula(cells.CopyOption(formula))
+            if !unit.IsNone() {
+                c.SetUnit(cells.CopyOption(unit))
+            }
+        }
+        return c
+    }
+}
+
+fn NoSheetRow() SheetRow { SheetRow { cell = cells.NullCell<sheetRowData>() } }
+
+fn sheetRowFields() sheetRowData {
+
+    sheetRowData {
+        name = .None
+        kind = .None
+        ix = 0
+        deleted = false
+        cells = cells.Handles<SheetCell>()
+    }
+}
+
+fn freshSheetRow() SheetRow {
+
+    SheetRow { cell = cells.NewCell(sheetRowFields()) }
+}
+
+fn NewSheetRow() SheetRow {
+    const made = freshSheetRow()
+    made
+}
+
+struct sheetSectionData {
+    name String
+    ix i32
+    cells cells.List<SheetCell>
+    rows cells.List<SheetRow>
+}
+
+struct SheetSection implements cells.Handle<SheetSection> {
+    cell cells.Cell<sheetSectionData>
+
+    fn Clone(self) SheetSection { SheetSection { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetSection) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data sheetSectionData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data sheetSectionData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Ix(self) i32 { cells.Read(self.cell, fn(data sheetSectionData) i32 { data.ix }) }
+
+    fn SetIx(self, value i32) void { self.cell.Edit(fn(&data sheetSectionData) void capture(value) { data.ix = value }) }
+
+    fn Cells(self) cells.List<SheetCell> { cells.Read(self.cell, fn(data sheetSectionData) cells.List<SheetCell> { data.cells.Clone() }) }
+
+    fn SetCells(self, value cells.List<SheetCell>) void { self.cell.Edit(fn(&data sheetSectionData) void capture(value) { data.cells = value.Clone() }) }
+
+    fn Rows(self) cells.List<SheetRow> { cells.Read(self.cell, fn(data sheetSectionData) cells.List<SheetRow> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.List<SheetRow>) void { self.cell.Edit(fn(&data sheetSectionData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn Copy(self) SheetSection {
+        const s = NewSheetSection(self.Name(), self.Ix())
+        for c in self.Cells().Items() {
+            s.Cells().Add(c.Copy())
+        }
+        for r in self.Rows().Items() {
+            s.Rows().Add(r.Copy())
+        }
+        return s
+    }
+
+    fn GetCell(self, n String) SheetCell {
+        for c in self.Cells().Items() {
+            if c.Name() == n return c
+        }
+        return NoSheetCell()
+    }
+
+    fn RowNamed(self, n String) SheetRow {
+        for r in self.Rows().Items() {
+            if cells.IsText(r.Name(), n) return r
+        }
+        return NoSheetRow()
+    }
+
+    fn RowAt(self, ix i32) SheetRow {
+        for r in self.Rows().Items() {
+            if r.Ix() == ix return r
+        }
+        return NoSheetRow()
+    }
+}
+
+fn NoSheetSection() SheetSection { SheetSection { cell = cells.NullCell<sheetSectionData>() } }
+
+fn sheetSectionFields() sheetSectionData {
+
+    sheetSectionData {
+        name = ""
+        ix = -1
+        cells = cells.Handles<SheetCell>()
+        rows = cells.Handles<SheetRow>()
+    }
+}
+
+fn freshSheetSection() SheetSection {
+
+    SheetSection { cell = cells.NewCell(sheetSectionFields()) }
+}
+
+fn NewSheetSection(name String, ix i32) SheetSection {
+    const made = freshSheetSection()
+    made.SetName(strings.Copy(name))
+    made.SetIx(ix)
+    made
+}
+
+struct shapeSheetData {
+    cells cells.List<SheetCell>
+    sections cells.List<SheetSection>
+    sheetId i32
+    nested bool
+    ppi f64
+}
+
+struct ShapeSheet implements cells.Handle<ShapeSheet> {
+    cell cells.Cell<shapeSheetData>
+
+    fn Clone(self) ShapeSheet { ShapeSheet { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeSheet) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Cells(self) cells.List<SheetCell> { cells.Read(self.cell, fn(data shapeSheetData) cells.List<SheetCell> { data.cells.Clone() }) }
+
+    fn SetCells(self, value cells.List<SheetCell>) void { self.cell.Edit(fn(&data shapeSheetData) void capture(value) { data.cells = value.Clone() }) }
+
+    fn Sections(self) cells.List<SheetSection> { cells.Read(self.cell, fn(data shapeSheetData) cells.List<SheetSection> { data.sections.Clone() }) }
+
+    fn SetSections(self, value cells.List<SheetSection>) void { self.cell.Edit(fn(&data shapeSheetData) void capture(value) { data.sections = value.Clone() }) }
+
+    fn SheetId(self) i32 { cells.Read(self.cell, fn(data shapeSheetData) i32 { data.sheetId }) }
+
+    fn SetSheetId(self, value i32) void { self.cell.Edit(fn(&data shapeSheetData) void capture(value) { data.sheetId = value }) }
+
+    fn Nested(self) bool { cells.Read(self.cell, fn(data shapeSheetData) bool { data.nested }) }
+
+    fn SetNested(self, value bool) void { self.cell.Edit(fn(&data shapeSheetData) void capture(value) { data.nested = value }) }
+
+    fn Ppi(self) f64 { cells.Read(self.cell, fn(data shapeSheetData) f64 { data.ppi }) }
+
+    fn SetPpi(self, value f64) void { self.cell.Edit(fn(&data shapeSheetData) void capture(value) { data.ppi = value }) }
+
+    fn Copy(self) ShapeSheet {
+        const s = NewShapeSheet()
+        s.SetSheetId(self.SheetId())
+        s.SetNested(self.Nested())
+        s.SetPpi(self.Ppi())
+        for c in self.Cells().Items() {
+            s.Cells().Add(c.Copy())
+        }
+        for sec in self.Sections().Items() {
+            s.Sections().Add(sec.Copy())
+        }
+        return s
+    }
+
+    fn IsEmpty(self) bool {
+        return self.Cells().Size() == 0 && self.Sections().Size() == 0
+    }
+
+    fn GetCell(self, n String) SheetCell {
+        for c in self.Cells().Items() {
+            if c.Name() == n return c
+        }
+        return NoSheetCell()
+    }
+
+    fn SetCell(self, n String, valueValue String, formula Option<String>, unit Option<String>) SheetCell {
+        var c = self.GetCell(n)
+        if c.IsNull() {
+            c = NewSheetCell(n, valueValue, formula, unit)
+            self.Cells().Add(c.Clone())
+        } else {
+            c.SetValue(strings.Copy(valueValue))
+            c.SetFormula(cells.CopyOption(formula))
+            if !unit.IsNone() {
+                c.SetUnit(cells.CopyOption(unit))
+            }
+        }
+        return c
+    }
+
+    fn Section(self, name String, ix i32) SheetSection {
+        for s in self.Sections().Items() {
+            if s.Name() == name && s.Ix() == ix return s
+        }
+        return NoSheetSection()
+    }
+
+    fn EnsureSection(self, name String, ix i32) SheetSection {
+        var s = self.Section(name, ix)
+        if s.IsNull() {
+            s = NewSheetSection(name, ix)
+            self.Sections().Add(s.Clone())
+        }
+        return s
+    }
+
+    fn SectionsNamed(self, name String) cells.List<SheetSection> {
+        const list = cells.Handles<SheetSection>()
+        for s in self.Sections().Items() {
+            if s.Name() == name {
+                list.Add(s.Clone())
+            }
+        }
+        list.Sort(fn(a SheetSection, b SheetSection) i32 {
+            a.Ix() - b.Ix()
+        })
+        return list
+    }
+
+    fn Write(self, w XmlWriter) void {
+        discard w.Start("sheet")
+        if self.SheetId() >= 0 {
+            discard w.Attr("id", .Some(format.I32(self.SheetId())))
+        }
+        if self.Nested() {
+            discard w.Attr("nested", .Some("1"))
+        }
+        if self.Ppi() != 96.0 {
+            discard w.AttrNum("ppi", self.Ppi(), 6)
+        }
+        for c in self.Cells().Items() {
+            ShapeSheetWriteCell(w, c)
+        }
+        for s in self.Sections().Items() {
+            discard w.Start("section").Attr("n", .Some(s.Name()))
+            if s.Ix() >= 0 {
+                discard w.Attr("ix", .Some(format.I32(s.Ix())))
+            }
+            for c2 in s.Cells().Items() {
+                ShapeSheetWriteCell(w, c2)
+            }
+            for r in s.Rows().Items() {
+                discard w.Start("row").Attr("ix", .Some(format.I32(r.Ix())))
+                if !r.Name().IsNone() {
+                    discard w.Attr("n", r.Name())
+                }
+                if !r.Kind().IsNone() {
+                    discard w.Attr("t", r.Kind())
+                }
+                if r.Deleted() {
+                    discard w.Attr("del", .Some("1"))
+                }
+                for c3 in r.Cells().Items() {
+                    ShapeSheetWriteCell(w, c3)
+                }
+                discard w.End()
+            }
+            discard w.End()
+        }
+        discard w.End()
+    }
+}
+
+fn NoShapeSheet() ShapeSheet { ShapeSheet { cell = cells.NullCell<shapeSheetData>() } }
+
+fn shapeSheetFields() shapeSheetData {
+
+    shapeSheetData {
+        cells = cells.Handles<SheetCell>()
+        sections = cells.Handles<SheetSection>()
+        sheetId = -1
+        nested = false
+        ppi = 96.0
+    }
+}
+
+fn freshShapeSheet() ShapeSheet {
+
+    ShapeSheet { cell = cells.NewCell(shapeSheetFields()) }
+}
+
+fn NewShapeSheet() ShapeSheet {
+    const made = freshShapeSheet()
+    made
+}
+
+fn ShapeSheetWriteCell(w XmlWriter, c SheetCell) void {
+    discard w.Start("cell").Attr("n", .Some(c.Name())).Attr("v", .Some(c.Value()))
+    if !c.Formula().IsNone() {
+        discard w.Attr("f", c.Formula())
+    }
+    if !c.Unit().IsNone() {
+        discard w.Attr("u", c.Unit())
+    }
+    discard w.End()
+}
+
+fn ShapeSheetReadCell(n xmldoc.Node) SheetCell {
+    return NewSheetCell(AttrOr(n, "n", "", .None), AttrOr(n, "v", "", .None), Attr(n, "f", .None), Attr(n, "u", .None))
+}
+
+fn ShapeSheetRead(node xmldoc.Node) ShapeSheet {
+    const sh = NewShapeSheet()
+    sh.SetSheetId(numeric.ParseInt(AttrOr(node, "id", "-1", .None)))
+    sh.SetNested(AttrOr(node, "nested", "0", .None) == "1")
+    sh.SetPpi(AttrDouble(node, "ppi", 96.0, .None))
+    for c in Children(node, .None, .None).Items() {
+        if c.Name() == "cell" {
+            sh.Cells().Add(ShapeSheetReadCell(c))
+        } else {
+            if c.Name() == "section" {
+                const s = NewSheetSection(AttrOr(c, "n", "", .None), numeric.ParseInt(AttrOr(c, "ix", "-1", .None)))
+                for rc in Children(c, .None, .None).Items() {
+                    if rc.Name() == "cell" {
+                        s.Cells().Add(ShapeSheetReadCell(rc))
+                    } else {
+                        if rc.Name() == "row" {
+                            const r = NewSheetRow()
+                            r.SetIx(numeric.ParseInt(AttrOr(rc, "ix", "0", .None)))
+                            r.SetName(Attr(rc, "n", .None))
+                            r.SetKind(Attr(rc, "t", .None))
+                            r.SetDeleted(AttrOr(rc, "del", "0", .None) == "1")
+                            for cc in Children(rc, .Some("cell"), .None).Items() {
+                                r.Cells().Add(ShapeSheetReadCell(cc))
+                            }
+                            s.Rows().Add(r.Clone())
+                        }
+                    }
+                }
+                sh.Sections().Add(s.Clone())
+            }
+        }
+    }
+    return sh
+}
+
+fn ShapeSheetRecalcPage(page Page) void {
+    SheetEvalRecalcPage(page)
+}
+
+struct sheetShapeData {
+    made bool
+}
+
+struct SheetShape implements cells.Handle<SheetShape> {
+    base Shape
+    cell cells.Cell<sheetShapeData>
+
+    fn Clone(self) SheetShape { SheetShape { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetShape) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Duplicate(self) Item {
+        const s = NewSheetShape()
+        self.base.CopyShape(s.base)
+        return s.base.base.Clone()
+    }
+
+    fn Geometry(self) Geometry {
+        return SheetEvalGeometry(self)
+    }
+}
+
+fn NoSheetShape() SheetShape { SheetShape { base = NoShape() cell = cells.NullCell<sheetShapeData>() } }
+
+fn sheetShapeFields() sheetShapeData {
+
+    sheetShapeData {
+        made = true
+    }
+}
+
+fn freshSheetShape() SheetShape {
+    const cell0 = cells.NewCell(shapeFields())
+    const cell1 = cells.NewCell(sheetShapeFields())
+    SheetShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .SheetShape(sheetShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewSheetShape() SheetShape {
+    const made = freshSheetShape()
+    const kind = "sheet"
+    const x = 0.0
+    const y = 0.0
+    const w = 120.0
+    const h = 60.0
+    made.base.SetKind(strings.Copy(kind))
+    made.base.SetX(x)
+    made.base.SetY(y)
+    made.base.SetW(w)
+    made.base.SetH(h)
+    made
+}

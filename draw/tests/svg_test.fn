@@ -1,0 +1,301 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+@threadlocal
+var svgChecksKept i32 = 0
+
+fn svgChecks() i32 { svgChecksKept.With(fn(value i32) i32 { value }) }
+
+fn svgSetChecks(fresh i32) void {
+    svgChecksKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn svgCheck(cond bool, what String) void {
+    svgSetChecks(svgChecks() + 1)
+    if !cond {
+        panic(what)
+    }
+}
+
+fn svgNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn svgFixture(name String) String {
+    const root = cells.Or(values.EnvironmentText("DRAW_FIXTURES"), "../tests/fixtures")
+    return values.JoinPath([strings.Copy(root), "svg", strings.Copy(name)])
+}
+
+fn svgTestFixture() Result<bool, values.Fault> {
+    var text Option<String> = .None
+    const got = values.ReadFile(svgFixture("shapes.svg")) else fault { return .Err(fault) }
+    text = .Some(got.Text())
+    const got2 = SvgReaderLoad(cells.OrEmpty(text)) else fault { return .Err(fault) }
+    const d = got2.Clone()
+    const s = f64.From(200 * 96) / 25.4 / 400.0
+    const p = d.Page()
+    svgCheck(svgNear(p.Width(), 400.0 * s, 0.01) && svgNear(p.Height(), 200.0 * s, 0.01), "viewport size")
+    const items = p.Items()
+    svgCheck(items.Size() == 14, "top level count " + format.I32(items.Size()))
+    const ids = cells.TextSet()
+    for it in p.AllItems().Items() {
+        svgCheck(it.IdValue() != "" && !ids.Contains(it.IdValue()), "unique ids")
+        discard ids.Add(it.IdValue())
+    }
+    const r1 = items.At(0).AsShape()
+    svgCheck(!r1.IsNull() && r1.Kind() == "rectangle" && !r1.base.IsPathShape(), "rect kind")
+    svgCheck(svgNear(r1.X(), 10.0 * s, 0.05) && svgNear(r1.Y(), 10.0 * s, 0.05) && svgNear(r1.W(), 60.0 * s, 0.05) && svgNear(r1.H(), 30.0 * s, 0.05), "rect geometry")
+    svgCheck(r1.base.Style().Fill() == "#0000ff" && r1.base.Style().Stroke() == "#000080" && svgNear(r1.base.Style().StrokeWidth(), 2.0 * s, 0.05), "css class style")
+    svgCheck(r1.base.Style().Dash() == DashKind.Dash, "css tag.class dash")
+    const sp = items.At(1).AsShape()
+    svgCheck(sp.Kind() == "rounded-rectangle" && svgNear(sp.base.Style().CornerRadius(), 5.0 * s, 0.05), "rounded rect")
+    svgCheck(sp.base.Style().Fill() == "#00ff00" && !sp.base.Style().HasStroke(), "id selector and inline style")
+    const g = items.At(2).AsGroup()
+    svgCheck(!g.IsNull() && g.Children().Size() == 2, "outer group")
+    const gr = g.Children().At(0).AsShape()
+    svgCheck(gr.Kind() == "rectangle" && svgNear(gr.X(), 150.0 * s, 0.05) && svgNear(gr.Y(), 10.0 * s, 0.05) && svgNear(gr.W(), 40.0 * s, 0.05) && svgNear(gr.H(), 20.0 * s, 0.05), "scaled rect")
+    svgCheck(gr.base.Style().Fill() == "#ffa500" && svgNear(gr.base.Style().Opacity(), 0.5, 0.05) && svgNear(gr.base.Style().StrokeWidth(), 2.0 * s, 0.05) && gr.base.Style().Stroke() == "#000000", "inherited group style")
+    const inner = g.Children().At(1).AsGroup()
+    svgCheck(!inner.IsNull() && inner.Children().Size() == 2, "nested group")
+    const circ = inner.Children().At(0).AsShape()
+    svgCheck(circ.Kind() == "ellipse" && svgNear(circ.X(), f64.From(150 + 50) * s, 0.05) && svgNear(circ.W(), 20.0 * s, 0.05), "nested transform circle")
+    svgCheck(circ.base.Style().Fill() == "#ffa50080", "fill-opacity " + circ.base.Style().Fill())
+    const ell = inner.Children().At(1).AsShape()
+    svgCheck(ell.base.Style().FillKind() == FillKind.Radial && ell.base.Style().Fill() == "#ffffff" && ell.base.Style().Fill2() == "#000000", "radial gradient")
+    svgCheck(svgNear(ell.W(), 32.0 * s, 0.05) && svgNear(ell.H(), 16.0 * s, 0.05), "ellipse size")
+    const rot = items.At(3).AsShape()
+    svgCheck(rot.Kind() == "rectangle" && !rot.base.IsPathShape() && svgNear(rot.Rotation(), 45.0, 0.05), "rotation kept editable")
+    svgCheck(svgNear(rot.Cx(), 270.0 * s, 0.05) && svgNear(rot.Cy(), 20.0 * s, 0.05) && svgNear(rot.W(), 40.0 * s, 0.05), "rotated center")
+    svgCheck(rot.base.Style().FillKind() == FillKind.Linear && rot.base.Style().Fill() == "#ff0000" && rot.base.Style().Fill2() == "#0000ff80" && svgNear(rot.base.Style().GradientAngle(), 90.0, 0.05), "linear gradient")
+    const skew = items.At(4).AsPathShape()
+    svgCheck(!skew.IsNull() && skew.IsClosed(), "skewed rect becomes path")
+    svgCheck(skew.base.base.Style().FillKind() == FillKind.Linear && svgNear(skew.base.base.Style().GradientAngle(), 0.0, 0.05) && skew.base.base.Style().Fill() == "#ff0000", "gradient href inheritance")
+    const sb = skew.base.Bounds()
+    svgCheck(svgNear(sb.X, (300.0 + 10.0 * numeric.Tan(20.0 * numeric.Pi() / 180.0)) * s, 0.2), "skew applied")
+    const pl = items.At(5).AsPathShape()
+    svgCheck(!pl.IsNull() && !pl.IsClosed() && pl.base.base.Style().FillKind() == FillKind.None && pl.base.base.Style().Stroke() == "#ff0000", "polyline")
+    svgCheck(svgNear(pl.base.base.Style().StrokeWidth(), 3.0 * s, 0.05) && pl.base.base.Style().ArrowEnd() == ArrowKind.Triangle && pl.base.base.Style().ArrowStart() == ArrowKind.None, "marker arrow")
+    svgCheck(pl.Path().NodeCount() == 3 && svgNear(pl.base.X(), 10.0 * s, 0.05) && svgNear(pl.base.H(), 20.0 * s, 0.05), "polyline points")
+    const pg = items.At(6).AsPathShape()
+    svgCheck(pg.IsClosed() && pg.base.base.Style().Fill() == "#008000", "polygon currentColor")
+    const arc = items.At(7).AsPathShape()
+    svgCheck(arc.IsClosed() && !arc.base.base.Style().HasFill() && arc.base.base.Style().Dash() == DashKind.Dot, "arc path")
+    const ab = arc.base.Bounds()
+    svgCheck(svgNear(ab.W, 40.0 * s, 0.3) && svgNear(ab.H, 20.0 * s, 0.3), "arc bounds " + values.Fixed(ab.W, 6) + " " + values.Fixed(ab.H, 6))
+    const ln = items.At(8).AsPathShape()
+    svgCheck(!ln.IsNull() && ln.Path().NodeCount() == 2 && svgNear(ln.base.W(), 40.0 * s, 0.05) && svgNear(ln.base.H(), 30.0 * s, 0.05), "line")
+    const t1 = items.At(9).AsShape()
+    svgCheck(t1.Kind() == "text" && t1.base.Text() == "Hello", "text content")
+    svgCheck(t1.base.Style().Bold() && t1.base.Style().FontFamily() == "DejaVu Sans" && svgNear(t1.base.Style().FontSize(), 20.0 * s * 0.75, 0.05) && t1.base.Style().TextColor() == "#333333", "text style")
+    svgCheck(svgNear(t1.X(), 10.0 * s, 1.0) && t1.Y() < 120.0 * s && t1.Y() + t1.H() > 110.0 * s, "text position")
+    svgCheck(!t1.base.Style().HasFill() && !t1.base.Style().HasStroke(), "text has no box")
+    const t2 = items.At(10).AsShape()
+    svgCheck(t2.base.Text() == "Line one\nLine two" && t2.base.Style().Italic() && t2.base.Style().Halign() == TextHAlign.Center, "tspan lines")
+    svgCheck(svgNear(t2.Cx(), 200.0 * s, 2.0), "middle anchor")
+    const use1 = items.At(11).AsGroup()
+    svgCheck(!use1.IsNull() && use1.Children().Size() == 2, "symbol use")
+    const ur = use1.Children().At(0).AsShape()
+    svgCheck(svgNear(ur.X(), 300.0 * s, 0.05) && svgNear(ur.Y(), 100.0 * s, 0.05) && svgNear(ur.W(), 20.0 * s, 0.05) && ur.base.Style().Fill() == "#123456", "symbol viewbox")
+    const use2 = items.At(12).AsShape()
+    svgCheck(use2.Kind() == "ellipse" && svgNear(use2.Cx(), 350.0 * s, 0.05) && svgNear(use2.Cy(), 150.0 * s, 0.05) && use2.base.Style().Fill() == "#ff00ff", "use of element")
+    const img = items.At(13).AsImageShape()
+    svgCheck(!img.IsNull() && img.Mime() == "image/png" && img.Bytes().Size() > 20 && svgNear(img.base.W(), 40.0 * s, 0.05) && svgNear(img.base.X(), 10.0 * s, 0.05), "data uri image")
+    svgCheck(!RendererPixbufFor(img).IsNull() && img.PixelWidth() == 2, "image decodes")
+    const extra = NewDocument()
+    const got3 = SvgReaderImportItems(cells.OrEmpty(text), extra) else fault { return .Err(fault) }
+    const pasted = got3.Clone()
+    svgCheck(pasted.Size() == 14 && pasted.At(0).IdValue() != "", "import items")
+    const seen = cells.TextSet()
+    for it in pasted.Items() {
+        svgCheck(!seen.Contains(it.IdValue()), "fresh ids")
+        discard seen.Add(it.IdValue())
+    }
+    .Ok(true)
+}
+
+fn svgTestSmallCases() Result<bool, values.Fault> {
+    const got = SvgReaderLoad("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='50'><g><rect width='10' height='10'/></g><path d='M0 0 L10 10' stroke='blue'/><foreignObject/><unknown/></svg>") else fault { return .Err(fault) }
+    const d = got.Clone()
+    svgCheck(d.Page().Items().Size() == 2 && svgNear(d.Page().Width(), 100.0, 0.05) && svgNear(d.Page().Height(), 50.0, 0.05), "single child group flattened")
+    const r = d.Page().Items().At(0).AsShape()
+    svgCheck(r.base.Style().Fill() == "#000000" && !r.base.Style().HasStroke(), "svg defaults")
+    const got2 = SvgReaderLoad("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 20' width='100' height='100'><rect width='10' height='20'/></svg>") else fault { return .Err(fault) }
+    const d2 = got2.Clone()
+    const r2 = d2.Page().Items().At(0).AsShape()
+    svgCheck(svgNear(r2.W(), 50.0, 0.05) && svgNear(r2.H(), 100.0, 0.05) && svgNear(r2.X(), 25.0, 0.05), "meet alignment")
+    const got3 = SvgReaderLoad("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 20' width='100' height='100' preserveAspectRatio='none'><rect width='10' height='20'/></svg>") else fault { return .Err(fault) }
+    const d3 = got3.Clone()
+    const r3 = d3.Page().Items().At(0).AsShape()
+    svgCheck(svgNear(r3.W(), 100.0, 0.05) && svgNear(r3.H(), 100.0, 0.05) && svgNear(r3.X(), 0.0, 0.05), "aspect none")
+    var m = SvgReaderParseTransform(.Some("translate(10,0) scale(2)"))
+    var x = 1.0
+    var y = 0.0
+    const moved = m.TransformPoint(x, y)
+    x = moved[0]
+    y = moved[1]
+    svgCheck(svgNear(x, 12.0, 0.05) && svgNear(y, 0.0, 0.05), "transform order")
+    m = SvgReaderParseTransform(.Some("rotate(90 10 10)"))
+    x = 20.0
+    y = 10.0
+    const moved2 = m.TransformPoint(x, y)
+    x = moved2[0]
+    y = moved2[1]
+    svgCheck(svgNear(x, 10.0, 0.05) && svgNear(y, 20.0, 0.05), "rotate about center")
+    m = SvgReaderParseTransform(.Some("matrix(1 0 0 1 5 6)"))
+    x = 0.0
+    y = 0.0
+    const moved3 = m.TransformPoint(x, y)
+    x = moved3[0]
+    y = moved3[1]
+    svgCheck(svgNear(x, 5.0, 0.05) && svgNear(y, 6.0, 0.05), "matrix")
+    var failed = false
+    var failure Option<values.Fault> = .None
+    while true {
+        const got4 = SvgReaderLoad("<html/>") else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            failed = true
+        }
+        None: {}
+    }
+    svgCheck(failed, "rejects non svg")
+    .Ok(true)
+}
+
+fn svgRich() Document {
+    const d = NewDocument()
+    const a = NewShape("process", 40.0, 40.0, 140.0, 70.0)
+    a.base.SetText("Alpha")
+    a.base.Style().SetFill("#dae8fc")
+    a.base.Style().SetStroke("#6c8ebf")
+    d.AddItem(a.base, -1)
+    const b = NewShape("ellipse", 300.0, 40.0, 120.0, 80.0)
+    b.base.SetText("Beta")
+    b.base.Style().SetFill("#ffe0a0")
+    b.SetRotation(20.0)
+    d.AddItem(b.base, -1)
+    const c = NewConnector()
+    c.Src().SetItemId(a.base.IdValue())
+    c.Dst().SetItemId(b.base.IdValue())
+    c.base.SetText("go")
+    d.AddItem(c.base, -1)
+    const t = NewShape("text", 40.0, 200.0, 150.0, 30.0)
+    ShapeLibraryApplyDefaults(t)
+    t.base.SetText("Caption")
+    t.base.Style().SetTextColor("#aa0000")
+    d.AddItem(t.base, -1)
+    const g = NewShape("rounded-rectangle", 500.0, 200.0, 100.0, 60.0)
+    g.base.Style().SetFillKind(FillKind.Linear)
+    g.base.Style().SetFill("#ffffff")
+    g.base.Style().SetFill2("#0000ff")
+    d.AddItem(g.base, -1)
+    RouterRouteAll(d.Page())
+    return d
+}
+
+fn svgTestRoundTrip() Result<bool, values.Fault> {
+    const d = svgRich()
+    const svg = SvgWriterWritePage(d.Page(), SvgWriterPageArea(d.Page()), true, cells.NullList<Item>(), -1)
+    const outPath = values.JoinPath([values.TemporaryDirectory(), "svg-roundtrip.svg"])
+    const done = values.WriteFile(outPath, values.OctetsOfText(svg)) else fault { return .Err(fault) }
+    discard done
+    const got = SvgReaderLoad(svg) else fault { return .Err(fault) }
+    const back = got.Clone()
+    discard values.RemoveFile(outPath)
+    svgCheck(svgNear(back.Page().Width(), d.Page().Width(), 0.01) && svgNear(back.Page().Height(), d.Page().Height(), 0.01), "page size")
+    svgCheck(back.Page().Items().Size() == d.Page().Items().Size() + 1, "item count " + format.I32(back.Page().Items().Size()))
+    const bg = back.Page().Items().At(0).AsShape()
+    svgCheck(!bg.IsNull() && svgNear(bg.W(), d.Page().Width(), 0.05) && bg.base.Style().Fill() == "#ffffff", "background rect")
+    var i = 0
+    while i < d.Page().Items().Size() {
+        const orig = d.Page().Items().At(i)
+        const got2 = back.Page().Items().At(i + 1)
+        const ob = orig.Bounds()
+        const gb = got2.Bounds()
+        const isText = orig.IsShape() && orig.AsShape().Kind() == "text"
+        if orig.IsConnector() {
+            svgCheck(gb.Inflate(1.0).ContainsRect(ob), "connector bounds " + format.I32(i))
+        } else {
+            if !isText {
+                svgCheck(svgNear(ob.Cx(), gb.Cx(), 3.0) && svgNear(ob.Cy(), gb.Cy(), 3.0), "center of item " + format.I32(i) + ": " + values.Fixed(ob.Cx(), 6) + "," + values.Fixed(ob.Cy(), 6) + " vs " + values.Fixed(gb.Cx(), 6) + "," + values.Fixed(gb.Cy(), 6))
+            }
+        }
+        i += 1
+    }
+    const textsValue = cells.Texts()
+    const fills = cells.TextSet()
+    for it in back.Page().AllItems().Items() {
+        const s = it.AsShape()
+        if s.IsNull() continue
+        if s.Kind() == "text" {
+            textsValue.Add(s.base.Text())
+        }
+        if s.base.Style().HasFill() {
+            discard fills.Add(s.base.Style().Fill())
+        }
+    }
+    svgCheck(textsValue.Contains("Alpha") && textsValue.Contains("Beta") && textsValue.Contains("go") && textsValue.Contains("Caption"), "texts survive")
+    svgCheck(fills.Contains("#dae8fc") && fills.Contains("#ffe0a0"), "fills survive")
+    var gradient = false
+    for it in back.Page().AllItems().Items() {
+        const s = it.AsShape()
+        if !s.IsNull() && s.base.Style().FillKind() == FillKind.Linear && s.base.Style().Fill2() == "#0000ff" {
+            gradient = true
+        }
+    }
+    svgCheck(gradient, "gradient survives")
+    var caption = NoShape()
+    for it in back.Page().AllItems().Items() {
+        const s = it.AsShape()
+        if !s.IsNull() && s.base.Text() == "Caption" {
+            caption = s.Clone()
+        }
+    }
+    svgCheck(caption.base.Style().TextColor() == "#aa0000", "text color")
+    const surf = drawing.NewPicture(200, 200)
+    const cr = surf.Canvas()
+    RendererDrawPage(cr, back.Page(), NewRenderOptions())
+    svgCheck(0 == 0, "renders imported page")
+    const keep = cells.Or(values.EnvironmentText("DRAW_SVG_KEEP"), "")
+    if keep != "" {
+        const done2 = values.WriteFile(keep, values.OctetsOfText(svg)) else fault { return .Err(fault) }
+        discard done2
+    }
+    .Ok(true)
+}
+
+
+test "svg fixture" {
+    values.UseLocale()
+    match svgTestFixture() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "svg small cases" {
+    values.UseLocale()
+    match svgTestSmallCases() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "svg round trip" {
+    values.UseLocale()
+    match svgTestRoundTrip() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}

@@ -1,0 +1,1221 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct stencilPartData {
+    d String
+    mode PartMode
+    color Option<String>
+    fixedAspect bool
+    cache PathData
+}
+
+struct StencilPart implements cells.Handle<StencilPart> {
+    cell cells.Cell<stencilPartData>
+
+    fn Clone(self) StencilPart { StencilPart { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilPart) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn D(self) String { cells.Read(self.cell, fn(data stencilPartData) String { strings.Copy(data.d) }) }
+
+    fn SetD(self, value String) void { self.cell.Edit(fn(&data stencilPartData) void capture(value) { data.d = strings.Copy(value) }) }
+
+    fn Mode(self) PartMode { cells.Read(self.cell, fn(data stencilPartData) PartMode { data.mode }) }
+
+    fn SetMode(self, value PartMode) void { self.cell.Edit(fn(&data stencilPartData) void capture(value) { data.mode = value }) }
+
+    fn Color(self) Option<String> { cells.Read(self.cell, fn(data stencilPartData) Option<String> { cells.CopyOption(data.color) }) }
+
+    fn SetColor(self, value Option<String>) void { self.cell.Edit(fn(&data stencilPartData) void capture(value) { data.color = cells.CopyOption(value) }) }
+
+    fn FixedAspect(self) bool { cells.Read(self.cell, fn(data stencilPartData) bool { data.fixedAspect }) }
+
+    fn SetFixedAspect(self, value bool) void { self.cell.Edit(fn(&data stencilPartData) void capture(value) { data.fixedAspect = value }) }
+
+    fn Cache(self) PathData { cells.Read(self.cell, fn(data stencilPartData) PathData { data.cache.Clone() }) }
+
+    fn SetCache(self, value PathData) void { self.cell.Edit(fn(&data stencilPartData) void capture(value) { data.cache = value.Clone() }) }
+
+    fn Path(self) PathData {
+        if self.Cache().IsNull() {
+            self.SetCache(PathDataParseSvg(self.D()))
+        }
+        return self.Cache()
+    }
+}
+
+fn NoStencilPart() StencilPart { StencilPart { cell = cells.NullCell<stencilPartData>() } }
+
+fn stencilPartFields() stencilPartData {
+
+    stencilPartData {
+        d = ""
+        mode = PartMode.FillStroke
+        color = .None
+        fixedAspect = false
+        cache = NoPathData()
+    }
+}
+
+fn freshStencilPart() StencilPart {
+
+    StencilPart { cell = cells.NewCell(stencilPartFields()) }
+}
+
+fn NewStencilPart(d String, mode PartMode, color Option<String>, fixedAspect bool) StencilPart {
+    const made = freshStencilPart()
+    made.SetD(strings.Copy(d))
+    made.SetMode(mode)
+    made.SetColor(cells.CopyOption(color))
+    made.SetFixedAspect(fixedAspect)
+    made
+}
+
+struct stencilDefData {
+    kind String
+    name String
+    category String
+    w f64
+    h f64
+    keywords String
+    vw f64
+    vh f64
+    parts cells.List<StencilPart>
+    textBox cells.List<f64>
+    ports cells.List<Point>
+    style String
+    textDefault String
+    below bool
+    container bool
+    aspect bool
+    worldSize String
+}
+
+struct StencilDef implements cells.Handle<StencilDef> {
+    cell cells.Cell<stencilDefData>
+
+    fn Clone(self) StencilDef { StencilDef { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilDef) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data stencilDefData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data stencilDefData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Category(self) String { cells.Read(self.cell, fn(data stencilDefData) String { strings.Copy(data.category) }) }
+
+    fn SetCategory(self, value String) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.category = strings.Copy(value) }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data stencilDefData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data stencilDefData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.h = value }) }
+
+    fn Keywords(self) String { cells.Read(self.cell, fn(data stencilDefData) String { strings.Copy(data.keywords) }) }
+
+    fn SetKeywords(self, value String) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.keywords = strings.Copy(value) }) }
+
+    fn Vw(self) f64 { cells.Read(self.cell, fn(data stencilDefData) f64 { data.vw }) }
+
+    fn SetVw(self, value f64) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.vw = value }) }
+
+    fn Vh(self) f64 { cells.Read(self.cell, fn(data stencilDefData) f64 { data.vh }) }
+
+    fn SetVh(self, value f64) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.vh = value }) }
+
+    fn Parts(self) cells.List<StencilPart> { cells.Read(self.cell, fn(data stencilDefData) cells.List<StencilPart> { data.parts.Clone() }) }
+
+    fn SetParts(self, value cells.List<StencilPart>) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.parts = value.Clone() }) }
+
+    fn TextBox(self) cells.List<f64> { cells.Read(self.cell, fn(data stencilDefData) cells.List<f64> { data.textBox.Clone() }) }
+
+    fn SetTextBox(self, value cells.List<f64>) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.textBox = value.Clone() }) }
+
+    fn Ports(self) cells.List<Point> { cells.Read(self.cell, fn(data stencilDefData) cells.List<Point> { data.ports.Clone() }) }
+
+    fn SetPorts(self, value cells.List<Point>) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.ports = value.Clone() }) }
+
+    fn Style(self) String { cells.Read(self.cell, fn(data stencilDefData) String { strings.Copy(data.style) }) }
+
+    fn SetStyle(self, value String) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.style = strings.Copy(value) }) }
+
+    fn TextDefault(self) String { cells.Read(self.cell, fn(data stencilDefData) String { strings.Copy(data.textDefault) }) }
+
+    fn SetTextDefault(self, value String) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.textDefault = strings.Copy(value) }) }
+
+    fn Below(self) bool { cells.Read(self.cell, fn(data stencilDefData) bool { data.below }) }
+
+    fn SetBelow(self, value bool) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.below = value }) }
+
+    fn Container(self) bool { cells.Read(self.cell, fn(data stencilDefData) bool { data.container }) }
+
+    fn SetContainer(self, value bool) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.container = value }) }
+
+    fn Aspect(self) bool { cells.Read(self.cell, fn(data stencilDefData) bool { data.aspect }) }
+
+    fn SetAspect(self, value bool) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.aspect = value }) }
+
+    fn WorldSize(self) String { cells.Read(self.cell, fn(data stencilDefData) String { strings.Copy(data.worldSize) }) }
+
+    fn SetWorldSize(self, value String) void { self.cell.Edit(fn(&data stencilDefData) void capture(value) { data.worldSize = strings.Copy(value) }) }
+
+    fn Entry(self) LibEntry {
+        return NewLibEntry(self.Category(), self.Kind(), self.Name(), self.W(), self.H(), self.Keywords())
+    }
+
+    fn Part(self, d String, mode PartMode, color Option<String>, fixed bool) StencilDef {
+        self.Parts().Add(NewStencilPart(d, mode, color, fixed || self.Aspect()))
+        return self.Clone()
+    }
+
+    fn Box(self, vw f64, vh f64) StencilDef {
+        self.SetVw(vw)
+        self.SetVh(vh)
+        return self.Clone()
+    }
+
+    fn Fill(self, d String) StencilDef {
+        return self.Part(d, PartMode.FillStroke, .None, false)
+    }
+
+    fn Line(self, d String) StencilDef {
+        return self.Part(d, PartMode.Stroke, .None, false)
+    }
+
+    fn Shade(self, d String) StencilDef {
+        return self.Part(d, PartMode.FillShade, .None, false)
+    }
+
+    fn Dark(self, d String) StencilDef {
+        return self.Part(d, PartMode.FillDark, .None, false)
+    }
+
+    fn Solid(self, d String, color String) StencilDef {
+        return self.Part(d, PartMode.FillOnly, .Some(strings.Copy(color)), false)
+    }
+
+    fn Ink(self, d String, color String) StencilDef {
+        return self.Part(d, PartMode.Stroke, .Some(strings.Copy(color)), false)
+    }
+
+    fn Glyph(self, d String, color String) StencilDef {
+        return self.Part(d, PartMode.FillOnly, .Some(strings.Copy(color)), true)
+    }
+
+    fn GlyphLine(self, d String, color String) StencilDef {
+        return self.Part(d, PartMode.Stroke, .Some(strings.Copy(color)), true)
+    }
+
+    fn Icon(self) StencilDef {
+        self.SetAspect(true)
+        return self.Clone()
+    }
+
+    fn Label(self, x f64, y f64, w f64, h f64) StencilDef {
+        self.SetTextBox(cells.RealsOf([x, y, w, h]))
+        return self.Clone()
+    }
+
+    fn LabelBelow(self) StencilDef {
+        self.SetBelow(true)
+        return self.Clone()
+    }
+
+    fn Port(self, x f64, y f64) StencilDef {
+        var list = self.Ports().Copy()
+        list.Add(NewPoint(x / self.Vw(), y / self.Vh()))
+        self.SetPorts(list.Copy())
+        return self.Clone()
+    }
+
+    fn PortsBox(self) StencilDef {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.5, 0.0))
+        items.Add(NewPoint(1.0, 0.5))
+        items.Add(NewPoint(0.5, 1.0))
+        items.Add(NewPoint(0.0, 0.5))
+        self.SetPorts(items.Clone())
+        return self.Clone()
+    }
+
+    fn PortsEight(self) StencilDef {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(NewPoint(0.5, 0.0))
+        items.Add(NewPoint(1.0, 0.5))
+        items.Add(NewPoint(0.5, 1.0))
+        items.Add(NewPoint(0.0, 0.5))
+        items.Add(NewPoint(0.0, 0.0))
+        items.Add(NewPoint(1.0, 0.0))
+        items.Add(NewPoint(1.0, 1.0))
+        items.Add(NewPoint(0.0, 1.0))
+        self.SetPorts(items.Clone())
+        return self.Clone()
+    }
+
+    fn Defaults(self, serializedStyle String) StencilDef {
+        self.SetStyle(strings.Copy(serializedStyle) if self.Style() == "" else self.Style() + ";" + serializedStyle)
+        return self.Clone()
+    }
+
+    fn Text(self, t String) StencilDef {
+        self.SetTextDefault(strings.Copy(t))
+        return self.Clone()
+    }
+
+    fn AsContainer(self) StencilDef {
+        self.SetContainer(true)
+        return self.Clone()
+    }
+
+    fn RealSize(self, size String) StencilDef {
+        self.SetWorldSize(strings.Copy(size))
+        return self.Clone()
+    }
+
+    fn ApplyDefaults(self, st Style) void {
+        if self.Style() != "" {
+            st.ApplySerialized(self.Style())
+        }
+    }
+
+    fn Placement(self, w f64, h f64, fixed bool) sit.Matrix {
+        if !fixed return sit.NewMatrix(w / self.Vw(), 0.0, 0.0, h / self.Vh(), 0.0, 0.0)
+        const sc = numeric.Min(w / self.Vw(), h / self.Vh())
+        return sit.NewMatrix(sc, 0.0, 0.0, sc, (w - self.Vw() * sc) / 2.0, (h - self.Vh() * sc) / 2.0)
+    }
+
+    fn Build(self, w f64, h f64, st Style) Geometry {
+        const g = NewGeometry()
+        const pad = 4.0
+        for p in self.Parts().Items() {
+            const path = p.Path().Transformed(self.Placement(w, h, p.FixedAspect()))
+            g.Add(path, p.Mode(), p.Color())
+        }
+        if self.Below() {
+            g.SetTextRect(NewRect(-40.0, h + 4.0, w + 80.0, 20.0))
+        } else {
+            if self.TextBox().Size() == 4 {
+                const m = self.Placement(w, h, self.Aspect())
+                var x1 = self.TextBox().At(0)
+                var y1 = self.TextBox().At(1)
+                var x2 = self.TextBox().At(0) + self.TextBox().At(2)
+                var y2 = self.TextBox().At(1) + self.TextBox().At(3)
+                const moved = m.TransformPoint(x1, y1)
+                x1 = moved[0]
+                y1 = moved[1]
+                const moved2 = m.TransformPoint(x2, y2)
+                x2 = moved2[0]
+                y2 = moved2[1]
+                g.SetTextRect(NewRect(x1, y1, numeric.Max(x2 - x1, 1.0), numeric.Max(y2 - y1, 1.0)))
+            } else {
+                g.SetTextRect(NewRect(pad, pad, numeric.Max(w - 2.0 * pad, 1.0), numeric.Max(h - 2.0 * pad, 1.0)))
+            }
+        }
+        return g
+    }
+}
+
+fn NoStencilDef() StencilDef { StencilDef { cell = cells.NullCell<stencilDefData>() } }
+
+fn stencilDefFields() stencilDefData {
+
+    stencilDefData {
+        kind = ""
+        name = ""
+        category = ""
+        w = 0.0
+        h = 0.0
+        keywords = ""
+        vw = 100.0
+        vh = 100.0
+        parts = cells.Handles<StencilPart>()
+        textBox = cells.Reals()
+        ports = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        style = ""
+        textDefault = ""
+        below = false
+        container = false
+        aspect = false
+        worldSize = ""
+    }
+}
+
+fn freshStencilDef() StencilDef {
+
+    StencilDef { cell = cells.NewCell(stencilDefFields()) }
+}
+
+fn NewStencilDef(category String, kind String, name String, w f64, h f64, keywords String) StencilDef {
+    const made = freshStencilDef()
+    made.SetCategory(strings.Copy(category))
+    made.SetKind(strings.Copy(kind))
+    made.SetName(strings.Copy(name))
+    made.SetW(w)
+    made.SetH(h)
+    made.SetKeywords(strings.Copy(keywords))
+    made
+}
+
+struct stencilsData {
+    made bool
+}
+
+struct Stencils implements cells.Handle<Stencils> {
+    cell cells.Cell<stencilsData>
+
+    fn Clone(self) Stencils { Stencils { cell = self.cell.Clone() } }
+
+    fn Same(self, other Stencils) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencils() Stencils { Stencils { cell = cells.NullCell<stencilsData>() } }
+
+fn stencilsFields() stencilsData {
+
+    stencilsData {
+        made = true
+    }
+}
+
+fn freshStencils() Stencils {
+
+    Stencils { cell = cells.NewCell(stencilsFields()) }
+}
+
+fn NewStencils() Stencils {
+    const made = freshStencils()
+    made
+}
+
+@threadlocal
+var stencilsCategoriesValueKept cells.List<LibCategory> = cells.NullList<LibCategory>()
+
+fn StencilsCategoriesValue() cells.List<LibCategory> { stencilsCategoriesValueKept.With(fn(value cells.List<LibCategory>) cells.List<LibCategory> { value.Clone() }) }
+
+fn SetStencilsCategoriesValue(fresh cells.List<LibCategory>) void {
+    stencilsCategoriesValueKept.Edit(fn(&value cells.List<LibCategory>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var stencilsDefsKept cells.List<StencilDef> = cells.NullList<StencilDef>()
+
+fn StencilsDefs() cells.List<StencilDef> { stencilsDefsKept.With(fn(value cells.List<StencilDef>) cells.List<StencilDef> { value.Clone() }) }
+
+fn SetStencilsDefs(fresh cells.List<StencilDef>) void {
+    stencilsDefsKept.Edit(fn(&value cells.List<StencilDef>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var stencilsIndexKept cells.Map<String, StencilDef> = cells.NullMap<String, StencilDef>()
+
+fn StencilsIndex() cells.Map<String, StencilDef> { stencilsIndexKept.With(fn(value cells.Map<String, StencilDef>) cells.Map<String, StencilDef> { value.Clone() }) }
+
+fn SetStencilsIndex(fresh cells.Map<String, StencilDef>) void {
+    stencilsIndexKept.Edit(fn(&value cells.Map<String, StencilDef>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var stencilsCurrentKept String = "basic"
+
+fn StencilsCurrent() String { stencilsCurrentKept.With(fn(value String) String { strings.Copy(value) }) }
+
+fn SetStencilsCurrent(fresh String) void {
+    stencilsCurrentKept.Edit(fn(&value String) void capture(fresh) { value = strings.Copy(fresh) })
+}
+
+fn StencilsEnsure() void {
+    if !StencilsDefs().IsNull() return
+    SetStencilsDefs(cells.Handles<StencilDef>())
+    SetStencilsCategoriesValue(cells.Handles<LibCategory>())
+    SetStencilsIndex(cells.TextMap<StencilDef>(fn(value StencilDef) StencilDef { value.Clone() }))
+    StencilsGeneralRegister()
+    StencilsBusinessRegister()
+    StencilsBpmnRegister()
+    StencilsUmlRegister()
+    StencilsDatabaseRegister()
+    StencilsNetworkRegister()
+    StencilsCloudRegister()
+    StencilsElectricalRegister()
+    StencilsPlansRegister()
+    StencilsScheduleRegister()
+    StencilsEngineeringRegister()
+    StencilsEngineeringExtraRegister()
+    StencilsBusinessExtraRegister()
+    StencilsPlansExtraRegister()
+    StencilsGeneralExtraRegister()
+}
+
+fn StencilsCategory(id String, name String, icon String, group String) void {
+    SetStencilsCurrent(strings.Copy(id))
+    for c in StencilsCategoriesValue().Items() {
+        if c.IdValue() == id return
+    }
+    StencilsCategoriesValue().Add(NewLibCategory(id, name, icon, group))
+}
+
+fn StencilsUseCategory(id String) void {
+    SetStencilsCurrent(strings.Copy(id))
+}
+
+fn StencilsShape(kind String, name String, w f64, h f64, keywords String) StencilDef {
+    const d = NewStencilDef(StencilsCurrent(), kind, name, w, h, keywords)
+    if StencilsIndex().Has(kind) {
+        values.Warn("draw: duplicate stencil " + kind)
+    }
+    StencilsDefs().Add(d.Clone())
+    StencilsIndex().Set(strings.Copy(kind), d.Clone())
+    const r = d.Clone()
+    return r
+}
+
+fn StencilsCategories() cells.List<LibCategory> {
+    StencilsEnsure()
+    return StencilsCategoriesValue()
+}
+
+fn StencilsAll() cells.List<StencilDef> {
+    StencilsEnsure()
+    return StencilsDefs()
+}
+
+fn StencilsFind(kind String) StencilDef {
+    StencilsEnsure()
+    return values.ValueOr<StencilDef>(StencilsIndex().Get(kind), NoStencilDef())
+}
+
+struct stencilMasterData {
+    id String
+    name String
+    keywords String
+    w f64
+    h f64
+    xml String
+}
+
+struct StencilMaster implements cells.Handle<StencilMaster> {
+    cell cells.Cell<stencilMasterData>
+
+    fn Clone(self) StencilMaster { StencilMaster { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilMaster) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data stencilMasterData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data stencilMasterData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data stencilMasterData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data stencilMasterData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Keywords(self) String { cells.Read(self.cell, fn(data stencilMasterData) String { strings.Copy(data.keywords) }) }
+
+    fn SetKeywords(self, value String) void { self.cell.Edit(fn(&data stencilMasterData) void capture(value) { data.keywords = strings.Copy(value) }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data stencilMasterData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data stencilMasterData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data stencilMasterData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data stencilMasterData) void capture(value) { data.h = value }) }
+
+    fn Xml(self) String { cells.Read(self.cell, fn(data stencilMasterData) String { strings.Copy(data.xml) }) }
+
+    fn SetXml(self, value String) void { self.cell.Edit(fn(&data stencilMasterData) void capture(value) { data.xml = strings.Copy(value) }) }
+
+    fn Items(self) cells.List<Item> {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = NativeFormatParseItems(self.Xml()) else fault {
+                failure = .Some(fault)
+                break
+            }
+            return got.Clone()
+        }
+        match failure {
+            Some(e): {
+                return cells.Handles<Item>()
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+}
+
+fn NoStencilMaster() StencilMaster { StencilMaster { cell = cells.NullCell<stencilMasterData>() } }
+
+fn stencilMasterFields() stencilMasterData {
+
+    stencilMasterData {
+        id = ""
+        name = ""
+        keywords = ""
+        w = 100.0
+        h = 60.0
+        xml = ""
+    }
+}
+
+fn freshStencilMaster() StencilMaster {
+
+    StencilMaster { cell = cells.NewCell(stencilMasterFields()) }
+}
+
+fn NewStencilMaster() StencilMaster {
+    const made = freshStencilMaster()
+    made
+}
+
+fn StencilMasterFromItems(name String, items cells.List<Item>) StencilMaster {
+    const m = NewStencilMaster()
+    m.SetName(strings.Copy(name))
+    const b = DocumentSelectionBounds(items)
+    const copies = cells.Handles<Item>()
+    for it in items.Items() {
+        const c = it.Duplicate()
+        if !b.IsEmpty() {
+            c.MoveBy(-b.X, -b.Y)
+        }
+        copies.Add(c.Clone())
+    }
+    m.SetW(100.0 if b.IsEmpty() else numeric.Max(b.W, 1.0))
+    m.SetH(60.0 if b.IsEmpty() else numeric.Max(b.H, 1.0))
+    m.SetXml(NativeFormatSerializeItems(copies))
+    return m
+}
+
+struct userStencilData {
+    id String
+    name String
+    path String
+    builtinCustom bool
+    masters cells.List<StencilMaster>
+}
+
+struct UserStencil implements cells.Handle<UserStencil> {
+    cell cells.Cell<userStencilData>
+
+    fn Clone(self) UserStencil { UserStencil { cell = self.cell.Clone() } }
+
+    fn Same(self, other UserStencil) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data userStencilData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data userStencilData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data userStencilData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data userStencilData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data userStencilData) String { strings.Copy(data.path) }) }
+
+    fn SetPath(self, value String) void { self.cell.Edit(fn(&data userStencilData) void capture(value) { data.path = strings.Copy(value) }) }
+
+    fn BuiltinCustom(self) bool { cells.Read(self.cell, fn(data userStencilData) bool { data.builtinCustom }) }
+
+    fn SetBuiltinCustom(self, value bool) void { self.cell.Edit(fn(&data userStencilData) void capture(value) { data.builtinCustom = value }) }
+
+    fn Masters(self) cells.List<StencilMaster> { cells.Read(self.cell, fn(data userStencilData) cells.List<StencilMaster> { data.masters.Clone() }) }
+
+    fn SetMasters(self, value cells.List<StencilMaster>) void { self.cell.Edit(fn(&data userStencilData) void capture(value) { data.masters = value.Clone() }) }
+
+    fn Find(self, masterId String) StencilMaster {
+        for m in self.Masters().Items() {
+            if m.IdValue() == masterId return m
+        }
+        return NoStencilMaster()
+    }
+
+    fn NewMasterId(self) String {
+        var n = self.Masters().Size() + 1
+        while !self.Find("m" + format.I32(n)).IsNull() {
+            n += 1
+        }
+        return "m" + format.I32(n)
+    }
+
+    fn Serialize(self) String {
+        const w = NewXmlWriter(true, false)
+        discard w.Start("sdstencil").Attr("xmlns", .Some(NativeFormatNs())).Attr("version", .Some("1")).Attr("id", .Some(self.IdValue())).Attr("name", .Some(self.Name()))
+        for m in self.Masters().Items() {
+            discard w.Start("master").Attr("id", .Some(m.IdValue())).Attr("name", .Some(m.Name())).Attr("keywords", .Some(m.Keywords())).AttrNum("w", m.W(), 4).AttrNum("h", m.H(), 4)
+            discard w.Element("items", .Some(m.Xml()))
+            discard w.End()
+        }
+        return w.Finish()
+    }
+}
+
+fn NoUserStencil() UserStencil { UserStencil { cell = cells.NullCell<userStencilData>() } }
+
+fn userStencilFields() userStencilData {
+
+    userStencilData {
+        id = ""
+        name = ""
+        path = ""
+        builtinCustom = false
+        masters = cells.Handles<StencilMaster>()
+    }
+}
+
+fn freshUserStencil() UserStencil {
+
+    UserStencil { cell = cells.NewCell(userStencilFields()) }
+}
+
+fn NewUserStencil() UserStencil {
+    const made = freshUserStencil()
+    made
+}
+
+fn UserStencilParse(text String) Result<UserStencil, values.Fault> {
+    const got = XmlUtilParse(text) else fault { return .Err(fault) }
+    const doc = got
+    const root = doc.Root()
+    if root.IsNull() || root.Name() != "sdstencil" {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a stencil.")))
+    }
+    const st = NewUserStencil()
+    st.SetIdValue(AttrOr(root, "id", "", .None))
+    st.SetName(AttrOr(root, "name", i18n.Tr("Stencil"), .None))
+    for mn in Children(root, .Some("master"), .None).Items() {
+        const m = NewStencilMaster()
+        m.SetIdValue(AttrOr(mn, "id", st.NewMasterId(), .None))
+        m.SetName(AttrOr(mn, "name", i18n.Tr("Master"), .None))
+        m.SetKeywords(AttrOr(mn, "keywords", "", .None))
+        m.SetW(AttrDouble(mn, "w", 100.0, .None))
+        m.SetH(AttrDouble(mn, "h", 60.0, .None))
+        const xn = Child(mn, "items", .None)
+        if !xn.IsNull() {
+            m.SetXml(XmlUtilText(xn))
+        }
+        st.Masters().Add(m.Clone())
+    }
+    return .Ok(st)
+}
+
+struct userStencilsData {
+    made bool
+}
+
+struct UserStencils implements cells.Handle<UserStencils> {
+    cell cells.Cell<userStencilsData>
+
+    fn Clone(self) UserStencils { UserStencils { cell = self.cell.Clone() } }
+
+    fn Same(self, other UserStencils) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoUserStencils() UserStencils { UserStencils { cell = cells.NullCell<userStencilsData>() } }
+
+fn userStencilsFields() userStencilsData {
+
+    userStencilsData {
+        made = true
+    }
+}
+
+fn freshUserStencils() UserStencils {
+
+    UserStencils { cell = cells.NewCell(userStencilsFields()) }
+}
+
+fn NewUserStencils() UserStencils {
+    const made = freshUserStencils()
+    made
+}
+
+fn UserStencilsMyShapesValue() String { "my-shapes" }
+
+@threadlocal
+var userStencilsListKept cells.List<UserStencil> = cells.NullList<UserStencil>()
+
+fn UserStencilsList() cells.List<UserStencil> { userStencilsListKept.With(fn(value cells.List<UserStencil>) cells.List<UserStencil> { value.Clone() }) }
+
+fn SetUserStencilsList(fresh cells.List<UserStencil>) void {
+    userStencilsListKept.Edit(fn(&value cells.List<UserStencil>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var userStencilsDirOverrideKept Option<String> = .None
+
+fn UserStencilsDirOverride() Option<String> { userStencilsDirOverrideKept.With(fn(value Option<String>) Option<String> { cells.CopyOption(value) }) }
+
+fn SetUserStencilsDirOverride(fresh Option<String>) void {
+    userStencilsDirOverrideKept.Edit(fn(&value Option<String>) void capture(fresh) { value = cells.CopyOption(fresh) })
+}
+
+fn UserStencilsDir() String {
+    if !UserStencilsDirOverride().IsNone() return cells.OrEmpty(UserStencilsDirOverride())
+    return values.JoinPath([values.UserDataDirectory(), "singularity-draw", "stencils"])
+}
+
+fn UserStencilsStencils() cells.List<UserStencil> {
+    if UserStencilsList().IsNull() {
+        UserStencilsReload()
+    }
+    return UserStencilsList()
+}
+
+fn UserStencilsReload() void {
+    SetUserStencilsList(cells.Handles<UserStencil>())
+    var failure Option<values.Fault> = .None
+    while true {
+        const names = cells.Texts()
+        const got = values.ListDirectory(UserStencilsDir()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        for name in got.Items() {
+            if strings.EndsWith(name, ".sdstencil") {
+                names.Add(name)
+            }
+        }
+        names.Sort(strings.Compare)
+        for n in names.Items() {
+            const path = values.JoinPath([UserStencilsDir(), strings.Copy(n)])
+            var failure2 Option<values.Fault> = .None
+            while true {
+                var text Option<String> = .None
+                const got2 = values.ReadFile(path) else fault {
+                    failure2 = .Some(fault)
+                    break
+                }
+                text = .Some(got2.Text())
+                const got3 = UserStencilParse(cells.OrEmpty(text)) else fault {
+                    failure2 = .Some(fault)
+                    break
+                }
+                const st = got3.Clone()
+                st.SetPath(strings.Copy(path))
+                if st.IdValue() == "" {
+                    st.SetIdValue(cells.Substring(n, 0, cells.Length(n) - cells.Length(".sdstencil")))
+                }
+                UserStencilsList().Add(st.Clone())
+                break
+            }
+            match failure2 {
+                Some(e): {
+                    values.Warn("draw: stencil " + n + ": " + e.Message)
+                }
+                None: {}
+            }
+        }
+        break
+    }
+}
+
+fn UserStencilsFind(id String) UserStencil {
+    for s in UserStencilsStencils().Items() {
+        if s.IdValue() == id return s
+    }
+    return NoUserStencil()
+}
+
+fn UserStencilsMyShapes() UserStencil {
+    var s = UserStencilsFind(UserStencilsMyShapesValue())
+    if !s.IsNull() return s
+    s = NewUserStencil()
+    s.SetIdValue(UserStencilsMyShapesValue())
+    s.SetName(i18n.Tr("Favorites"))
+    UserStencilsStencils().Insert(0, s.Clone())
+    return s
+}
+
+fn UserStencilsUniqueId(baseName String) String {
+    const sb = cells.NewWriter()
+    const low = values.Down(baseName)
+    for i in range(0, cells.Length(low), 1) {
+        const c = u32.From(cells.ByteAt(low, i))
+        if c < 128 && cells.IsAlphanumeric(c) {
+            sb.AppendChar(c)
+        } else {
+            if sb.Len() > 0 && !strings.EndsWith(sb.Text(), "-") {
+                sb.AppendChar(45)
+            }
+        }
+    }
+    var b = cells.Strip(sb.Text())
+    while strings.EndsWith(b, "-") {
+        b = cells.Substring(b, 0, cells.Length(b) - 1)
+    }
+    if b == "" {
+        b = "stencil"
+    }
+    var id = strings.Copy(b)
+    var n = 2
+    while !UserStencilsFind(id).IsNull() {
+        const before = n
+        n += 1
+        id = b + "-" + format.I32(before)
+    }
+    return id
+}
+
+fn UserStencilsCreate(name String) UserStencil {
+    const s = NewUserStencil()
+    s.SetIdValue(UserStencilsUniqueId(name))
+    s.SetName(strings.Copy(name))
+    UserStencilsStencils().Add(s.Clone())
+    return s
+}
+
+fn UserStencilsSave(s UserStencil) Result<bool, values.Fault> {
+    discard values.MakeDirectories(UserStencilsDir())
+    if s.Path() == "" {
+        s.SetPath(values.JoinPath([UserStencilsDir(), s.IdValue() + ".sdstencil"]))
+    }
+    const file = platform.FileForPath(s.Path())
+    const got = file.ReplaceContents(values.OctetsOfText(s.Serialize())) else fault { return .Err(fault) }
+    .Ok(true)
+}
+
+fn UserStencilsRemove(s UserStencil) void {
+    discard UserStencilsStencils().Remove(s)
+    if s.Path() != "" {
+        discard values.RemoveFile(s.Path())
+    }
+}
+
+fn UserStencilsImportFile(path String) Result<UserStencil, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    var st = NoUserStencil()
+    const low = values.Down(path)
+    if strings.EndsWith(low, ".sdstencil") {
+        const got2 = UserStencilParse(FormatsAsText(data)) else fault { return .Err(fault) }
+        st = got2.Clone()
+    } else {
+        const got2 = StencilImportLoad(data, path) else fault { return .Err(fault) }
+        st = got2.Clone()
+    }
+    var baseName = values.BaseName(path)
+    const dot = values.LastIndexOf(baseName, ".", 0)
+    if dot > 0 {
+        baseName = cells.Substring(baseName, 0, dot)
+    }
+    if st.Name() == "" {
+        st.SetName(strings.Copy(baseName))
+    }
+    st.SetIdValue(UserStencilsUniqueId(st.Name()))
+    st.SetPath("")
+    UserStencilsStencils().Add(st.Clone())
+    const done = UserStencilsSave(st) else fault { return .Err(fault) }
+    discard done
+    return .Ok(st)
+}
+
+fn UserStencilsImportSvgFiles(paths cells.List<String>) Result<UserStencil, values.Fault> {
+    const folder = values.BaseName(values.DirectoryName(paths.At(0))) if paths.Size() > 0 else ""
+    const got = StencilImportFromSvgFiles(paths, strings.Copy(folder) if folder != "" && folder != "." else i18n.Tr("Imported Shapes")) else fault { return .Err(fault) }
+    const st = got.Clone()
+    st.SetIdValue(UserStencilsUniqueId(st.Name()))
+    st.SetPath("")
+    UserStencilsStencils().Add(st.Clone())
+    const done = UserStencilsSave(st) else fault { return .Err(fault) }
+    discard done
+    return .Ok(st)
+}
+
+fn UserStencilsKindFor(s UserStencil, m StencilMaster) String {
+    return "master:" + s.IdValue() + "/" + m.IdValue()
+}
+
+fn UserStencilsSplitKind(kind String, &stencilId String, &masterId String) bool {
+    stencilId = ""
+    masterId = ""
+    if !strings.StartsWith(kind, "master:") return false
+    const rest = cells.Substring(kind, 7, -1)
+    const slash = values.LastIndexOf(rest, "/", 0)
+    if slash <= 0 return false
+    stencilId = cells.Substring(rest, 0, slash)
+    masterId = cells.Substring(rest, slash + 1, -1)
+    return true
+}
+
+fn UserStencilsFindMaster(kind String) StencilMaster {
+    var sid Option<String> = .None
+    var mid Option<String> = .None
+    var result String = ""
+    var result2 String = ""
+    const outcome = UserStencilsSplitKind(kind, &result, &result2)
+    sid = .Some(strings.Copy(result))
+    mid = .Some(strings.Copy(result2))
+    if !outcome return NoStencilMaster()
+    const s = UserStencilsFind(cells.OrEmpty(sid))
+    return s.Find(cells.OrEmpty(mid)) if !s.IsNull() else NoStencilMaster()
+}
+
+fn UserStencilsCategories() cells.List<LibCategory> {
+    const list = cells.Handles<LibCategory>()
+    for s in UserStencilsStencils().Items() {
+        const c = NewLibCategory("user:" + s.IdValue(), s.Name(), "draw-shapes-symbolic", Custom())
+        c.SetUser(true)
+        list.Add(c.Clone())
+    }
+    return list
+}
+
+fn UserStencilsEntries() cells.List<LibEntry> {
+    const list = cells.Handles<LibEntry>()
+    for s in UserStencilsStencils().Items() {
+        for m in s.Masters().Items() {
+            const e = NewLibEntry("user:" + s.IdValue(), UserStencilsKindFor(s, m), m.Name(), m.W(), m.H(), m.Keywords())
+            e.SetMaster(m.Clone())
+            list.Add(e.Clone())
+        }
+    }
+    return list
+}
+
+fn UserStencilsFindEntry(kind String) LibEntry {
+    for e in UserStencilsEntries().Items() {
+        if e.Kind() == kind return e
+    }
+    return NoLibEntry()
+}
+
+struct stencilImportData {
+    made bool
+}
+
+struct StencilImport implements cells.Handle<StencilImport> {
+    cell cells.Cell<stencilImportData>
+
+    fn Clone(self) StencilImport { StencilImport { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilImport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilImport() StencilImport { StencilImport { cell = cells.NullCell<stencilImportData>() } }
+
+fn stencilImportFields() stencilImportData {
+
+    stencilImportData {
+        made = true
+    }
+}
+
+fn freshStencilImport() StencilImport {
+
+    StencilImport { cell = cells.NewCell(stencilImportFields()) }
+}
+
+fn NewStencilImport() StencilImport {
+    const made = freshStencilImport()
+    made
+}
+
+fn StencilImportIsMxlibrary(data values.Octets) bool {
+    const head = cells.Strip(FormatsAsText(data.Slice(0, 512) if data.Size() > 512 else data.Clone()))
+    return strings.StartsWith(head, "<mxlibrary") || strings.StartsWith(head, "[{") || strings.StartsWith(head, "<?xml") && strings.Contains(head, "<mxlibrary")
+}
+
+fn StencilImportJsonText(text String) String {
+    const a = cells.IndexOf(text, "<mxlibrary", 0)
+    if a < 0 return cells.Strip(text)
+    const b = cells.IndexOf(text, ">", a)
+    const e = values.LastIndexOf(text, "</mxlibrary>", 0)
+    if b < 0 || e < 0 || e <= b {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a draw.io library.")))
+    }
+    return cells.Strip(DrawioDecodeEntities(cells.Substring(text, b + 1, e - b - 1)))
+}
+
+fn StencilImportLoadMxlibrary(text String) Result<UserStencil, values.Fault> {
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(StencilImportJsonText(text)) else fault { return .Err(fault) }
+    const root = parser.GetRoot()
+    if root.IsNull() || root.GetNodeType() != jsondoc.NodeType.Array {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a draw.io library.")))
+    }
+    const st = NewUserStencil()
+    var n = 0
+    for node in root.GetArray().GetElements().Items() {
+        if node.GetNodeType() != jsondoc.NodeType.Object continue
+        const o = node.GetObject()
+        n += 1
+        var title = o.GetStringMember("title") if o.HasMember("title") else ""
+        if title == "" {
+            title = i18n.Fill1(i18n.Tr("Shape %d"), format.I32(n))
+        }
+        const items = cells.Handles<Item>()
+        if o.HasMember("xml") {
+            var xml = cells.Strip(o.GetStringMember("xml"))
+            if !strings.StartsWith(xml, "<") {
+                const got2 = DrawioInflate(xml) else fault { return .Err(fault) }
+                xml = strings.Copy(got2)
+            }
+            var failure Option<values.Fault> = .None
+            while true {
+                const got2 = DrawioLoad(xml) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const doc = got2.Clone()
+                items.AddAll(doc.Page().Items())
+                break
+            }
+            match failure {
+                Some(e): {
+                    continue
+                }
+                None: {}
+            }
+        } else {
+            if o.HasMember("data") {
+                const uri = o.GetStringMember("data")
+                const comma = cells.IndexOf(uri, ",", 0)
+                if !strings.StartsWith(uri, "data:") || comma < 0 continue
+                const head = cells.Substring(uri, 5, comma - 5)
+                const payload = cells.Substring(uri, comma + 1, -1)
+                const bytes = values.DecodeBase64(payload) if strings.Contains(head, "base64") else values.OctetsOfText(cells.OrEmpty(values.EitherText(platform.UriUnescape(payload, ""), .Some(strings.Copy(payload)))))
+                if strings.StartsWith(head, "image/svg") {
+                    const got2 = SvgReaderLoad(FormatsAsText(bytes)) else fault { return .Err(fault) }
+                    const doc = got2.Clone()
+                    items.AddAll(doc.Page().Items())
+                } else {
+                    const img = FormatsImageItem(bytes, 0.0, 0.0)
+                    if o.HasMember("w") && o.HasMember("h") {
+                        img.base.SetW(o.GetDoubleMember("w"))
+                        img.base.SetH(o.GetDoubleMember("h"))
+                    }
+                    items.Add(img.base.base.Clone())
+                }
+            }
+        }
+        if items.Size() == 0 continue
+        const m = StencilMasterFromItems(title, items)
+        m.SetIdValue(st.NewMasterId())
+        m.SetKeywords(values.Down(title))
+        st.Masters().Add(m.Clone())
+    }
+    if st.Masters().Size() == 0 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The library has no shapes.")))
+    }
+    return .Ok(st)
+}
+
+fn StencilImportFromSvgFiles(paths cells.List<String>, name String) Result<UserStencil, values.Fault> {
+    const st = NewUserStencil()
+    st.SetName(strings.Copy(name))
+    for p in paths.Items() {
+        var text Option<String> = .None
+        const got = values.ReadFile(p) else fault { return .Err(fault) }
+        text = .Some(got.Text())
+        const got2 = SvgReaderLoad(cells.OrEmpty(text)) else fault { return .Err(fault) }
+        const doc = got2.Clone()
+        if doc.Page().Items().Size() == 0 continue
+        var title = values.BaseName(p)
+        const dot = values.LastIndexOf(title, ".", 0)
+        if dot > 0 {
+            title = cells.Substring(title, 0, dot)
+        }
+        title = values.Replaced(values.Replaced(title, "_", " "), "-", " ")
+        const m = StencilMasterFromItems(title, doc.Page().Items())
+        m.SetIdValue(st.NewMasterId())
+        m.SetKeywords(values.Down(title))
+        st.Masters().Add(m.Clone())
+    }
+    if st.Masters().Size() == 0 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("None of the files has shapes.")))
+    }
+    return .Ok(st)
+}
+
+fn StencilImportLoad(data values.Octets, path String) Result<UserStencil, values.Fault> {
+    if StencilImportIsMxlibrary(data) {
+        const got = StencilImportLoadMxlibrary(FormatsAsText(data)) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    const k = FormatsSniff(data, path)
+    if k == FileKind.Vsdx {
+        const got = VsdxLoadStencil(data) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if k == FileKind.Vsd {
+        const got = VsdLoadStencil(data) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.Tr("This stencil type is not supported.")))
+}
+
+fn General() String { "general" }
+
+fn Business() String { "business" }
+
+fn Software() String { "software" }
+
+fn Network() String { "network" }
+
+fn Cloud() String { "cloud" }
+
+fn Engineering() String { "engineering" }
+
+fn Plans() String { "plans" }
+
+fn Schedule() String { "schedule" }
+
+fn Custom() String { "custom" }
+
+fn Label(id String) String {
+    if id == Business() return i18n.Tr("Business")
+    if id == Software() return i18n.Tr("Software and Database")
+    if id == Network() return i18n.Tr("Network")
+    if id == Cloud() return i18n.Tr("Cloud")
+    if id == Engineering() return i18n.Tr("Engineering")
+    if id == Plans() return i18n.Tr("Maps and Floor Plans")
+    if id == Schedule() return i18n.Tr("Schedule")
+    if id == Custom() return i18n.Tr("My Shapes")
+    return i18n.Tr("General")
+}
+
+fn Order() cells.List<String> {
+    return cells.TextsOf([General(), Business(), Software(), Network(), Cloud(), Engineering(), Plans(), Schedule(), Custom()])
+}

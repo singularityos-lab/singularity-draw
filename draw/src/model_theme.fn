@@ -1,0 +1,416 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import std.text as strings
+
+enum QuickStyle {
+    Subtle
+    Refined
+    Balanced
+    Moderate
+    Focused
+    Intense
+    Outline
+}
+
+methods QuickStyle {
+    fn Value(self) i32 {
+        match self {
+            Subtle: 0
+            Refined: 1
+            Balanced: 2
+            Moderate: 3
+            Focused: 4
+            Intense: 5
+            Outline: 6
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Subtle: {
+                return i18n.Tr("Subtle")
+            }
+            Refined: {
+                return i18n.Tr("Refined")
+            }
+            Balanced: {
+                return i18n.Tr("Balanced")
+            }
+            Moderate: {
+                return i18n.Tr("Moderate")
+            }
+            Focused: {
+                return i18n.Tr("Focused")
+            }
+            Intense: {
+                return i18n.Tr("Intense")
+            }
+            _: {
+                return i18n.Tr("Outline")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn QuickStyleOf(value i32) QuickStyle {
+    if value == 1 return QuickStyle.Refined
+    if value == 2 return QuickStyle.Balanced
+    if value == 3 return QuickStyle.Moderate
+    if value == 4 return QuickStyle.Focused
+    if value == 5 return QuickStyle.Intense
+    if value == 6 return QuickStyle.Outline
+    QuickStyle.Subtle
+}
+
+fn QuickStyleAll() cells.List<QuickStyle> {
+    const items = cells.NewList<QuickStyle>(fn(value QuickStyle) QuickStyle { value }, fn(left QuickStyle, right QuickStyle) bool { left == right })
+    items.Add(QuickStyle.Subtle)
+    items.Add(QuickStyle.Refined)
+    items.Add(QuickStyle.Balanced)
+    items.Add(QuickStyle.Moderate)
+    items.Add(QuickStyle.Focused)
+    items.Add(QuickStyle.Intense)
+    items.Add(QuickStyle.Outline)
+    return items.Clone()
+}
+
+struct themeData {
+    id String
+    name String
+    dark String
+    light String
+    line String
+    accents cells.List<String>
+    font String
+    headingFont String
+    effects i32
+    background String
+    variantIndex i32
+}
+
+struct Theme implements cells.Handle<Theme> {
+    cell cells.Cell<themeData>
+
+    fn Clone(self) Theme { Theme { cell = self.cell.Clone() } }
+
+    fn Same(self, other Theme) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Dark(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.dark) }) }
+
+    fn SetDark(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.dark = strings.Copy(value) }) }
+
+    fn Light(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.light) }) }
+
+    fn SetLight(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.light = strings.Copy(value) }) }
+
+    fn Line(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.line) }) }
+
+    fn SetLine(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.line = strings.Copy(value) }) }
+
+    fn Accents(self) cells.List<String> { cells.Read(self.cell, fn(data themeData) cells.List<String> { data.accents.Clone() }) }
+
+    fn SetAccents(self, value cells.List<String>) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.accents = value.Clone() }) }
+
+    fn Font(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.font) }) }
+
+    fn SetFont(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.font = strings.Copy(value) }) }
+
+    fn HeadingFont(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.headingFont) }) }
+
+    fn SetHeadingFont(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.headingFont = strings.Copy(value) }) }
+
+    fn Effects(self) i32 { cells.Read(self.cell, fn(data themeData) i32 { data.effects }) }
+
+    fn SetEffects(self, value i32) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.effects = value }) }
+
+    fn Background(self) String { cells.Read(self.cell, fn(data themeData) String { strings.Copy(data.background) }) }
+
+    fn SetBackground(self, value String) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.background = strings.Copy(value) }) }
+
+    fn VariantIndex(self) i32 { cells.Read(self.cell, fn(data themeData) i32 { data.variantIndex }) }
+
+    fn SetVariantIndex(self, value i32) void { self.cell.Edit(fn(&data themeData) void capture(value) { data.variantIndex = value }) }
+
+    fn Copy(self) Theme {
+        const t = NewTheme(self.IdValue(), self.Name())
+        t.SetDark(self.Dark())
+        t.SetLight(self.Light())
+        t.SetLine(self.Line())
+        t.SetAccents(self.Accents().Copy())
+        t.SetFont(self.Font())
+        t.SetHeadingFont(self.HeadingFont())
+        t.SetEffects(self.Effects())
+        t.SetBackground(self.Background())
+        t.SetVariantIndex(self.VariantIndex())
+        return t
+    }
+
+    fn Variant(self, v i32) Theme {
+        const t = self.Copy()
+        t.SetVariantIndex(v)
+        if v == 1 {
+            var rot = cells.Texts()
+            for i in range(0, 6, 1) {
+                rot.Add(self.Accents().At((i + 2) % 6))
+            }
+            t.SetAccents(rot.Copy())
+        }
+        if v == 2 {
+            var soft = cells.Texts()
+            for a in self.Accents().Items() {
+                soft.Add(RgbHex(Mix(a, "#ffffff", 0.3)))
+            }
+            t.SetAccents(soft.Copy())
+            t.SetLine(RgbHex(Mix(self.Line(), "#ffffff", 0.2)))
+            t.SetEffects(0)
+        }
+        if v == 3 {
+            var bright = cells.Texts()
+            for a in self.Accents().Items() {
+                bright.Add(RgbHex(Mix(a, "#ffffff", 0.15)))
+            }
+            t.SetAccents(bright.Copy())
+            t.SetBackground(RgbHex(Mix(self.Dark(), "#000000", 0.25)))
+            t.SetLine(RgbHex(Mix(self.Light(), self.Dark(), 0.25)))
+            const d = t.Dark()
+            t.SetDark(t.Light())
+            t.SetLight(strings.Copy(d))
+        }
+        return t
+    }
+
+    fn ColorAt(self, index i32) String {
+        if index <= 0 return self.Line()
+        return self.Accents().At((index - 1) % 6)
+    }
+
+    fn Palette(self) cells.List<String> {
+        var p = cells.TextsOf([self.Dark(), self.Light(), self.Line()])
+        for a in self.Accents().Items() {
+            p.Add(strings.Copy(a))
+        }
+        return p.Copy()
+    }
+
+    fn Tint(self, c String, t f64) String {
+        return RgbHex(Mix(c, self.Light(), t))
+    }
+
+    fn TextOn(self, fill String) String {
+        return (self.Dark() if Luminance(self.Dark()) < 0.5 else "#1e1e1e") if Luminance(fill) > 0.55 else "#ffffff"
+    }
+
+    fn Apply(self, st Style, connector bool) void {
+        if st.ThemeFont() {
+            st.SetFontFamily(self.Font())
+        }
+        if st.QuickColor() < 0 return
+        const accent = self.ColorAt(st.QuickColor())
+        if connector {
+            st.SetStroke(self.Line() if st.QuickColor() == 0 else strings.Copy(accent))
+            st.SetTextColor(self.Dark())
+            if st.QuickStyle() >= QuickStyle.Focused.Value() {
+                st.SetStrokeWidth(numeric.Max(st.StrokeWidth(), 2.0))
+            }
+            return
+        }
+        const qs = QuickStyleOf(numeric.ClampInt(st.QuickStyle(), 0, 6))
+        st.SetShadow(false)
+        match qs {
+            Subtle: {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill(self.Tint(accent, 0.82))
+                st.SetStroke(strings.Copy(accent))
+                st.SetTextColor(self.Dark())
+            }
+            Refined: {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill(self.Tint(accent, 0.6))
+                st.SetStroke(ThemeShade(accent, 0.2))
+                st.SetTextColor(self.Dark())
+            }
+            Balanced: {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill(strings.Copy(accent))
+                st.SetStroke(ThemeShade(accent, 0.25))
+                st.SetTextColor(self.TextOn(accent))
+            }
+            Moderate: {
+                st.SetFillKind(FillKind.Linear)
+                st.SetFill(self.Tint(accent, 0.25))
+                st.SetFill2(ThemeShade(accent, 0.1))
+                st.SetGradientAngle(90.0)
+                st.SetStroke(ThemeShade(accent, 0.3))
+                st.SetTextColor(self.TextOn(accent))
+            }
+            Focused: {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill(ThemeShade(accent, 0.2))
+                st.SetStroke(ThemeShade(accent, 0.45))
+                st.SetTextColor("#ffffff")
+                st.SetShadow(true)
+            }
+            Intense: {
+                st.SetFillKind(FillKind.Linear)
+                st.SetFill(strings.Copy(accent))
+                st.SetFill2(ThemeShade(accent, 0.4))
+                st.SetGradientAngle(90.0)
+                st.SetStroke(self.Dark())
+                st.SetTextColor("#ffffff")
+                st.SetShadow(true)
+            }
+            _: {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill(self.Light())
+                st.SetStroke(strings.Copy(accent))
+                st.SetStrokeWidth(numeric.Max(st.StrokeWidth(), 2.0))
+                st.SetTextColor(ThemeShade(accent, 0.3))
+            }
+        }
+        if self.Effects() == 1 && qs.Value() >= QuickStyle.Balanced.Value() {
+            st.SetShadow(true)
+        }
+        if self.Effects() == 2 && qs.Value() >= QuickStyle.Balanced.Value() && st.FillKind() == FillKind.Solid {
+            st.SetFillKind(FillKind.Linear)
+            st.SetFill2(ThemeShade(st.Fill(), 0.18))
+            st.SetGradientAngle(90.0)
+        }
+        if st.Shadow() {
+            st.SetShadowColor("#00000040")
+        }
+    }
+}
+
+fn NoTheme() Theme { Theme { cell = cells.NullCell<themeData>() } }
+
+fn themeFields() themeData {
+
+    themeData {
+        id = ""
+        name = ""
+        dark = "#1e1e1e"
+        light = "#ffffff"
+        line = "#4a5561"
+        accents = cells.TextsOf(["#3a6ea5", "#e07b39", "#5b9a4b", "#c44d58", "#8a63c9", "#2a9d8f"])
+        font = "Sans"
+        headingFont = "Sans"
+        effects = 0
+        background = "#ffffff"
+        variantIndex = 0
+    }
+}
+
+fn freshTheme() Theme {
+
+    Theme { cell = cells.NewCell(themeFields()) }
+}
+
+fn NewTheme(id String, name String) Theme {
+    const made = freshTheme()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made
+}
+
+@threadlocal
+var themeAllKept cells.List<Theme> = cells.NullList<Theme>()
+
+fn ThemeAll() cells.List<Theme> { themeAllKept.With(fn(value cells.List<Theme>) cells.List<Theme> { value.Clone() }) }
+
+fn SetThemeAll(fresh cells.List<Theme>) void {
+    themeAllKept.Edit(fn(&value cells.List<Theme>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn ThemeVariantLabels() cells.List<String> {
+    return cells.TextsOf([i18n.Tr("Standard"), i18n.Tr("Shifted"), i18n.Tr("Soft"), i18n.Tr("Dark")])
+}
+
+fn ThemeShade(c String, t f64) String {
+    return RgbHex(Mix(c, "#000000", t))
+}
+
+fn ThemeMake(id String, name String, dark String, line String, accents cells.List<String>, font String, effects i32) Theme {
+    const t = NewTheme(id, name)
+    t.SetDark(strings.Copy(dark))
+    t.SetLine(strings.Copy(line))
+    t.SetAccents(accents.Copy())
+    t.SetFont(strings.Copy(font))
+    t.SetHeadingFont(strings.Copy(font))
+    t.SetEffects(effects)
+    return t
+}
+
+fn ThemeBuiltin() cells.List<Theme> {
+    if !ThemeAll().IsNull() return ThemeAll()
+    const l = cells.Handles<Theme>()
+    l.Add(ThemeMake("classic", i18n.Tr("Classic"), "#1e2a36", "#4a5561", cells.TextsOf(["#3a6ea5", "#e07b39", "#5b9a4b", "#c44d58", "#8a63c9", "#2a9d8f"]), "Sans", 0))
+    l.Add(ThemeMake("harbor", i18n.Tr("Harbor"), "#173042", "#3f5a6b", cells.TextsOf(["#1f6f8b", "#e6a400", "#0e9aa7", "#99a8b2", "#3da4ab", "#d1603d"]), "Sans", 1))
+    l.Add(ThemeMake("meadow", i18n.Tr("Meadow"), "#23351f", "#4f6448", cells.TextsOf(["#4c9a2a", "#a4c639", "#2e7d32", "#c5a100", "#6d8b3a", "#7fb685"]), "Sans", 0))
+    l.Add(ThemeMake("sunset", i18n.Tr("Sunset"), "#3a1f2b", "#6b4453", cells.TextsOf(["#e4572e", "#f3a712", "#a8201a", "#76323f", "#ec9a29", "#5e2b50"]), "Serif", 2))
+    l.Add(ThemeMake("graphite", i18n.Tr("Graphite"), "#1c1c1c", "#555555", cells.TextsOf(["#4d4d4d", "#7a7a7a", "#2b7bb9", "#a0a0a0", "#333333", "#e0a800"]), "Sans", 0))
+    l.Add(ThemeMake("orchid", i18n.Tr("Orchid"), "#2d1b36", "#5d4a6b", cells.TextsOf(["#8e44ad", "#d35d9b", "#5b3a8f", "#e384b7", "#b085f5", "#6c5b7b"]), "Sans", 1))
+    l.Add(ThemeMake("citrus", i18n.Tr("Citrus"), "#2b2a14", "#5c5a33", cells.TextsOf(["#e3b505", "#7cb518", "#f08a24", "#fb6107", "#5c8001", "#c9a227"]), "Sans", 2))
+    l.Add(ThemeMake("ocean", i18n.Tr("Ocean"), "#0b2239", "#34506b", cells.TextsOf(["#006494", "#13293d", "#1b98e0", "#247ba0", "#00a6a6", "#5bc0eb"]), "Sans", 1))
+    l.Add(ThemeMake("retro", i18n.Tr("Retro"), "#2e2a24", "#6d6457", cells.TextsOf(["#d9822b", "#3d7068", "#b56b45", "#8f8f45", "#43a2a4", "#a64942"]), "Serif", 0))
+    l.Add(ThemeMake("nordic", i18n.Tr("Nordic"), "#2e3440", "#4c566a", cells.TextsOf(["#5e81ac", "#88c0d0", "#a3be8c", "#bf616a", "#b48ead", "#d08770"]), "Sans", 0))
+    l.Add(ThemeMake("ember", i18n.Tr("Ember"), "#2a1414", "#5a3a3a", cells.TextsOf(["#b3261e", "#e25822", "#f2a541", "#7d1d1d", "#c9563c", "#8c4a2f"]), "Sans", 2))
+    l.Add(ThemeMake("blueprint", i18n.Tr("Blueprint"), "#0d2c54", "#2a4f7f", cells.TextsOf(["#1d4e89", "#00b2ca", "#7dcfb6", "#f79256", "#2e86ab", "#4a6fa5"]), "Monospace", 0))
+    SetThemeAll(l.Clone())
+    return l
+}
+
+fn ThemeFind(id String, variant i32) Theme {
+    for t in ThemeBuiltin().Items() {
+        if t.IdValue() == id {
+            return t.Variant(variant) if variant > 0 else t.Clone()
+        }
+    }
+    return NoTheme()
+}
+
+fn ThemeApplyDocument(doc Document) void {
+    const t = doc.Theme()
+    if t.IsNull() return
+    for p in doc.Pages().Items() {
+        for it in p.AllItems().Items() {
+            if it.IsGroup() continue
+            t.Apply(it.Style(), it.IsConnector())
+        }
+    }
+}
+
+fn ThemeStyleNewItem(doc Document, it Item) void {
+    const t = doc.Theme()
+    if t.IsNull() return
+    const s = it.AsShape()
+    if it.IsConnector() {
+        it.Style().SetQuickColor(0)
+        it.Style().SetQuickStyle(0)
+    } else {
+        if !s.IsNull() {
+            if s.Kind() == "text" || s.base.IsImageShape() || s.Kind() == "line-shape" || s.base.IsRasterItem() return
+            it.Style().SetQuickColor(1)
+            it.Style().SetQuickStyle((QuickStyle.Subtle if s.IsContainer() else QuickStyle.Balanced).Value())
+        } else {
+            return
+        }
+    }
+    it.Style().SetThemeFont(true)
+    t.Apply(it.Style(), it.IsConnector())
+}

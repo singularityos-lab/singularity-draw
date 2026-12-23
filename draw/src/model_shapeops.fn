@@ -1,0 +1,227 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+
+struct shapeOpsData {
+    made bool
+}
+
+struct ShapeOps implements cells.Handle<ShapeOps> {
+    cell cells.Cell<shapeOpsData>
+
+    fn Clone(self) ShapeOps { ShapeOps { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeOps) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoShapeOps() ShapeOps { ShapeOps { cell = cells.NullCell<shapeOpsData>() } }
+
+fn shapeOpsFields() shapeOpsData {
+
+    shapeOpsData {
+        made = true
+    }
+}
+
+fn freshShapeOps() ShapeOps {
+
+    ShapeOps { cell = cells.NewCell(shapeOpsFields()) }
+}
+
+fn NewShapeOps() ShapeOps {
+    const made = freshShapeOps()
+    made
+}
+
+fn ShapeOpsOutlineOf(s Shape) PathData {
+    const ps = s.base.AsPathShape()
+    if !ps.IsNull() return ps.PagePath()
+    return s.PageOutline()
+}
+
+fn ShapeOpsEmptyArea(p PathData) bool {
+    return p.IsEmpty() || numeric.Abs(PathBooleanArea(p)) < 1.0
+}
+
+fn ShapeOpsFragment(shapes cells.List<Shape>) cells.List<PathData> {
+    var pieces = cells.Handles<PathData>()
+    var covered = NoPathData()
+    for s in shapes.Items() {
+        const b = ShapeOpsOutlineOf(s)
+        const next = cells.Handles<PathData>()
+        for p in pieces.Items() {
+            const inter = PathBooleanApply(p, b, BoolOp.Intersect)
+            const rest = PathBooleanApply(p, b, BoolOp.Subtract)
+            if !ShapeOpsEmptyArea(inter) {
+                next.Add(inter.Clone())
+            }
+            if !ShapeOpsEmptyArea(rest) {
+                next.Add(rest.Clone())
+            }
+        }
+        const fresh = PathBooleanApply(b, covered, BoolOp.Subtract) if !covered.IsNull() else b.Clone()
+        if !ShapeOpsEmptyArea(fresh) {
+            next.Add(fresh.Clone())
+        }
+        covered = PathBooleanApply(covered, b, BoolOp.Union) if !covered.IsNull() else b.Clone()
+        pieces = next.Clone()
+    }
+    return pieces
+}
+
+fn ShapeOpsCombine(shapes cells.List<Shape>) PathData {
+    var r = NoPathData()
+    for s in shapes.Items() {
+        const o = ShapeOpsOutlineOf(s)
+        r = o.Clone() if r.IsNull() else PathBooleanApply(r, o, BoolOp.Exclude)
+    }
+    const found = r.Clone()
+    return found.Clone() if !found.IsNull() else NewPathData()
+}
+
+fn ShapeOpsJoin(shapes cells.List<Shape>) PathData {
+    const p = NewPathData()
+    for s in shapes.Items() {
+        const ps = s.base.AsPathShape()
+        if !ps.IsNull() {
+            p.Append(ps.PagePath())
+        } else {
+            const g = s.Geometry()
+            for part in g.Parts().Items() {
+                p.Append(part.Path().Transformed(s.Transform()))
+            }
+        }
+    }
+    return p
+}
+
+fn ShapeOpsTrim(shapes cells.List<Shape>) cells.List<PathData> {
+    const result = cells.Handles<PathData>()
+    const closed = cells.Handles<Shape>()
+    const cutters = cells.Handles<Polygon>()
+    for s in shapes.Items() {
+        for poly in ShapeOpsOutlineOf(s).Flatten(0.5).Items() {
+            cutters.Add(poly.Clone())
+        }
+    }
+    for s2 in shapes.Items() {
+        const ps = s2.base.AsPathShape()
+        if !ps.IsNull() && !ps.IsClosed() {
+            for poly in ps.PagePath().Flatten(0.5).Items() {
+                var cur = NewPathData()
+                cur.MoveTo(poly.Pts().At(0).X, poly.Pts().At(0).Y)
+                var i = 1
+                while i < poly.Pts().Size() {
+                    const a = poly.Pts().At(i - 1)
+                    const b = poly.Pts().At(i)
+                    const cuts = cells.Reals()
+                    for other in cutters.Items() {
+                        if other.Same(poly) continue
+                        const n = other.Pts().Size()
+                        const last = n if other.Closed() else n - 1
+                        for k in range(0, last, 1) {
+                            var t = 0.0
+                            var u = 0.0
+                            if RouterSegIntersect(a, b, other.Pts().At(k), other.Pts().At((k + 1) % n), &t, &u) && t > 1e-3 && t < 1.0 - 1e-3 {
+                                cuts.Add(t)
+                            }
+                        }
+                    }
+                    cuts.Sort(fn(x f64, y f64) i32 {
+                        -1 if x < y else (1 if x > y else 0)
+                    })
+                    for t in cuts.Items() {
+                        const tx = a.X + (b.X - a.X) * t
+                        const ty = a.Y + (b.Y - a.Y) * t
+                        cur.LineTo(tx, ty)
+                        result.Add(cur.Clone())
+                        cur = NewPathData()
+                        cur.MoveTo(tx, ty)
+                    }
+                    cur.LineTo(b.X, b.Y)
+                    i += 1
+                }
+                if cur.Segs().Size() > 1 {
+                    result.Add(cur.Clone())
+                }
+            }
+        } else {
+            closed.Add(s2.Clone())
+        }
+    }
+    if closed.Size() > 0 {
+        result.AddAll(ShapeOpsFragment(closed))
+    }
+    return result
+}
+
+fn ShapeOpsOffset(s Shape, d f64) PathData {
+    const result = NewPathData()
+    for poly in ShapeOpsOutlineOf(s).Flatten(0.5).Items() {
+        const n = poly.Pts().Size()
+        if n < 2 continue
+        const sign = 1.0 if poly.Area() >= 0.0 else -1.0
+        var outPts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        for i in range(0, n, 1) {
+            const openEnd = !poly.Closed() && (i == 0 || i == n - 1)
+            var prev = poly.Pts().At((i - 1 + n) % n)
+            const cur = poly.Pts().At(i)
+            var next = poly.Pts().At((i + 1) % n)
+            if !poly.Closed() && i == 0 {
+                prev = cur
+            }
+            if !poly.Closed() && i == n - 1 {
+                next = cur
+            }
+            const e1x = cur.X - prev.X
+            const e1y = cur.Y - prev.Y
+            const e2x = next.X - cur.X
+            const e2y = next.Y - cur.Y
+            const l1 = numeric.Hypot(e1x, e1y)
+            const l2 = numeric.Hypot(e2x, e2y)
+            var n1x = 0.0
+            var n1y = 0.0
+            var n2x = 0.0
+            var n2y = 0.0
+            if l1 > 1e-9 {
+                n1x = e1y / l1 * sign
+                n1y = -e1x / l1 * sign
+            }
+            if l2 > 1e-9 {
+                n2x = e2y / l2 * sign
+                n2y = -e2x / l2 * sign
+            }
+            if l1 <= 1e-9 {
+                n1x = n2x
+                n1y = n2y
+            }
+            if l2 <= 1e-9 {
+                n2x = n1x
+                n2y = n1y
+            }
+            var bx = n1x + n2x
+            var by = n1y + n2y
+            var bl = numeric.Hypot(bx, by)
+            if bl < 1e-9 || openEnd {
+                bx = n1x
+                by = n1y
+                bl = 1.0
+            } else {
+                bx /= bl
+                by /= bl
+            }
+            const dot = bx * n1x + by * n1y
+            const k = d / dot if numeric.Abs(dot) > 0.25 else d * 4.0
+            outPts.Add(NewPoint(cur.X + bx * k, cur.Y + by * k))
+        }
+        const p = NewPathData()
+        p.AddPolygon(outPts, poly.Closed())
+        result.Append(p)
+    }
+    return result
+}

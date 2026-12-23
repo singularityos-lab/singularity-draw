@@ -1,0 +1,546 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+
+struct stencilKitData {
+    made bool
+}
+
+struct StencilKit implements cells.Handle<StencilKit> {
+    cell cells.Cell<stencilKitData>
+
+    fn Clone(self) StencilKit { StencilKit { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilKit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilKit() StencilKit { StencilKit { cell = cells.NullCell<stencilKitData>() } }
+
+fn stencilKitFields() stencilKitData {
+
+    stencilKitData {
+        made = true
+    }
+}
+
+fn freshStencilKit() StencilKit {
+
+    StencilKit { cell = cells.NewCell(stencilKitFields()) }
+}
+
+fn NewStencilKit() StencilKit {
+    const made = freshStencilKit()
+    made
+}
+
+fn StencilKitN(v f64) String {
+    return PathDataFmt(v, 3)
+}
+
+fn StencilKitEllipse(cx f64, cy f64, rx f64, ry f64) String {
+    return "M" + StencilKitN(cx - rx) + " " + StencilKitN(cy) + " A" + StencilKitN(rx) + " " + StencilKitN(ry) + " 0 1 0 " + StencilKitN(cx + rx) + " " + StencilKitN(cy) + " A" + StencilKitN(rx) + " " + StencilKitN(ry) + " 0 1 0 " + StencilKitN(cx - rx) + " " + StencilKitN(cy) + " Z"
+}
+
+fn StencilKitEllipseRev(cx f64, cy f64, rx f64, ry f64) String {
+    return "M" + StencilKitN(cx - rx) + " " + StencilKitN(cy) + " A" + StencilKitN(rx) + " " + StencilKitN(ry) + " 0 1 1 " + StencilKitN(cx + rx) + " " + StencilKitN(cy) + " A" + StencilKitN(rx) + " " + StencilKitN(ry) + " 0 1 1 " + StencilKitN(cx - rx) + " " + StencilKitN(cy) + " Z"
+}
+
+fn StencilKitCircle(cx f64, cy f64, r f64) String {
+    return StencilKitEllipse(cx, cy, r, r)
+}
+
+fn StencilKitRing(cx f64, cy f64, ro f64, ri f64) String {
+    return StencilKitCircle(cx, cy, ro) + " " + StencilKitEllipseRev(cx, cy, ri, ri)
+}
+
+fn StencilKitRect(x f64, y f64, w f64, h f64) String {
+    return "M" + StencilKitN(x) + " " + StencilKitN(y) + " H" + StencilKitN(x + w) + " V" + StencilKitN(y + h) + " H" + StencilKitN(x) + " Z"
+}
+
+fn StencilKitRectRev(x f64, y f64, w f64, h f64) String {
+    return "M" + StencilKitN(x) + " " + StencilKitN(y) + " V" + StencilKitN(y + h) + " H" + StencilKitN(x + w) + " V" + StencilKitN(y) + " Z"
+}
+
+fn StencilKitRrect(x f64, y f64, w f64, h f64, r f64) String {
+    const rr = numeric.Min(r, numeric.Min(w, h) / 2.0)
+    return "M" + StencilKitN(x + rr) + " " + StencilKitN(y) + " H" + StencilKitN(x + w - rr) + " A" + StencilKitN(rr) + " " + StencilKitN(rr) + " 0 0 1 " + StencilKitN(x + w) + " " + StencilKitN(y + rr) + " V" + StencilKitN(y + h - rr) + " A" + StencilKitN(rr) + " " + StencilKitN(rr) + " 0 0 1 " + StencilKitN(x + w - rr) + " " + StencilKitN(y + h) + " H" + StencilKitN(x + rr) + " A" + StencilKitN(rr) + " " + StencilKitN(rr) + " 0 0 1 " + StencilKitN(x) + " " + StencilKitN(y + h - rr) + " V" + StencilKitN(y + rr) + " A" + StencilKitN(rr) + " " + StencilKitN(rr) + " 0 0 1 " + StencilKitN(x + rr) + " " + StencilKitN(y) + " Z"
+}
+
+fn StencilKitPoly(xy cells.List<f64>, closed bool) String {
+    const sb = cells.NewWriter()
+    var i = 0
+    while i + 1 < xy.Size() {
+        sb.Append("M" if i == 0 else " L")
+        sb.Append(StencilKitN(xy.At(i)) + " " + StencilKitN(xy.At(i + 1)))
+        i += 2
+    }
+    if closed {
+        sb.Append(" Z")
+    }
+    return sb.Text()
+}
+
+fn StencilKitLine(x1 f64, y1 f64, x2 f64, y2 f64) String {
+    return "M" + StencilKitN(x1) + " " + StencilKitN(y1) + " L" + StencilKitN(x2) + " " + StencilKitN(y2)
+}
+
+fn StencilKitLines(segs cells.List<f64>) String {
+    const sb = cells.NewWriter()
+    var i = 0
+    while i + 3 < segs.Size() {
+        if sb.Len() > 0 {
+            sb.AppendChar(32)
+        }
+        sb.Append(StencilKitLine(segs.At(i), segs.At(i + 1), segs.At(i + 2), segs.At(i + 3)))
+        i += 4
+    }
+    return sb.Text()
+}
+
+fn StencilKitPointsRegular(count i32, cx f64, cy f64, rx f64, ry f64, startDeg f64) cells.List<f64> {
+    var xy = cells.Reals()
+    for i in range(0, count, 1) {
+        const a = (startDeg + f64.From(i) * 360.0 / f64.From(count)) * numeric.Pi() / 180.0
+        xy.Add(cx + rx * numeric.Cos(a))
+        xy.Add(cy + ry * numeric.Sin(a))
+    }
+    return xy.Copy()
+}
+
+fn StencilKitRegular(count i32, cx f64, cy f64, rx f64, ry f64, startDeg f64) String {
+    return StencilKitPoly(StencilKitPointsRegular(count, cx, cy, rx, ry, startDeg), true)
+}
+
+fn StencilKitStar(count i32, cx f64, cy f64, rx f64, ry f64, inner f64, startDeg f64) String {
+    var xy = cells.Reals()
+    for i in range(0, count * 2, 1) {
+        const a = (startDeg + f64.From(i) * 180.0 / f64.From(count)) * numeric.Pi() / 180.0
+        const r = 1.0 if i % 2 == 0 else inner
+        xy.Add(cx + rx * r * numeric.Cos(a))
+        xy.Add(cy + ry * r * numeric.Sin(a))
+    }
+    return StencilKitPoly(xy, true)
+}
+
+fn StencilKitArc(cx f64, cy f64, rx f64, ry f64, a1 f64, a2 f64) String {
+    const span = a2 - a1
+    if numeric.Abs(span) >= 359.99 {
+        const mid = a1 + span / 2.0
+        return StencilKitArc(cx, cy, rx, ry, a1, mid) + StencilKitArcTo(cx, cy, rx, ry, mid, a2)
+    }
+    const r1 = a1 * numeric.Pi() / 180.0
+    return "M" + StencilKitN(cx + rx * numeric.Cos(r1)) + " " + StencilKitN(cy + ry * numeric.Sin(r1)) + StencilKitArcTo(cx, cy, rx, ry, a1, a2)
+}
+
+fn StencilKitArcTo(cx f64, cy f64, rx f64, ry f64, a1 f64, a2 f64) String {
+    const r2 = a2 * numeric.Pi() / 180.0
+    const large = 1 if numeric.Abs(a2 - a1) > 180.0 else 0
+    const sweep = 1 if a2 > a1 else 0
+    return " A" + StencilKitN(rx) + " " + StencilKitN(ry) + " 0 " + format.I32(large) + " " + format.I32(sweep) + " " + StencilKitN(cx + rx * numeric.Cos(r2)) + " " + StencilKitN(cy + ry * numeric.Sin(r2))
+}
+
+fn StencilKitDashedEllipse(cx f64, cy f64, rx f64, ry f64, segments i32) String {
+    const sb = cells.NewWriter()
+    const step = 360.0 / f64.From(segments)
+    for i in range(0, segments, 1) {
+        if sb.Len() > 0 {
+            sb.AppendChar(32)
+        }
+        sb.Append(StencilKitArc(cx, cy, rx, ry, f64.From(i) * step, f64.From(i) * step + step * 0.6))
+    }
+    return sb.Text()
+}
+
+fn StencilKitDashedLine(x1 f64, y1 f64, x2 f64, y2 f64, dash f64, gap f64) String {
+    const sb = cells.NewWriter()
+    const len = numeric.Hypot(x2 - x1, y2 - y1)
+    if len <= 0.0 return ""
+    const ux = (x2 - x1) / len
+    const uy = (y2 - y1) / len
+    var t = 0.0
+    while t < len {
+        const e = numeric.Min(t + dash, len)
+        if sb.Len() > 0 {
+            sb.AppendChar(32)
+        }
+        sb.Append(StencilKitLine(x1 + ux * t, y1 + uy * t, x1 + ux * e, y1 + uy * e))
+        t = e + gap
+    }
+    return sb.Text()
+}
+
+fn StencilKitDashedRect(x f64, y f64, w f64, h f64, dash f64, gap f64) String {
+    return cells.Join(" ", cells.TextsOf([StencilKitDashedLine(x, y, x + w, y, dash, gap), StencilKitDashedLine(x + w, y, x + w, y + h, dash, gap), StencilKitDashedLine(x + w, y + h, x, y + h, dash, gap), StencilKitDashedLine(x, y + h, x, y, dash, gap)]))
+}
+
+fn StencilKitOrient(xy cells.List<f64>, mode i32, size f64) cells.List<f64> {
+    var o = cells.Reals()
+    var i = 0
+    while i + 1 < xy.Size() {
+        const x = xy.At(i)
+        const y = xy.At(i + 1)
+        if mode == 1 {
+            o.Add(size - x)
+            o.Add(y)
+        }
+        if mode == 2 {
+            o.Add(x)
+            o.Add(size - y)
+        }
+        if mode == 3 {
+            o.Add(size - y)
+            o.Add(x)
+        }
+        if mode == 4 {
+            o.Add(y)
+            o.Add(size - x)
+        }
+        if mode == 5 {
+            o.Add(size - x)
+            o.Add(size - y)
+        }
+        if mode != 1 && mode != 2 && mode != 3 && mode != 4 && mode != 5 {
+            o.Add(x)
+            o.Add(y)
+        }
+        i += 2
+    }
+    return o.Copy()
+}
+
+fn StencilKitRotate(xy cells.List<f64>, deg f64, cx f64, cy f64, scale f64) cells.List<f64> {
+    var o = cells.Reals()
+    const a = deg * numeric.Pi() / 180.0
+    var i = 0
+    while i + 1 < xy.Size() {
+        const dx = (xy.At(i) - cx) * scale
+        const dy = (xy.At(i + 1) - cy) * scale
+        o.Add(cx + dx * numeric.Cos(a) - dy * numeric.Sin(a))
+        o.Add(cy + dx * numeric.Sin(a) + dy * numeric.Cos(a))
+        i += 2
+    }
+    return o.Copy()
+}
+
+fn StencilKitEnvelopeBody(x f64, y f64, w f64, h f64) String {
+    return StencilKitRect(x, y, w, h)
+}
+
+fn StencilKitEnvelopeFlap(x f64, y f64, w f64, h f64) String {
+    return StencilKitPoly(cells.RealsOf([x, y, x + w / 2.0, y + h * 0.55, x + w, y]), false)
+}
+
+struct stencilsGeneralData {
+    made bool
+}
+
+struct StencilsGeneral implements cells.Handle<StencilsGeneral> {
+    cell cells.Cell<stencilsGeneralData>
+
+    fn Clone(self) StencilsGeneral { StencilsGeneral { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilsGeneral) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilsGeneral() StencilsGeneral { StencilsGeneral { cell = cells.NullCell<stencilsGeneralData>() } }
+
+fn stencilsGeneralFields() stencilsGeneralData {
+
+    stencilsGeneralData {
+        made = true
+    }
+}
+
+fn freshStencilsGeneral() StencilsGeneral {
+
+    StencilsGeneral { cell = cells.NewCell(stencilsGeneralFields()) }
+}
+
+fn NewStencilsGeneral() StencilsGeneral {
+    const made = freshStencilsGeneral()
+    made
+}
+
+fn StencilsGeneralN(v f64) String {
+    return StencilKitN(v)
+}
+
+fn StencilsGeneralRegister() void {
+    StencilsUseCategory("basic")
+    discard StencilsShape("basic-plaque", i18n.Tr("Plaque"), 120.0, 70.0, "badge frame").Fill("M10 0 H90 A10 10 0 0 0 100 10 V90 A10 10 0 0 0 90 100 H10 A10 10 0 0 0 0 90 V10 A10 10 0 0 0 10 0 Z").Label(10.0, 10.0, 80.0, 80.0).PortsBox()
+    StencilsGeneralBasic()
+    StencilsGeneralArrows()
+    StencilsGeneralCallouts()
+    StencilsGeneralMindmap()
+    StencilsGeneralBrainstorm()
+    StencilsGeneralInfographic()
+}
+
+fn StencilsGeneralBasic() void {
+    discard StencilsShape("basic-snip-corner", i18n.Tr("Snipped Corner Rectangle"), 120.0, 70.0, "cut corner").Fill("M0 0 H82 L100 18 V100 H0 Z").PortsBox()
+    discard StencilsShape("basic-snip-same", i18n.Tr("Snipped Same Side Rectangle"), 120.0, 70.0, "cut corners tab").Fill("M18 0 H82 L100 18 V100 H0 V18 Z").PortsBox()
+    discard StencilsShape("basic-snip-diagonal", i18n.Tr("Snipped Diagonal Rectangle"), 120.0, 70.0, "cut corners").Fill("M0 0 H82 L100 18 V100 H18 L0 82 Z").PortsBox()
+    discard StencilsShape("basic-round-single", i18n.Tr("Single Round Corner Rectangle"), 120.0, 70.0, "rounded corner").Fill("M0 0 H80 A20 20 0 0 1 100 20 V100 H0 Z").PortsBox()
+    discard StencilsShape("basic-round-same", i18n.Tr("Round Same Side Rectangle"), 120.0, 70.0, "rounded top tab").Fill("M20 0 H80 A20 20 0 0 1 100 20 V100 H0 V20 A20 20 0 0 1 20 0 Z").PortsBox()
+    discard StencilsShape("basic-round-diagonal", i18n.Tr("Round Diagonal Rectangle"), 120.0, 70.0, "rounded corners leaf").Fill("M20 0 H100 V80 A20 20 0 0 1 80 100 H0 V20 A20 20 0 0 1 20 0 Z").PortsBox()
+    discard StencilsShape("basic-half-circle", i18n.Tr("Half Circle"), 100.0, 50.0, "semicircle dome").Box(100.0, 50.0).Fill("M0 50 A50 50 0 0 1 100 50 Z").Label(15.0, 20.0, 70.0, 28.0).Port(50.0, 0.0).Port(100.0, 50.0).Port(50.0, 50.0).Port(0.0, 50.0)
+    discard StencilsShape("basic-quarter-circle", i18n.Tr("Quarter Circle"), 80.0, 80.0, "sector").Fill("M0 100 V0 A100 100 0 0 1 100 100 Z").Label(5.0, 45.0, 55.0, 50.0).Port(0.0, 0.0).Port(100.0, 100.0).Port(0.0, 100.0).Port(0.0, 50.0)
+    discard StencilsShape("basic-pie", i18n.Tr("Pie"), 90.0, 90.0, "sector slice chart").Fill("M50 50 L50 0 A50 50 0 1 0 100 50 Z").Label(15.0, 45.0, 45.0, 35.0).PortsBox()
+    discard StencilsShape("basic-arc", i18n.Tr("Arc"), 100.0, 50.0, "curve bow").Box(100.0, 50.0).Line("M0 50 A50 50 0 0 1 100 50").Defaults("fill-kind:none").Port(0.0, 50.0).Port(50.0, 0.0).Port(100.0, 50.0)
+    discard StencilsShape("basic-chord", i18n.Tr("Chord"), 90.0, 90.0, "circle segment").Fill("M85.36 85.36 A50 50 0 1 0 14.64 85.36 Z").Label(15.0, 20.0, 70.0, 55.0).PortsBox()
+    discard StencilsShape("basic-block-arc", i18n.Tr("Block Arc"), 110.0, 55.0, "rainbow arch").Box(100.0, 50.0).Fill("M0 50 A50 50 0 0 1 100 50 H75 A25 25 0 0 0 25 50 Z").Label(0.0, 50.0, 100.0, 20.0).Port(50.0, 0.0).Port(87.5, 50.0).Port(12.5, 50.0)
+    discard StencilsShape("basic-arch", i18n.Tr("Arch"), 90.0, 100.0, "doorway gate").Fill("M0 100 V50 A50 50 0 0 1 100 50 V100 H75 V50 A25 25 0 0 0 25 50 V100 Z").Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    discard StencilsShape("basic-half-frame", i18n.Tr("Half Frame"), 90.0, 90.0, "corner frame").Fill("M0 0 H100 L80 20 H20 V80 L0 100 Z").Label(25.0, 25.0, 70.0, 70.0).Port(50.0, 0.0).Port(0.0, 50.0)
+    discard StencilsShape("basic-l-shape", i18n.Tr("L-Shape"), 90.0, 90.0, "corner angle").Fill("M0 0 H40 V60 H100 V100 H0 Z").Label(4.0, 64.0, 92.0, 32.0).Port(20.0, 0.0).Port(100.0, 80.0).Port(50.0, 100.0).Port(0.0, 50.0)
+    discard StencilsShape("basic-cross-diagonal", i18n.Tr("Diagonal Cross"), 80.0, 80.0, "x multiply close").Fill(StencilKitPoly(cells.RealsOf([15.0, 0.0, 50.0, 35.0, 85.0, 0.0, 100.0, 15.0, 65.0, 50.0, 100.0, 85.0, 85.0, 100.0, 50.0, 65.0, 15.0, 100.0, 0.0, 85.0, 35.0, 50.0, 0.0, 15.0]), true)).Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    discard StencilsShape("basic-plus-thin", i18n.Tr("Thin Plus"), 80.0, 80.0, "cross add").Fill(StencilKitPoly(cells.RealsOf([40.0, 0.0, 60.0, 0.0, 60.0, 40.0, 100.0, 40.0, 100.0, 60.0, 60.0, 60.0, 60.0, 100.0, 40.0, 100.0, 40.0, 60.0, 0.0, 60.0, 0.0, 40.0, 40.0, 40.0]), true)).Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    discard StencilsShape("basic-can-horizontal", i18n.Tr("Horizontal Cylinder"), 120.0, 60.0, "drum tube pipe").Box(100.0, 60.0).Fill("M15 0 H85 A15 30 0 0 1 85 60 H15 A15 30 0 0 1 15 0 Z").Line("M85 0 A15 30 0 0 0 85 60").Label(4.0, 4.0, 76.0, 52.0).Port(50.0, 0.0).Port(100.0, 30.0).Port(50.0, 60.0).Port(0.0, 30.0)
+    discard StencilsShape("basic-cone", i18n.Tr("Cone"), 80.0, 100.0, "funnel 3d").Fill("M50 0 L100 86 A50 14 0 0 1 0 86 Z").Line("M0 86 A50 14 0 0 1 100 86").Label(20.0, 50.0, 60.0, 30.0).Port(50.0, 0.0).Port(100.0, 86.0).Port(50.0, 100.0).Port(0.0, 86.0)
+    discard StencilsShape("basic-pyramid", i18n.Tr("Pyramid"), 100.0, 90.0, "3d triangle").Fill(StencilKitPoly(cells.RealsOf([50.0, 0.0, 0.0, 86.0, 64.0, 100.0]), true)).Shade(StencilKitPoly(cells.RealsOf([50.0, 0.0, 64.0, 100.0, 100.0, 80.0]), true)).Label(15.0, 60.0, 45.0, 30.0).Port(50.0, 0.0).Port(100.0, 80.0).Port(64.0, 100.0).Port(0.0, 86.0)
+    discard StencilsShape("basic-prism", i18n.Tr("Triangular Prism"), 110.0, 80.0, "3d wedge").Fill(StencilKitPoly(cells.RealsOf([30.0, 0.0, 0.0, 100.0, 60.0, 100.0]), true)).Shade(StencilKitPoly(cells.RealsOf([30.0, 0.0, 70.0, 0.0, 100.0, 100.0, 60.0, 100.0]), true)).Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    var sun = StencilKitCircle(50.0, 50.0, 22.0)
+    for i in range(0, 8, 1) {
+        sun += " " + StencilKitPoly(StencilKitRotate(cells.RealsOf([50.0, 2.0, 43.0, 20.0, 57.0, 20.0]), f64.From(i * 45), 50.0, 50.0, 1.0), true)
+    }
+    discard StencilsShape("basic-sun", i18n.Tr("Sun"), 90.0, 90.0, "weather bright").Fill(sun).Label(32.0, 38.0, 36.0, 24.0).PortsBox()
+    discard StencilsShape("basic-moon", i18n.Tr("Moon"), 70.0, 90.0, "crescent night").Fill("M75 6.7 A50 50 0 1 0 75 93.3 A48 48 0 0 1 75 6.7 Z").Label(0.0, 100.0, 100.0, 20.0).Port(75.0, 7.0).Port(60.0, 50.0).Port(75.0, 93.0).Port(0.0, 50.0)
+    discard StencilsShape("basic-lightning", i18n.Tr("Lightning Bolt"), 70.0, 100.0, "flash power storm").Fill(StencilKitPoly(cells.RealsOf([40.0, 0.0, 78.0, 0.0, 56.0, 36.0, 82.0, 36.0, 24.0, 100.0, 40.0, 52.0, 16.0, 52.0]), true)).Label(0.0, 100.0, 100.0, 20.0).Port(59.0, 0.0).Port(82.0, 36.0).Port(24.0, 100.0).Port(16.0, 52.0)
+    discard StencilsShape("basic-smiley", i18n.Tr("Smiley Face"), 80.0, 80.0, "happy emoji face").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Dark(StencilKitCircle(34.0, 38.0, 6.0) + " " + StencilKitCircle(66.0, 38.0, 6.0)).Line("M28 62 A26 26 0 0 0 72 62").Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    discard StencilsShape("basic-teardrop", i18n.Tr("Teardrop"), 70.0, 90.0, "drop water").Fill("M50 0 L85 50 A37 37 0 1 1 15 50 Z").Label(20.0, 52.0, 60.0, 34.0).Port(50.0, 0.0).Port(87.0, 62.0).Port(50.0, 99.0).Port(13.0, 62.0)
+    discard StencilsShape("basic-wave", i18n.Tr("Wave"), 120.0, 70.0, "banner flag").Fill("M0 15 C25 -5 25 35 50 15 C75 -5 75 35 100 15 V85 C75 105 75 65 50 85 C25 105 25 65 0 85 Z").Label(4.0, 22.0, 92.0, 56.0).PortsBox()
+    discard StencilsShape("basic-double-wave", i18n.Tr("Double Wave"), 120.0, 70.0, "banner flag").Fill("M0 12 C12 -4 13 28 25 12 C37 -4 38 28 50 12 C62 -4 63 28 75 12 C87 -4 88 28 100 12 V88 C88 104 87 72 75 88 C63 104 62 72 50 88 C38 104 37 72 25 88 C13 104 12 72 0 88 Z").Label(4.0, 20.0, 92.0, 60.0).PortsBox()
+    discard StencilsShape("basic-bevel", i18n.Tr("Bevel"), 110.0, 80.0, "button raised 3d").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Shade(StencilKitPoly(cells.RealsOf([0.0, 0.0, 100.0, 0.0, 88.0, 12.0, 12.0, 12.0]), true)).Shade(StencilKitPoly(cells.RealsOf([0.0, 0.0, 12.0, 12.0, 12.0, 88.0, 0.0, 100.0]), true)).Shade(StencilKitPoly(cells.RealsOf([100.0, 0.0, 100.0, 100.0, 88.0, 88.0, 88.0, 12.0]), true)).Shade(StencilKitPoly(cells.RealsOf([0.0, 100.0, 12.0, 88.0, 88.0, 88.0, 100.0, 100.0]), true)).Fill(StencilKitRect(12.0, 12.0, 76.0, 76.0)).Label(14.0, 14.0, 72.0, 72.0).PortsBox()
+    discard StencilsShape("basic-diagonal-stripe", i18n.Tr("Diagonal Stripe"), 90.0, 90.0, "slash band").Fill("M0 50 L50 0 H100 L0 100 Z").Label(10.0, 25.0, 50.0, 30.0).Port(25.0, 25.0).Port(75.0, 0.0).Port(50.0, 50.0).Port(0.0, 75.0)
+    discard StencilsShape("basic-kite", i18n.Tr("Kite"), 80.0, 100.0, "deltoid").Fill(StencilKitPoly(cells.RealsOf([50.0, 0.0, 100.0, 35.0, 50.0, 100.0, 0.0, 35.0]), true)).Label(22.0, 25.0, 56.0, 30.0).Port(50.0, 0.0).Port(100.0, 35.0).Port(50.0, 100.0).Port(0.0, 35.0)
+    discard StencilsShape("basic-trapezoid-inverted", i18n.Tr("Inverted Trapezoid"), 120.0, 60.0, "funnel").Fill(StencilKitPoly(cells.RealsOf([0.0, 0.0, 100.0, 0.0, 80.0, 100.0, 20.0, 100.0]), true)).Label(18.0, 6.0, 64.0, 88.0).PortsBox()
+    discard StencilsShape("basic-tab-folder", i18n.Tr("Folder Tab"), 120.0, 80.0, "directory").Fill("M0 18 V100 H100 V18 H50 L42 0 H6 L0 6 Z").Line("M0 18 H50").Label(4.0, 22.0, 92.0, 74.0).PortsBox()
+    discard StencilsShape("basic-no-symbol", i18n.Tr("No Symbol"), 80.0, 80.0, "forbidden prohibited stop").Fill(StencilKitRing(50.0, 50.0, 50.0, 36.0) + " " + StencilKitPoly(StencilKitRotate(cells.RealsOf([15.0, 43.0, 85.0, 43.0, 85.0, 57.0, 15.0, 57.0]), 45.0, 50.0, 50.0, 1.0), true)).Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    discard StencilsShape("basic-bracket-pair", i18n.Tr("Bracket Pair"), 100.0, 70.0, "square brackets group").Line("M12 0 H0 V100 H12 M88 0 H100 V100 H88").Defaults("fill-kind:none").Label(8.0, 4.0, 84.0, 92.0).PortsBox()
+    discard StencilsShape("basic-brace-pair", i18n.Tr("Brace Pair"), 100.0, 70.0, "curly braces group").Line("M14 0 C4 0 7 8 7 20 V40 C7 46 4 50 0 50 C4 50 7 54 7 60 V80 C7 92 4 100 14 100 M86 0 C96 0 93 8 93 20 V40 C93 46 96 50 100 50 C96 50 93 54 93 60 V80 C93 92 96 100 86 100").Defaults("fill-kind:none").Label(10.0, 4.0, 80.0, 92.0).PortsBox()
+    discard StencilsShape("basic-left-brace", i18n.Tr("Left Brace"), 30.0, 100.0, "curly brace group").Line("M100 0 C40 0 50 10 50 25 V40 C50 46 40 50 0 50 C40 50 50 54 50 60 V75 C50 90 40 100 100 100").Defaults("fill-kind:none").Label(-240.0, 30.0, 220.0, 40.0).Port(100.0, 0.0).Port(0.0, 50.0).Port(100.0, 100.0)
+    discard StencilsShape("basic-can-3d", i18n.Tr("Hollow Can"), 80.0, 100.0, "cup tube 3d").Fill("M0 12 V88 A50 12 0 0 0 100 88 V12 A50 12 0 0 0 0 12 Z").Shade(StencilKitEllipse(50.0, 12.0, 50.0, 12.0)).Fill(StencilKitEllipse(50.0, 12.0, 38.0, 8.0)).Label(4.0, 30.0, 92.0, 56.0).PortsBox()
+    const polyNames = cells.TextsOf([i18n.Tr("Heptagon"), i18n.Tr("Nonagon"), i18n.Tr("Decagon"), i18n.Tr("Hendecagon"), i18n.Tr("Dodecagon")])
+    const polySides = cells.IntsOf([7, 9, 10, 11, 12])
+    for i in range(0, polySides.Size(), 1) {
+        discard StencilsShape("basic-polygon-" + format.I32(polySides.At(i)), polyNames.At(i), 90.0, 90.0, "polygon regular " + format.I32(polySides.At(i)) + " sides").Fill(StencilKitRegular(polySides.At(i), 50.0, 50.0, 50.0, 50.0, -90.0)).Label(18.0, 18.0, 64.0, 64.0).PortsBox()
+    }
+    const starPoints = cells.IntsOf([6, 7, 8, 10, 12, 16, 24, 32])
+    const starInner = cells.RealsOf([0.55, 0.55, 0.6, 0.65, 0.72, 0.78, 0.84, 0.88])
+    for k in starPoints.Items() {
+        var idx = 0
+        for j in range(0, starPoints.Size(), 1) {
+            if starPoints.At(j) == k {
+                idx = j
+            }
+        }
+        const inner = starInner.At(idx)
+        discard StencilsShape("basic-star-" + format.I32(k), i18n.Fill1(i18n.Tr("%d-Point Star"), format.I32(k)), 90.0, 90.0, "star seal burst badge").Fill(StencilKitStar(k, 50.0, 50.0, 50.0, 50.0, inner, -90.0)).Label(50.0 - 35.0 * inner, 50.0 - 35.0 * inner, 70.0 * inner, 70.0 * inner).PortsBox()
+    }
+}
+
+fn StencilsGeneralArrowVariants(kind String, name String, keywords String, xy cells.List<f64>, w f64, h f64, lbl cells.List<f64>) void {
+    discard StencilsShape(kind, name, w, h, keywords).Fill(StencilKitPoly(xy, true)).Label(lbl.At(0), lbl.At(1), lbl.At(2), lbl.At(3)).PortsBox()
+}
+
+fn StencilsGeneralCurvedArrow(mode i32) String {
+    const outerPts = cells.RealsOf([0.0, 100.0, 70.0, 20.0])
+    const head = cells.RealsOf([70.0, 20.0, 70.0, 0.0, 100.0, 35.0, 70.0, 70.0, 70.0, 50.0])
+    const innerPts = cells.RealsOf([70.0, 50.0, 30.0, 100.0])
+    const o = StencilKitOrient(outerPts, mode, 100.0)
+    const hd = StencilKitOrient(head, mode, 100.0)
+    const ip = StencilKitOrient(innerPts, mode, 100.0)
+    const flip = mode == 1 || mode == 2
+    const s1 = 0 if flip else 1
+    const s2 = 1 if flip else 0
+    return "M" + StencilsGeneralN(o.At(0)) + " " + StencilsGeneralN(o.At(1)) + " A80 80 0 0 " + format.I32(s1) + " " + StencilsGeneralN(o.At(2)) + " " + StencilsGeneralN(o.At(3)) + " L" + StencilsGeneralN(hd.At(2)) + " " + StencilsGeneralN(hd.At(3)) + " L" + StencilsGeneralN(hd.At(4)) + " " + StencilsGeneralN(hd.At(5)) + " L" + StencilsGeneralN(hd.At(6)) + " " + StencilsGeneralN(hd.At(7)) + " L" + StencilsGeneralN(hd.At(8)) + " " + StencilsGeneralN(hd.At(9)) + " A50 50 0 0 " + format.I32(s2) + " " + StencilsGeneralN(ip.At(2)) + " " + StencilsGeneralN(ip.At(3)) + " Z"
+}
+
+fn StencilsGeneralCircularArrow() String {
+    const cx = 50.0
+    const cy = 50.0
+    const ro = 46.0
+    const ri = 30.0
+    const a0 = 150.0
+    const a1 = 390.0
+    const rm = (ro + ri) / 2.0
+    const sb = cells.NewWriter()
+    const r0 = a0 * numeric.Pi() / 180.0
+    sb.Append("M" + StencilsGeneralN(cx + ro * numeric.Cos(r0)) + " " + StencilsGeneralN(cy + ro * numeric.Sin(r0)))
+    sb.Append(StencilKitArcTo(cx, cy, ro, ro, a0, a1))
+    const r1 = a1 * numeric.Pi() / 180.0
+    const tx = -numeric.Sin(r1)
+    const ty = numeric.Cos(r1)
+    const ox = cx + (ro + 8.0) * numeric.Cos(r1)
+    const oy = cy + (ro + 8.0) * numeric.Sin(r1)
+    const ix = cx + (ri - 8.0) * numeric.Cos(r1)
+    const iy = cy + (ri - 8.0) * numeric.Sin(r1)
+    const px = cx + rm * numeric.Cos(r1) + tx * 20.0
+    const py = cy + rm * numeric.Sin(r1) + ty * 20.0
+    sb.Append(" L" + StencilsGeneralN(ox) + " " + StencilsGeneralN(oy) + " L" + StencilsGeneralN(px) + " " + StencilsGeneralN(py) + " L" + StencilsGeneralN(ix) + " " + StencilsGeneralN(iy))
+    sb.Append(" L" + StencilsGeneralN(cx + ri * numeric.Cos(r1)) + " " + StencilsGeneralN(cy + ri * numeric.Sin(r1)))
+    sb.Append(StencilKitArcTo(cx, cy, ri, ri, a1, a0))
+    sb.Append(" Z")
+    return sb.Text()
+}
+
+fn StencilsGeneralArrows() void {
+    StencilsUseCategory("arrows")
+    const cnames = cells.TextsOf([i18n.Tr("Curved Up Right Arrow"), i18n.Tr("Curved Up Left Arrow"), i18n.Tr("Curved Down Right Arrow"), i18n.Tr("Curved Right Down Arrow"), i18n.Tr("Curved Left Up Arrow")])
+    const cmodes = cells.IntsOf([0, 1, 2, 3, 4])
+    for i in range(0, cmodes.Size(), 1) {
+        discard StencilsShape("arrow2-curved-" + format.I32(i + 1), cnames.At(i), 100.0, 100.0, "curved bent turn").Fill(StencilsGeneralCurvedArrow(cmodes.At(i))).Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    }
+    discard StencilsShape("arrow2-circular", i18n.Tr("Circular Arrow"), 90.0, 90.0, "cycle loop refresh repeat").Fill(StencilsGeneralCircularArrow()).Label(30.0, 36.0, 40.0, 28.0).PortsBox()
+    discard StencilsShape("arrow2-striped-right", i18n.Tr("Striped Right Arrow"), 130.0, 60.0, "motion speed").Fill(StencilKitRect(0.0, 25.0, 5.0, 50.0) + " " + StencilKitRect(9.0, 25.0, 8.0, 50.0) + " " + StencilKitPoly(cells.RealsOf([21.0, 25.0, 66.0, 25.0, 66.0, 0.0, 100.0, 50.0, 66.0, 100.0, 66.0, 75.0, 21.0, 75.0]), true)).Label(24.0, 25.0, 45.0, 50.0).PortsBox()
+    StencilsGeneralArrowVariants("arrow2-bent-right", i18n.Tr("Bent Arrow"), "turn corner", cells.RealsOf([0.0, 100.0, 0.0, 38.0, 68.0, 38.0, 68.0, 16.0, 100.0, 48.0, 68.0, 80.0, 68.0, 58.0, 20.0, 58.0, 20.0, 100.0]), 110.0, 90.0, cells.RealsOf([22.0, 40.0, 44.0, 16.0]))
+    StencilsGeneralArrowVariants("arrow2-bent-up", i18n.Tr("Bent Up Arrow"), "turn corner", cells.RealsOf([0.0, 72.0, 58.0, 72.0, 58.0, 30.0, 42.0, 30.0, 70.0, 0.0, 98.0, 30.0, 82.0, 30.0, 82.0, 100.0, 0.0, 100.0]), 100.0, 100.0, cells.RealsOf([2.0, 74.0, 56.0, 24.0]))
+    StencilsGeneralArrowVariants("arrow2-left-up", i18n.Tr("Left and Up Arrow"), "two way corner", cells.RealsOf([0.0, 72.0, 22.0, 50.0, 22.0, 62.0, 62.0, 62.0, 62.0, 22.0, 50.0, 22.0, 72.0, 0.0, 94.0, 22.0, 82.0, 22.0, 82.0, 82.0, 22.0, 82.0, 22.0, 94.0]), 100.0, 100.0, cells.RealsOf([22.0, 64.0, 40.0, 16.0]))
+    StencilsGeneralArrowVariants("arrow2-left-right-up", i18n.Tr("Left, Right and Up Arrow"), "three way tee", cells.RealsOf([0.0, 76.0, 20.0, 56.0, 20.0, 68.0, 42.0, 68.0, 42.0, 22.0, 30.0, 22.0, 50.0, 0.0, 70.0, 22.0, 58.0, 22.0, 58.0, 68.0, 80.0, 68.0, 80.0, 56.0, 100.0, 76.0, 80.0, 96.0, 80.0, 84.0, 20.0, 84.0, 20.0, 96.0]), 120.0, 100.0, cells.RealsOf([25.0, 69.0, 50.0, 14.0]))
+    StencilsGeneralArrowVariants("arrow2-notched-left", i18n.Tr("Notched Left Arrow"), "back", StencilKitOrient(cells.RealsOf([0.0, 25.0, 62.0, 25.0, 62.0, 0.0, 100.0, 50.0, 62.0, 100.0, 62.0, 75.0, 0.0, 75.0, 12.0, 50.0]), 1, 100.0), 120.0, 60.0, cells.RealsOf([28.0, 25.0, 60.0, 50.0]))
+    StencilsGeneralArrowVariants("arrow2-pentagon-left", i18n.Tr("Left Pentagon Arrow"), "step process back", StencilKitOrient(cells.RealsOf([0.0, 0.0, 70.0, 0.0, 100.0, 50.0, 70.0, 100.0, 0.0, 100.0]), 1, 100.0), 120.0, 60.0, cells.RealsOf([30.0, 4.0, 66.0, 92.0]))
+    StencilsGeneralArrowVariants("arrow2-chevron-left", i18n.Tr("Left Chevron"), "step back", StencilKitOrient(cells.RealsOf([0.0, 0.0, 70.0, 0.0, 100.0, 50.0, 70.0, 100.0, 0.0, 100.0, 30.0, 50.0]), 1, 100.0), 100.0, 60.0, cells.RealsOf([30.0, 4.0, 40.0, 92.0]))
+    discard StencilsShape("arrow2-double-chevron", i18n.Tr("Double Chevron"), 110.0, 60.0, "fast forward next").Fill(StencilKitPoly(cells.RealsOf([0.0, 0.0, 30.0, 0.0, 55.0, 50.0, 30.0, 100.0, 0.0, 100.0, 25.0, 50.0]), true) + " " + StencilKitPoly(cells.RealsOf([45.0, 0.0, 75.0, 0.0, 100.0, 50.0, 75.0, 100.0, 45.0, 100.0, 70.0, 50.0]), true)).Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    StencilsGeneralArrowVariants("arrow2-fat-right", i18n.Tr("Wide Head Arrow"), "big block", cells.RealsOf([0.0, 32.0, 50.0, 32.0, 50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 50.0, 68.0, 0.0, 68.0]), 120.0, 70.0, cells.RealsOf([2.0, 32.0, 60.0, 36.0]))
+    StencilsGeneralArrowVariants("arrow2-slim-right", i18n.Tr("Slim Arrow"), "thin block", cells.RealsOf([0.0, 42.0, 78.0, 42.0, 78.0, 22.0, 100.0, 50.0, 78.0, 78.0, 78.0, 58.0, 0.0, 58.0]), 140.0, 40.0, cells.RealsOf([0.0, 60.0, 80.0, 40.0]))
+    StencilsGeneralArrowVariants("arrow2-merge", i18n.Tr("Merge Arrow"), "join converge", cells.RealsOf([0.0, 0.0, 30.0, 0.0, 55.0, 34.0, 70.0, 34.0, 70.0, 16.0, 100.0, 50.0, 70.0, 84.0, 70.0, 66.0, 55.0, 66.0, 30.0, 100.0, 0.0, 100.0, 34.0, 50.0]), 120.0, 90.0, cells.RealsOf([40.0, 38.0, 30.0, 24.0]))
+    const cdir = cells.TextsOf([i18n.Tr("Right Arrow Callout"), i18n.Tr("Left Arrow Callout"), i18n.Tr("Down Arrow Callout"), i18n.Tr("Up Arrow Callout")])
+    const cmode = cells.IntsOf([0, 1, 3, 4])
+    const calloutPts = cells.RealsOf([0.0, 0.0, 60.0, 0.0, 60.0, 30.0, 78.0, 30.0, 78.0, 16.0, 100.0, 50.0, 78.0, 84.0, 78.0, 70.0, 60.0, 70.0, 60.0, 100.0, 0.0, 100.0])
+    for i in range(0, 4, 1) {
+        const sd = StencilsShape("arrow2-callout-" + format.I32(i + 1), cdir.At(i), 130.0 if i < 2 else 90.0, 80.0 if i < 2 else 120.0, "callout pointer").Fill(StencilKitPoly(StencilKitOrient(calloutPts, cmode.At(i), 100.0), true)).PortsBox()
+        if i == 0 {
+            discard sd.Label(4.0, 4.0, 52.0, 92.0)
+        } else {
+            if i == 1 {
+                discard sd.Label(44.0, 4.0, 52.0, 92.0)
+            } else {
+                if i == 2 {
+                    discard sd.Label(4.0, 4.0, 92.0, 52.0)
+                } else {
+                    discard sd.Label(4.0, 44.0, 92.0, 52.0)
+                }
+            }
+        }
+    }
+    const basicArrow = cells.RealsOf([0.0, 25.0, 62.0, 25.0, 62.0, 0.0, 100.0, 50.0, 62.0, 100.0, 62.0, 75.0, 0.0, 75.0])
+    const diag = cells.TextsOf([i18n.Tr("Diagonal Up Right Arrow"), i18n.Tr("Diagonal Down Right Arrow"), i18n.Tr("Diagonal Down Left Arrow"), i18n.Tr("Diagonal Up Left Arrow")])
+    const diagAngles = cells.RealsOf([-45.0, 45.0, 135.0, 225.0])
+    for i in range(0, 4, 1) {
+        discard StencilsShape("arrow2-diagonal-" + format.I32(i + 1), diag.At(i), 80.0, 80.0, "diagonal block direction").Fill(StencilKitPoly(StencilKitRotate(basicArrow, diagAngles.At(i), 50.0, 50.0, 0.95), true)).Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    }
+    discard StencilsShape("arrow2-uturn-left", i18n.Tr("Left U-Turn Arrow"), 110.0, 100.0, "return back").Fill("M100 100 V45 A40 45 0 0 0 20 45 V62 H0 L30 100 L60 62 H40 V45 A20 22 0 0 1 80 45 V100 Z").Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    discard StencilsShape("arrow2-uturn-up", i18n.Tr("Up U-Turn Arrow"), 100.0, 110.0, "return back").Fill("M0 0 H55 A45 40 0 0 1 55 80 H38 V100 L0 70 L38 40 V60 H55 A22 20 0 0 0 55 20 H0 Z").Label(0.0, 100.0, 100.0, 20.0).PortsBox()
+    discard StencilsShape("arrow2-quad-callout", i18n.Tr("Quad Arrow Callout"), 120.0, 120.0, "four way callout").Fill(StencilKitPoly(cells.RealsOf([30.0, 30.0, 40.0, 30.0, 40.0, 16.0, 32.0, 16.0, 50.0, 0.0, 68.0, 16.0, 60.0, 16.0, 60.0, 30.0, 70.0, 30.0, 70.0, 40.0, 84.0, 40.0, 84.0, 32.0, 100.0, 50.0, 84.0, 68.0, 84.0, 60.0, 70.0, 60.0, 70.0, 70.0, 60.0, 70.0, 60.0, 84.0, 68.0, 84.0, 50.0, 100.0, 32.0, 84.0, 40.0, 84.0, 40.0, 70.0, 30.0, 70.0, 30.0, 60.0, 16.0, 60.0, 16.0, 68.0, 0.0, 50.0, 16.0, 32.0, 16.0, 40.0, 30.0, 40.0]), true)).Label(30.0, 30.0, 40.0, 40.0).PortsBox()
+}
+
+fn StencilsGeneralCallouts() void {
+    StencilsCategory("callouts", i18n.Tr("Callouts"), "draw-shapes-symbolic", General())
+    const rnames = cells.TextsOf([i18n.Tr("Rectangular Callout, Bottom Left"), i18n.Tr("Rectangular Callout, Bottom Right"), i18n.Tr("Rectangular Callout, Top Left"), i18n.Tr("Rectangular Callout, Top Right"), i18n.Tr("Rectangular Callout, Left"), i18n.Tr("Rectangular Callout, Right")])
+    const rpaths = cells.TextsOf(["M0 0 H100 V72 H40 L15 100 L24 72 H0 Z", "M0 0 H100 V72 H76 L85 100 L60 72 H0 Z", "M0 28 H24 L15 0 L40 28 H100 V100 H0 Z", "M0 28 H60 L85 0 L76 28 H100 V100 H0 Z", "M22 0 H100 V100 H22 V62 L0 50 L22 40 Z", "M0 0 H78 V40 L100 50 L78 62 V100 H0 Z"])
+    const rlabels = values.GridOf<f64>(cells.RealsOf([4.0, 4.0, 92.0, 64.0, 4.0, 4.0, 92.0, 64.0, 4.0, 32.0, 92.0, 64.0, 4.0, 32.0, 92.0, 64.0, 26.0, 4.0, 70.0, 92.0, 4.0, 4.0, 70.0, 92.0]), 4)
+    for i in range(0, 6, 1) {
+        discard StencilsShape("callout-rect-" + format.I32(i + 1), rnames.At(i), 140.0, 90.0, "speech balloon comment").Fill(rpaths.At(i)).Label(rlabels.At(i, 0), rlabels.At(i, 1), rlabels.At(i, 2), rlabels.At(i, 3)).PortsBox()
+    }
+    const rrnames = cells.TextsOf([i18n.Tr("Rounded Callout, Bottom Left"), i18n.Tr("Rounded Callout, Bottom Right"), i18n.Tr("Rounded Callout, Top Left"), i18n.Tr("Rounded Callout, Right")])
+    const rrpaths = cells.TextsOf(["M12 0 H88 A12 12 0 0 1 100 12 V60 A12 12 0 0 1 88 72 H40 L15 100 L24 72 H12 A12 12 0 0 1 0 60 V12 A12 12 0 0 1 12 0 Z", "M12 0 H88 A12 12 0 0 1 100 12 V60 A12 12 0 0 1 88 72 H76 L85 100 L60 72 H12 A12 12 0 0 1 0 60 V12 A12 12 0 0 1 12 0 Z", "M12 28 H24 L15 0 L40 28 H88 A12 12 0 0 1 100 40 V88 A12 12 0 0 1 88 100 H12 A12 12 0 0 1 0 88 V40 A12 12 0 0 1 12 28 Z", "M12 0 H66 A12 12 0 0 1 78 12 V40 L100 50 L78 62 V88 A12 12 0 0 1 66 100 H12 A12 12 0 0 1 0 88 V12 A12 12 0 0 1 12 0 Z"])
+    const rrlabels = values.GridOf<f64>(cells.RealsOf([6.0, 6.0, 88.0, 60.0, 6.0, 6.0, 88.0, 60.0, 6.0, 34.0, 88.0, 60.0, 6.0, 6.0, 68.0, 88.0]), 4)
+    for i in range(0, 4, 1) {
+        discard StencilsShape("callout-rounded-" + format.I32(i + 1), rrnames.At(i), 140.0, 90.0, "speech balloon comment rounded").Fill(rrpaths.At(i)).Label(rrlabels.At(i, 0), rrlabels.At(i, 1), rrlabels.At(i, 2), rrlabels.At(i, 3)).PortsBox()
+    }
+    discard StencilsShape("callout-oval-1", i18n.Tr("Oval Callout, Bottom Left"), 140.0, 90.0, "speech balloon ellipse").Fill("M41.32 75.42 A50 38 0 1 0 25 70.91 L10 100 Z").Label(12.0, 10.0, 76.0, 56.0).PortsBox()
+    discard StencilsShape("callout-oval-2", i18n.Tr("Oval Callout, Bottom Right"), 140.0, 90.0, "speech balloon ellipse").Fill("M75 70.91 A50 38 0 1 0 58.68 75.42 L90 100 Z").Label(12.0, 10.0, 76.0, 56.0).PortsBox()
+    const cloud = "M22 72 C6 72 2 52 14 44 C6 28 26 12 40 22 C46 4 76 4 80 22 C98 22 102 44 90 52 C100 66 86 80 72 74 C64 86 40 86 34 76 C30 76 26 74 22 72 Z"
+    discard StencilsShape("callout-cloud-1", i18n.Tr("Thought Bubble, Left"), 140.0, 100.0, "cloud think idea").Fill(cloud).Fill(StencilKitEllipse(18.0, 86.0, 6.0, 5.0)).Fill(StencilKitEllipse(8.0, 96.0, 4.0, 3.5)).Label(18.0, 22.0, 66.0, 48.0).PortsBox()
+    discard StencilsShape("callout-cloud-2", i18n.Tr("Thought Bubble, Right"), 140.0, 100.0, "cloud think idea").Fill(cloud).Fill(StencilKitEllipse(84.0, 86.0, 6.0, 5.0)).Fill(StencilKitEllipse(94.0, 96.0, 4.0, 3.5)).Label(18.0, 22.0, 66.0, 48.0).PortsBox()
+    discard StencilsShape("callout-line-1", i18n.Tr("Line Callout"), 150.0, 80.0, "leader label annotation").Fill(StencilKitRect(30.0, 0.0, 70.0, 60.0)).Line(StencilKitLine(30.0, 60.0, 0.0, 100.0)).Label(32.0, 2.0, 66.0, 56.0).Port(0.0, 100.0).Port(65.0, 0.0).Port(100.0, 30.0).Port(65.0, 60.0)
+    discard StencilsShape("callout-line-2", i18n.Tr("Bent Line Callout"), 150.0, 80.0, "leader label annotation").Fill(StencilKitRect(30.0, 0.0, 70.0, 60.0)).Line("M30 30 H14 L0 100").Label(32.0, 2.0, 66.0, 56.0).Port(0.0, 100.0).Port(65.0, 0.0).Port(100.0, 30.0).Port(65.0, 60.0)
+    discard StencilsShape("callout-accent-bar", i18n.Tr("Accent Bar Callout"), 150.0, 80.0, "leader label annotation").Solid(StencilKitRect(30.0, 0.0, 70.0, 60.0), "@fill").Line("M28 0 V60 M28 30 H14 L0 100").Defaults("stroke-width:2").Label(32.0, 2.0, 66.0, 56.0).Port(0.0, 100.0).Port(65.0, 0.0).Port(100.0, 30.0).Port(65.0, 60.0)
+    discard StencilsShape("callout-borderless", i18n.Tr("Borderless Line Callout"), 150.0, 80.0, "leader label annotation").Line("M30 60 L0 100 M30 60 H100").Defaults("fill-kind:none").Label(30.0, 0.0, 70.0, 58.0).Port(0.0, 100.0).Port(65.0, 60.0)
+    discard StencilsShape("callout-note-pin", i18n.Tr("Pinned Note Callout"), 120.0, 110.0, "sticky note comment").Fill("M0 10 H100 V78 H40 L20 100 L26 78 H0 Z").Dark(StencilKitCircle(50.0, 10.0, 5.0)).Label(4.0, 18.0, 92.0, 56.0).PortsBox()
+    discard StencilsShape("callout-double-bubble", i18n.Tr("Conversation Callout"), 150.0, 100.0, "dialog chat reply").Fill("M0 0 H70 V50 H26 L12 66 L16 50 H0 Z").Fill("M30 40 H100 V90 H88 L92 100 L76 90 H30 Z").Label(34.0, 44.0, 62.0, 42.0).PortsBox()
+}
+
+fn StencilsGeneralMindmap() void {
+    StencilsCategory("mindmap", i18n.Tr("Mind Map"), "draw-shapes-symbolic", Business())
+    discard StencilsShape("mind-central", i18n.Tr("Central Topic"), 190.0, 90.0, "main idea root center").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 30.0)).Defaults("fill:#dcebf7;stroke:#2f5f8f;stroke-width:2.5;bold:1;font-size:16").Text(i18n.Tr("Central Topic")).Label(8.0, 8.0, 84.0, 84.0).PortsEight()
+    discard StencilsShape("mind-main", i18n.Tr("Main Topic"), 150.0, 60.0, "branch idea").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 18.0)).Defaults("fill:#f1f8ee;stroke:#2e7d32;stroke-width:2;font-size:13").Text(i18n.Tr("Main Topic")).PortsBox()
+    discard StencilsShape("mind-subtopic", i18n.Tr("Subtopic"), 120.0, 34.0, "leaf detail underline").Line(StencilKitLine(0.0, 100.0, 100.0, 100.0)).Defaults("fill-kind:none;stroke:#2f5f8f;stroke-width:2").Text(i18n.Tr("Subtopic")).Label(2.0, 0.0, 96.0, 92.0).Port(0.0, 100.0).Port(100.0, 100.0).Port(50.0, 0.0)
+    discard StencilsShape("mind-floating", i18n.Tr("Floating Topic"), 130.0, 50.0, "free idea detached").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 20.0)).Defaults("dash:dash;fill:#fdf4e8;stroke:#c75c12").Text(i18n.Tr("Floating Topic")).PortsBox()
+    discard StencilsShape("mind-idea-cloud", i18n.Tr("Idea Cloud"), 150.0, 100.0, "thought brainstorm").Fill("M22 90 C6 90 0 70 12 60 C2 42 22 22 38 32 C44 10 74 8 80 28 C98 26 104 52 90 62 C100 78 84 96 68 88 C60 100 36 100 30 92 C27 91 25 90 22 90 Z").Defaults("fill:#fff6c9;stroke:#b59a2b").Label(20.0, 32.0, 62.0, 50.0).PortsBox()
+    discard StencilsShape("mind-note", i18n.Tr("Topic Note"), 120.0, 80.0, "comment memo").Fill("M0 0 H82 L100 18 V100 H0 Z").Shade("M82 0 V18 H100 Z").Defaults("fill:#fff6c9;stroke:#b59a2b;halign:left;valign:top").Label(6.0, 6.0, 80.0, 88.0).PortsBox()
+    discard StencilsShape("mind-boundary", i18n.Tr("Boundary"), 320.0, 200.0, "group enclose region").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 12.0)).Defaults("dash:dash;fill:#eef5fc80;stroke:#5b9bd5;valign:top;halign:left").Label(4.0, 3.0, 92.0, 16.0).AsContainer().PortsBox()
+    discard StencilsShape("mind-callout", i18n.Tr("Topic Callout"), 130.0, 70.0, "comment balloon").Fill("M12 0 H88 A12 12 0 0 1 100 12 V60 A12 12 0 0 1 88 72 H40 L22 100 L26 72 H12 A12 12 0 0 1 0 60 V12 A12 12 0 0 1 12 0 Z").Defaults("fill:#ece4f7;stroke:#5a3a8f").Label(6.0, 6.0, 88.0, 60.0).PortsBox()
+    discard StencilsShape("mind-branch", i18n.Tr("Branch Curve"), 120.0, 60.0, "link curve connector line").Line("M0 100 C45 100 55 0 100 0").Defaults("fill-kind:none;stroke:#2f5f8f;stroke-width:3").Label(0.0, 100.0, 100.0, 20.0).Port(0.0, 100.0).Port(100.0, 0.0)
+    const prColors = cells.TextsOf(["#c62828", "#f08a3c", "#f5c518"])
+    for i in range(0, 3, 1) {
+        discard StencilsShape("mind-priority-" + format.I32(i + 1), i18n.Fill1(i18n.Tr("Priority %d"), format.I32(i + 1)), 28.0, 28.0, "priority marker number").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Defaults("fill:" + prColors.At(i) + ";stroke:#ffffff;stroke-width:1.5;text-color:#ffffff;bold:1;font-size:10").Text(format.I32(i + 1)).Label(0.0, 0.0, 100.0, 100.0).PortsBox()
+    }
+    discard StencilsShape("mind-flag", i18n.Tr("Flag Marker"), 30.0, 36.0, "marker flag").Line("M10 0 V100").Fill("M10 4 H90 L74 26 L90 48 H10 Z").Defaults("fill:#e5534b;stroke:#8e1c1c;stroke-width:1.5").LabelBelow().Port(10.0, 100.0)
+    discard StencilsShape("mind-check", i18n.Tr("Done Marker"), 28.0, 28.0, "task complete check").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Ink("M26 52 L44 70 L76 32", "@light").Defaults("fill:#2e7d32;stroke:#1b5e20;stroke-width:2.5").LabelBelow().PortsBox()
+}
+
+fn StencilsGeneralBrainstorm() void {
+    StencilsCategory("brainstorm", i18n.Tr("Brainstorming"), "draw-shapes-symbolic", Business())
+    discard StencilsShape("brain-main-idea", i18n.Tr("Main Idea"), 170.0, 100.0, "central problem topic").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Defaults("stroke-width:3;bold:1;font-size:14;fill:#fde7d4;stroke:#c75c12").Text(i18n.Tr("Main Idea")).Label(15.0, 15.0, 70.0, 70.0).PortsEight()
+    discard StencilsShape("brain-topic", i18n.Tr("Idea"), 130.0, 60.0, "topic thought").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Defaults("fill:#fff6c9;stroke:#b59a2b").Label(14.0, 14.0, 72.0, 72.0).PortsBox()
+    const stickyNames = cells.TextsOf([i18n.Tr("Yellow Sticky Note"), i18n.Tr("Pink Sticky Note"), i18n.Tr("Blue Sticky Note"), i18n.Tr("Green Sticky Note")])
+    const stickyFill = cells.TextsOf(["#fff39a", "#f9c6d8", "#bfe0f7", "#cdeec0"])
+    const stickyIds = cells.TextsOf(["yellow", "pink", "blue", "green"])
+    for i in range(0, 4, 1) {
+        discard StencilsShape("brain-sticky-" + stickyIds.At(i), stickyNames.At(i), 100.0, 100.0, "post-it sticky note card").Fill("M0 0 H100 V82 L82 100 H0 Z").Shade("M82 100 V82 H100 Z").Defaults("fill:" + stickyFill.At(i) + ";stroke:#8a7a3a;stroke-width:1;shadow:1;halign:left;valign:top").Label(6.0, 6.0, 88.0, 76.0).PortsBox()
+    }
+    discard StencilsShape("brain-lightbulb", i18n.Tr("Light Bulb"), 50.0, 70.0, "idea insight eureka").Fill("M50 0 C22 0 6 20 6 40 C6 56 18 64 26 74 V82 H74 V74 C82 64 94 56 94 40 C94 20 78 0 50 0 Z").Shade(StencilKitRect(30.0, 84.0, 40.0, 8.0)).Shade("M34 94 H66 L60 100 H40 Z").Line("M40 74 L44 50 H56 L60 74").Defaults("fill:#fff39a;stroke:#8a6d00").LabelBelow().PortsBox()
+    discard StencilsShape("brain-question", i18n.Tr("Open Question"), 50.0, 50.0, "question ask unknown").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Defaults("fill:#e3eefb;stroke:#1f4e79;bold:1;font-size:18;text-color:#1f4e79").Text("?").Label(0.0, 0.0, 100.0, 100.0).PortsBox()
+    discard StencilsShape("brain-cluster", i18n.Tr("Idea Cluster"), 300.0, 200.0, "group affinity cluster").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Defaults("dash:dash;fill:#f4f8fc80;stroke:#5b9bd5;valign:top").Label(20.0, 6.0, 60.0, 16.0).AsContainer().PortsBox()
+}
+
+fn StencilsGeneralInfographic() void {
+    StencilsCategory("infographic", i18n.Tr("Infographics"), "draw-shapes-symbolic", General())
+    discard StencilsShape("info-number-circle", i18n.Tr("Numbered Circle"), 60.0, 60.0, "step number count").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Defaults("fill:#3a6ea5;stroke:#1f4e79;text-color:#ffffff;bold:1;font-size:18").Text("1").Label(0.0, 0.0, 100.0, 100.0).PortsBox()
+    discard StencilsShape("info-number-ring", i18n.Tr("Numbered Ring"), 60.0, 60.0, "step number count").Fill(StencilKitRing(50.0, 50.0, 50.0, 40.0)).Defaults("fill:#3a6ea5;stroke:#1f4e79;text-color:#1f4e79;bold:1;font-size:18").Text("1").Label(0.0, 0.0, 100.0, 100.0).PortsBox()
+    discard StencilsShape("info-step-block", i18n.Tr("Step Block"), 140.0, 60.0, "stage phase numbered chevron").Fill(StencilKitPoly(cells.RealsOf([0.0, 0.0, 82.0, 0.0, 100.0, 50.0, 82.0, 100.0, 0.0, 100.0]), true)).Dark(StencilKitRect(0.0, 0.0, 22.0, 100.0)).Label(26.0, 4.0, 56.0, 92.0).PortsBox()
+    discard StencilsShape("info-ribbon", i18n.Tr("Ribbon Banner"), 180.0, 60.0, "title banner heading").Shade(StencilKitPoly(cells.RealsOf([0.0, 30.0, 18.0, 30.0, 18.0, 100.0, 0.0, 100.0, 8.0, 65.0]), true)).Shade(StencilKitPoly(cells.RealsOf([100.0, 30.0, 82.0, 30.0, 82.0, 100.0, 100.0, 100.0, 92.0, 65.0]), true)).Fill(StencilKitRect(10.0, 0.0, 80.0, 82.0)).Label(12.0, 4.0, 76.0, 74.0).PortsBox()
+    const ros = StencilKitStar(20, 50.0, 36.0, 36.0, 36.0, 0.86, -90.0)
+    discard StencilsShape("info-rosette", i18n.Tr("Award Rosette"), 70.0, 90.0, "medal award badge prize").Fill(StencilKitPoly(cells.RealsOf([30.0, 60.0, 20.0, 100.0, 34.0, 92.0, 42.0, 100.0, 48.0, 66.0]), true)).Fill(StencilKitPoly(cells.RealsOf([70.0, 60.0, 80.0, 100.0, 66.0, 92.0, 58.0, 100.0, 52.0, 66.0]), true)).Fill(ros).Fill(StencilKitCircle(50.0, 36.0, 26.0)).Label(26.0, 22.0, 48.0, 28.0).PortsBox()
+    discard StencilsShape("info-progress-3", i18n.Tr("Three Step Progress"), 180.0, 40.0, "stepper steps progress").Box(180.0, 40.0).Line("M20 20 H160").Fill(StencilKitCircle(20.0, 20.0, 16.0)).Fill(StencilKitCircle(90.0, 20.0, 16.0)).Fill(StencilKitCircle(160.0, 20.0, 16.0)).Label(0.0, 40.0, 180.0, 20.0).Port(0.0, 20.0).Port(180.0, 20.0)
+    discard StencilsShape("info-progress-5", i18n.Tr("Five Step Progress"), 240.0, 40.0, "stepper steps progress").Box(240.0, 40.0).Line("M20 20 H220").Fill(StencilKitCircle(20.0, 20.0, 14.0)).Fill(StencilKitCircle(70.0, 20.0, 14.0)).Fill(StencilKitCircle(120.0, 20.0, 14.0)).Fill(StencilKitCircle(170.0, 20.0, 14.0)).Fill(StencilKitCircle(220.0, 20.0, 14.0)).Label(0.0, 40.0, 240.0, 20.0).Port(0.0, 20.0).Port(240.0, 20.0)
+    const pct = cells.RealsOf([25.0, 50.0, 75.0])
+    for p in pct.Items() {
+        const end = -90.0 + 360.0 * p / 100.0
+        const re = end * numeric.Pi() / 180.0
+        const seg = StencilKitArc(50.0, 50.0, 50.0, 50.0, -90.0, end) + (" L" + StencilsGeneralN(50.0 + 34.0 * numeric.Cos(re)) + " " + StencilsGeneralN(50.0 + 34.0 * numeric.Sin(re))) + StencilKitArcTo(50.0, 50.0, 34.0, 34.0, end, -90.0) + " Z"
+        discard StencilsShape("info-ring-" + format.I32(values.IntOfF64(p)), i18n.Fill1(i18n.Tr("Progress Ring %d%%"), format.I32(values.IntOfF64(p))), 80.0, 80.0, "donut percent gauge kpi").Fill(StencilKitRing(50.0, 50.0, 50.0, 34.0)).Dark(seg).Defaults("bold:1;font-size:14").Text(format.I32(values.IntOfF64(p)) + "%").Label(20.0, 30.0, 60.0, 40.0).PortsBox()
+    }
+    discard StencilsShape("info-tag", i18n.Tr("Price Tag"), 110.0, 60.0, "label tag sale").Fill("M0 0 H74 L100 50 L74 100 H0 Z " + StencilKitEllipseRev(80.0, 50.0, 5.0, 8.0)).Label(4.0, 4.0, 66.0, 92.0).PortsBox()
+    discard StencilsShape("info-pin", i18n.Tr("Location Pin"), 50.0, 70.0, "map marker place").Fill("M50 100 C50 100 8 56 8 38 A42 38 0 1 1 92 38 C92 56 50 100 50 100 Z " + StencilKitEllipseRev(50.0, 38.0, 16.0, 14.0)).LabelBelow().Port(50.0, 100.0).Port(50.0, 0.0)
+    discard StencilsShape("info-shield", i18n.Tr("Shield"), 70.0, 80.0, "security badge protect").Fill("M50 0 L100 14 V46 C100 74 76 92 50 100 C24 92 0 74 0 46 V14 Z").Label(14.0, 18.0, 72.0, 50.0).PortsBox()
+    discard StencilsShape("info-hexagon-badge", i18n.Tr("Hexagon Badge"), 70.0, 80.0, "badge honeycomb").Fill(StencilKitRegular(6, 50.0, 50.0, 50.0, 50.0, -90.0)).Fill(StencilKitRegular(6, 50.0, 50.0, 38.0, 38.0, -90.0)).Label(22.0, 30.0, 56.0, 40.0).PortsBox()
+    discard StencilsShape("info-bars", i18n.Tr("Bar Chart Icon"), 80.0, 70.0, "chart graph statistics").Line("M0 100 H100").Fill(StencilKitRect(8.0, 55.0, 20.0, 45.0)).Fill(StencilKitRect(40.0, 30.0, 20.0, 70.0)).Fill(StencilKitRect(72.0, 8.0, 20.0, 92.0)).LabelBelow().PortsBox()
+    discard StencilsShape("info-pie-slice", i18n.Tr("Exploded Pie"), 80.0, 80.0, "chart pie share").Fill("M46 46 L46 2 A44 44 0 1 0 90 46 Z").Shade("M54 38 L54 0 A44 44 0 0 1 98 38 Z").LabelBelow().PortsBox()
+    discard StencilsShape("info-steps-3", i18n.Tr("Three Step Chevrons"), 240.0, 60.0, "process stages chevron").Box(300.0, 100.0).Fill(StencilKitPoly(cells.RealsOf([0.0, 0.0, 80.0, 0.0, 100.0, 50.0, 80.0, 100.0, 0.0, 100.0]), true)).Fill(StencilKitPoly(cells.RealsOf([100.0, 0.0, 180.0, 0.0, 200.0, 50.0, 180.0, 100.0, 100.0, 100.0, 120.0, 50.0]), true)).Fill(StencilKitPoly(cells.RealsOf([200.0, 0.0, 280.0, 0.0, 300.0, 50.0, 280.0, 100.0, 200.0, 100.0, 220.0, 50.0]), true)).Label(0.0, 100.0, 300.0, 24.0).Port(0.0, 50.0).Port(300.0, 50.0)
+    var cyc = ""
+    for i in range(0, 4, 1) {
+        const a0 = f64.From(-80 + i * 90)
+        const a1 = a0 + 60.0
+        const r1 = a1 * numeric.Pi() / 180.0
+        const tx = -numeric.Sin(r1)
+        const ty = numeric.Cos(r1)
+        const hx = 50.0 + 40.0 * numeric.Cos(r1)
+        const hy = 50.0 + 40.0 * numeric.Sin(r1)
+        cyc += StencilKitArc(50.0, 50.0, 46.0, 46.0, a0, a1) + (" L" + StencilsGeneralN(50.0 + 54.0 * numeric.Cos(r1)) + " " + StencilsGeneralN(50.0 + 54.0 * numeric.Sin(r1)) + " L" + StencilsGeneralN(hx + tx * 16.0) + " " + StencilsGeneralN(hy + ty * 16.0) + " L" + StencilsGeneralN(50.0 + 26.0 * numeric.Cos(r1)) + " " + StencilsGeneralN(50.0 + 26.0 * numeric.Sin(r1))) + (" L" + StencilsGeneralN(50.0 + 34.0 * numeric.Cos(r1)) + " " + StencilsGeneralN(50.0 + 34.0 * numeric.Sin(r1))) + StencilKitArcTo(50.0, 50.0, 34.0, 34.0, a1, a0) + " Z "
+    }
+    discard StencilsShape("info-cycle-4", i18n.Tr("Four Step Cycle"), 110.0, 110.0, "cycle loop pdca iteration").Fill(cells.Strip(cyc)).Label(30.0, 36.0, 40.0, 28.0).PortsBox()
+    discard StencilsShape("info-number-square", i18n.Tr("Numbered Card"), 120.0, 80.0, "fact card numbered").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Dark(StencilKitRect(0.0, 0.0, 24.0, 34.0)).Label(28.0, 6.0, 68.0, 88.0).PortsBox()
+}

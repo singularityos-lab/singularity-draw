@@ -1,0 +1,595 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import std.format
+
+struct stencilsGeneralExtraData {
+    made bool
+}
+
+struct StencilsGeneralExtra implements cells.Handle<StencilsGeneralExtra> {
+    cell cells.Cell<stencilsGeneralExtraData>
+
+    fn Clone(self) StencilsGeneralExtra { StencilsGeneralExtra { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilsGeneralExtra) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilsGeneralExtra() StencilsGeneralExtra { StencilsGeneralExtra { cell = cells.NullCell<stencilsGeneralExtraData>() } }
+
+fn stencilsGeneralExtraFields() stencilsGeneralExtraData {
+
+    stencilsGeneralExtraData {
+        made = true
+    }
+}
+
+fn freshStencilsGeneralExtra() StencilsGeneralExtra {
+
+    StencilsGeneralExtra { cell = cells.NewCell(stencilsGeneralExtraFields()) }
+}
+
+fn NewStencilsGeneralExtra() StencilsGeneralExtra {
+    const made = freshStencilsGeneralExtra()
+    made
+}
+
+fn StencilsGeneralExtraPen() TechPen {
+    return NewTechPen(0.0, 0.0, 24.0)
+}
+
+fn StencilsGeneralExtraGlyph(id String, x f64, y f64, size f64) String {
+    const p = NewTechPen(x, y, size)
+    if id == "document" {
+        discard p.Poly(cells.RealsOf([5.0, 2.0, 15.0, 2.0, 19.0, 6.0, 19.0, 22.0, 5.0, 22.0]), true).Poly(cells.RealsOf([15.0, 2.0, 15.0, 6.0, 19.0, 6.0]), false).Line(8.0, 11.0, 16.0, 11.0).Line(8.0, 15.0, 16.0, 15.0).Line(8.0, 18.0, 13.0, 18.0)
+    }
+    if id == "calendar" {
+        discard p.Rect(3.0, 5.0, 18.0, 16.0).Line(3.0, 10.0, 21.0, 10.0).Line(8.0, 3.0, 8.0, 7.0).Line(16.0, 3.0, 16.0, 7.0).Rect(6.0, 13.0, 3.0, 3.0).Rect(11.0, 13.0, 3.0, 3.0).Rect(16.0, 13.0, 3.0, 3.0)
+    }
+    if id == "clock" {
+        discard p.Circle(12.0, 12.0, 9.0).Line(12.0, 12.0, 12.0, 7.0).Line(12.0, 12.0, 16.0, 14.0)
+    }
+    if id == "user" {
+        discard p.Circle(12.0, 8.0, 4.0).M(4.0, 21.0).Q(4.0, 13.0, 12.0, 13.0).Q(20.0, 13.0, 20.0, 21.0).Z()
+    }
+    if id == "users" {
+        discard p.Circle(9.0, 8.0, 3.5).M(2.0, 20.0).Q(2.0, 13.0, 9.0, 13.0).Q(16.0, 13.0, 16.0, 20.0).Z().Circle(17.0, 7.0, 3.0).M(15.0, 12.0).Q(22.0, 12.0, 22.0, 19.0).L(18.0, 19.0)
+    }
+    if id == "lock" {
+        discard p.Rect(5.0, 10.0, 14.0, 11.0).M(8.0, 10.0).L(8.0, 7.0).A(4.0, 4.0, false, true, 16.0, 7.0).L(16.0, 10.0).Circle(12.0, 15.0, 1.5)
+    }
+    if id == "unlock" {
+        discard p.Rect(5.0, 10.0, 14.0, 11.0).M(8.0, 10.0).L(8.0, 7.0).A(4.0, 4.0, false, true, 16.0, 7.0).Circle(12.0, 15.0, 1.5)
+    }
+    if id == "key" {
+        discard p.Circle(7.0, 12.0, 4.0).Line(11.0, 12.0, 21.0, 12.0).Line(18.0, 12.0, 18.0, 16.0).Line(15.0, 12.0, 15.0, 15.0)
+    }
+    if id == "phone" {
+        discard p.M(6.0, 3.0).L(9.0, 3.0).L(11.0, 8.0).L(8.5, 10.0).Q(11.0, 14.0, 14.0, 15.5).L(16.0, 13.0).L(21.0, 15.0).L(21.0, 18.0).Q(21.0, 21.0, 18.0, 21.0).Q(4.0, 20.0, 3.0, 6.0).Q(3.0, 3.0, 6.0, 3.0).Z()
+    }
+    if id == "chat" {
+        discard p.M(3.0, 5.0).L(21.0, 5.0).L(21.0, 16.0).L(10.0, 16.0).L(5.0, 20.0).L(6.0, 16.0).L(3.0, 16.0).Z()
+    }
+    if id == "search" {
+        discard p.Circle(10.0, 10.0, 6.0).Line(14.5, 14.5, 21.0, 21.0)
+    }
+    if id == "home" {
+        discard p.Poly(cells.RealsOf([3.0, 11.0, 12.0, 3.0, 21.0, 11.0]), false).Poly(cells.RealsOf([5.0, 10.0, 5.0, 21.0, 19.0, 21.0, 19.0, 10.0]), false).Rect(10.0, 14.0, 4.0, 7.0)
+    }
+    if id == "cart" {
+        discard p.M(2.0, 4.0).L(5.0, 4.0).L(8.0, 15.0).L(19.0, 15.0).L(21.0, 7.0).L(6.0, 7.0).Circle(9.0, 19.0, 1.5).Circle(17.0, 19.0, 1.5)
+    }
+    if id == "star" {
+        discard p.Star(12.0, 12.0, 10.0, 4.2, 5, -90.0)
+    }
+    if id == "heart" {
+        discard p.M(12.0, 20.0).C(2.0, 13.0, 3.0, 4.0, 8.0, 4.0).C(10.0, 4.0, 11.5, 5.5, 12.0, 7.0).C(12.5, 5.5, 14.0, 4.0, 16.0, 4.0).C(21.0, 4.0, 22.0, 13.0, 12.0, 20.0).Z()
+    }
+    if id == "flag" {
+        discard p.Line(5.0, 2.0, 5.0, 22.0).Poly(cells.RealsOf([5.0, 3.0, 19.0, 3.0, 16.0, 8.0, 19.0, 13.0, 5.0, 13.0]), true)
+    }
+    if id == "bell" {
+        discard p.M(6.0, 17.0).L(6.0, 11.0).Q(6.0, 5.0, 12.0, 5.0).Q(18.0, 5.0, 18.0, 11.0).L(18.0, 17.0).L(20.0, 19.0).L(4.0, 19.0).Z().M(10.0, 20.0).Q(12.0, 23.0, 14.0, 20.0).Line(12.0, 3.0, 12.0, 5.0)
+    }
+    if id == "camera" {
+        discard p.Rect(3.0, 7.0, 18.0, 13.0).Poly(cells.RealsOf([8.0, 7.0, 10.0, 4.0, 14.0, 4.0, 16.0, 7.0]), false).Circle(12.0, 13.0, 4.0)
+    }
+    if id == "cloud" {
+        discard p.M(6.0, 19.0).Q(2.0, 19.0, 2.0, 15.0).Q(2.0, 11.0, 6.0, 11.0).Q(6.0, 5.0, 12.0, 5.0).Q(17.0, 5.0, 18.0, 10.0).Q(22.0, 10.0, 22.0, 15.0).Q(22.0, 19.0, 18.0, 19.0).Z()
+    }
+    if id == "download" {
+        discard p.Line(12.0, 3.0, 12.0, 15.0).Poly(cells.RealsOf([7.0, 10.0, 12.0, 15.0, 17.0, 10.0]), false).Poly(cells.RealsOf([4.0, 15.0, 4.0, 20.0, 20.0, 20.0, 20.0, 15.0]), false)
+    }
+    if id == "upload" {
+        discard p.Line(12.0, 15.0, 12.0, 3.0).Poly(cells.RealsOf([7.0, 8.0, 12.0, 3.0, 17.0, 8.0]), false).Poly(cells.RealsOf([4.0, 15.0, 4.0, 20.0, 20.0, 20.0, 20.0, 15.0]), false)
+    }
+    if id == "folder" {
+        discard p.Poly(cells.RealsOf([3.0, 6.0, 9.0, 6.0, 11.0, 8.0, 21.0, 8.0, 21.0, 19.0, 3.0, 19.0]), true)
+    }
+    if id == "chart" {
+        discard p.Poly(cells.RealsOf([3.0, 3.0, 3.0, 21.0, 21.0, 21.0]), false).Rect(6.0, 13.0, 3.0, 8.0).Rect(11.0, 9.0, 3.0, 12.0).Rect(16.0, 5.0, 3.0, 16.0)
+    }
+    if id == "printer" {
+        discard p.Rect(7.0, 3.0, 10.0, 5.0).Rect(3.0, 8.0, 18.0, 9.0).Rect(7.0, 14.0, 10.0, 7.0)
+    }
+    if id == "globe" {
+        discard p.Circle(12.0, 12.0, 9.0).Ellipse(12.0, 12.0, 4.0, 9.0).Line(3.0, 12.0, 21.0, 12.0)
+    }
+    if id == "wifi" {
+        discard p.Arc(12.0, 19.0, 4.0, 225.0, 315.0).Arc(12.0, 19.0, 9.0, 225.0, 315.0).Arc(12.0, 19.0, 14.0, 225.0, 315.0).Circle(12.0, 19.0, 1.0)
+    }
+    if id == "battery" {
+        discard p.Rect(2.0, 7.0, 18.0, 10.0).Rect(20.0, 10.0, 2.0, 4.0).Rect(4.0, 9.0, 10.0, 6.0)
+    }
+    if id == "bulb" {
+        discard p.M(9.0, 17.0).Q(9.0, 14.0, 7.0, 12.0).Q(4.0, 8.0, 7.0, 5.0).Q(12.0, 1.0, 17.0, 5.0).Q(20.0, 8.0, 17.0, 12.0).Q(15.0, 14.0, 15.0, 17.0).Z().Line(9.0, 19.0, 15.0, 19.0).Line(10.0, 21.0, 14.0, 21.0)
+    }
+    if id == "trophy" {
+        discard p.Poly(cells.RealsOf([7.0, 3.0, 17.0, 3.0, 17.0, 9.0, 12.0, 14.0, 7.0, 9.0]), true).M(7.0, 5.0).Q(3.0, 5.0, 4.0, 9.0).Q(5.0, 11.0, 7.0, 10.0).M(17.0, 5.0).Q(21.0, 5.0, 20.0, 9.0).Q(19.0, 11.0, 17.0, 10.0).Line(12.0, 14.0, 12.0, 18.0).Rect(8.0, 18.0, 8.0, 3.0)
+    }
+    if id == "rocket" {
+        discard p.M(12.0, 2.0).Q(18.0, 7.0, 16.0, 16.0).L(8.0, 16.0).Q(6.0, 7.0, 12.0, 2.0).Z().Circle(12.0, 9.0, 2.0).Poly(cells.RealsOf([8.0, 13.0, 4.0, 18.0, 8.0, 17.0]), true).Poly(cells.RealsOf([16.0, 13.0, 20.0, 18.0, 16.0, 17.0]), true).Line(10.0, 19.0, 10.0, 22.0).Line(14.0, 19.0, 14.0, 22.0)
+    }
+    if id == "target" {
+        discard p.Circle(12.0, 12.0, 9.0).Circle(12.0, 12.0, 5.5).Circle(12.0, 12.0, 2.0)
+    }
+    if id == "puzzle" {
+        discard p.M(4.0, 8.0).L(9.0, 8.0).Q(8.0, 4.0, 11.0, 4.0).Q(14.0, 4.0, 13.0, 8.0).L(18.0, 8.0).L(18.0, 12.0).Q(22.0, 11.0, 22.0, 14.0).Q(22.0, 17.0, 18.0, 16.0).L(18.0, 21.0).L(4.0, 21.0).Z()
+    }
+    if id == "handshake" {
+        discard p.Poly(cells.RealsOf([2.0, 10.0, 7.0, 7.0, 12.0, 9.0, 17.0, 7.0, 22.0, 10.0, 18.0, 16.0, 14.0, 18.0, 10.0, 17.0, 6.0, 15.0]), true).Line(12.0, 9.0, 9.0, 12.0).Line(10.0, 17.0, 8.0, 14.0)
+    }
+    if id == "money" {
+        discard p.Rect(2.0, 6.0, 20.0, 12.0).Circle(12.0, 12.0, 3.0).Circle(5.0, 9.0, 1.0).Circle(19.0, 15.0, 1.0)
+    }
+    if id == "coin" {
+        discard p.Ellipse(12.0, 8.0, 8.0, 3.0).M(4.0, 8.0).L(4.0, 16.0).A(8.0, 3.0, false, false, 20.0, 16.0).L(20.0, 8.0).M(4.0, 12.0).A(8.0, 3.0, false, false, 20.0, 12.0)
+    }
+    if id == "briefcase" {
+        discard p.Rect(2.0, 7.0, 20.0, 13.0).Poly(cells.RealsOf([8.0, 7.0, 8.0, 4.0, 16.0, 4.0, 16.0, 7.0]), false).Line(2.0, 12.0, 22.0, 12.0)
+    }
+    if id == "building" {
+        discard p.Rect(5.0, 3.0, 14.0, 18.0).Rect(8.0, 6.0, 3.0, 3.0).Rect(13.0, 6.0, 3.0, 3.0).Rect(8.0, 11.0, 3.0, 3.0).Rect(13.0, 11.0, 3.0, 3.0).Rect(10.0, 16.0, 4.0, 5.0)
+    }
+    if id == "truck" {
+        discard p.Rect(2.0, 6.0, 12.0, 11.0).Poly(cells.RealsOf([14.0, 9.0, 19.0, 9.0, 22.0, 13.0, 22.0, 17.0, 14.0, 17.0]), true).Circle(6.0, 18.0, 2.0).Circle(18.0, 18.0, 2.0)
+    }
+    if id == "plane" {
+        discard p.Poly(cells.RealsOf([12.0, 2.0, 13.5, 9.0, 22.0, 13.0, 22.0, 15.0, 13.5, 13.0, 13.0, 19.0, 16.0, 21.0, 16.0, 22.0, 12.0, 21.0, 8.0, 22.0, 8.0, 21.0, 11.0, 19.0, 10.5, 13.0, 2.0, 15.0, 2.0, 13.0, 10.5, 9.0]), true)
+    }
+    if id == "car" {
+        discard p.M(3.0, 13.0).L(5.0, 7.0).L(19.0, 7.0).L(21.0, 13.0).L(21.0, 18.0).L(3.0, 18.0).Z().Line(3.0, 13.0, 21.0, 13.0).Circle(7.0, 18.0, 2.0).Circle(17.0, 18.0, 2.0)
+    }
+    if id == "shield" {
+        discard p.M(12.0, 2.0).L(20.0, 5.0).L(20.0, 11.0).Q(20.0, 18.0, 12.0, 22.0).Q(4.0, 18.0, 4.0, 11.0).L(4.0, 5.0).Z()
+    }
+    if id == "check" {
+        discard p.Circle(12.0, 12.0, 9.0).Poly(cells.RealsOf([7.5, 12.0, 10.5, 15.0, 16.5, 9.0]), false)
+    }
+    if id == "cross" {
+        discard p.Circle(12.0, 12.0, 9.0).Line(8.5, 8.5, 15.5, 15.5).Line(15.5, 8.5, 8.5, 15.5)
+    }
+    if id == "warning" {
+        discard p.Poly(cells.RealsOf([12.0, 3.0, 22.0, 20.0, 2.0, 20.0]), true).Line(12.0, 9.0, 12.0, 14.0).Circle(12.0, 17.0, 0.8)
+    }
+    if id == "info" {
+        discard p.Circle(12.0, 12.0, 9.0).Line(12.0, 11.0, 12.0, 17.0).Circle(12.0, 7.5, 0.8)
+    }
+    if id == "question" {
+        discard p.Circle(12.0, 12.0, 9.0).M(9.0, 9.0).Q(9.0, 6.0, 12.0, 6.0).Q(15.0, 6.0, 15.0, 9.0).Q(15.0, 11.0, 12.0, 12.0).L(12.0, 14.0).Circle(12.0, 17.0, 0.8)
+    }
+    if id == "plus" {
+        discard p.Circle(12.0, 12.0, 9.0).Line(12.0, 7.0, 12.0, 17.0).Line(7.0, 12.0, 17.0, 12.0)
+    }
+    if id == "minus" {
+        discard p.Circle(12.0, 12.0, 9.0).Line(7.0, 12.0, 17.0, 12.0)
+    }
+    if id == "play" {
+        discard p.Circle(12.0, 12.0, 9.0).Poly(cells.RealsOf([10.0, 8.0, 16.0, 12.0, 10.0, 16.0]), true)
+    }
+    if id == "pause" {
+        discard p.Circle(12.0, 12.0, 9.0).Line(10.0, 8.0, 10.0, 16.0).Line(14.0, 8.0, 14.0, 16.0)
+    }
+    if id == "music" {
+        discard p.Line(9.0, 18.0, 9.0, 5.0).Line(9.0, 5.0, 19.0, 3.0).Line(19.0, 3.0, 19.0, 16.0).Circle(7.0, 18.0, 2.0).Circle(17.0, 16.0, 2.0)
+    }
+    if id == "video" {
+        discard p.Rect(2.0, 6.0, 14.0, 12.0).Poly(cells.RealsOf([16.0, 10.0, 22.0, 7.0, 22.0, 17.0, 16.0, 14.0]), true)
+    }
+    if id == "image" {
+        discard p.Rect(3.0, 4.0, 18.0, 16.0).Circle(8.0, 9.0, 2.0).Poly(cells.RealsOf([3.0, 18.0, 9.0, 12.0, 13.0, 16.0, 16.0, 13.0, 21.0, 18.0]), false)
+    }
+    if id == "pin" {
+        discard p.M(12.0, 22.0).L(6.0, 13.0).Q(3.0, 8.0, 7.0, 4.0).Q(12.0, 0.0, 17.0, 4.0).Q(21.0, 8.0, 18.0, 13.0).Z().Circle(12.0, 9.0, 2.5)
+    }
+    if id == "compass" {
+        discard p.Circle(12.0, 12.0, 9.0).Poly(cells.RealsOf([12.0, 5.0, 14.0, 12.0, 12.0, 19.0, 10.0, 12.0]), true)
+    }
+    if id == "book" {
+        discard p.M(12.0, 6.0).Q(7.0, 3.0, 3.0, 5.0).L(3.0, 19.0).Q(7.0, 17.0, 12.0, 20.0).Q(17.0, 17.0, 21.0, 19.0).L(21.0, 5.0).Q(17.0, 3.0, 12.0, 6.0).L(12.0, 20.0)
+    }
+    if id == "pencil" {
+        discard p.Poly(cells.RealsOf([4.0, 20.0, 5.0, 15.0, 16.0, 4.0, 20.0, 8.0, 9.0, 19.0]), true).Line(14.0, 6.0, 18.0, 10.0)
+    }
+    if id == "scissors" {
+        discard p.Circle(6.0, 18.0, 3.0).Circle(18.0, 18.0, 3.0).Line(8.0, 16.0, 18.0, 3.0).Line(16.0, 16.0, 6.0, 3.0)
+    }
+    if id == "link" {
+        discard p.Round(2.0, 9.0, 11.0, 6.0, 3.0).Round(11.0, 9.0, 11.0, 6.0, 3.0)
+    }
+    if id == "paperclip" {
+        discard p.M(16.0, 7.0).L(16.0, 17.0).Q(16.0, 21.0, 12.0, 21.0).Q(8.0, 21.0, 8.0, 17.0).L(8.0, 5.0).Q(8.0, 2.0, 11.0, 2.0).Q(14.0, 2.0, 14.0, 5.0).L(14.0, 16.0).Q(14.0, 18.0, 12.0, 18.0).Q(10.0, 18.0, 10.0, 16.0).L(10.0, 7.0)
+    }
+    if id == "trash" {
+        discard p.Line(3.0, 6.0, 21.0, 6.0).Poly(cells.RealsOf([9.0, 6.0, 9.0, 3.0, 15.0, 3.0, 15.0, 6.0]), false).Poly(cells.RealsOf([5.0, 6.0, 6.0, 21.0, 18.0, 21.0, 19.0, 6.0]), false).Line(10.0, 10.0, 10.0, 17.0).Line(14.0, 10.0, 14.0, 17.0)
+    }
+    if id == "tag" {
+        discard p.Poly(cells.RealsOf([3.0, 3.0, 12.0, 3.0, 21.0, 12.0, 12.0, 21.0, 3.0, 12.0]), true).Circle(7.5, 7.5, 1.5)
+    }
+    if id == "gift" {
+        discard p.Rect(3.0, 9.0, 18.0, 4.0).Rect(5.0, 13.0, 14.0, 8.0).Line(12.0, 9.0, 12.0, 21.0).M(12.0, 9.0).Q(6.0, 3.0, 6.0, 7.0).Q(7.0, 9.0, 12.0, 9.0).M(12.0, 9.0).Q(18.0, 3.0, 18.0, 7.0).Q(17.0, 9.0, 12.0, 9.0)
+    }
+    if id == "leaf" {
+        discard p.M(4.0, 20.0).Q(4.0, 4.0, 20.0, 4.0).Q(20.0, 20.0, 4.0, 20.0).Z().Line(4.0, 20.0, 14.0, 10.0)
+    }
+    if id == "sun" {
+        discard p.Circle(12.0, 12.0, 4.0).Line(12.0, 2.0, 12.0, 5.0).Line(12.0, 19.0, 12.0, 22.0).Line(2.0, 12.0, 5.0, 12.0).Line(19.0, 12.0, 22.0, 12.0).Line(5.0, 5.0, 7.0, 7.0).Line(17.0, 17.0, 19.0, 19.0).Line(5.0, 19.0, 7.0, 17.0).Line(17.0, 7.0, 19.0, 5.0)
+    }
+    if id == "moon" {
+        discard p.M(15.0, 3.0).Q(7.0, 4.0, 6.0, 12.0).Q(7.0, 21.0, 16.0, 21.0).Q(20.0, 20.0, 21.0, 17.0).Q(12.0, 19.0, 11.0, 11.0).Q(11.0, 5.0, 15.0, 3.0).Z()
+    }
+    if id == "umbrella" {
+        discard p.M(2.0, 12.0).Q(3.0, 3.0, 12.0, 3.0).Q(21.0, 3.0, 22.0, 12.0).Z().M(12.0, 12.0).L(12.0, 19.0).Q(12.0, 22.0, 9.0, 21.0)
+    }
+    if id == "thermometer" {
+        discard p.M(10.0, 15.0).L(10.0, 4.0).A(2.0, 2.0, false, true, 14.0, 4.0).L(14.0, 15.0).A(4.0, 4.0, true, true, 10.0, 15.0).Z().Line(12.0, 8.0, 12.0, 17.0)
+    }
+    if id == "speaker" {
+        discard p.Poly(cells.RealsOf([3.0, 9.0, 7.0, 9.0, 12.0, 4.0, 12.0, 20.0, 7.0, 15.0, 3.0, 15.0]), true).Arc(12.0, 12.0, 5.0, -45.0, 45.0).Arc(12.0, 12.0, 9.0, -45.0, 45.0)
+    }
+    if id == "microphone" {
+        discard p.Round(9.0, 2.0, 6.0, 12.0, 3.0).M(5.0, 11.0).Q(5.0, 18.0, 12.0, 18.0).Q(19.0, 18.0, 19.0, 11.0).Line(12.0, 18.0, 12.0, 22.0).Line(8.0, 22.0, 16.0, 22.0)
+    }
+    if id == "headphones" {
+        discard p.M(4.0, 17.0).L(4.0, 12.0).Q(4.0, 4.0, 12.0, 4.0).Q(20.0, 4.0, 20.0, 12.0).L(20.0, 17.0).Rect(3.0, 13.0, 4.0, 7.0).Rect(17.0, 13.0, 4.0, 7.0)
+    }
+    if id == "laptop" {
+        discard p.Rect(5.0, 5.0, 14.0, 10.0).Poly(cells.RealsOf([2.0, 18.0, 5.0, 15.0, 19.0, 15.0, 22.0, 18.0]), true)
+    }
+    if id == "mobile" {
+        discard p.Round(7.0, 2.0, 10.0, 20.0, 2.0).Line(10.0, 19.0, 14.0, 19.0)
+    }
+    if id == "monitor" {
+        discard p.Rect(2.0, 4.0, 20.0, 13.0).Line(8.0, 21.0, 16.0, 21.0).Line(12.0, 17.0, 12.0, 21.0)
+    }
+    if id == "keyboard" {
+        discard p.Round(2.0, 7.0, 20.0, 11.0, 2.0).Line(5.0, 10.0, 7.0, 10.0).Line(9.0, 10.0, 11.0, 10.0).Line(13.0, 10.0, 15.0, 10.0).Line(17.0, 10.0, 19.0, 10.0).Line(7.0, 14.0, 17.0, 14.0)
+    }
+    if id == "mouse" {
+        discard p.Round(7.0, 3.0, 10.0, 18.0, 5.0).Line(12.0, 3.0, 12.0, 9.0)
+    }
+    if id == "server" {
+        discard p.Rect(3.0, 3.0, 18.0, 7.0).Rect(3.0, 14.0, 18.0, 7.0).Circle(6.0, 6.5, 1.0).Circle(6.0, 17.5, 1.0)
+    }
+    if id == "database" {
+        discard p.Ellipse(12.0, 5.0, 8.0, 3.0).M(4.0, 5.0).L(4.0, 19.0).A(8.0, 3.0, false, false, 20.0, 19.0).L(20.0, 5.0).M(4.0, 12.0).A(8.0, 3.0, false, false, 20.0, 12.0)
+    }
+    if id == "code" {
+        discard p.Poly(cells.RealsOf([8.0, 6.0, 2.0, 12.0, 8.0, 18.0]), false).Poly(cells.RealsOf([16.0, 6.0, 22.0, 12.0, 16.0, 18.0]), false).Line(14.0, 4.0, 10.0, 20.0)
+    }
+    if id == "terminal" {
+        discard p.Rect(2.0, 4.0, 20.0, 16.0).Poly(cells.RealsOf([6.0, 9.0, 9.0, 12.0, 6.0, 15.0]), false).Line(11.0, 15.0, 16.0, 15.0)
+    }
+    if id == "bug" {
+        discard p.Ellipse(12.0, 13.0, 5.0, 7.0).Line(7.0, 10.0, 3.0, 8.0).Line(17.0, 10.0, 21.0, 8.0).Line(7.0, 14.0, 3.0, 14.0).Line(17.0, 14.0, 21.0, 14.0).Line(7.0, 18.0, 3.0, 20.0).Line(17.0, 18.0, 21.0, 20.0).Line(12.0, 6.0, 12.0, 20.0).Circle(12.0, 5.0, 2.5)
+    }
+    if id == "gear" {
+        discard p.Star(12.0, 12.0, 10.0, 7.5, 8, -90.0).Circle(12.0, 12.0, 3.0)
+    }
+    if id == "wrench" {
+        discard p.M(14.0, 3.0).Q(19.0, 2.0, 21.0, 7.0).L(17.0, 9.0).L(15.0, 7.0).L(13.0, 9.0).L(15.0, 11.0).L(13.0, 15.0).L(5.0, 22.0).L(2.0, 19.0).L(9.0, 11.0).Q(10.0, 4.0, 14.0, 3.0).Z()
+    }
+    if id == "hammer" {
+        discard p.Rect(4.0, 4.0, 10.0, 5.0).Line(10.0, 9.0, 10.0, 22.0).Line(14.0, 6.5, 19.0, 6.5)
+    }
+    if id == "cog-person" {
+        discard p.Circle(9.0, 8.0, 3.5).M(2.0, 20.0).Q(2.0, 13.0, 9.0, 13.0).Q(13.0, 13.0, 14.0, 15.0).Star(18.0, 17.0, 4.0, 2.8, 6, -90.0)
+    }
+    if id == "graduation" {
+        discard p.Poly(cells.RealsOf([2.0, 9.0, 12.0, 4.0, 22.0, 9.0, 12.0, 14.0]), true).M(6.0, 11.0).L(6.0, 17.0).Q(12.0, 21.0, 18.0, 17.0).L(18.0, 11.0).Line(21.0, 9.0, 21.0, 16.0)
+    }
+    if id == "medical" {
+        discard p.Rect(9.0, 3.0, 6.0, 18.0).Rect(3.0, 9.0, 18.0, 6.0)
+    }
+    if id == "pill" {
+        discard p.Round(3.0, 8.0, 18.0, 8.0, 4.0).Line(12.0, 8.0, 12.0, 16.0)
+    }
+    if id == "eye" {
+        discard p.M(2.0, 12.0).Q(12.0, 2.0, 22.0, 12.0).Q(12.0, 22.0, 2.0, 12.0).Z().Circle(12.0, 12.0, 3.0)
+    }
+    if id == "hourglass" {
+        discard p.Poly(cells.RealsOf([6.0, 2.0, 18.0, 2.0, 12.0, 12.0, 18.0, 22.0, 6.0, 22.0, 12.0, 12.0]), true)
+    }
+    if id == "infinity" {
+        discard p.M(12.0, 12.0).C(9.0, 6.0, 3.0, 7.0, 3.0, 12.0).C(3.0, 17.0, 9.0, 18.0, 12.0, 12.0).C(15.0, 6.0, 21.0, 7.0, 21.0, 12.0).C(21.0, 17.0, 15.0, 18.0, 12.0, 12.0).Z()
+    }
+    if id == "recycle" {
+        discard p.Poly(cells.RealsOf([12.0, 3.0, 16.0, 9.0, 13.0, 9.0, 13.0, 11.0, 11.0, 11.0, 11.0, 9.0, 8.0, 9.0]), true).Poly(cells.RealsOf([4.0, 18.0, 7.0, 12.0, 9.0, 14.0, 11.0, 13.0, 12.0, 15.0, 10.0, 16.0, 11.0, 18.0]), true).Poly(cells.RealsOf([20.0, 18.0, 13.0, 18.0, 14.0, 16.0, 12.0, 15.0, 13.0, 13.0, 15.0, 14.0, 17.0, 12.0]), true)
+    }
+    if id == "share" {
+        discard p.Circle(6.0, 12.0, 3.0).Circle(18.0, 5.0, 3.0).Circle(18.0, 19.0, 3.0).Line(9.0, 10.5, 15.0, 6.5).Line(9.0, 13.5, 15.0, 17.5)
+    }
+    if id == "filter" {
+        discard p.Poly(cells.RealsOf([3.0, 4.0, 21.0, 4.0, 14.0, 12.0, 14.0, 20.0, 10.0, 18.0, 10.0, 12.0]), true)
+    }
+    if id == "sort" {
+        discard p.Line(7.0, 4.0, 7.0, 20.0).Poly(cells.RealsOf([4.0, 7.0, 7.0, 4.0, 10.0, 7.0]), false).Line(17.0, 4.0, 17.0, 20.0).Poly(cells.RealsOf([14.0, 17.0, 17.0, 20.0, 20.0, 17.0]), false)
+    }
+    if id == "refresh" {
+        discard p.Arc(12.0, 12.0, 8.0, -60.0, 240.0).Poly(cells.RealsOf([18.0, 3.0, 16.0, 6.0, 20.0, 7.0]), true)
+    }
+    if id == "power" {
+        discard p.Arc(12.0, 13.0, 8.0, -50.0, 230.0).Line(12.0, 3.0, 12.0, 12.0)
+    }
+    if id == "bluetooth" {
+        discard p.Poly(cells.RealsOf([6.0, 7.0, 17.0, 17.0, 12.0, 21.0, 12.0, 3.0, 17.0, 7.0, 6.0, 17.0]), false)
+    }
+    if id == "qr" {
+        discard p.Rect(3.0, 3.0, 7.0, 7.0).Rect(14.0, 3.0, 7.0, 7.0).Rect(3.0, 14.0, 7.0, 7.0).Rect(5.0, 5.0, 3.0, 3.0).Rect(16.0, 5.0, 3.0, 3.0).Rect(5.0, 16.0, 3.0, 3.0).Rect(14.0, 14.0, 3.0, 3.0).Rect(18.0, 18.0, 3.0, 3.0)
+    }
+    if id == "barcode" {
+        discard p.Line(3.0, 5.0, 3.0, 19.0).Line(5.0, 5.0, 5.0, 19.0).Line(8.0, 5.0, 8.0, 19.0).Line(10.0, 5.0, 10.0, 19.0).Line(13.0, 5.0, 13.0, 19.0).Line(16.0, 5.0, 16.0, 19.0).Line(18.0, 5.0, 18.0, 19.0).Line(21.0, 5.0, 21.0, 19.0)
+    }
+    if id == "dollar" {
+        discard p.Circle(12.0, 12.0, 9.0).M(15.0, 9.0).Q(15.0, 7.0, 12.0, 7.0).Q(9.0, 7.0, 9.0, 9.5).Q(9.0, 12.0, 12.0, 12.0).Q(15.0, 12.0, 15.0, 14.5).Q(15.0, 17.0, 12.0, 17.0).Q(9.0, 17.0, 9.0, 15.0).Line(12.0, 5.0, 12.0, 19.0)
+    }
+    if id == "euro" {
+        discard p.Circle(12.0, 12.0, 9.0).M(16.0, 8.0).Q(14.0, 6.5, 12.0, 7.0).Q(8.0, 8.0, 8.0, 12.0).Q(8.0, 16.0, 12.0, 17.0).Q(14.0, 17.5, 16.0, 16.0).Line(6.0, 11.0, 13.0, 11.0).Line(6.0, 13.5, 13.0, 13.5)
+    }
+    if id == "percent" {
+        discard p.Circle(7.0, 7.0, 3.0).Circle(17.0, 17.0, 3.0).Line(19.0, 4.0, 5.0, 20.0)
+    }
+    if id == "location" {
+        discard p.Circle(12.0, 12.0, 7.0).Circle(12.0, 12.0, 2.0).Line(12.0, 2.0, 12.0, 5.0).Line(12.0, 19.0, 12.0, 22.0).Line(2.0, 12.0, 5.0, 12.0).Line(19.0, 12.0, 22.0, 12.0)
+    }
+    if id == "send" {
+        discard p.Poly(cells.RealsOf([2.0, 11.0, 22.0, 3.0, 15.0, 21.0, 11.0, 13.0]), true).Line(11.0, 13.0, 22.0, 3.0)
+    }
+    if id == "inbox" {
+        discard p.Poly(cells.RealsOf([2.0, 13.0, 6.0, 4.0, 18.0, 4.0, 22.0, 13.0, 22.0, 20.0, 2.0, 20.0]), true).Poly(cells.RealsOf([2.0, 13.0, 8.0, 13.0, 9.0, 16.0, 15.0, 16.0, 16.0, 13.0, 22.0, 13.0]), false)
+    }
+    if id == "archive" {
+        discard p.Rect(2.0, 4.0, 20.0, 5.0).Poly(cells.RealsOf([4.0, 9.0, 4.0, 20.0, 20.0, 20.0, 20.0, 9.0]), false).Line(10.0, 13.0, 14.0, 13.0)
+    }
+    if id == "bookmark" {
+        discard p.Poly(cells.RealsOf([6.0, 3.0, 18.0, 3.0, 18.0, 21.0, 12.0, 16.0, 6.0, 21.0]), true)
+    }
+    if id == "crown" {
+        discard p.Poly(cells.RealsOf([3.0, 18.0, 3.0, 7.0, 8.0, 12.0, 12.0, 5.0, 16.0, 12.0, 21.0, 7.0, 21.0, 18.0]), true).Line(3.0, 20.0, 21.0, 20.0)
+    }
+    if id == "diamond-gem" {
+        discard p.Poly(cells.RealsOf([6.0, 4.0, 18.0, 4.0, 22.0, 9.0, 12.0, 21.0, 2.0, 9.0]), true).Line(2.0, 9.0, 22.0, 9.0).Poly(cells.RealsOf([8.0, 4.0, 12.0, 9.0, 16.0, 4.0]), false).Line(12.0, 9.0, 12.0, 21.0)
+    }
+    if id == "anchor" {
+        discard p.Circle(12.0, 5.0, 2.0).Line(12.0, 7.0, 12.0, 21.0).Line(8.0, 10.0, 16.0, 10.0).M(4.0, 14.0).Q(5.0, 21.0, 12.0, 21.0).Q(19.0, 21.0, 20.0, 14.0)
+    }
+    if id == "fire" {
+        discard p.M(12.0, 22.0).C(5.0, 22.0, 4.0, 14.0, 8.0, 9.0).C(9.0, 12.0, 10.0, 13.0, 11.0, 13.0).C(10.0, 8.0, 12.0, 4.0, 15.0, 2.0).C(15.0, 7.0, 20.0, 10.0, 20.0, 16.0).C(20.0, 20.0, 17.0, 22.0, 12.0, 22.0).Z()
+    }
+    if id == "water" {
+        discard p.M(12.0, 3.0).Q(19.0, 12.0, 19.0, 15.0).Q(19.0, 21.0, 12.0, 21.0).Q(5.0, 21.0, 5.0, 15.0).Q(5.0, 12.0, 12.0, 3.0).Z()
+    }
+    if id == "snowflake" {
+        discard p.Line(12.0, 2.0, 12.0, 22.0).Line(3.0, 7.0, 21.0, 17.0).Line(3.0, 17.0, 21.0, 7.0).Poly(cells.RealsOf([9.0, 4.0, 12.0, 6.0, 15.0, 4.0]), false).Poly(cells.RealsOf([9.0, 20.0, 12.0, 18.0, 15.0, 20.0]), false)
+    }
+    if id == "tree" {
+        discard p.Poly(cells.RealsOf([12.0, 2.0, 19.0, 12.0, 15.0, 12.0, 20.0, 18.0, 4.0, 18.0, 9.0, 12.0, 5.0, 12.0]), true).Line(12.0, 18.0, 12.0, 22.0)
+    }
+    if id == "paw" {
+        discard p.Ellipse(12.0, 16.0, 5.0, 4.0).Circle(6.0, 10.0, 2.0).Circle(10.0, 6.0, 2.0).Circle(14.0, 6.0, 2.0).Circle(18.0, 10.0, 2.0)
+    }
+    if id != "document" && id != "calendar" && id != "clock" && id != "user" && id != "users" && id != "lock" && id != "unlock" && id != "key" && id != "phone" && id != "chat" && id != "search" && id != "home" && id != "cart" && id != "star" && id != "heart" && id != "flag" && id != "bell" && id != "camera" && id != "cloud" && id != "download" && id != "upload" && id != "folder" && id != "chart" && id != "printer" && id != "globe" && id != "wifi" && id != "battery" && id != "bulb" && id != "trophy" && id != "rocket" && id != "target" && id != "puzzle" && id != "handshake" && id != "money" && id != "coin" && id != "briefcase" && id != "building" && id != "truck" && id != "plane" && id != "car" && id != "shield" && id != "check" && id != "cross" && id != "warning" && id != "info" && id != "question" && id != "plus" && id != "minus" && id != "play" && id != "pause" && id != "music" && id != "video" && id != "image" && id != "pin" && id != "compass" && id != "book" && id != "pencil" && id != "scissors" && id != "link" && id != "paperclip" && id != "trash" && id != "tag" && id != "gift" && id != "leaf" && id != "sun" && id != "moon" && id != "umbrella" && id != "thermometer" && id != "speaker" && id != "microphone" && id != "headphones" && id != "laptop" && id != "mobile" && id != "monitor" && id != "keyboard" && id != "mouse" && id != "server" && id != "database" && id != "code" && id != "terminal" && id != "bug" && id != "gear" && id != "wrench" && id != "hammer" && id != "cog-person" && id != "graduation" && id != "medical" && id != "pill" && id != "eye" && id != "hourglass" && id != "infinity" && id != "recycle" && id != "share" && id != "filter" && id != "sort" && id != "refresh" && id != "power" && id != "bluetooth" && id != "qr" && id != "barcode" && id != "dollar" && id != "euro" && id != "percent" && id != "location" && id != "send" && id != "inbox" && id != "archive" && id != "bookmark" && id != "crown" && id != "diamond-gem" && id != "anchor" && id != "fire" && id != "water" && id != "snowflake" && id != "tree" && id != "paw" {
+        discard p.Circle(12.0, 12.0, 9.0)
+    }
+    return p.Str()
+}
+
+fn StencilsGeneralExtraRegisterIcons() void {
+    StencilsCategory("icons", i18n.Tr("Icons and Pictograms"), "draw-shapes-symbolic", General())
+    const list = values.GridOf<String>(cells.TextsOf(["document", "Document Icon", "file page paper", "calendar", "Calendar Icon", "date schedule month", "clock", "Clock Icon", "time hour", "user", "User Icon", "person profile account", "users", "Group Icon", "people team users", "lock", "Lock Icon", "security locked private", "unlock", "Unlocked Icon", "open unlocked public", "key", "Key Icon", "password access", "phone", "Telephone Icon", "call phone", "chat", "Chat Icon", "message conversation speech", "search", "Search Icon", "magnifier find", "home", "Home Icon", "house start", "cart", "Shopping Cart Icon", "basket buy shop", "star", "Star Icon", "favorite rating", "heart", "Heart Icon", "love like favorite", "flag", "Flag Icon", "marker report goal", "bell", "Bell Icon", "notification alert", "camera", "Camera Icon", "photo picture", "cloud", "Cloud Icon", "cloud storage weather", "download", "Download Icon", "save get", "upload", "Upload Icon", "send put", "folder", "Folder Icon", "directory files", "chart", "Chart Icon", "statistics graph analytics", "printer", "Printer Icon", "print", "globe", "Globe Icon", "world internet web", "wifi", "Wireless Icon", "wifi signal network", "battery", "Battery Icon", "power charge level", "bulb", "Light Bulb Icon", "idea innovation", "trophy", "Trophy Icon", "award winner cup", "rocket", "Rocket Icon", "launch startup", "target", "Target Icon", "goal aim objective", "puzzle", "Puzzle Icon", "solution plugin piece", "handshake", "Handshake Icon", "deal partnership agreement", "money", "Banknote Icon", "money cash payment", "coin", "Coins Icon", "coins savings finance", "briefcase", "Briefcase Icon", "business work job", "building", "Office Building Icon", "company headquarters", "truck", "Delivery Truck Icon", "shipping logistics", "plane", "Airplane Icon", "flight travel", "car", "Car Icon", "vehicle automobile", "shield", "Shield Icon", "protection security", "check", "Check Icon", "done ok approved", "cross", "Cancel Icon", "error reject close", "warning", "Warning Icon", "caution alert", "info", "Information Icon", "info about help", "question", "Question Icon", "help faq unknown", "plus", "Add Icon", "plus new create", "minus", "Remove Icon", "minus subtract", "play", "Play Icon", "start media video", "pause", "Pause Icon", "pause media", "music", "Music Icon", "audio song note", "video", "Video Icon", "film movie camera", "image", "Picture Icon", "image photo landscape", "pin", "Map Pin Icon", "location place marker", "compass", "Compass Icon", "navigation direction", "book", "Book Icon", "read manual documentation", "pencil", "Pencil Icon", "edit write", "scissors", "Scissors Icon", "cut", "link", "Link Icon", "chain hyperlink url", "paperclip", "Attachment Icon", "paperclip attach", "trash", "Trash Icon", "delete bin remove", "tag", "Tag Icon", "label price category", "gift", "Gift Icon", "present reward", "leaf", "Leaf Icon", "eco nature green", "sun", "Sun Icon", "weather day light", "moon", "Moon Icon", "night dark", "umbrella", "Umbrella Icon", "insurance rain protection", "thermometer", "Thermometer Icon", "temperature", "speaker", "Speaker Icon", "volume sound audio", "microphone", "Microphone Icon", "voice record", "headphones", "Headphones Icon", "audio support listen", "laptop", "Laptop Icon", "notebook computer", "mobile", "Smartphone Icon", "mobile phone app", "monitor", "Monitor Icon", "display screen desktop", "keyboard", "Keyboard Icon", "typing input", "mouse", "Mouse Icon", "pointer input", "server", "Server Icon", "hosting rack", "database", "Database Icon", "data storage sql", "code", "Code Icon", "development programming", "terminal", "Terminal Icon", "console command line shell", "bug", "Bug Icon", "defect issue", "gear", "Settings Icon", "gear cog configuration", "wrench", "Wrench Icon", "tool maintenance repair", "hammer", "Hammer Icon", "build tool construction", "cog-person", "Administrator Icon", "admin operator user settings", "graduation", "Graduation Icon", "education school learning", "medical", "Medical Icon", "health hospital cross", "pill", "Pill Icon", "medicine drug pharmacy", "eye", "Eye Icon", "view visibility watch", "hourglass", "Hourglass Icon", "wait time loading", "infinity", "Infinity Icon", "endless loop unlimited", "recycle", "Recycle Icon", "recycling reuse", "share", "Share Icon", "social network share", "filter", "Filter Icon", "funnel filter refine", "sort", "Sort Icon", "order ascending descending", "refresh", "Refresh Icon", "reload sync update", "power", "Power Icon", "on off shutdown", "bluetooth", "Bluetooth Icon", "bluetooth wireless", "qr", "QR Code Icon", "qr code scan", "barcode", "Barcode Icon", "barcode product scan", "dollar", "Dollar Icon", "currency usd money", "euro", "Euro Icon", "currency eur money", "percent", "Percent Icon", "percentage discount", "location", "Target Location Icon", "gps locate crosshair", "send", "Send Icon", "paper plane message", "inbox", "Inbox Icon", "mail tray incoming", "archive", "Archive Icon", "box storage archive", "bookmark", "Bookmark Icon", "save bookmark", "crown", "Crown Icon", "premium vip king", "diamond-gem", "Gem Icon", "diamond jewel value", "anchor", "Anchor Icon", "marine port stable", "fire", "Fire Icon", "flame hot trending", "water", "Water Drop Icon", "water drop liquid", "snowflake", "Snowflake Icon", "cold winter freeze", "tree", "Tree Icon", "forest nature", "paw", "Paw Icon", "pet animal"]), 3)
+    var i = 0
+    while i < list.Rows() {
+        discard StencilsShape("icon-" + list.At(i, 0), i18n.Tr(list.At(i, 1)), 48.0, 48.0, "icon pictogram " + list.At(i, 2)).Box(24.0, 24.0).Icon().Defaults("fill-kind:none;stroke:#1f4e79;stroke-width:1.8;font-size:9").Line(StencilsGeneralExtraGlyph(list.At(i, 0), 0.0, 0.0, 24.0)).LabelBelow().PortsBox()
+        i += 1
+    }
+}
+
+fn StencilsGeneralExtraHexagon(cx f64, cy f64, r f64) String {
+    return StencilsGeneralExtraPen().Regular(cx, cy, r, 6, -90.0).Str()
+}
+
+fn StencilsGeneralExtraChem(kind String, name String, w f64, h f64, kw String) StencilDef {
+    return StencilsShape(kind, name, w, h, kw).Box(w, h).Defaults("fill-kind:none;stroke:#1e1e1e;stroke-width:1.5;font-size:10").PortsBox()
+}
+
+fn StencilsGeneralExtraAtom(kind String, name String, symbol String, color String) void {
+    discard StencilsShape(kind, name, 44.0, 44.0, "atom element " + values.Down(name) + " " + values.Down(symbol)).Box(100.0, 100.0).Defaults("fill:" + color + ";stroke:#1e1e1e;stroke-width:1;font-size:14;bold:1;text-color:" + ("#ffffff" if color == "#1e1e1e" || color == "#3050f8" else "#1e1e1e")).Fill(StencilKitCircle(50.0, 50.0, 48.0)).Text(symbol).Label(0.0, 0.0, 100.0, 100.0).PortsBox()
+}
+
+fn StencilsGeneralExtraRegisterChemistry() void {
+    StencilsCategory("chemistry", i18n.Tr("Chemistry and Molecules"), "draw-shapes-symbolic", Engineering())
+    const atoms = values.GridOf<String>(cells.TextsOf(["h", "Hydrogen", "H", "#ffffff", "c", "Carbon", "C", "#1e1e1e", "n", "Nitrogen", "N", "#3050f8", "o", "Oxygen", "O", "#ff3b30", "s", "Sulfur", "S", "#f5c518", "p", "Phosphorus", "P", "#ff8000", "cl", "Chlorine", "Cl", "#1ff01f", "f", "Fluorine", "F", "#90e050", "na", "Sodium", "Na", "#ab5cf2", "fe", "Iron", "Fe", "#e06633"]), 4)
+    var i = 0
+    while i < atoms.Rows() {
+        StencilsGeneralExtraAtom("chem-atom-" + atoms.At(i, 0), i18n.Tr(atoms.At(i, 1)), atoms.At(i, 2), atoms.At(i, 3))
+        i += 1
+    }
+    discard StencilsGeneralExtraChem("chem-benzene", i18n.Tr("Benzene Ring"), 80.0, 80.0, "benzene aromatic ring").Line(StencilsGeneralExtraHexagon(40.0, 40.0, 36.0)).Line(StencilsGeneralExtraPen().Circle(40.0, 40.0, 22.0).Str())
+    discard StencilsGeneralExtraChem("chem-benzene-kekule", i18n.Tr("Benzene (Kekulé)"), 80.0, 80.0, "benzene kekule double bonds").Line(StencilsGeneralExtraHexagon(40.0, 40.0, 36.0)).Line(StencilsGeneralExtraPen().Line(40.0, 10.0, 63.0, 23.0).Line(63.0, 51.0, 40.0, 64.0).Line(17.0, 51.0, 17.0, 23.0).Str())
+    discard StencilsGeneralExtraChem("chem-cyclohexane", i18n.Tr("Cyclohexane"), 80.0, 80.0, "cyclohexane ring").Line(StencilsGeneralExtraHexagon(40.0, 40.0, 36.0))
+    discard StencilsGeneralExtraChem("chem-cyclopentane", i18n.Tr("Cyclopentane"), 80.0, 80.0, "cyclopentane five ring").Line(StencilsGeneralExtraPen().Regular(40.0, 42.0, 34.0, 5, -90.0).Str())
+    discard StencilsGeneralExtraChem("chem-naphthalene", i18n.Tr("Naphthalene"), 140.0, 80.0, "naphthalene fused rings").Line(StencilsGeneralExtraHexagon(40.0, 40.0, 36.0) + " " + StencilsGeneralExtraHexagon(102.4, 40.0, 36.0)).Line(StencilsGeneralExtraPen().Circle(40.0, 40.0, 22.0).Circle(102.4, 40.0, 22.0).Str())
+    discard StencilsGeneralExtraChem("chem-single-bond", i18n.Tr("Single Bond"), 80.0, 20.0, "single bond line").Line(StencilsGeneralExtraPen().Line(0.0, 10.0, 80.0, 10.0).Str()).Port(0.0, 10.0).Port(80.0, 10.0)
+    discard StencilsGeneralExtraChem("chem-double-bond", i18n.Tr("Double Bond"), 80.0, 20.0, "double bond").Line(StencilsGeneralExtraPen().Line(0.0, 6.0, 80.0, 6.0).Line(0.0, 14.0, 80.0, 14.0).Str()).Port(0.0, 10.0).Port(80.0, 10.0)
+    discard StencilsGeneralExtraChem("chem-triple-bond", i18n.Tr("Triple Bond"), 80.0, 20.0, "triple bond").Line(StencilsGeneralExtraPen().Line(0.0, 3.0, 80.0, 3.0).Line(0.0, 10.0, 80.0, 10.0).Line(0.0, 17.0, 80.0, 17.0).Str()).Port(0.0, 10.0).Port(80.0, 10.0)
+    discard StencilsGeneralExtraChem("chem-wedge-bond", i18n.Tr("Wedge Bond"), 80.0, 20.0, "stereo wedge bond").Fill(StencilsGeneralExtraPen().Poly(cells.RealsOf([0.0, 10.0, 80.0, 3.0, 80.0, 17.0]), true).Str()).Defaults("fill:#1e1e1e").Port(0.0, 10.0).Port(80.0, 10.0)
+    discard StencilsGeneralExtraChem("chem-hash-bond", i18n.Tr("Hashed Bond"), 80.0, 20.0, "stereo hashed dash bond").Line(StencilsGeneralExtraPen().Line(8.0, 9.0, 8.0, 11.0).Line(20.0, 8.0, 20.0, 12.0).Line(32.0, 7.0, 32.0, 13.0).Line(44.0, 6.0, 44.0, 14.0).Line(56.0, 5.0, 56.0, 15.0).Line(68.0, 4.0, 68.0, 16.0).Line(80.0, 3.0, 80.0, 17.0).Str()).Port(0.0, 10.0).Port(80.0, 10.0)
+    discard StencilsGeneralExtraChem("chem-water", i18n.Tr("Water Molecule"), 120.0, 90.0, "water h2o molecule").Line(StencilsGeneralExtraPen().Line(60.0, 30.0, 22.0, 70.0).Line(60.0, 30.0, 98.0, 70.0).Str()).Solid(StencilKitCircle(60.0, 30.0, 22.0), "#ff3b30").Solid(StencilKitCircle(22.0, 70.0, 14.0), "#e0e0e0").Solid(StencilKitCircle(98.0, 70.0, 14.0), "#e0e0e0")
+    discard StencilsGeneralExtraChem("chem-co2", i18n.Tr("Carbon Dioxide"), 160.0, 50.0, "co2 carbon dioxide molecule").Line(StencilsGeneralExtraPen().Line(30.0, 20.0, 130.0, 20.0).Line(30.0, 30.0, 130.0, 30.0).Str()).Solid(StencilKitCircle(25.0, 25.0, 20.0), "#ff3b30").Solid(StencilKitCircle(80.0, 25.0, 20.0), "#424242").Solid(StencilKitCircle(135.0, 25.0, 20.0), "#ff3b30")
+    discard StencilsGeneralExtraChem("chem-methane", i18n.Tr("Methane"), 120.0, 120.0, "methane ch4 molecule").Line(StencilsGeneralExtraPen().Line(60.0, 60.0, 60.0, 12.0).Line(60.0, 60.0, 16.0, 88.0).Line(60.0, 60.0, 104.0, 88.0).Line(60.0, 60.0, 82.0, 74.0).Str()).Solid(StencilKitCircle(60.0, 60.0, 18.0), "#424242").Solid(StencilKitCircle(60.0, 12.0, 11.0) + " " + StencilKitCircle(16.0, 88.0, 11.0) + " " + StencilKitCircle(104.0, 88.0, 11.0) + " " + StencilKitCircle(88.0, 78.0, 9.0), "#e0e0e0")
+    discard StencilsGeneralExtraChem("chem-atom-model", i18n.Tr("Atom Model"), 120.0, 120.0, "bohr atom orbit electrons").Line(StencilsGeneralExtraPen().Ellipse(60.0, 60.0, 56.0, 20.0).Str()).Line(StencilsGeneralExtraPen().Ellipse(60.0, 60.0, 20.0, 56.0).Str()).Solid(StencilKitCircle(60.0, 60.0, 8.0), "#ff3b30").Solid(StencilKitCircle(116.0, 60.0, 4.0) + " " + StencilKitCircle(60.0, 4.0, 4.0), "#3050f8")
+    discard StencilsGeneralExtraChem("chem-reaction-arrow", i18n.Tr("Reaction Arrow"), 100.0, 20.0, "reaction yields arrow").Line(StencilsGeneralExtraPen().Arrow(0.0, 10.0, 100.0, 10.0, 8.0).Str()).Port(0.0, 10.0).Port(100.0, 10.0)
+    discard StencilsGeneralExtraChem("chem-equilibrium", i18n.Tr("Equilibrium Arrows"), 100.0, 24.0, "equilibrium reversible reaction").Line(StencilsGeneralExtraPen().Line(0.0, 8.0, 100.0, 8.0).Line(100.0, 8.0, 90.0, 2.0).Line(0.0, 16.0, 100.0, 16.0).Line(0.0, 16.0, 10.0, 22.0).Str()).Port(0.0, 12.0).Port(100.0, 12.0)
+    discard StencilsGeneralExtraChem("chem-resonance", i18n.Tr("Resonance Arrow"), 100.0, 20.0, "resonance double headed arrow").Line(StencilsGeneralExtraPen().Arrow(10.0, 10.0, 100.0, 10.0, 8.0).Arrow(90.0, 10.0, 0.0, 10.0, 8.0).Str()).Port(0.0, 10.0).Port(100.0, 10.0)
+    discard StencilsGeneralExtraChem("chem-dna", i18n.Tr("DNA Double Helix"), 60.0, 160.0, "dna helix genetics").Line(StencilsGeneralExtraPen().M(10.0, 0.0).C(60.0, 40.0, 60.0, 40.0, 10.0, 80.0).C(-20.0, 120.0, 40.0, 120.0, 10.0, 160.0).M(50.0, 0.0).C(0.0, 40.0, 0.0, 40.0, 50.0, 80.0).C(80.0, 120.0, 20.0, 120.0, 50.0, 160.0).Str()).Line(StencilsGeneralExtraPen().Line(18.0, 12.0, 42.0, 12.0).Line(28.0, 28.0, 32.0, 28.0).Line(18.0, 68.0, 42.0, 68.0).Line(18.0, 92.0, 42.0, 92.0).Line(28.0, 108.0, 32.0, 108.0).Line(18.0, 148.0, 42.0, 148.0).Str())
+    discard StencilsGeneralExtraChem("chem-orbital-s", i18n.Tr("s Orbital"), 80.0, 80.0, "s orbital sphere").Fill(StencilsGeneralExtraPen().Circle(40.0, 40.0, 36.0).Str()).Defaults("fill:#b7d3f4;stroke:#1f4e79")
+    discard StencilsGeneralExtraChem("chem-orbital-p", i18n.Tr("p Orbital"), 80.0, 140.0, "p orbital dumbbell").Fill(StencilsGeneralExtraPen().M(40.0, 70.0).C(0.0, 40.0, 10.0, 0.0, 40.0, 0.0).C(70.0, 0.0, 80.0, 40.0, 40.0, 70.0).Z().M(40.0, 70.0).C(0.0, 100.0, 10.0, 140.0, 40.0, 140.0).C(70.0, 140.0, 80.0, 100.0, 40.0, 70.0).Z().Str()).Defaults("fill:#b7d3f4;stroke:#1f4e79")
+}
+
+fn StencilsGeneralExtraGeo(kind String, name String, w f64, h f64, kw String) StencilDef {
+    return StencilsShape(kind, name, w, h, kw).Box(w, h).Defaults("fill-kind:none;stroke:#1e1e1e;stroke-width:1.5;font-size:10").PortsBox()
+}
+
+fn StencilsGeneralExtraRegisterMath() void {
+    StencilsCategory("math-geometry", i18n.Tr("Mathematics and Geometry"), "draw-shapes-symbolic", Engineering())
+    discard StencilsGeneralExtraGeo("math-axes-2d", i18n.Tr("Cartesian Axes"), 140.0, 140.0, "x y axes coordinate plane").Line(StencilsGeneralExtraPen().Arrow(0.0, 70.0, 140.0, 70.0, 6.0).Arrow(70.0, 140.0, 70.0, 0.0, 6.0).Str())
+    discard StencilsGeneralExtraGeo("math-axes-3d", i18n.Tr("3D Axes"), 140.0, 140.0, "x y z axes three dimensional").Line(StencilsGeneralExtraPen().Arrow(50.0, 90.0, 140.0, 90.0, 6.0).Arrow(50.0, 90.0, 50.0, 0.0, 6.0).Arrow(50.0, 90.0, 0.0, 140.0, 6.0).Str())
+    discard StencilsGeneralExtraGeo("math-grid", i18n.Tr("Coordinate Grid"), 140.0, 140.0, "graph paper grid").Line(StencilKitLines(cells.RealsOf([0.0, 20.0, 140.0, 20.0, 0.0, 40.0, 140.0, 40.0, 0.0, 60.0, 140.0, 60.0, 0.0, 80.0, 140.0, 80.0, 0.0, 100.0, 140.0, 100.0, 0.0, 120.0, 140.0, 120.0, 20.0, 0.0, 20.0, 140.0, 40.0, 0.0, 40.0, 140.0, 60.0, 0.0, 60.0, 140.0, 80.0, 0.0, 80.0, 140.0, 100.0, 0.0, 100.0, 140.0, 120.0, 0.0, 120.0, 140.0]))).Defaults("stroke:#a6a6a6;stroke-width:1")
+    discard StencilsGeneralExtraGeo("math-parabola", i18n.Tr("Parabola"), 140.0, 120.0, "parabola quadratic curve").Line(StencilsGeneralExtraPen().Arrow(0.0, 110.0, 140.0, 110.0, 5.0).Arrow(70.0, 120.0, 70.0, 0.0, 5.0).Str()).Ink(StencilsGeneralExtraPen().M(14.0, 10.0).Q(70.0, 210.0, 126.0, 10.0).Str(), "#c62828")
+    discard StencilsGeneralExtraGeo("math-sine", i18n.Tr("Sine Wave"), 160.0, 80.0, "sine wave trigonometric").Line(StencilsGeneralExtraPen().Arrow(0.0, 40.0, 160.0, 40.0, 5.0).Str()).Ink(StencilsGeneralExtraPen().M(0.0, 40.0).C(20.0, 0.0, 40.0, 0.0, 50.0, 40.0).C(60.0, 80.0, 80.0, 80.0, 100.0, 40.0).C(110.0, 0.0, 130.0, 0.0, 150.0, 40.0).Str(), "#1f5fae")
+    discard StencilsGeneralExtraGeo("math-normal", i18n.Tr("Normal Distribution"), 160.0, 90.0, "bell curve gaussian normal").Line(StencilsGeneralExtraPen().Line(0.0, 86.0, 160.0, 86.0).Str()).Ink(StencilsGeneralExtraPen().M(0.0, 84.0).C(50.0, 84.0, 60.0, 6.0, 80.0, 6.0).C(100.0, 6.0, 110.0, 84.0, 160.0, 84.0).Str(), "#1f5fae")
+    discard StencilsGeneralExtraGeo("math-angle", i18n.Tr("Angle"), 100.0, 80.0, "angle degrees arc").Line(StencilsGeneralExtraPen().Line(0.0, 76.0, 100.0, 76.0).Line(0.0, 76.0, 80.0, 6.0).Arc(0.0, 76.0, 30.0, -42.0, 0.0).Str())
+    discard StencilsGeneralExtraGeo("math-right-angle", i18n.Tr("Right Angle"), 80.0, 80.0, "right angle perpendicular").Line(StencilsGeneralExtraPen().Line(0.0, 76.0, 80.0, 76.0).Line(4.0, 0.0, 4.0, 80.0).Rect(4.0, 62.0, 14.0, 14.0).Str())
+    discard StencilsGeneralExtraGeo("math-protractor", i18n.Tr("Protractor"), 160.0, 90.0, "protractor measure angle").Fill(StencilsGeneralExtraPen().M(0.0, 84.0).A(80.0, 80.0, false, true, 160.0, 84.0).Z().Str()).Line(StencilsGeneralExtraPen().Arc(80.0, 84.0, 64.0, 180.0, 360.0).Line(80.0, 84.0, 80.0, 74.0).Line(16.0, 84.0, 26.0, 84.0).Line(144.0, 84.0, 134.0, 84.0).Line(35.0, 39.0, 42.0, 46.0).Line(125.0, 39.0, 118.0, 46.0).Str()).Defaults("fill:#e3eefb")
+    discard StencilsGeneralExtraGeo("math-ruler", i18n.Tr("Ruler"), 200.0, 40.0, "ruler measure scale").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 200.0, 40.0).Str()).Line(StencilKitLines(cells.RealsOf([10.0, 0.0, 10.0, 16.0, 20.0, 0.0, 20.0, 8.0, 30.0, 0.0, 30.0, 8.0, 40.0, 0.0, 40.0, 8.0, 50.0, 0.0, 50.0, 12.0, 60.0, 0.0, 60.0, 8.0, 70.0, 0.0, 70.0, 8.0, 80.0, 0.0, 80.0, 8.0, 90.0, 0.0, 90.0, 8.0, 100.0, 0.0, 100.0, 16.0, 110.0, 0.0, 110.0, 8.0, 120.0, 0.0, 120.0, 8.0, 130.0, 0.0, 130.0, 8.0, 140.0, 0.0, 140.0, 8.0, 150.0, 0.0, 150.0, 12.0, 160.0, 0.0, 160.0, 8.0, 170.0, 0.0, 170.0, 8.0, 180.0, 0.0, 180.0, 8.0, 190.0, 0.0, 190.0, 16.0]))).Defaults("fill:#fff6c9")
+    discard StencilsGeneralExtraGeo("math-compass-tool", i18n.Tr("Drawing Compass"), 80.0, 120.0, "compass drawing tool circle").Line(StencilsGeneralExtraPen().Circle(40.0, 10.0, 6.0).Line(36.0, 15.0, 10.0, 116.0).Line(44.0, 15.0, 70.0, 116.0).Line(24.0, 70.0, 56.0, 70.0).Str())
+    discard StencilsGeneralExtraGeo("math-vector", i18n.Tr("Vector"), 120.0, 60.0, "vector arrow direction magnitude").Line(StencilsGeneralExtraPen().Arrow(0.0, 56.0, 120.0, 4.0, 9.0).Str()).Port(0.0, 56.0).Port(120.0, 4.0)
+    discard StencilsGeneralExtraGeo("math-cube", i18n.Tr("Cube Wireframe"), 100.0, 100.0, "cube 3d solid").Line(StencilsGeneralExtraPen().Rect(0.0, 30.0, 70.0, 70.0).Poly(cells.RealsOf([0.0, 30.0, 30.0, 0.0, 100.0, 0.0, 70.0, 30.0]), true).Poly(cells.RealsOf([70.0, 100.0, 100.0, 70.0, 100.0, 0.0]), false).Str()).Line(StencilKitDashedLine(30.0, 0.0, 30.0, 70.0, 5.0, 4.0) + " " + StencilKitDashedLine(30.0, 70.0, 100.0, 70.0, 5.0, 4.0) + " " + StencilKitDashedLine(30.0, 70.0, 0.0, 100.0, 5.0, 4.0))
+    discard StencilsGeneralExtraGeo("math-sphere", i18n.Tr("Sphere Wireframe"), 100.0, 100.0, "sphere ball 3d").Line(StencilsGeneralExtraPen().Circle(50.0, 50.0, 48.0).Str()).Line(StencilKitDashedEllipse(50.0, 50.0, 48.0, 14.0, 24))
+    discard StencilsGeneralExtraGeo("math-cylinder", i18n.Tr("Cylinder Wireframe"), 80.0, 120.0, "cylinder 3d solid").Line(StencilsGeneralExtraPen().Ellipse(40.0, 12.0, 38.0, 10.0).Line(2.0, 12.0, 2.0, 108.0).Line(78.0, 12.0, 78.0, 108.0).M(2.0, 108.0).A(38.0, 10.0, false, false, 78.0, 108.0).Str()).Line(StencilKitDashedEllipse(40.0, 108.0, 38.0, 10.0, 20))
+    discard StencilsGeneralExtraGeo("math-cone", i18n.Tr("Cone Wireframe"), 100.0, 120.0, "cone 3d solid").Line(StencilsGeneralExtraPen().Line(50.0, 0.0, 2.0, 108.0).Line(50.0, 0.0, 98.0, 108.0).M(2.0, 108.0).A(48.0, 12.0, false, false, 98.0, 108.0).Str()).Line(StencilKitDashedEllipse(50.0, 108.0, 48.0, 12.0, 20))
+    discard StencilsGeneralExtraGeo("math-pyramid", i18n.Tr("Pyramid Wireframe"), 100.0, 100.0, "pyramid 3d solid").Line(StencilsGeneralExtraPen().Poly(cells.RealsOf([50.0, 0.0, 0.0, 90.0, 70.0, 100.0]), true).Line(50.0, 0.0, 100.0, 80.0).Line(70.0, 100.0, 100.0, 80.0).Str()).Line(StencilKitDashedLine(0.0, 90.0, 30.0, 70.0, 5.0, 4.0) + " " + StencilKitDashedLine(30.0, 70.0, 100.0, 80.0, 5.0, 4.0) + " " + StencilKitDashedLine(30.0, 70.0, 50.0, 0.0, 5.0, 4.0))
+    discard StencilsGeneralExtraGeo("math-prism", i18n.Tr("Prism Wireframe"), 120.0, 100.0, "triangular prism 3d").Line(StencilsGeneralExtraPen().Poly(cells.RealsOf([0.0, 100.0, 30.0, 40.0, 60.0, 100.0]), true).Line(30.0, 40.0, 90.0, 0.0).Line(60.0, 100.0, 120.0, 60.0).Line(90.0, 0.0, 120.0, 60.0).Str()).Line(StencilKitDashedLine(0.0, 100.0, 60.0, 60.0, 5.0, 4.0) + " " + StencilKitDashedLine(60.0, 60.0, 120.0, 60.0, 5.0, 4.0) + " " + StencilKitDashedLine(60.0, 60.0, 90.0, 0.0, 5.0, 4.0))
+    discard StencilsGeneralExtraGeo("math-torus", i18n.Tr("Torus"), 140.0, 80.0, "torus donut ring 3d").Line(StencilsGeneralExtraPen().Ellipse(70.0, 40.0, 68.0, 36.0).M(40.0, 40.0).Q(70.0, 60.0, 100.0, 40.0).M(46.0, 44.0).Q(70.0, 28.0, 94.0, 44.0).Str())
+    discard StencilsGeneralExtraGeo("math-triangle-vertices", i18n.Tr("Triangle with Vertices"), 120.0, 100.0, "triangle vertices abc sides").Line(StencilsGeneralExtraPen().Poly(cells.RealsOf([10.0, 90.0, 110.0, 90.0, 40.0, 10.0]), true).Str()).Solid(StencilKitCircle(10.0, 90.0, 3.0) + " " + StencilKitCircle(110.0, 90.0, 3.0) + " " + StencilKitCircle(40.0, 10.0, 3.0), "#1e1e1e")
+    discard StencilsGeneralExtraGeo("math-circle-radius", i18n.Tr("Circle with Radius"), 100.0, 100.0, "circle radius diameter").Line(StencilsGeneralExtraPen().Circle(50.0, 50.0, 48.0).Line(50.0, 50.0, 98.0, 50.0).Str()).Solid(StencilKitCircle(50.0, 50.0, 2.5), "#1e1e1e")
+    discard StencilsGeneralExtraGeo("math-number-line", i18n.Tr("Number Line"), 220.0, 30.0, "number line integers").Line(StencilsGeneralExtraPen().Arrow(0.0, 15.0, 220.0, 15.0, 6.0).Arrow(220.0, 15.0, 0.0, 15.0, 6.0).Str() + " " + StencilKitLines(cells.RealsOf([30.0, 10.0, 30.0, 20.0, 60.0, 10.0, 60.0, 20.0, 90.0, 10.0, 90.0, 20.0, 120.0, 10.0, 120.0, 20.0, 150.0, 10.0, 150.0, 20.0, 180.0, 10.0, 180.0, 20.0])))
+    discard StencilsGeneralExtraGeo("math-fraction-bar", i18n.Tr("Fraction Bar"), 160.0, 40.0, "fraction parts bar").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 160.0, 40.0).Str()).Solid(StencilsGeneralExtraPen().Rect(0.0, 0.0, 60.0, 40.0).Str(), "#5b9bd5").Line(StencilKitLines(cells.RealsOf([20.0, 0.0, 20.0, 40.0, 40.0, 0.0, 40.0, 40.0, 60.0, 0.0, 60.0, 40.0, 80.0, 0.0, 80.0, 40.0, 100.0, 0.0, 100.0, 40.0, 120.0, 0.0, 120.0, 40.0, 140.0, 0.0, 140.0, 40.0])))
+    discard StencilsGeneralExtraGeo("math-fraction-pie", i18n.Tr("Fraction Circle"), 100.0, 100.0, "fraction circle pie").Fill(StencilsGeneralExtraPen().Circle(50.0, 50.0, 48.0).Str()).Solid("M50 50 L50 2 A48 48 0 0 1 98 50 Z", "#5b9bd5").Line(StencilsGeneralExtraPen().Line(50.0, 2.0, 50.0, 98.0).Line(2.0, 50.0, 98.0, 50.0).Str())
+}
+
+fn StencilsGeneralExtraTel(kind String, name String, w f64, h f64, kw String) StencilDef {
+    return StencilsShape(kind, name, w, h, kw).Box(w, h).Defaults("fill:#dcebf7;stroke:#2f5f8f").LabelBelow().PortsBox()
+}
+
+fn StencilsGeneralExtraRegisterTelecom() void {
+    StencilsCategory("telecom", i18n.Tr("Telecom and Security"), "draw-network-symbolic", Network())
+    const boxes = values.GridOf<String>(cells.TextsOf(["pbx", "PBX", "pbx phone exchange", "phone", "sbc", "Session Border Controller", "sbc sip voip border", "shield", "voip-gw", "VoIP Gateway", "voip gateway sip", "send", "media-gw", "Media Gateway", "media gateway codec", "video", "sdwan", "SD-WAN Edge", "sd-wan edge appliance", "cloud", "olt", "Optical Line Terminal", "olt gpon fiber", "link", "ont", "Optical Network Terminal", "ont onu fiber", "home", "dslam", "DSLAM", "dslam dsl access", "barcode", "cmts", "CMTS", "cable modem termination", "server", "mux", "Multiplexer", "mux multiplexer", "sort", "ids", "Intrusion Prevention", "ips ids intrusion", "eye", "waf", "Web Application Firewall", "waf web firewall", "globe", "siem", "SIEM", "siem logs security monitoring", "chart", "hsm", "Hardware Security Module", "hsm keys crypto", "key", "nac", "Network Access Control", "nac access control", "lock", "dns", "DNS Server", "dns resolver", "search", "dhcp", "DHCP Server", "dhcp addresses", "tag", "ntp", "Time Server", "ntp time clock", "clock", "radius", "RADIUS Server", "radius aaa authentication", "users", "mdm", "Device Management", "mdm mobile device management", "mobile"]), 4)
+    var i = 0
+    while i < boxes.Rows() {
+        discard StencilsGeneralExtraTel("tel-" + boxes.At(i, 0), i18n.Tr(boxes.At(i, 1)), 90.0, 40.0, boxes.At(i, 2)).Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 90.0, 40.0, 4.0).Str()).Solid(StencilsGeneralExtraPen().Circle(8.0, 8.0, 2.0).Circle(16.0, 8.0, 2.0).Str(), "#2e7d32").Line(StencilsGeneralExtraPen().Line(6.0, 34.0, 54.0, 34.0).Str()).Ink(StencilsGeneralExtraGlyph(boxes.At(i, 3), 60.0, 6.0, 26.0), "@stroke")
+        i += 1
+    }
+    discard StencilsGeneralExtraTel("tel-fax", i18n.Tr("Fax Machine"), 70.0, 60.0, "fax facsimile").Fill(StencilsGeneralExtraPen().Rect(0.0, 20.0, 70.0, 40.0).Str()).Fill(StencilsGeneralExtraPen().Rect(14.0, 0.0, 42.0, 22.0).Str()).Line(StencilsGeneralExtraPen().Rect(8.0, 30.0, 24.0, 12.0).Str())
+    discard StencilsGeneralExtraTel("tel-pager", i18n.Tr("Pager"), 50.0, 40.0, "pager beeper").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 50.0, 40.0, 6.0).Str()).Line(StencilsGeneralExtraPen().Rect(6.0, 6.0, 38.0, 14.0).Str())
+    discard StencilsGeneralExtraTel("tel-satellite", i18n.Tr("Satellite"), 90.0, 60.0, "satellite orbit space").Fill(StencilsGeneralExtraPen().Rect(34.0, 18.0, 22.0, 24.0).Str()).Line(StencilsGeneralExtraPen().Rect(0.0, 22.0, 28.0, 16.0).Rect(62.0, 22.0, 28.0, 16.0).Line(28.0, 30.0, 34.0, 30.0).Line(56.0, 30.0, 62.0, 30.0).Line(45.0, 18.0, 45.0, 6.0).Str())
+    discard StencilsGeneralExtraTel("tel-microwave-link", i18n.Tr("Microwave Dish"), 70.0, 70.0, "microwave link dish point to point").Fill(StencilsGeneralExtraPen().M(10.0, 10.0).Q(50.0, 20.0, 30.0, 60.0).Z().Str()).Line(StencilsGeneralExtraPen().Line(22.0, 34.0, 50.0, 50.0).Line(50.0, 50.0, 50.0, 70.0).Line(36.0, 70.0, 64.0, 70.0).Str())
+    discard StencilsGeneralExtraTel("tel-5g", i18n.Tr("5G Base Station"), 60.0, 90.0, "5g base station gnodeb cell").Line(StencilsGeneralExtraPen().Line(30.0, 20.0, 10.0, 90.0).Line(30.0, 20.0, 50.0, 90.0).Line(16.0, 66.0, 44.0, 66.0).Line(20.0, 50.0, 40.0, 50.0).Arc(30.0, 20.0, 10.0, 200.0, 340.0).Arc(30.0, 20.0, 18.0, 200.0, 340.0).Str())
+    discard StencilsGeneralExtraTel("tel-badge-reader", i18n.Tr("Badge Reader"), 40.0, 60.0, "access card reader").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 40.0, 60.0, 4.0).Str()).Line(StencilsGeneralExtraPen().Rect(8.0, 8.0, 24.0, 16.0).Circle(20.0, 42.0, 6.0).Str())
+    discard StencilsGeneralExtraTel("tel-biometric", i18n.Tr("Fingerprint Reader"), 50.0, 60.0, "biometric fingerprint scanner").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 50.0, 60.0, 6.0).Str()).Line(StencilsGeneralExtraPen().Ellipse(25.0, 30.0, 6.0, 9.0).Ellipse(25.0, 30.0, 11.0, 15.0).Ellipse(25.0, 30.0, 16.0, 21.0).Str())
+    discard StencilsGeneralExtraTel("tel-turnstile", i18n.Tr("Turnstile"), 70.0, 50.0, "turnstile gate access").Fill(StencilsGeneralExtraPen().Rect(0.0, 10.0, 20.0, 40.0).Rect(50.0, 10.0, 20.0, 40.0).Str()).Line(StencilsGeneralExtraPen().Line(20.0, 30.0, 50.0, 22.0).Line(20.0, 30.0, 46.0, 40.0).Str())
+    discard StencilsGeneralExtraTel("tel-dome-camera", i18n.Tr("Dome Camera"), 60.0, 40.0, "dome cctv camera").Fill(StencilsGeneralExtraPen().M(4.0, 10.0).A(26.0, 26.0, false, false, 56.0, 10.0).Z().Str()).Line(StencilsGeneralExtraPen().Rect(0.0, 4.0, 60.0, 6.0).Circle(30.0, 22.0, 5.0).Str())
+    discard StencilsGeneralExtraTel("tel-ptz-camera", i18n.Tr("PTZ Camera"), 60.0, 60.0, "pan tilt zoom camera").Fill(StencilsGeneralExtraPen().Circle(30.0, 36.0, 22.0).Str()).Line(StencilsGeneralExtraPen().Rect(20.0, 0.0, 20.0, 12.0).Line(30.0, 12.0, 30.0, 14.0).Circle(30.0, 36.0, 8.0).Str())
+    discard StencilsGeneralExtraTel("tel-alarm-panel", i18n.Tr("Alarm Panel"), 60.0, 70.0, "intruder alarm control panel").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 60.0, 70.0).Str()).Line(StencilsGeneralExtraPen().Rect(8.0, 8.0, 44.0, 14.0).Rect(10.0, 30.0, 10.0, 8.0).Rect(25.0, 30.0, 10.0, 8.0).Rect(40.0, 30.0, 10.0, 8.0).Rect(10.0, 44.0, 10.0, 8.0).Rect(25.0, 44.0, 10.0, 8.0).Rect(40.0, 44.0, 10.0, 8.0).Str())
+    discard StencilsGeneralExtraTel("tel-motion-sensor", i18n.Tr("Motion Sensor"), 50.0, 50.0, "pir motion detector").Fill(StencilsGeneralExtraPen().M(0.0, 0.0).L(50.0, 0.0).L(50.0, 30.0).Q(25.0, 56.0, 0.0, 30.0).Z().Str()).Line(StencilsGeneralExtraPen().Arc(25.0, 18.0, 10.0, 20.0, 160.0).Str())
+    discard StencilsGeneralExtraTel("tel-door-contact", i18n.Tr("Door Contact"), 60.0, 30.0, "door magnetic contact sensor").Fill(StencilsGeneralExtraPen().Rect(0.0, 6.0, 34.0, 18.0).Rect(38.0, 9.0, 22.0, 12.0).Str())
+    discard StencilsGeneralExtraTel("tel-intercom", i18n.Tr("Intercom"), 50.0, 70.0, "door intercom entry phone").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 50.0, 70.0, 6.0).Str()).Line(StencilsGeneralExtraPen().Circle(25.0, 18.0, 8.0).Rect(10.0, 34.0, 30.0, 10.0).Circle(25.0, 56.0, 5.0).Str())
+}
+
+fn StencilsGeneralExtraUi(kind String, name String, w f64, h f64, kw String, style String) StencilDef {
+    return StencilsShape(kind, name, w, h, kw).Box(w, h).Defaults(style).PortsBox()
+}
+
+fn StencilsGeneralExtraRegisterMobile() void {
+    StencilsCategory("mobile-ui", i18n.Tr("Mobile Interface"), "draw-shapes-symbolic", Software())
+    discard StencilsGeneralExtraUi("mob-status-bar", i18n.Tr("Status Bar"), 360.0, 24.0, "mobile status bar battery signal", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 24.0).Str()).Ink(StencilsGeneralExtraPen().Rect(326.0, 8.0, 22.0, 10.0).Rect(348.0, 11.0, 2.0, 4.0).Line(300.0, 18.0, 300.0, 14.0).Line(305.0, 18.0, 305.0, 11.0).Line(310.0, 18.0, 310.0, 8.0).Str(), "#3a3a3a").Text("9:41").Label(8.0, 0.0, 60.0, 24.0)
+    discard StencilsGeneralExtraUi("mob-app-bar", i18n.Tr("App Bar"), 360.0, 56.0, "top app bar toolbar title", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 56.0).Str()).Ink(StencilsGeneralExtraPen().Line(16.0, 22.0, 34.0, 22.0).Line(16.0, 28.0, 34.0, 28.0).Line(16.0, 34.0, 34.0, 34.0).Circle(330.0, 26.0, 8.0).Line(336.0, 32.0, 342.0, 38.0).Str(), "#3a3a3a").Text("Title").Label(50.0, 0.0, 240.0, 56.0)
+    discard StencilsGeneralExtraUi("mob-tab-bar", i18n.Tr("Bottom Navigation"), 360.0, 64.0, "bottom navigation tab bar", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 64.0).Str()).Ink(StencilsGeneralExtraGlyph("home", 34.0, 12.0, 24.0) + " " + StencilsGeneralExtraGlyph("search", 120.0, 12.0, 24.0) + " " + StencilsGeneralExtraGlyph("heart", 206.0, 12.0, 24.0) + " " + StencilsGeneralExtraGlyph("user", 292.0, 12.0, 24.0), "#3a6ea5")
+    discard StencilsGeneralExtraUi("mob-fab", i18n.Tr("Floating Action Button"), 56.0, 56.0, "fab floating action button", "fill:#3a6ea5;stroke:#1f4e79;stroke-width:1").Fill(StencilsGeneralExtraPen().Circle(28.0, 28.0, 27.0).Str()).Ink(StencilsGeneralExtraPen().Line(28.0, 18.0, 28.0, 38.0).Line(18.0, 28.0, 38.0, 28.0).Str(), "#ffffff")
+    discard StencilsGeneralExtraUi("mob-list-item", i18n.Tr("List Item"), 360.0, 64.0, "list row item avatar", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 64.0).Str()).Solid(StencilsGeneralExtraPen().Circle(32.0, 32.0, 18.0).Str(), "#d9d9d9").Ink(StencilsGeneralExtraPen().Poly(cells.RealsOf([336.0, 24.0, 344.0, 32.0, 336.0, 40.0]), false).Str(), "#7f7f7f").Text("List item").Label(64.0, 0.0, 260.0, 64.0)
+    discard StencilsGeneralExtraUi("mob-list-switch", i18n.Tr("Settings Row with Switch"), 360.0, 56.0, "settings toggle row", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 56.0).Str()).Solid(StencilsGeneralExtraPen().Round(300.0, 18.0, 40.0, 20.0, 10.0).Str(), "#3a6ea5").Solid(StencilsGeneralExtraPen().Circle(330.0, 28.0, 8.0).Str(), "#ffffff").Text("Setting").Label(16.0, 0.0, 260.0, 56.0)
+    discard StencilsGeneralExtraUi("mob-card", i18n.Tr("Content Card"), 320.0, 240.0, "card media content", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 320.0, 240.0, 12.0).Str()).Solid(StencilsGeneralExtraPen().M(0.0, 12.0).A(12.0, 12.0, false, true, 12.0, 0.0).L(308.0, 0.0).A(12.0, 12.0, false, true, 320.0, 12.0).L(320.0, 140.0).L(0.0, 140.0).Z().Str(), "#d9d9d9").Text("Card title").Label(16.0, 150.0, 288.0, 30.0)
+    discard StencilsGeneralExtraUi("mob-search", i18n.Tr("Search Field"), 340.0, 44.0, "mobile search field", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 340.0, 44.0, 22.0).Str()).Ink(StencilsGeneralExtraGlyph("search", 12.0, 10.0, 24.0), "#7f7f7f").Text("Search").Label(44.0, 0.0, 280.0, 44.0)
+    discard StencilsGeneralExtraUi("mob-chip", i18n.Tr("Chip"), 96.0, 32.0, "chip tag filter pill", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 96.0, 32.0, 16.0).Str()).Text("Chip").Label(0.0, 0.0, 96.0, 32.0)
+    discard StencilsGeneralExtraUi("mob-segmented", i18n.Tr("Segmented Buttons"), 300.0, 36.0, "segmented control buttons", "fill:#ffffff;stroke:#3a6ea5;stroke-width:1;font-size:10;text-color:#3a6ea5").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 300.0, 36.0, 18.0).Str()).Solid(StencilsGeneralExtraPen().M(18.0, 0.0).L(100.0, 0.0).L(100.0, 36.0).L(18.0, 36.0).A(18.0, 18.0, false, true, 18.0, 0.0).Z().Str(), "#dce8f6").Line(StencilsGeneralExtraPen().Line(100.0, 0.0, 100.0, 36.0).Line(200.0, 0.0, 200.0, 36.0).Str())
+    discard StencilsGeneralExtraUi("mob-snackbar", i18n.Tr("Snackbar"), 340.0, 48.0, "snackbar message toast", "fill:#323232;stroke:#323232;stroke-width:1;font-size:10;text-color:#ffffff").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 340.0, 48.0, 6.0).Str()).Text("Message sent").Label(16.0, 0.0, 240.0, 48.0)
+    discard StencilsGeneralExtraUi("mob-bottom-sheet", i18n.Tr("Bottom Sheet"), 360.0, 240.0, "bottom sheet drawer modal", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().M(0.0, 240.0).L(0.0, 20.0).A(20.0, 20.0, false, true, 20.0, 0.0).L(340.0, 0.0).A(20.0, 20.0, false, true, 360.0, 20.0).L(360.0, 240.0).Z().Str()).Solid(StencilsGeneralExtraPen().Round(160.0, 8.0, 40.0, 5.0, 2.5).Str(), "#bfbfbf")
+    discard StencilsGeneralExtraUi("mob-dialog", i18n.Tr("Alert Dialog"), 280.0, 180.0, "alert dialog confirm", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 280.0, 180.0, 16.0).Str()).Ink(StencilsGeneralExtraPen().Line(0.0, 136.0, 280.0, 136.0).Line(140.0, 136.0, 140.0, 180.0).Str(), "#d9d9d9").Text("Dialog title").Label(16.0, 16.0, 248.0, 40.0)
+    discard StencilsGeneralExtraUi("mob-keyboard", i18n.Tr("On-Screen Keyboard"), 360.0, 220.0, "virtual keyboard mobile", "fill:#d1d5db;stroke:#9ca3af;stroke-width:1").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 220.0).Str()).Solid(StencilsGeneralExtraKeys(), "#ffffff")
+    discard StencilsGeneralExtraUi("mob-slider", i18n.Tr("Mobile Slider"), 300.0, 30.0, "slider range seek", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Solid(StencilsGeneralExtraPen().Round(0.0, 13.0, 300.0, 4.0, 2.0).Str(), "#d9d9d9").Solid(StencilsGeneralExtraPen().Round(0.0, 13.0, 180.0, 4.0, 2.0).Circle(180.0, 15.0, 10.0).Str(), "#3a6ea5")
+    discard StencilsGeneralExtraUi("mob-progress-ring", i18n.Tr("Progress Indicator"), 48.0, 48.0, "progress spinner activity", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Ink(StencilsGeneralExtraPen().Arc(24.0, 24.0, 20.0, -90.0, 180.0).Str(), "#3a6ea5")
+    discard StencilsGeneralExtraUi("mob-stepper", i18n.Tr("Quantity Stepper"), 120.0, 40.0, "stepper plus minus quantity", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 120.0, 40.0, 20.0).Str()).Ink(StencilsGeneralExtraPen().Line(16.0, 20.0, 30.0, 20.0).Line(90.0, 20.0, 104.0, 20.0).Line(97.0, 13.0, 97.0, 27.0).Str(), "#3a3a3a").Text("1").Label(40.0, 0.0, 40.0, 40.0)
+    discard StencilsGeneralExtraUi("mob-avatar-group", i18n.Tr("Avatar Group"), 120.0, 40.0, "avatars stacked people", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Solid(StencilsGeneralExtraPen().Circle(20.0, 20.0, 18.0).Str(), "#5b9bd5").Solid(StencilsGeneralExtraPen().Circle(50.0, 20.0, 18.0).Str(), "#6fbf5a").Solid(StencilsGeneralExtraPen().Circle(80.0, 20.0, 18.0).Str(), "#f08a3c").Ink(StencilsGeneralExtraPen().Circle(20.0, 20.0, 18.0).Circle(50.0, 20.0, 18.0).Circle(80.0, 20.0, 18.0).Str(), "#ffffff")
+    discard StencilsGeneralExtraUi("mob-notification", i18n.Tr("Notification Banner"), 340.0, 72.0, "push notification banner", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 340.0, 72.0, 16.0).Str()).Solid(StencilsGeneralExtraPen().Round(12.0, 16.0, 40.0, 40.0, 10.0).Str(), "#3a6ea5").Text("New message").Label(64.0, 8.0, 260.0, 56.0)
+    discard StencilsGeneralExtraUi("mob-carousel-dots", i18n.Tr("Page Indicator"), 80.0, 16.0, "carousel dots pager", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Solid(StencilsGeneralExtraPen().Circle(16.0, 8.0, 5.0).Str(), "#3a6ea5").Solid(StencilsGeneralExtraPen().Circle(40.0, 8.0, 5.0).Circle(64.0, 8.0, 5.0).Str(), "#d9d9d9")
+    discard StencilsGeneralExtraUi("mob-swipe-row", i18n.Tr("Swipe Action Row"), 360.0, 64.0, "swipe delete row action", "fill:#e5534b;stroke:#e5534b;stroke-width:1;font-size:10;text-color:#ffffff").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 64.0).Str()).Solid(StencilsGeneralExtraPen().Rect(0.0, 0.0, 280.0, 64.0).Str(), "#ffffff").Ink(StencilsGeneralExtraGlyph("trash", 308.0, 20.0, 24.0), "#ffffff")
+    discard StencilsGeneralExtraUi("mob-watch", i18n.Tr("Watch Frame"), 180.0, 220.0, "smartwatch frame wearable", "fill:#ffffff;stroke:#3a3a3a;stroke-width:3").Fill(StencilsGeneralExtraPen().Rect(50.0, 0.0, 80.0, 220.0).Str()).Fill(StencilsGeneralExtraPen().Round(10.0, 30.0, 160.0, 160.0, 36.0).Str())
+    discard StencilsGeneralExtraUi("mob-foldable", i18n.Tr("Foldable Phone Frame"), 360.0, 300.0, "foldable phone frame", "fill:#ffffff;stroke:#3a3a3a;stroke-width:3").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 360.0, 300.0, 20.0).Str()).Line(StencilKitDashedLine(180.0, 0.0, 180.0, 300.0, 6.0, 6.0))
+}
+
+fn StencilsGeneralExtraKeys() String {
+    const p = StencilsGeneralExtraPen()
+    for r in range(0, 3, 1) {
+        const count = 10 if r == 0 else (9 if r == 1 else 7)
+        const w = 30.0
+        const gap = 6.0
+        const start = (360.0 - (f64.From(count) * w + f64.From(count - 1) * gap)) / 2.0
+        for i in range(0, count, 1) {
+            discard p.Round(start + f64.From(i) * (w + gap), f64.From(10 + r * 50), w, 40.0, 5.0)
+        }
+    }
+    discard p.Round(90.0, 160.0, 180.0, 40.0, 5.0)
+    return p.Str()
+}
+
+fn StencilsGeneralExtraRegisterAgile() void {
+    StencilsCategory("agile", i18n.Tr("Agile and Kanban"), "draw-shapes-symbolic", Business())
+    const cards = values.GridOf<String>(cells.TextsOf(["story", "User Story Card", "#5b9bd5", "task", "Task Card", "#6fbf5a", "bug", "Bug Card", "#e5534b", "epic", "Epic Card", "#8a63c9", "spike", "Spike Card", "#f5c518", "improvement", "Improvement Card", "#35a797"]), 3)
+    var i = 0
+    while i < cards.Rows() {
+        discard StencilsGeneralExtraUi("agile-" + cards.At(i, 0), i18n.Tr(cards.At(i, 1)), 180.0, 110.0, "kanban card agile " + cards.At(i, 0), "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 180.0, 110.0, 6.0).Str()).Solid(StencilsGeneralExtraPen().Rect(0.0, 0.0, 6.0, 110.0).Str(), cards.At(i, 2)).Solid(StencilsGeneralExtraPen().Circle(160.0, 90.0, 10.0).Str(), "#d9d9d9").Text(values.Replaced(i18n.Tr(cards.At(i, 1)), i18n.Tr(" Card"), "")).Label(14.0, 6.0, 160.0, 60.0)
+        i += 1
+    }
+    for k in range(3, 5 + 1, 1) {
+        const w = f64.From(k * 200)
+        const cols = StencilsGeneralExtraPen()
+        for i2 in range(0, k, 1) {
+            discard cols.Rect(f64.From(i2 * 200), 0.0, 200.0, 400.0).Rect(f64.From(i2 * 200), 0.0, 200.0, 40.0)
+        }
+        discard StencilsGeneralExtraUi("agile-board-" + format.I32(k), i18n.Fill1(i18n.Tr("Kanban Board, %d Columns"), format.I32(k)), w, 400.0, "kanban board columns workflow", "fill:#f2f2f2;stroke:#bfbfbf;stroke-width:1;font-size:12;bold:1;valign:top").Fill(cols.Str()).AsContainer()
+    }
+    discard StencilsGeneralExtraUi("agile-sprint", i18n.Tr("Sprint Box"), 400.0, 200.0, "sprint iteration timebox", "fill:#e3eefb;stroke:#3a6ea5;stroke-width:1.5;font-size:12;bold:1;valign:top").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 400.0, 200.0, 10.0).Str()).Text(i18n.Tr("Sprint")).Label(10.0, 6.0, 380.0, 24.0).AsContainer()
+    discard StencilsGeneralExtraUi("agile-story-points", i18n.Tr("Story Points Badge"), 40.0, 40.0, "estimate points badge", "fill:#3a6ea5;stroke:#1f4e79;stroke-width:1;font-size:12;bold:1;text-color:#ffffff").Fill(StencilsGeneralExtraPen().Circle(20.0, 20.0, 19.0).Str()).Text("5").Label(0.0, 0.0, 40.0, 40.0)
+    discard StencilsGeneralExtraUi("agile-burndown", i18n.Tr("Burndown Chart"), 220.0, 140.0, "burndown chart sprint progress", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 220.0, 140.0).Str()).Ink(StencilsGeneralExtraPen().Line(20.0, 120.0, 210.0, 120.0).Line(20.0, 10.0, 20.0, 120.0).Str(), "#7f7f7f").Ink(StencilKitDashedLine(20.0, 20.0, 200.0, 120.0, 6.0, 4.0), "#a6a6a6").Ink(StencilsGeneralExtraPen().Poly(cells.RealsOf([20.0, 20.0, 50.0, 30.0, 80.0, 32.0, 110.0, 60.0, 140.0, 70.0, 170.0, 100.0, 200.0, 112.0]), false).Str(), "#e5534b")
+    discard StencilsGeneralExtraUi("agile-velocity", i18n.Tr("Velocity Chart"), 220.0, 140.0, "velocity chart sprints", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 220.0, 140.0).Str()).Solid(StencilsGeneralExtraPen().Rect(30.0, 60.0, 24.0, 60.0).Rect(70.0, 40.0, 24.0, 80.0).Rect(110.0, 50.0, 24.0, 70.0).Rect(150.0, 30.0, 24.0, 90.0).Str(), "#5b9bd5").Ink(StencilsGeneralExtraPen().Line(20.0, 120.0, 210.0, 120.0).Str(), "#7f7f7f")
+    discard StencilsGeneralExtraUi("agile-cfd", i18n.Tr("Cumulative Flow Diagram"), 220.0, 140.0, "cumulative flow diagram cfd", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 220.0, 140.0).Str()).Solid(StencilsGeneralExtraPen().Poly(cells.RealsOf([20.0, 120.0, 20.0, 100.0, 200.0, 30.0, 200.0, 120.0]), true).Str(), "#6fbf5a").Solid(StencilsGeneralExtraPen().Poly(cells.RealsOf([20.0, 100.0, 20.0, 90.0, 200.0, 10.0, 200.0, 30.0]), true).Str(), "#f5c518").Solid(StencilsGeneralExtraPen().Poly(cells.RealsOf([20.0, 120.0, 200.0, 120.0, 200.0, 80.0]), true).Str(), "#5b9bd5")
+    discard StencilsGeneralExtraUi("agile-wip-limit", i18n.Tr("WIP Limit"), 60.0, 30.0, "wip limit work in progress", "fill:#fdecea;stroke:#e5534b;stroke-width:1;font-size:11;bold:1;text-color:#c62828").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 60.0, 30.0, 15.0).Str()).Text("WIP 3").Label(0.0, 0.0, 60.0, 30.0)
+    discard StencilsGeneralExtraUi("agile-blocker", i18n.Tr("Blocker Marker"), 40.0, 40.0, "blocked impediment", "fill:#e5534b;stroke:#c62828;stroke-width:1").Fill(StencilsGeneralExtraPen().Regular(20.0, 20.0, 19.0, 8, -67.5).Str()).Ink(StencilsGeneralExtraPen().Line(10.0, 20.0, 30.0, 20.0).Str(), "#ffffff")
+    discard StencilsGeneralExtraUi("agile-persona", i18n.Tr("Persona Card"), 200.0, 140.0, "persona user profile ux", "fill:#ffffff;stroke:#7f7f7f;stroke-width:1;font-size:10;text-color:#3a3a3a").Fill(StencilsGeneralExtraPen().Round(0.0, 0.0, 200.0, 140.0, 8.0).Str()).Solid(StencilsGeneralExtraPen().Circle(40.0, 40.0, 24.0).Str(), "#d9d9d9").Ink(StencilsGeneralExtraPen().Line(76.0, 30.0, 180.0, 30.0).Line(76.0, 44.0, 160.0, 44.0).Line(16.0, 84.0, 184.0, 84.0).Line(16.0, 98.0, 184.0, 98.0).Line(16.0, 112.0, 140.0, 112.0).Str(), "#bfbfbf")
+    discard StencilsGeneralExtraUi("agile-retro", i18n.Tr("Retrospective Board"), 360.0, 240.0, "retro start stop continue", "fill:#ffffff;stroke:#bfbfbf;stroke-width:1;font-size:11;bold:1;valign:top").Fill(StencilsGeneralExtraPen().Rect(0.0, 0.0, 360.0, 240.0).Str()).Solid(StencilsGeneralExtraPen().Rect(0.0, 0.0, 120.0, 30.0).Str(), "#bfe3b0").Solid(StencilsGeneralExtraPen().Rect(120.0, 0.0, 120.0, 30.0).Str(), "#fbd3d0").Solid(StencilsGeneralExtraPen().Rect(240.0, 0.0, 120.0, 30.0).Str(), "#b7d3f4").Line(StencilsGeneralExtraPen().Line(120.0, 0.0, 120.0, 240.0).Line(240.0, 0.0, 240.0, 240.0).Str())
+}
+
+fn StencilsGeneralExtraRegister() void {
+    StencilsGeneralExtraRegisterMobile()
+    StencilsGeneralExtraRegisterAgile()
+    StencilsGeneralExtraRegisterIcons()
+    StencilsGeneralExtraRegisterChemistry()
+    StencilsGeneralExtraRegisterMath()
+    StencilsGeneralExtraRegisterTelecom()
+}

@@ -1,0 +1,328 @@
+package draw
+
+import sinty.cells
+import std.text as strings
+
+struct dataSourceData {
+    id String
+    name String
+    kind String
+    path String
+    sheet String
+    query String
+    keyColumn String
+    refreshed i64
+    table CsvTable
+}
+
+struct DataSource implements cells.Handle<DataSource> {
+    cell cells.Cell<dataSourceData>
+
+    fn Clone(self) DataSource { DataSource { cell = self.cell.Clone() } }
+
+    fn Same(self, other DataSource) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data dataSourceData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data dataSourceData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data dataSourceData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data dataSourceData) String { strings.Copy(data.path) }) }
+
+    fn SetPath(self, value String) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.path = strings.Copy(value) }) }
+
+    fn Sheet(self) String { cells.Read(self.cell, fn(data dataSourceData) String { strings.Copy(data.sheet) }) }
+
+    fn SetSheet(self, value String) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.sheet = strings.Copy(value) }) }
+
+    fn Query(self) String { cells.Read(self.cell, fn(data dataSourceData) String { strings.Copy(data.query) }) }
+
+    fn SetQuery(self, value String) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.query = strings.Copy(value) }) }
+
+    fn KeyColumn(self) String { cells.Read(self.cell, fn(data dataSourceData) String { strings.Copy(data.keyColumn) }) }
+
+    fn SetKeyColumn(self, value String) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.keyColumn = strings.Copy(value) }) }
+
+    fn Refreshed(self) i64 { cells.Read(self.cell, fn(data dataSourceData) i64 { data.refreshed }) }
+
+    fn SetRefreshed(self, value i64) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.refreshed = value }) }
+
+    fn Table(self) CsvTable { cells.Read(self.cell, fn(data dataSourceData) CsvTable { data.table.Clone() }) }
+
+    fn SetTable(self, value CsvTable) void { self.cell.Edit(fn(&data dataSourceData) void capture(value) { data.table = value.Clone() }) }
+
+    fn Copy(self) DataSource {
+        const d = NewDataSource()
+        d.SetIdValue(self.IdValue())
+        d.SetName(self.Name())
+        d.SetKind(self.Kind())
+        d.SetPath(self.Path())
+        d.SetSheet(self.Sheet())
+        d.SetQuery(self.Query())
+        d.SetKeyColumn(self.KeyColumn())
+        d.SetRefreshed(self.Refreshed())
+        d.SetTable(self.Table())
+        return d
+    }
+}
+
+fn NoDataSource() DataSource { DataSource { cell = cells.NullCell<dataSourceData>() } }
+
+fn dataSourceFields() dataSourceData {
+
+    dataSourceData {
+        id = ""
+        name = ""
+        kind = "csv"
+        path = ""
+        sheet = ""
+        query = ""
+        keyColumn = ""
+        refreshed = 0
+        table = NoCsvTable()
+    }
+}
+
+fn freshDataSource() DataSource {
+
+    DataSource { cell = cells.NewCell(dataSourceFields()) }
+}
+
+fn NewDataSource() DataSource {
+    const made = freshDataSource()
+    made
+}
+
+struct dataGraphicRuleData {
+    op String
+    value String
+    color String
+    icon String
+}
+
+struct DataGraphicRule implements cells.Handle<DataGraphicRule> {
+    cell cells.Cell<dataGraphicRuleData>
+
+    fn Clone(self) DataGraphicRule { DataGraphicRule { cell = self.cell.Clone() } }
+
+    fn Same(self, other DataGraphicRule) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Op(self) String { cells.Read(self.cell, fn(data dataGraphicRuleData) String { strings.Copy(data.op) }) }
+
+    fn SetOp(self, value String) void { self.cell.Edit(fn(&data dataGraphicRuleData) void capture(value) { data.op = strings.Copy(value) }) }
+
+    fn Value(self) String { cells.Read(self.cell, fn(data dataGraphicRuleData) String { strings.Copy(data.value) }) }
+
+    fn SetValue(self, value String) void { self.cell.Edit(fn(&data dataGraphicRuleData) void capture(value) { data.value = strings.Copy(value) }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data dataGraphicRuleData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data dataGraphicRuleData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Icon(self) String { cells.Read(self.cell, fn(data dataGraphicRuleData) String { strings.Copy(data.icon) }) }
+
+    fn SetIcon(self, value String) void { self.cell.Edit(fn(&data dataGraphicRuleData) void capture(value) { data.icon = strings.Copy(value) }) }
+
+    fn Copy(self) DataGraphicRule {
+        const r = NewDataGraphicRule()
+        r.SetOp(self.Op())
+        r.SetValue(self.Value())
+        r.SetColor(self.Color())
+        r.SetIcon(self.Icon())
+        return r
+    }
+}
+
+fn NoDataGraphicRule() DataGraphicRule { DataGraphicRule { cell = cells.NullCell<dataGraphicRuleData>() } }
+
+fn dataGraphicRuleFields() dataGraphicRuleData {
+
+    dataGraphicRuleData {
+        op = ">="
+        value = ""
+        color = ""
+        icon = ""
+    }
+}
+
+fn freshDataGraphicRule() DataGraphicRule {
+
+    DataGraphicRule { cell = cells.NewCell(dataGraphicRuleFields()) }
+}
+
+fn NewDataGraphicRule() DataGraphicRule {
+    const made = freshDataGraphicRule()
+    made
+}
+
+struct dataGraphicItemData {
+    field String
+    kind String
+    position String
+    min f64
+    max f64
+    color String
+    iconSet String
+    rules cells.List<DataGraphicRule>
+}
+
+struct DataGraphicItem implements cells.Handle<DataGraphicItem> {
+    cell cells.Cell<dataGraphicItemData>
+
+    fn Clone(self) DataGraphicItem { DataGraphicItem { cell = self.cell.Clone() } }
+
+    fn Same(self, other DataGraphicItem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Field(self) String { cells.Read(self.cell, fn(data dataGraphicItemData) String { strings.Copy(data.field) }) }
+
+    fn SetField(self, value String) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.field = strings.Copy(value) }) }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data dataGraphicItemData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Position(self) String { cells.Read(self.cell, fn(data dataGraphicItemData) String { strings.Copy(data.position) }) }
+
+    fn SetPosition(self, value String) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.position = strings.Copy(value) }) }
+
+    fn Min(self) f64 { cells.Read(self.cell, fn(data dataGraphicItemData) f64 { data.min }) }
+
+    fn SetMin(self, value f64) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.min = value }) }
+
+    fn Max(self) f64 { cells.Read(self.cell, fn(data dataGraphicItemData) f64 { data.max }) }
+
+    fn SetMax(self, value f64) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.max = value }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data dataGraphicItemData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn IconSet(self) String { cells.Read(self.cell, fn(data dataGraphicItemData) String { strings.Copy(data.iconSet) }) }
+
+    fn SetIconSet(self, value String) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.iconSet = strings.Copy(value) }) }
+
+    fn Rules(self) cells.List<DataGraphicRule> { cells.Read(self.cell, fn(data dataGraphicItemData) cells.List<DataGraphicRule> { data.rules.Clone() }) }
+
+    fn SetRules(self, value cells.List<DataGraphicRule>) void { self.cell.Edit(fn(&data dataGraphicItemData) void capture(value) { data.rules = value.Clone() }) }
+
+    fn Copy(self) DataGraphicItem {
+        const i = NewDataGraphicItem()
+        i.SetField(self.Field())
+        i.SetKind(self.Kind())
+        i.SetPosition(self.Position())
+        i.SetMin(self.Min())
+        i.SetMax(self.Max())
+        i.SetColor(self.Color())
+        i.SetIconSet(self.IconSet())
+        for r in self.Rules().Items() {
+            i.Rules().Add(r.Copy())
+        }
+        return i
+    }
+}
+
+fn NoDataGraphicItem() DataGraphicItem { DataGraphicItem { cell = cells.NullCell<dataGraphicItemData>() } }
+
+fn dataGraphicItemFields() dataGraphicItemData {
+
+    dataGraphicItemData {
+        field = ""
+        kind = "text"
+        position = "top-right"
+        min = 0.0
+        max = 100.0
+        color = "#3a6ea5"
+        iconSet = "traffic"
+        rules = cells.Handles<DataGraphicRule>()
+    }
+}
+
+fn freshDataGraphicItem() DataGraphicItem {
+
+    DataGraphicItem { cell = cells.NewCell(dataGraphicItemFields()) }
+}
+
+fn NewDataGraphicItem() DataGraphicItem {
+    const made = freshDataGraphicItem()
+    made
+}
+
+struct dataGraphicData {
+    id String
+    name String
+    items cells.List<DataGraphicItem>
+}
+
+struct DataGraphic implements cells.Handle<DataGraphic> {
+    cell cells.Cell<dataGraphicData>
+
+    fn Clone(self) DataGraphic { DataGraphic { cell = self.cell.Clone() } }
+
+    fn Same(self, other DataGraphic) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data dataGraphicData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data dataGraphicData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data dataGraphicData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data dataGraphicData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Items(self) cells.List<DataGraphicItem> { cells.Read(self.cell, fn(data dataGraphicData) cells.List<DataGraphicItem> { data.items.Clone() }) }
+
+    fn SetItems(self, value cells.List<DataGraphicItem>) void { self.cell.Edit(fn(&data dataGraphicData) void capture(value) { data.items = value.Clone() }) }
+
+    fn Copy(self) DataGraphic {
+        const g = NewDataGraphic()
+        g.SetIdValue(self.IdValue())
+        g.SetName(self.Name())
+        for i in self.Items().Items() {
+            g.Items().Add(i.Copy())
+        }
+        return g
+    }
+}
+
+fn NoDataGraphic() DataGraphic { DataGraphic { cell = cells.NullCell<dataGraphicData>() } }
+
+fn dataGraphicFields() dataGraphicData {
+
+    dataGraphicData {
+        id = ""
+        name = ""
+        items = cells.Handles<DataGraphicItem>()
+    }
+}
+
+fn freshDataGraphic() DataGraphic {
+
+    DataGraphic { cell = cells.NewCell(dataGraphicFields()) }
+}
+
+fn NewDataGraphic() DataGraphic {
+    const made = freshDataGraphic()
+    made
+}

@@ -1,0 +1,1194 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+struct pptxSlideData {
+    page Page
+    area Rect
+    name String
+}
+
+struct PptxSlide implements cells.Handle<PptxSlide> {
+    cell cells.Cell<pptxSlideData>
+
+    fn Clone(self) PptxSlide { PptxSlide { cell = self.cell.Clone() } }
+
+    fn Same(self, other PptxSlide) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Page(self) Page { cells.Read(self.cell, fn(data pptxSlideData) Page { data.page.Clone() }) }
+
+    fn SetPage(self, value Page) void { self.cell.Edit(fn(&data pptxSlideData) void capture(value) { data.page = value.Clone() }) }
+
+    fn Area(self) Rect { cells.Read(self.cell, fn(data pptxSlideData) Rect { data.area }) }
+
+    fn SetArea(self, value Rect) void { self.cell.Edit(fn(&data pptxSlideData) void capture(value) { data.area = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data pptxSlideData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data pptxSlideData) void capture(value) { data.name = strings.Copy(value) }) }
+}
+
+fn NoPptxSlide() PptxSlide { PptxSlide { cell = cells.NullCell<pptxSlideData>() } }
+
+fn pptxSlideFields() pptxSlideData {
+
+    pptxSlideData {
+        page = NoPage()
+        area = ZeroRect()
+        name = ""
+    }
+}
+
+fn freshPptxSlide() PptxSlide {
+
+    PptxSlide { cell = cells.NewCell(pptxSlideFields()) }
+}
+
+fn NewPptxSlide(page Page, area Rect, name String) PptxSlide {
+    const made = freshPptxSlide()
+    made.SetPage(page.Clone())
+    made.SetArea(area)
+    made.SetName(strings.Copy(name))
+    made
+}
+
+struct pptxData {
+    media cells.List<values.Octets>
+    mediaExt cells.List<String>
+    slideRels cells.List<String>
+    w XmlWriter
+    nextShape i32
+    k f64
+    ox f64
+    oy f64
+    area Rect
+    page Page
+    nativeShapes i32
+    pictureShapes i32
+}
+
+struct Pptx implements cells.Handle<Pptx> {
+    cell cells.Cell<pptxData>
+
+    fn Clone(self) Pptx { Pptx { cell = self.cell.Clone() } }
+
+    fn Same(self, other Pptx) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Media(self) cells.List<values.Octets> { cells.Read(self.cell, fn(data pptxData) cells.List<values.Octets> { data.media.Clone() }) }
+
+    fn SetMedia(self, value cells.List<values.Octets>) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.media = value.Clone() }) }
+
+    fn MediaExt(self) cells.List<String> { cells.Read(self.cell, fn(data pptxData) cells.List<String> { data.mediaExt.Clone() }) }
+
+    fn SetMediaExt(self, value cells.List<String>) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.mediaExt = value.Clone() }) }
+
+    fn SlideRels(self) cells.List<String> { cells.Read(self.cell, fn(data pptxData) cells.List<String> { data.slideRels.Clone() }) }
+
+    fn SetSlideRels(self, value cells.List<String>) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.slideRels = value.Clone() }) }
+
+    fn W(self) XmlWriter { cells.Read(self.cell, fn(data pptxData) XmlWriter { data.w.Clone() }) }
+
+    fn SetW(self, value XmlWriter) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.w = value.Clone() }) }
+
+    fn NextShape(self) i32 { cells.Read(self.cell, fn(data pptxData) i32 { data.nextShape }) }
+
+    fn SetNextShape(self, value i32) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.nextShape = value }) }
+
+    fn K(self) f64 { cells.Read(self.cell, fn(data pptxData) f64 { data.k }) }
+
+    fn SetK(self, value f64) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.k = value }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data pptxData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data pptxData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.oy = value }) }
+
+    fn Area(self) Rect { cells.Read(self.cell, fn(data pptxData) Rect { data.area }) }
+
+    fn SetArea(self, value Rect) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.area = value }) }
+
+    fn Page(self) Page { cells.Read(self.cell, fn(data pptxData) Page { data.page.Clone() }) }
+
+    fn SetPage(self, value Page) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.page = value.Clone() }) }
+
+    fn NativeShapes(self) i32 { cells.Read(self.cell, fn(data pptxData) i32 { data.nativeShapes }) }
+
+    fn SetNativeShapes(self, value i32) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.nativeShapes = value }) }
+
+    fn PictureShapes(self) i32 { cells.Read(self.cell, fn(data pptxData) i32 { data.pictureShapes }) }
+
+    fn SetPictureShapes(self, value i32) void { self.cell.Edit(fn(&data pptxData) void capture(value) { data.pictureShapes = value }) }
+
+    fn Build(self, doc Document, slides cells.List<PptxSlide>) Result<values.Octets, values.Fault> {
+        const zip = NewZipWriter()
+        const slideXml = cells.Texts()
+        const relsXml = cells.Texts()
+        for s in slides.Items() {
+            self.SlideRels().Clear()
+            slideXml.Add(self.WriteSlide(s))
+            const rw = PptxRelsWriter()
+            discard rw.Start("Relationship").Attr("Id", .Some("rId1")).Attr("Type", .Some(PptxRelLayout())).Attr("Target", .Some("../slideLayouts/slideLayout1.xml")).End()
+            var i = 0
+            while i < self.SlideRels().Size() {
+                discard rw.Start("Relationship").Attr("Id", .Some("rId" + format.I32(i + 2))).Attr("Type", .Some(PptxRelImage())).Attr("Target", .Some("../media/" + self.SlideRels().At(i))).End()
+                i += 1
+            }
+            relsXml.Add(rw.Finish())
+        }
+        const done = zip.AddText("[Content_Types].xml", self.ContentTypes(slideXml.Size()), true) else fault { return .Err(fault) }
+        discard done
+        const done2 = zip.AddText("_rels/.rels", self.RootRels(), true) else fault { return .Err(fault) }
+        discard done2
+        const done3 = zip.AddText("docProps/app.xml", self.AppProps(slideXml.Size()), true) else fault { return .Err(fault) }
+        discard done3
+        const done4 = zip.AddText("docProps/core.xml", self.CoreProps(doc), true) else fault { return .Err(fault) }
+        discard done4
+        const done5 = zip.AddText("ppt/presentation.xml", self.Presentation(slideXml.Size()), true) else fault { return .Err(fault) }
+        discard done5
+        const done6 = zip.AddText("ppt/_rels/presentation.xml.rels", self.PresentationRels(slideXml.Size()), true) else fault { return .Err(fault) }
+        discard done6
+        const done7 = zip.AddText("ppt/presProps.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<p:presentationPr xmlns:a=\"" + PptxNsA() + "\" xmlns:r=\"" + PptxNsR() + "\" xmlns:p=\"" + PptxNsP() + "\"/>", true) else fault { return .Err(fault) }
+        discard done7
+        const done8 = zip.AddText("ppt/viewProps.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<p:viewPr xmlns:a=\"" + PptxNsA() + "\" xmlns:r=\"" + PptxNsR() + "\" xmlns:p=\"" + PptxNsP() + "\"><p:normalViewPr><p:restoredLeft sz=\"15620\"/><p:restoredTop sz=\"94660\"/></p:normalViewPr><p:gridSpacing cx=\"76200\" cy=\"76200\"/></p:viewPr>", true) else fault { return .Err(fault) }
+        discard done8
+        const done9 = zip.AddText("ppt/tableStyles.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<a:tblStyleLst xmlns:a=\"" + PptxNsA() + "\" def=\"{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}\"/>", true) else fault { return .Err(fault) }
+        discard done9
+        const done10 = zip.AddText("ppt/theme/theme1.xml", self.Theme(), true) else fault { return .Err(fault) }
+        discard done10
+        const done11 = zip.AddText("ppt/slideMasters/slideMaster1.xml", self.Master(), true) else fault { return .Err(fault) }
+        discard done11
+        const done12 = zip.AddText("ppt/slideMasters/_rels/slideMaster1.xml.rels", self.MasterRels(), true) else fault { return .Err(fault) }
+        discard done12
+        const done13 = zip.AddText("ppt/slideLayouts/slideLayout1.xml", self.Layout(), true) else fault { return .Err(fault) }
+        discard done13
+        const done14 = zip.AddText("ppt/slideLayouts/_rels/slideLayout1.xml.rels", self.LayoutRels(), true) else fault { return .Err(fault) }
+        discard done14
+        for i in range(0, slideXml.Size(), 1) {
+            const done15 = zip.AddText("ppt/slides/slide" + format.I32(i + 1) + ".xml", slideXml.At(i), true) else fault { return .Err(fault) }
+            discard done15
+            const done16 = zip.AddText("ppt/slides/_rels/slide" + format.I32(i + 1) + ".xml.rels", relsXml.At(i), true) else fault { return .Err(fault) }
+            discard done16
+        }
+        var i = 0
+        while i < self.Media().Size() {
+            const done15 = zip.Add("ppt/media/image" + format.I32(i + 1) + "." + self.MediaExt().At(i), self.Media().At(i), false) else fault { return .Err(fault) }
+            discard done15
+            i += 1
+        }
+        return .Ok(zip.Finish())
+    }
+
+    fn ContentTypes(self, slides i32) String {
+        const c = NewXmlWriter(true, false)
+        discard c.Start("Types").Attr("xmlns", .Some("http://schemas.openxmlformats.org/package/2006/content-types"))
+        discard c.Start("Default").Attr("Extension", .Some("rels")).Attr("ContentType", .Some("application/vnd.openxmlformats-package.relationships+xml")).End()
+        discard c.Start("Default").Attr("Extension", .Some("xml")).Attr("ContentType", .Some("application/xml")).End()
+        discard c.Start("Default").Attr("Extension", .Some("png")).Attr("ContentType", .Some("image/png")).End()
+        discard c.Start("Default").Attr("Extension", .Some("jpeg")).Attr("ContentType", .Some("image/jpeg")).End()
+        const parts = values.GridOf<String>(cells.TextsOf(["/ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", "/ppt/presProps.xml", "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml", "/ppt/viewProps.xml", "application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml", "/ppt/tableStyles.xml", "application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml", "/ppt/theme/theme1.xml", "application/vnd.openxmlformats-officedocument.theme+xml", "/ppt/slideMasters/slideMaster1.xml", "application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml", "/ppt/slideLayouts/slideLayout1.xml", "application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml", "/docProps/core.xml", "application/vnd.openxmlformats-package.core-properties+xml", "/docProps/app.xml", "application/vnd.openxmlformats-officedocument.extended-properties+xml"]), 2)
+        var i = 0
+        while i < parts.Rows() {
+            discard c.Start("Override").Attr("PartName", .Some(parts.At(i, 0))).Attr("ContentType", .Some(parts.At(i, 1))).End()
+            i += 1
+        }
+        for i2 in range(1, slides + 1, 1) {
+            discard c.Start("Override").Attr("PartName", .Some("/ppt/slides/slide" + format.I32(i2) + ".xml")).Attr("ContentType", .Some("application/vnd.openxmlformats-officedocument.presentationml.slide+xml")).End()
+        }
+        return c.Finish()
+    }
+
+    fn RootRels(self) String {
+        const r = PptxRelsWriter()
+        discard r.Start("Relationship").Attr("Id", .Some("rId1")).Attr("Type", .Some("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument")).Attr("Target", .Some("ppt/presentation.xml")).End()
+        discard r.Start("Relationship").Attr("Id", .Some("rId2")).Attr("Type", .Some("http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties")).Attr("Target", .Some("docProps/core.xml")).End()
+        discard r.Start("Relationship").Attr("Id", .Some("rId3")).Attr("Type", .Some("http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties")).Attr("Target", .Some("docProps/app.xml")).End()
+        return r.Finish()
+    }
+
+    fn AppProps(self, slides i32) String {
+        const a = NewXmlWriter(true, false)
+        discard a.Start("Properties").Attr("xmlns", .Some("http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"))
+        discard a.Element("Application", .Some("Singularity Draw"))
+        discard a.Element("Slides", .Some(format.I32(slides)))
+        return a.Finish()
+    }
+
+    fn CoreProps(self, doc Document) String {
+        const c = NewXmlWriter(true, false)
+        discard c.Start("cp:coreProperties").Attr("xmlns:cp", .Some("http://schemas.openxmlformats.org/package/2006/metadata/core-properties")).Attr("xmlns:dc", .Some("http://purl.org/dc/elements/1.1/")).Attr("xmlns:dcterms", .Some("http://purl.org/dc/terms/")).Attr("xmlns:xsi", .Some("http://www.w3.org/2001/XMLSchema-instance"))
+        if doc.Title() != "" {
+            discard c.Element("dc:title", .Some(doc.Title()))
+        }
+        const now = platform.DateTimeNowUtc().Format("%Y-%m-%dT%H:%M:%SZ")
+        discard c.Start("dcterms:created").Attr("xsi:type", .Some("dcterms:W3CDTF")).Text(now).End()
+        discard c.Start("dcterms:modified").Attr("xsi:type", .Some("dcterms:W3CDTF")).Text(now).End()
+        return c.Finish()
+    }
+
+    fn Presentation(self, slides i32) String {
+        const p = NewXmlWriter(true, false)
+        discard p.Start("p:presentation").Attr("xmlns:a", .Some(PptxNsA())).Attr("xmlns:r", .Some(PptxNsR())).Attr("xmlns:p", .Some(PptxNsP())).Attr("saveSubsetFonts", .Some("1"))
+        discard p.Start("p:sldMasterIdLst").Start("p:sldMasterId").Attr("id", .Some("2147483648")).Attr("r:id", .Some("rId1")).End().End()
+        discard p.Start("p:sldIdLst")
+        for i in range(0, slides, 1) {
+            discard p.Start("p:sldId").Attr("id", .Some(format.I32(256 + i))).Attr("r:id", .Some("rId" + format.I32(i + 6))).End()
+        }
+        discard p.End()
+        discard p.Start("p:sldSz").Attr("cx", .Some(format.I64(PptxSlideW()))).Attr("cy", .Some(format.I64(PptxSlideH()))).End()
+        discard p.Start("p:notesSz").Attr("cx", .Some("6858000")).Attr("cy", .Some("9144000")).End()
+        discard p.Start("p:defaultTextStyle")
+        discard p.Start("a:defPPr").Start("a:defRPr").Attr("lang", .Some("en-US")).End().End()
+        discard p.End()
+        return p.Finish()
+    }
+
+    fn PresentationRels(self, slides i32) String {
+        const r = PptxRelsWriter()
+        discard r.Start("Relationship").Attr("Id", .Some("rId1")).Attr("Type", .Some(PptxRelMaster())).Attr("Target", .Some("slideMasters/slideMaster1.xml")).End()
+        discard r.Start("Relationship").Attr("Id", .Some("rId2")).Attr("Type", .Some("http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps")).Attr("Target", .Some("presProps.xml")).End()
+        discard r.Start("Relationship").Attr("Id", .Some("rId3")).Attr("Type", .Some("http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps")).Attr("Target", .Some("viewProps.xml")).End()
+        discard r.Start("Relationship").Attr("Id", .Some("rId4")).Attr("Type", .Some(PptxRelTheme())).Attr("Target", .Some("theme/theme1.xml")).End()
+        discard r.Start("Relationship").Attr("Id", .Some("rId5")).Attr("Type", .Some("http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles")).Attr("Target", .Some("tableStyles.xml")).End()
+        for i in range(0, slides, 1) {
+            discard r.Start("Relationship").Attr("Id", .Some("rId" + format.I32(i + 6))).Attr("Type", .Some(PptxRelSlide())).Attr("Target", .Some("slides/slide" + format.I32(i + 1) + ".xml")).End()
+        }
+        return r.Finish()
+    }
+
+    fn MasterRels(self) String {
+        const r = PptxRelsWriter()
+        discard r.Start("Relationship").Attr("Id", .Some("rId1")).Attr("Type", .Some(PptxRelLayout())).Attr("Target", .Some("../slideLayouts/slideLayout1.xml")).End()
+        discard r.Start("Relationship").Attr("Id", .Some("rId2")).Attr("Type", .Some(PptxRelTheme())).Attr("Target", .Some("../theme/theme1.xml")).End()
+        return r.Finish()
+    }
+
+    fn LayoutRels(self) String {
+        const r = PptxRelsWriter()
+        discard r.Start("Relationship").Attr("Id", .Some("rId1")).Attr("Type", .Some(PptxRelMaster())).Attr("Target", .Some("../slideMasters/slideMaster1.xml")).End()
+        return r.Finish()
+    }
+
+    fn Master(self) String {
+        const m = NewXmlWriter(true, false)
+        discard m.Start("p:sldMaster").Attr("xmlns:a", .Some(PptxNsA())).Attr("xmlns:r", .Some(PptxNsR())).Attr("xmlns:p", .Some(PptxNsP()))
+        discard m.Start("p:cSld")
+        discard m.Start("p:bg").Start("p:bgRef").Attr("idx", .Some("1001")).Start("a:schemeClr").Attr("val", .Some("bg1")).End().End().End()
+        PptxEmptyTree(m)
+        discard m.End()
+        discard m.End()
+        discard m.Start("p:clrMap").Attr("bg1", .Some("lt1")).Attr("tx1", .Some("dk1")).Attr("bg2", .Some("lt2")).Attr("tx2", .Some("dk2")).Attr("accent1", .Some("accent1")).Attr("accent2", .Some("accent2")).Attr("accent3", .Some("accent3")).Attr("accent4", .Some("accent4")).Attr("accent5", .Some("accent5")).Attr("accent6", .Some("accent6")).Attr("hlink", .Some("hlink")).Attr("folHlink", .Some("folHlink")).End()
+        discard m.Start("p:sldLayoutIdLst").Start("p:sldLayoutId").Attr("id", .Some("2147483649")).Attr("r:id", .Some("rId1")).End().End()
+        discard m.Start("p:txStyles")
+        for st in cells.TextsOf(["p:titleStyle", "p:bodyStyle", "p:otherStyle"]).Items() {
+            discard m.Start(st).Start("a:lvl1pPr").Start("a:defRPr").Attr("sz", .Some("4400") if st == "p:titleStyle" else .Some("1800")).Start("a:solidFill").Start("a:schemeClr").Attr("val", .Some("tx1")).End().End().Start("a:latin").Attr("typeface", .Some("+mn-lt")).End().End().End().End()
+        }
+        discard m.End()
+        return m.Finish()
+    }
+
+    fn Layout(self) String {
+        const l = NewXmlWriter(true, false)
+        discard l.Start("p:sldLayout").Attr("xmlns:a", .Some(PptxNsA())).Attr("xmlns:r", .Some(PptxNsR())).Attr("xmlns:p", .Some(PptxNsP())).Attr("type", .Some("blank")).Attr("preserve", .Some("1"))
+        discard l.Start("p:cSld").Attr("name", .Some("Blank"))
+        PptxEmptyTree(l)
+        discard l.End()
+        discard l.End()
+        discard l.Start("p:clrMapOvr").Start("a:masterClrMapping").End().End()
+        return l.Finish()
+    }
+
+    fn Theme(self) String {
+        const t = NewXmlWriter(true, false)
+        discard t.Start("a:theme").Attr("xmlns:a", .Some(PptxNsA())).Attr("name", .Some("Singularity"))
+        discard t.Start("a:themeElements")
+        discard t.Start("a:clrScheme").Attr("name", .Some("Singularity"))
+        discard t.Start("a:dk1").Start("a:sysClr").Attr("val", .Some("windowText")).Attr("lastClr", .Some("000000")).End().End()
+        discard t.Start("a:lt1").Start("a:sysClr").Attr("val", .Some("window")).Attr("lastClr", .Some("FFFFFF")).End().End()
+        const cols = values.GridOf<String>(cells.TextsOf(["a:dk2", "1E1E1E", "a:lt2", "F2F2F2", "a:accent1", "3A6EA5", "a:accent2", "E5534B", "a:accent3", "6FBF5A", "a:accent4", "F5C518", "a:accent5", "8A63C9", "a:accent6", "35A797", "a:hlink", "1F4E79", "a:folHlink", "5A3A8F"]), 2)
+        var i = 0
+        while i < cols.Rows() {
+            discard t.Start(cols.At(i, 0)).Start("a:srgbClr").Attr("val", .Some(cols.At(i, 1))).End().End()
+            i += 1
+        }
+        discard t.End()
+        discard t.Start("a:fontScheme").Attr("name", .Some("Singularity"))
+        for f in cells.TextsOf(["a:majorFont", "a:minorFont"]).Items() {
+            discard t.Start(f).Start("a:latin").Attr("typeface", .Some("Calibri")).End().Start("a:ea").Attr("typeface", .Some("")).End().Start("a:cs").Attr("typeface", .Some("")).End().End()
+        }
+        discard t.End()
+        discard t.Start("a:fmtScheme").Attr("name", .Some("Singularity"))
+        discard t.Start("a:fillStyleLst")
+        for i2 in range(0, 3, 1) {
+            discard t.Start("a:solidFill").Start("a:schemeClr").Attr("val", .Some("phClr")).End().End()
+        }
+        discard t.End()
+        discard t.Start("a:lnStyleLst")
+        for wv in cells.TextsOf(["6350", "12700", "19050"]).Items() {
+            discard t.Start("a:ln").Attr("w", .Some(strings.Copy(wv))).Start("a:solidFill").Start("a:schemeClr").Attr("val", .Some("phClr")).End().End().Start("a:prstDash").Attr("val", .Some("solid")).End().End()
+        }
+        discard t.End()
+        discard t.Start("a:effectStyleLst")
+        for i2 in range(0, 3, 1) {
+            discard t.Start("a:effectStyle").Start("a:effectLst").End().End()
+        }
+        discard t.End()
+        discard t.Start("a:bgFillStyleLst")
+        for i2 in range(0, 3, 1) {
+            discard t.Start("a:solidFill").Start("a:schemeClr").Attr("val", .Some("phClr")).End().End()
+        }
+        discard t.End()
+        discard t.End()
+        discard t.End()
+        return t.Finish()
+    }
+
+    fn Emu(self, px f64) String {
+        return format.I64(values.LongOfF64(numeric.Round(px * self.K())))
+    }
+
+    fn Ex(self, x f64) String {
+        return format.I64(values.LongOfF64(numeric.Round((x - self.Area().X) * self.K() + self.Ox())))
+    }
+
+    fn Ey(self, y f64) String {
+        return format.I64(values.LongOfF64(numeric.Round((y - self.Area().Y) * self.K() + self.Oy())))
+    }
+
+    fn ColorEl(self, c String, opacity f64) void {
+        var rgba = ZeroRgba()
+        if !ColorsParse(.Some(strings.Copy(c)), &rgba) {
+            rgba = NewRgba(0.0, 0.0, 0.0, 1.0)
+        }
+        discard self.W().Start("a:srgbClr").Attr("val", .Some(PptxHex6(c)))
+        const al = rgba.A * opacity
+        if al < 0.999 {
+            discard self.W().Start("a:alpha").Attr("val", .Some(format.I32(values.IntOfF64(numeric.Round(numeric.Clamp(al, 0.0, 1.0) * 100000.0))))).End()
+        }
+        discard self.W().End()
+    }
+
+    fn Solid(self, c String, opacity f64) void {
+        discard self.W().Start("a:solidFill")
+        self.ColorEl(c, opacity)
+        discard self.W().End()
+    }
+
+    fn FillEl(self, st Style, overrideColor Option<String>) void {
+        if !overrideColor.IsNone() {
+            self.Solid(cells.OrEmpty(overrideColor), st.Opacity())
+            return
+        }
+        if !st.HasFill() {
+            discard self.W().Start("a:noFill").End()
+            return
+        }
+        if st.FillKind() == FillKind.Linear || st.FillKind() == FillKind.Radial {
+            discard self.W().Start("a:gradFill").Attr("rotWithShape", .Some("1"))
+            discard self.W().Start("a:gsLst")
+            discard self.W().Start("a:gs").Attr("pos", .Some("0"))
+            self.ColorEl(st.Fill(), st.Opacity())
+            discard self.W().End()
+            discard self.W().Start("a:gs").Attr("pos", .Some("100000"))
+            self.ColorEl(st.Fill2(), st.Opacity())
+            discard self.W().End()
+            discard self.W().End()
+            if st.FillKind() == FillKind.Linear {
+                const ang = values.IntOfF64(numeric.Round(DocumentNormalizeAngle(st.GradientAngle()) * 60000.0)) % 21600000
+                discard self.W().Start("a:lin").Attr("ang", .Some(format.I32(ang))).Attr("scaled", .Some("0")).End()
+            } else {
+                discard self.W().Start("a:path").Attr("path", .Some("circle")).Start("a:fillToRect").Attr("l", .Some("50000")).Attr("t", .Some("50000")).Attr("r", .Some("50000")).Attr("b", .Some("50000")).End().End()
+            }
+            discard self.W().End()
+            return
+        }
+        self.Solid(st.Fill(), st.Opacity())
+    }
+
+    fn LineEl(self, st Style, arrows bool) void {
+        if !st.HasStroke() {
+            discard self.W().Start("a:ln").Start("a:noFill").End().End()
+            return
+        }
+        discard self.W().Start("a:ln").Attr("w", .Some(self.Emu(numeric.Max(st.StrokeWidth(), 0.25))))
+        self.Solid(st.Stroke(), st.Opacity())
+        discard self.W().Start("a:prstDash").Attr("val", .Some(PptxDashName(st.Dash()))).End()
+        discard self.W().Start("a:round").End()
+        if arrows {
+            const sz = "lg" if st.ArrowSize() >= 1.5 else ("sm" if st.ArrowSize() <= 0.7 else "med")
+            const h = PptxArrowName(st.ArrowStart())
+            const t = PptxArrowName(st.ArrowEnd())
+            if !h.IsNone() {
+                discard self.W().Start("a:headEnd").Attr("type", h).Attr("w", .Some(strings.Copy(sz))).Attr("len", .Some(strings.Copy(sz))).End()
+            }
+            if !t.IsNone() {
+                discard self.W().Start("a:tailEnd").Attr("type", t).Attr("w", .Some(strings.Copy(sz))).Attr("len", .Some(strings.Copy(sz))).End()
+            }
+        }
+        discard self.W().End()
+    }
+
+    fn Effects(self, st Style) void {
+        if !st.Shadow() return
+        var c = ZeroRgba()
+        if !ColorsParse(.Some(st.ShadowColor()), &c) {
+            c = NewRgba(0.0, 0.0, 0.0, 0.25)
+        }
+        const dist = numeric.Sqrt(st.ShadowDx() * st.ShadowDx() + st.ShadowDy() * st.ShadowDy())
+        const dir = DocumentNormalizeAngle(numeric.Atan2(st.ShadowDy(), st.ShadowDx()) * 180.0 / numeric.Pi())
+        discard self.W().Start("a:effectLst").Start("a:outerShdw").Attr("blurRad", .Some(self.Emu(st.ShadowBlur()))).Attr("dist", .Some(self.Emu(dist))).Attr("dir", .Some(format.I32(values.IntOfF64(numeric.Round(dir * 60000.0))))).Attr("algn", .Some("ctr")).Attr("rotWithShape", .Some("0"))
+        discard self.W().Start("a:srgbClr").Attr("val", .Some(values.Up(cells.Substring(ToHex(NewRgba(c.R, c.G, c.B, 1.0), false), 1, 6))))
+        discard self.W().Start("a:alpha").Attr("val", .Some(format.I32(values.IntOfF64(numeric.Round(c.A * 100000.0))))).End()
+        discard self.W().End().End().End()
+    }
+
+    fn Xfrm(self, tag String, s Shape) void {
+        discard self.W().Start(tag)
+        if s.Rotation() != 0.0 {
+            discard self.W().Attr("rot", .Some(format.I32(values.IntOfF64(numeric.Round(DocumentNormalizeAngle(s.Rotation()) * 60000.0)))))
+        }
+        if s.FlipH() {
+            discard self.W().Attr("flipH", .Some("1"))
+        }
+        if s.FlipV() {
+            discard self.W().Attr("flipV", .Some("1"))
+        }
+        discard self.W().Start("a:off").Attr("x", .Some(self.Ex(s.X()))).Attr("y", .Some(self.Ey(s.Y()))).End()
+        discard self.W().Start("a:ext").Attr("cx", .Some(self.Emu(numeric.Max(s.W(), 0.01)))).Attr("cy", .Some(self.Emu(numeric.Max(s.H(), 0.01)))).End()
+        discard self.W().End()
+    }
+
+    fn Nv(self, tag String, prTag String, it Item, fallback String) void {
+        discard self.W().Start(tag)
+        const before = self.NextShape()
+        self.SetNextShape(self.NextShape() + 1)
+        discard self.W().Start("p:cNvPr").Attr("id", .Some(format.I32(before))).Attr("name", .Some(it.Name()) if it.Name() != "" else .Some(fallback + " " + format.I32(self.NextShape() - 1)))
+        const descr = it.AltText() if it.AltText() != "" else it.AltTitle()
+        if descr != "" {
+            discard self.W().Attr("descr", .Some(strings.Copy(descr)))
+        }
+        discard self.W().End()
+        discard self.W().Start(prTag).End()
+        discard self.W().Start("p:nvPr").End()
+        discard self.W().End()
+    }
+
+    fn PathEl(self, path PathData, pw f64, ph f64, fill String, stroke bool, sx f64, sy f64, dx f64, dy f64) void {
+        discard self.W().Start("a:path").Attr("w", .Some(format.I64(values.LongOfF64(numeric.Round(numeric.Max(pw, 0.01) * 100.0))))).Attr("h", .Some(format.I64(values.LongOfF64(numeric.Round(numeric.Max(ph, 0.01) * 100.0)))))
+        if fill != "norm" {
+            discard self.W().Attr("fill", .Some(strings.Copy(fill)))
+        }
+        if !stroke {
+            discard self.W().Attr("stroke", .Some("0"))
+        }
+        for seg in path.Segs().Items() {
+            const subject = seg.Kind()
+            match subject {
+                Move: {
+                    discard self.W().Start("a:moveTo")
+                    self.Pt((seg.X() - dx) * sx, (seg.Y() - dy) * sy)
+                    discard self.W().End()
+                }
+                Line: {
+                    discard self.W().Start("a:lnTo")
+                    self.Pt((seg.X() - dx) * sx, (seg.Y() - dy) * sy)
+                    discard self.W().End()
+                }
+                Curve: {
+                    discard self.W().Start("a:cubicBezTo")
+                    self.Pt((seg.X1() - dx) * sx, (seg.Y1() - dy) * sy)
+                    self.Pt((seg.X2() - dx) * sx, (seg.Y2() - dy) * sy)
+                    self.Pt((seg.X() - dx) * sx, (seg.Y() - dy) * sy)
+                    discard self.W().End()
+                }
+                Close: {
+                    discard self.W().Start("a:close").End()
+                }
+            }
+        }
+        discard self.W().End()
+    }
+
+    fn Pt(self, x f64, y f64) void {
+        discard self.W().Start("a:pt").Attr("x", .Some(format.I64(values.LongOfF64(numeric.Round(x * 100.0))))).Attr("y", .Some(format.I64(values.LongOfF64(numeric.Round(y * 100.0))))).End()
+    }
+
+    fn CustGeom(self, geo Geometry, sw f64, sh f64, parts cells.List<GeomPart>) void {
+        discard self.W().Start("a:custGeom")
+        discard self.W().Start("a:avLst").End().Start("a:gdLst").End().Start("a:ahLst").End().Start("a:cxnLst").End()
+        discard self.W().Start("a:rect").Attr("l", .Some("0")).Attr("t", .Some("0")).Attr("r", .Some("r")).Attr("b", .Some("b")).End()
+        discard self.W().Start("a:pathLst")
+        for part in parts.Items() {
+            self.PathEl(part.Path(), sw, sh, PptxPartFill(part.Mode()), part.Mode() != PartMode.FillOnly && part.Mode() != PartMode.FillDark && part.Mode() != PartMode.FillShade, 1.0, 1.0, 0.0, 0.0)
+        }
+        discard self.W().End()
+        discard self.W().End()
+    }
+
+    fn TextBody(self, it Item, text String, st Style, insetBox Option<Rect>, boxW f64, boxH f64, lineLabel bool) void {
+        discard self.W().Start("p:txBody")
+        discard self.W().Start("a:bodyPr").Attr("rtlCol", .Some("0")).Attr("wrap", .Some("square") if st.Wrap() && !lineLabel else .Some("none"))
+        if !insetBox.IsNone() {
+            const r = valueRect(insetBox)
+            discard self.W().Attr("lIns", .Some(self.Emu(numeric.Max(r.X, 0.0)))).Attr("tIns", .Some(self.Emu(numeric.Max(r.Y, 0.0))))
+            discard self.W().Attr("rIns", .Some(self.Emu(numeric.Max(boxW - r.X - r.W, 0.0)))).Attr("bIns", .Some(self.Emu(numeric.Max(boxH - r.Y - r.H, 0.0))))
+        } else {
+            discard self.W().Attr("lIns", .Some("0")).Attr("tIns", .Some("0")).Attr("rIns", .Some("0")).Attr("bIns", .Some("0"))
+        }
+        discard self.W().Attr("anchor", .Some("t") if st.Valign() == TextVAlign.Top else .Some("b" if st.Valign() == TextVAlign.Bottom else "ctr"))
+        discard self.W().Start("a:noAutofit").End()
+        discard self.W().End()
+        discard self.W().Start("a:lstStyle").End()
+        var runs = it.RichRuns() if text == it.Text() else cells.NullList<TextRun>()
+        if runs.IsNull() {
+            runs = cells.Handles<TextRun>()
+            runs.Add(NewTextRun(text))
+        }
+        const algn = "l" if st.Halign() == TextHAlign.Left else ("r" if st.Halign() == TextHAlign.Right else "ctr")
+        for line in SplitLines(runs).Items() {
+            discard self.W().Start("a:p")
+            discard self.W().Start("a:pPr").Attr("algn", .Some(strings.Copy(algn))).End()
+            for r in line.Items() {
+                discard self.W().Start("a:r")
+                self.RunProps("a:rPr", st, r)
+                discard self.W().Element("a:t", .Some(r.Text()))
+                discard self.W().End()
+            }
+            self.RunProps("a:endParaRPr", st, NewTextRun(""))
+            discard self.W().End()
+        }
+        discard self.W().End()
+    }
+
+    fn RunProps(self, tag String, st Style, r TextRun) void {
+        const pt = r.EffSize(st) * self.K() / 9525.0
+        discard self.W().Start(tag).Attr("lang", .Some("en-US")).Attr("sz", .Some(format.I32(values.IntOfF64(numeric.Round(numeric.Clamp(pt, 1.0, 4000.0) * 100.0)))))
+        if r.EffBold(st) {
+            discard self.W().Attr("b", .Some("1"))
+        }
+        if r.EffItalic(st) {
+            discard self.W().Attr("i", .Some("1"))
+        }
+        if r.EffUnderline(st) {
+            discard self.W().Attr("u", .Some("sng"))
+        }
+        if r.EffStrike(st) {
+            discard self.W().Attr("strike", .Some("sngStrike"))
+        }
+        discard self.W().Attr("dirty", .Some("0"))
+        self.Solid(r.EffColor(st), st.Opacity())
+        const fam = r.EffFamily(st)
+        discard self.W().Start("a:latin").Attr("typeface", .Some("Calibri") if fam == "Sans" else .Some("Cambria" if fam == "Serif" else ("Consolas" if fam == "Monospace" else strings.Copy(fam)))).End()
+        discard self.W().End()
+    }
+
+    fn NeedsPicture(self, it Item) bool {
+        if it.IsImageShape() return !(it.AsImageShape().Bytes().Size() > 0)
+        if it.IsGroup() || it.IsConnector() return false
+        const tb = it.AsTableShape()
+        if !tb.IsNull() return tb.base.Rotation() != 0.0
+        const s = it.AsShape()
+        if s.IsNull() return true
+        if it.IsImageShape() || it.IsRasterItem() || it.IsTableShape() return true
+        if it.DataGraphic() != "" return true
+        if s.Kind() == "uml-class" || s.Kind() == "uml-interface" || strings.StartsWith(s.Kind(), "org-") return true
+        return false
+    }
+
+    fn WriteItem(self, it Item) void {
+        if self.NeedsPicture(it) {
+            self.PictureFallback(it)
+            return
+        }
+        const g = it.AsGroup()
+        if !g.IsNull() {
+            self.WriteGroup(g)
+            return
+        }
+        const c = it.AsConnector()
+        if !c.IsNull() {
+            self.WriteConnector(c)
+            return
+        }
+        const img = it.AsImageShape()
+        if !img.IsNull() {
+            self.WriteImage(img)
+            return
+        }
+        const tb = it.AsTableShape()
+        if !tb.IsNull() {
+            self.WriteTable(tb)
+            return
+        }
+        self.WriteShape(it.AsShape())
+    }
+
+    fn WriteShape(self, s Shape) void {
+        const geo = s.Geometry()
+        var colored = false
+        for part in geo.Parts().Items() {
+            if !part.Color().IsNone() {
+                colored = true
+            }
+        }
+        if colored {
+            const b = s.Box()
+            discard self.W().Start("p:grpSp")
+            self.Nv("p:nvGrpSpPr", "p:cNvGrpSpPr", s.base, "Group")
+            discard self.W().Start("p:grpSpPr")
+            discard self.W().Start("a:xfrm")
+            if s.Rotation() != 0.0 {
+                discard self.W().Attr("rot", .Some(format.I32(values.IntOfF64(numeric.Round(DocumentNormalizeAngle(s.Rotation()) * 60000.0)))))
+            }
+            if s.FlipH() {
+                discard self.W().Attr("flipH", .Some("1"))
+            }
+            if s.FlipV() {
+                discard self.W().Attr("flipV", .Some("1"))
+            }
+            discard self.W().Start("a:off").Attr("x", .Some(self.Ex(b.X))).Attr("y", .Some(self.Ey(b.Y))).End()
+            discard self.W().Start("a:ext").Attr("cx", .Some(self.Emu(b.W))).Attr("cy", .Some(self.Emu(b.H))).End()
+            discard self.W().Start("a:chOff").Attr("x", .Some(self.Ex(b.X))).Attr("y", .Some(self.Ey(b.Y))).End()
+            discard self.W().Start("a:chExt").Attr("cx", .Some(self.Emu(b.W))).Attr("cy", .Some(self.Emu(b.H))).End()
+            discard self.W().End().End()
+            for part2 in geo.Parts().Items() {
+                const one = cells.Handles<GeomPart>()
+                one.Add(part2.Clone())
+                const flat = NewShape(s.Kind(), s.X(), s.Y(), s.W(), s.H())
+                discard self.W().Start("p:sp")
+                self.Nv("p:nvSpPr", "p:cNvSpPr", flat.base, "Part")
+                discard self.W().Start("p:spPr")
+                self.Xfrm("a:xfrm", flat)
+                self.CustGeom(geo, s.W(), s.H(), one)
+                if part2.Mode() == PartMode.Stroke {
+                    discard self.W().Start("a:noFill").End()
+                } else {
+                    self.FillEl(s.base.Style(), part2.Color())
+                }
+                if part2.Mode() == PartMode.FillOnly || part2.Mode() == PartMode.FillDark || part2.Mode() == PartMode.FillShade {
+                    discard self.W().Start("a:ln").Start("a:noFill").End().End()
+                } else {
+                    self.LineEl(s.base.Style(), false)
+                }
+                discard self.W().End()
+                discard self.W().End()
+                self.SetNativeShapes(self.NativeShapes() + 1)
+            }
+            const text = s.base.DisplayText()
+            if text != "" {
+                discard self.W().Start("p:sp")
+                self.Nv("p:nvSpPr", "p:cNvSpPr", s.base, "Text")
+                discard self.W().Start("p:spPr")
+                const flat = NewShape(s.Kind(), s.X(), s.Y(), s.W(), s.H())
+                self.Xfrm("a:xfrm", flat)
+                discard self.W().Start("a:prstGeom").Attr("prst", .Some("rect")).Start("a:avLst").End().End()
+                discard self.W().Start("a:noFill").End()
+                discard self.W().Start("a:ln").Start("a:noFill").End().End()
+                discard self.W().End()
+                self.TextBody(s.base, text, s.base.Style(), .Some(RendererTextRectFor(s, geo)), s.W(), s.H(), false)
+                discard self.W().End()
+            }
+            discard self.W().End()
+            return
+        }
+        discard self.W().Start("p:sp")
+        self.Nv("p:nvSpPr", "p:cNvSpPr", s.base, "Shape")
+        discard self.W().Start("p:spPr")
+        self.Xfrm("a:xfrm", s)
+        if geo.Parts().Size() == 0 {
+            discard self.W().Start("a:prstGeom").Attr("prst", .Some("rect")).Start("a:avLst").End().End()
+        } else {
+            self.CustGeom(geo, s.W(), s.H(), geo.Parts())
+        }
+        var anyFill = false
+        var anyStroke = false
+        for part2 in geo.Parts().Items() {
+            if part2.Mode() != PartMode.Stroke {
+                anyFill = true
+            }
+            if part2.Mode() == PartMode.Stroke || part2.Mode() == PartMode.FillStroke {
+                anyStroke = true
+            }
+        }
+        if anyFill || geo.Parts().Size() == 0 {
+            self.FillEl(s.base.Style(), .None)
+        } else {
+            discard self.W().Start("a:noFill").End()
+        }
+        if anyStroke {
+            self.LineEl(s.base.Style(), s.base.IsPathShape())
+        } else {
+            discard self.W().Start("a:ln").Start("a:noFill").End().End()
+        }
+        self.Effects(s.base.Style())
+        discard self.W().End()
+        const text = s.base.DisplayText()
+        if text != "" {
+            self.TextBody(s.base, text, s.base.Style(), .Some(RendererTextRectFor(s, geo)), s.W(), s.H(), false)
+        }
+        discard self.W().End()
+        self.SetNativeShapes(self.NativeShapes() + 1)
+    }
+
+    fn WriteGroup(self, g Group) void {
+        const b = g.Bounds()
+        discard self.W().Start("p:grpSp")
+        self.Nv("p:nvGrpSpPr", "p:cNvGrpSpPr", g.base, "Group")
+        discard self.W().Start("p:grpSpPr").Start("a:xfrm")
+        discard self.W().Start("a:off").Attr("x", .Some(self.Ex(b.X))).Attr("y", .Some(self.Ey(b.Y))).End()
+        discard self.W().Start("a:ext").Attr("cx", .Some(self.Emu(b.W))).Attr("cy", .Some(self.Emu(b.H))).End()
+        discard self.W().Start("a:chOff").Attr("x", .Some(self.Ex(b.X))).Attr("y", .Some(self.Ey(b.Y))).End()
+        discard self.W().Start("a:chExt").Attr("cx", .Some(self.Emu(b.W))).Attr("cy", .Some(self.Emu(b.H))).End()
+        discard self.W().End().End()
+        for c in g.Children().Items() {
+            self.WriteItem(c)
+        }
+        discard self.W().End()
+        const text = g.base.DisplayText()
+        if text != "" {
+            self.TextBox(g.base, text, g.base.Style(), b, false)
+        }
+    }
+
+    fn TextBox(self, it Item, text String, st Style, r Rect, label bool) void {
+        discard self.W().Start("p:sp")
+        self.Nv("p:nvSpPr", "p:cNvSpPr", it, "Text")
+        discard self.W().Start("p:spPr")
+        discard self.W().Start("a:xfrm").Start("a:off").Attr("x", .Some(self.Ex(r.X))).Attr("y", .Some(self.Ey(r.Y))).End().Start("a:ext").Attr("cx", .Some(self.Emu(r.W))).Attr("cy", .Some(self.Emu(r.H))).End().End()
+        discard self.W().Start("a:prstGeom").Attr("prst", .Some("rect")).Start("a:avLst").End().End()
+        if label {
+            self.Solid("#ffffff" if IsNone(.Some(st.Fill())) || st.FillKind() == FillKind.None else st.Fill(), 0.92)
+        } else {
+            discard self.W().Start("a:noFill").End()
+        }
+        discard self.W().Start("a:ln").Start("a:noFill").End().End()
+        discard self.W().End()
+        self.TextBody(it, text, st, .None, r.W, r.H, label)
+        discard self.W().End()
+        self.SetNativeShapes(self.NativeShapes() + 1)
+    }
+
+    fn WriteConnector(self, c Connector) void {
+        const path = c.Path()
+        if path.Segs().Size() < 2 return
+        var b = NewRectEmpty()
+        for seg in path.Segs().Items() {
+            if seg.Kind() == SegKind.Close continue
+            b = b.Include(seg.X(), seg.Y())
+            if seg.Kind() == SegKind.Curve {
+                b = b.Include(seg.X1(), seg.Y1())
+                b = b.Include(seg.X2(), seg.Y2())
+            }
+        }
+        const bw = numeric.Max(b.W, 0.01)
+        const bh = numeric.Max(b.H, 0.01)
+        discard self.W().Start("p:cxnSp")
+        self.Nv("p:nvCxnSpPr", "p:cNvCxnSpPr", c.base, "Connector")
+        discard self.W().Start("p:spPr")
+        discard self.W().Start("a:xfrm").Start("a:off").Attr("x", .Some(self.Ex(b.X))).Attr("y", .Some(self.Ey(b.Y))).End().Start("a:ext").Attr("cx", .Some(self.Emu(bw))).Attr("cy", .Some(self.Emu(bh))).End().End()
+        discard self.W().Start("a:custGeom")
+        discard self.W().Start("a:avLst").End().Start("a:gdLst").End().Start("a:ahLst").End().Start("a:cxnLst").End()
+        discard self.W().Start("a:rect").Attr("l", .Some("0")).Attr("t", .Some("0")).Attr("r", .Some("r")).Attr("b", .Some("b")).End()
+        discard self.W().Start("a:pathLst")
+        self.PathEl(path, bw, bh, "none", true, 1.0, 1.0, b.X, b.Y)
+        discard self.W().End()
+        discard self.W().End()
+        discard self.W().Start("a:noFill").End()
+        self.LineEl(c.base.Style(), true)
+        self.Effects(c.base.Style())
+        discard self.W().End()
+        discard self.W().End()
+        self.SetNativeShapes(self.NativeShapes() + 1)
+        const text = c.base.DisplayText()
+        if text != "" {
+            const scratch = drawing.NewPicture(4, 4)
+            const lr = RendererConnectorLabelRect(scratch.Canvas(), c)
+            self.TextBox(c.base, text, c.base.Style(), lr, true)
+        }
+    }
+
+    fn AddMedia(self, data values.Octets, ext String) String {
+        self.Media().Add(data.Copy())
+        self.MediaExt().Add(strings.Copy(ext))
+        const name = "image" + format.I32(self.Media().Size()) + "." + ext
+        self.SlideRels().Add(strings.Copy(name))
+        return "rId" + format.I32(self.SlideRels().Size() + 1)
+    }
+
+    fn Pic(self, it Item, rid String, r Rect, rotation f64, fh bool, fv bool) void {
+        discard self.W().Start("p:pic")
+        discard self.W().Start("p:nvPicPr")
+        const before = self.NextShape()
+        self.SetNextShape(self.NextShape() + 1)
+        discard self.W().Start("p:cNvPr").Attr("id", .Some(format.I32(before))).Attr("name", .Some(it.Name()) if it.Name() != "" else .Some("Picture " + format.I32(self.NextShape() - 1)))
+        var descr = it.DisplayText()
+        if it.AltTitle() != "" {
+            descr = it.AltTitle()
+        }
+        if it.AltText() != "" {
+            descr = it.AltText()
+        }
+        if descr != "" {
+            discard self.W().Attr("descr", .Some(strings.Copy(descr)))
+        }
+        discard self.W().End()
+        discard self.W().Start("p:cNvPicPr").Start("a:picLocks").Attr("noChangeAspect", .Some("1")).End().End()
+        discard self.W().Start("p:nvPr").End()
+        discard self.W().End()
+        discard self.W().Start("p:blipFill").Start("a:blip").Attr("r:embed", .Some(strings.Copy(rid))).End().Start("a:stretch").Start("a:fillRect").End().End().End()
+        discard self.W().Start("p:spPr")
+        discard self.W().Start("a:xfrm")
+        if rotation != 0.0 {
+            discard self.W().Attr("rot", .Some(format.I32(values.IntOfF64(numeric.Round(DocumentNormalizeAngle(rotation) * 60000.0)))))
+        }
+        if fh {
+            discard self.W().Attr("flipH", .Some("1"))
+        }
+        if fv {
+            discard self.W().Attr("flipV", .Some("1"))
+        }
+        discard self.W().Start("a:off").Attr("x", .Some(self.Ex(r.X))).Attr("y", .Some(self.Ey(r.Y))).End().Start("a:ext").Attr("cx", .Some(self.Emu(numeric.Max(r.W, 0.01)))).Attr("cy", .Some(self.Emu(numeric.Max(r.H, 0.01)))).End()
+        discard self.W().End()
+        discard self.W().Start("a:prstGeom").Attr("prst", .Some("rect")).Start("a:avLst").End().End()
+        discard self.W().End()
+        discard self.W().End()
+    }
+
+    fn WriteImage(self, img ImageShape) void {
+        var data = img.Bytes().Copy()
+        var ext = "png"
+        if img.Mime() == "image/jpeg" {
+            ext = "jpeg"
+        } else {
+            if img.Mime() != "image/png" {
+                const pix = RendererPixbufFor(img)
+                if pix.IsNull() {
+                    self.PictureFallback(img.base.base)
+                    return
+                }
+                var failure Option<values.Fault> = .None
+                while true {
+                    data = pix.Png()
+                    break
+                }
+                match failure {
+                    Some(e): {
+                        self.PictureFallback(img.base.base)
+                        return
+                    }
+                    None: {}
+                }
+            }
+        }
+        const rid = self.AddMedia(data, ext)
+        self.Pic(img.base.base, rid, img.base.Box(), img.base.Rotation(), img.base.FlipH(), img.base.FlipV())
+        self.SetNativeShapes(self.NativeShapes() + 1)
+    }
+
+    fn PictureFallback(self, it Item) void {
+        const b = it.Bounds().Inflate(4.0)
+        if b.IsEmpty() || b.W < 1.0 || b.H < 1.0 return
+        const only = cells.Handles<Item>()
+        only.Add(it.Clone())
+        const scale = numeric.Min(3.0, 4000.0 / numeric.Max(b.W, b.H))
+        const surf = ExportRenderArea(self.Page(), b, numeric.Max(scale, 0.5), true, only)
+        const rid = self.AddMedia(ExportPngBytes(surf), "png")
+        self.Pic(it, rid, b, 0.0, false, false)
+        self.SetPictureShapes(self.PictureShapes() + 1)
+    }
+
+    fn WriteTable(self, t TableShape) void {
+        discard self.W().Start("p:graphicFrame")
+        discard self.W().Start("p:nvGraphicFramePr")
+        const before = self.NextShape()
+        self.SetNextShape(self.NextShape() + 1)
+        discard self.W().Start("p:cNvPr").Attr("id", .Some(format.I32(before))).Attr("name", .Some(t.base.base.Name()) if t.base.base.Name() != "" else .Some("Table " + format.I32(self.NextShape() - 1))).End()
+        discard self.W().Start("p:cNvGraphicFramePr").Start("a:graphicFrameLocks").Attr("noGrp", .Some("1")).End().End()
+        discard self.W().Start("p:nvPr").End()
+        discard self.W().End()
+        discard self.W().Start("p:xfrm").Start("a:off").Attr("x", .Some(self.Ex(t.base.X()))).Attr("y", .Some(self.Ey(t.base.Y()))).End().Start("a:ext").Attr("cx", .Some(self.Emu(t.base.W()))).Attr("cy", .Some(self.Emu(t.base.H()))).End().End()
+        discard self.W().Start("a:graphic").Start("a:graphicData").Attr("uri", .Some("http://schemas.openxmlformats.org/drawingml/2006/table"))
+        discard self.W().Start("a:tbl")
+        discard self.W().Start("a:tblPr").Attr("firstRow", .Some("1") if t.HeaderRow() else .Some("0")).End()
+        discard self.W().Start("a:tblGrid")
+        var c = 0
+        while c < t.Cols() {
+            discard self.W().Start("a:gridCol").Attr("w", .Some(self.Emu(t.ColX(c + 1) - t.ColX(c)))).End()
+            c += 1
+        }
+        discard self.W().End()
+        var r = 0
+        while r < t.Rows() {
+            discard self.W().Start("a:tr").Attr("h", .Some(self.Emu(t.RowY(r + 1) - t.RowY(r))))
+            var c2 = 0
+            while c2 < t.Cols() {
+                const st = t.base.base.Style().Copy()
+                if r == 0 && t.HeaderRow() {
+                    st.SetBold(true)
+                }
+                discard self.W().Start("a:tc")
+                const plain = NewShape("text", 0.0, 0.0, 120.0, 60.0)
+                plain.base.SetText(t.GetCell(r, c2))
+                discard self.W().Start("a:txBody")
+                discard self.W().Start("a:bodyPr").End()
+                discard self.W().Start("a:lstStyle").End()
+                const lines = cells.TextsOf([""]) if plain.base.Text() == "" else cells.Split(plain.base.Text(), "\n", 0)
+                for line in lines.Items() {
+                    discard self.W().Start("a:p")
+                    discard self.W().Start("a:pPr").Attr("algn", .Some("l") if st.Halign() == TextHAlign.Left else .Some("r" if st.Halign() == TextHAlign.Right else "ctr")).End()
+                    if line != "" {
+                        discard self.W().Start("a:r")
+                        self.RunProps("a:rPr", st, NewTextRun(line))
+                        discard self.W().Element("a:t", .Some(strings.Copy(line)))
+                        discard self.W().End()
+                    }
+                    self.RunProps("a:endParaRPr", st, NewTextRun(""))
+                    discard self.W().End()
+                }
+                discard self.W().End()
+                discard self.W().Start("a:tcPr").Attr("anchor", .Some("ctr"))
+                for side in cells.TextsOf(["a:lnL", "a:lnR", "a:lnT", "a:lnB"]).Items() {
+                    discard self.W().Start(side).Attr("w", .Some(self.Emu(numeric.Max(t.base.base.Style().StrokeWidth(), 0.5))))
+                    if t.base.base.Style().HasStroke() {
+                        self.Solid(t.base.base.Style().Stroke(), 1.0)
+                    } else {
+                        discard self.W().Start("a:noFill").End()
+                    }
+                    discard self.W().End()
+                }
+                if r == 0 && t.HeaderRow() {
+                    self.Solid(t.HeaderFill(), 1.0)
+                } else {
+                    if t.base.base.Style().HasFill() {
+                        self.Solid(t.base.base.Style().Fill(), 1.0)
+                    } else {
+                        discard self.W().Start("a:noFill").End()
+                    }
+                }
+                discard self.W().End()
+                discard self.W().End()
+                c2 += 1
+            }
+            discard self.W().End()
+            r += 1
+        }
+        discard self.W().End()
+        discard self.W().End().End()
+        discard self.W().End()
+        self.SetNativeShapes(self.NativeShapes() + 1)
+    }
+
+    fn WritePageItems(self, p Page) void {
+        for it in p.Items().Items() {
+            if !p.ItemVisible(it) continue
+            if !it.Bounds().Intersects(self.Area()) continue
+            self.WriteItem(it)
+        }
+    }
+
+    fn WriteSlide(self, s PptxSlide) String {
+        self.SetPage(s.Page())
+        self.SetArea(s.Area())
+        const aw = numeric.Max(self.Area().W, 1.0)
+        const ah = numeric.Max(self.Area().H, 1.0)
+        self.SetK(numeric.Min(values.RealOfI64(PptxSlideW()) / aw, values.RealOfI64(PptxSlideH()) / ah) * 0.94)
+        self.SetOx((values.RealOfI64(PptxSlideW()) - aw * self.K()) / 2.0)
+        self.SetOy((values.RealOfI64(PptxSlideH()) - ah * self.K()) / 2.0)
+        self.SetNextShape(2)
+        self.SetW(NewXmlWriter(true, false))
+        discard self.W().Start("p:sld").Attr("xmlns:a", .Some(PptxNsA())).Attr("xmlns:r", .Some(PptxNsR())).Attr("xmlns:p", .Some(PptxNsP()))
+        discard self.W().Start("p:cSld")
+        if s.Name() != "" {
+            discard self.W().Attr("name", .Some(s.Name()))
+        }
+        var bg = self.Page().Background()
+        if !self.Page().BackRef().IsNull() && IsNone(.Some(strings.Copy(bg))) {
+            bg = self.Page().BackRef().Background()
+        }
+        if !IsNone(.Some(strings.Copy(bg))) && values.Down(RgbHex(bg)) != "#ffffff" {
+            discard self.W().Start("p:bg").Start("p:bgPr")
+            self.Solid(bg, 1.0)
+            discard self.W().Start("a:effectLst").End()
+            discard self.W().End().End()
+        }
+        self.EmptyTreeOpen()
+        if !self.Page().BackRef().IsNull() {
+            const keep = self.Page()
+            self.SetPage(self.Page().BackRef())
+            self.WritePageItems(self.Page())
+            self.SetPage(keep.Clone())
+        }
+        self.WritePageItems(self.Page())
+        discard self.W().End()
+        discard self.W().End()
+        discard self.W().Start("p:clrMapOvr").Start("a:masterClrMapping").End().End()
+        return self.W().Finish()
+    }
+
+    fn EmptyTreeOpen(self) void {
+        discard self.W().Start("p:spTree")
+        discard self.W().Start("p:nvGrpSpPr").Start("p:cNvPr").Attr("id", .Some("1")).Attr("name", .Some("")).End().Start("p:cNvGrpSpPr").End().Start("p:nvPr").End().End()
+        discard self.W().Start("p:grpSpPr").Start("a:xfrm")
+        discard self.W().Start("a:off").Attr("x", .Some("0")).Attr("y", .Some("0")).End().Start("a:ext").Attr("cx", .Some("0")).Attr("cy", .Some("0")).End()
+        discard self.W().Start("a:chOff").Attr("x", .Some("0")).Attr("y", .Some("0")).End().Start("a:chExt").Attr("cx", .Some("0")).Attr("cy", .Some("0")).End()
+        discard self.W().End().End()
+    }
+}
+
+fn NoPptx() Pptx { Pptx { cell = cells.NullCell<pptxData>() } }
+
+fn pptxFields() pptxData {
+
+    pptxData {
+        media = cells.NewList<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() }, fn(left values.Octets, right values.Octets) bool { left.Same(right) })
+        mediaExt = cells.Texts()
+        slideRels = cells.Texts()
+        w = NoXmlWriter()
+        nextShape = 2
+        k = 9525.0
+        ox = 0.0
+        oy = 0.0
+        area = ZeroRect()
+        page = NoPage()
+        nativeShapes = 0
+        pictureShapes = 0
+    }
+}
+
+fn freshPptx() Pptx {
+
+    Pptx { cell = cells.NewCell(pptxFields()) }
+}
+
+fn NewPptx() Pptx {
+    const made = freshPptx()
+    made
+}
+
+fn PptxNsP() String { "http://schemas.openxmlformats.org/presentationml/2006/main" }
+
+fn PptxNsA() String { "http://schemas.openxmlformats.org/drawingml/2006/main" }
+
+fn PptxNsR() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships" }
+
+fn PptxNsPkg() String { "http://schemas.openxmlformats.org/package/2006/relationships" }
+
+fn PptxRelSlide() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" }
+
+fn PptxRelImage() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" }
+
+fn PptxRelLayout() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" }
+
+fn PptxRelMaster() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" }
+
+fn PptxRelTheme() String { "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" }
+
+fn PptxSlideW() i64 { 12192000 }
+
+fn PptxSlideH() i64 { 6858000 }
+
+fn PptxSlidesFor(doc Document, snippetsOnly bool) cells.List<PptxSlide> {
+    const list = cells.Handles<PptxSlide>()
+    doc.LinkBackgrounds()
+    for p in doc.ForegroundPages().Items() {
+        for sn in p.Snippets().Items() {
+            list.Add(NewPptxSlide(p, sn.Area(), sn.Name() if sn.Name() != "" else p.Name()))
+        }
+    }
+    if list.Size() > 0 || snippetsOnly return list
+    for p2 in doc.ForegroundPages().Items() {
+        list.Add(NewPptxSlide(p2, NewRect(0.0, 0.0, p2.Width(), p2.Height()), p2.Name()))
+    }
+    return list
+}
+
+fn PptxSave(doc Document, slides cells.List<PptxSlide>) Result<values.Octets, values.Fault> {
+    const x = NewPptx()
+    const found = slides.Clone()
+    const got = x.Build(doc, found.Clone() if !found.IsNull() else PptxSlidesFor(doc, false)) else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn PptxRelsWriter() XmlWriter {
+    const rw = NewXmlWriter(true, false)
+    discard rw.Start("Relationships").Attr("xmlns", .Some(PptxNsPkg()))
+    return rw
+}
+
+fn PptxEmptyTree(x XmlWriter) void {
+    discard x.Start("p:spTree")
+    discard x.Start("p:nvGrpSpPr").Start("p:cNvPr").Attr("id", .Some("1")).Attr("name", .Some("")).End().Start("p:cNvGrpSpPr").End().Start("p:nvPr").End().End()
+    discard x.Start("p:grpSpPr").Start("a:xfrm")
+    discard x.Start("a:off").Attr("x", .Some("0")).Attr("y", .Some("0")).End().Start("a:ext").Attr("cx", .Some("0")).Attr("cy", .Some("0")).End()
+    discard x.Start("a:chOff").Attr("x", .Some("0")).Attr("y", .Some("0")).End().Start("a:chExt").Attr("cx", .Some("0")).Attr("cy", .Some("0")).End()
+    discard x.End().End()
+}
+
+fn PptxHex6(c String) String {
+    return values.Up(cells.Substring(RgbHex(c), 1, -1))
+}
+
+fn PptxDashName(d DashKind) String {
+    match d {
+        Dash: {
+            return "dash"
+        }
+        Dot: {
+            return "sysDot"
+        }
+        DashDot: {
+            return "dashDot"
+        }
+        LongDash: {
+            return "lgDash"
+        }
+        DashDotDot: {
+            return "sysDashDotDot"
+        }
+        _: {
+            return "solid"
+        }
+    }
+}
+
+fn PptxArrowName(a ArrowKind) Option<String> {
+    if a == ArrowKind.None return .None
+    if a == ArrowKind.Open || a == ArrowKind.TriangleOpen return .Some("arrow")
+    if a == ArrowKind.Stealth return .Some("stealth")
+    if a == ArrowKind.Diamond || a == ArrowKind.DiamondOpen return .Some("diamond")
+    if a == ArrowKind.Circle || a == ArrowKind.CircleOpen return .Some("oval")
+    return .Some("triangle")
+}
+
+fn PptxPartFill(m PartMode) String {
+    match m {
+        Stroke: {
+            return "none"
+        }
+        FillDark: {
+            return "darken"
+        }
+        FillShade: {
+            return "darkenLess"
+        }
+        _: {
+            return "norm"
+        }
+    }
+}

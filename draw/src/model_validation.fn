@@ -1,0 +1,704 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import std.text as strings
+
+enum IssueSeverity {
+    Error
+    Warning
+}
+
+methods IssueSeverity {
+    fn Value(self) i32 {
+        match self {
+            Error: 0
+            Warning: 1
+        }
+    }
+
+    fn Label(self) String {
+        return i18n.Tr("Error") if self == IssueSeverity.Error else i18n.Tr("Warning")
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn IssueSeverityOf(value i32) IssueSeverity {
+    if value == 1 return IssueSeverity.Warning
+    IssueSeverity.Error
+}
+
+struct validationIssueData {
+    rule String
+    ruleSet String
+    pageId String
+    itemId String
+    message String
+    severity IssueSeverity
+}
+
+struct ValidationIssue implements cells.Handle<ValidationIssue> {
+    cell cells.Cell<validationIssueData>
+
+    fn Clone(self) ValidationIssue { ValidationIssue { cell = self.cell.Clone() } }
+
+    fn Same(self, other ValidationIssue) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Rule(self) String { cells.Read(self.cell, fn(data validationIssueData) String { strings.Copy(data.rule) }) }
+
+    fn SetRule(self, value String) void { self.cell.Edit(fn(&data validationIssueData) void capture(value) { data.rule = strings.Copy(value) }) }
+
+    fn RuleSet(self) String { cells.Read(self.cell, fn(data validationIssueData) String { strings.Copy(data.ruleSet) }) }
+
+    fn SetRuleSet(self, value String) void { self.cell.Edit(fn(&data validationIssueData) void capture(value) { data.ruleSet = strings.Copy(value) }) }
+
+    fn PageId(self) String { cells.Read(self.cell, fn(data validationIssueData) String { strings.Copy(data.pageId) }) }
+
+    fn SetPageId(self, value String) void { self.cell.Edit(fn(&data validationIssueData) void capture(value) { data.pageId = strings.Copy(value) }) }
+
+    fn ItemId(self) String { cells.Read(self.cell, fn(data validationIssueData) String { strings.Copy(data.itemId) }) }
+
+    fn SetItemId(self, value String) void { self.cell.Edit(fn(&data validationIssueData) void capture(value) { data.itemId = strings.Copy(value) }) }
+
+    fn Message(self) String { cells.Read(self.cell, fn(data validationIssueData) String { strings.Copy(data.message) }) }
+
+    fn SetMessage(self, value String) void { self.cell.Edit(fn(&data validationIssueData) void capture(value) { data.message = strings.Copy(value) }) }
+
+    fn Severity(self) IssueSeverity { cells.Read(self.cell, fn(data validationIssueData) IssueSeverity { data.severity }) }
+
+    fn SetSeverity(self, value IssueSeverity) void { self.cell.Edit(fn(&data validationIssueData) void capture(value) { data.severity = value }) }
+
+    fn Key(self) String {
+        return self.Rule() + ":" + self.PageId() + ":" + self.ItemId()
+    }
+}
+
+fn NoValidationIssue() ValidationIssue { ValidationIssue { cell = cells.NullCell<validationIssueData>() } }
+
+fn validationIssueFields() validationIssueData {
+
+    validationIssueData {
+        rule = ""
+        ruleSet = ""
+        pageId = ""
+        itemId = ""
+        message = ""
+        severity = IssueSeverity.Error
+    }
+}
+
+fn freshValidationIssue() ValidationIssue {
+
+    ValidationIssue { cell = cells.NewCell(validationIssueFields()) }
+}
+
+fn NewValidationIssue(ruleSet String, rule String, page Page, item Item, message String, severity IssueSeverity) ValidationIssue {
+    const made = freshValidationIssue()
+    made.SetRuleSet(strings.Copy(ruleSet))
+    made.SetRule(strings.Copy(rule))
+    made.SetPageId(page.IdValue())
+    made.SetItemId(item.IdValue() if !item.IsNull() else "")
+    made.SetMessage(strings.Copy(message))
+    made.SetSeverity(severity)
+    made
+}
+
+enum Role {
+    Other
+    FlowStep
+    FlowDecision
+    FlowTerminator
+    BpmnStart
+    BpmnIntermediate
+    BpmnEnd
+    BpmnActivity
+    BpmnGateway
+    BpmnEventGateway
+    BpmnPool
+    BpmnLane
+    BpmnData
+    BpmnArtifact
+    UmlClass
+    UmlActor
+    UmlUsecase
+    UmlInitial
+    UmlFinal
+    UmlActivityNode
+    UmlState
+    UmlInitialState
+}
+
+methods Role {
+    fn Value(self) i32 {
+        match self {
+            Other: 0
+            FlowStep: 1
+            FlowDecision: 2
+            FlowTerminator: 3
+            BpmnStart: 4
+            BpmnIntermediate: 5
+            BpmnEnd: 6
+            BpmnActivity: 7
+            BpmnGateway: 8
+            BpmnEventGateway: 9
+            BpmnPool: 10
+            BpmnLane: 11
+            BpmnData: 12
+            BpmnArtifact: 13
+            UmlClass: 14
+            UmlActor: 15
+            UmlUsecase: 16
+            UmlInitial: 17
+            UmlFinal: 18
+            UmlActivityNode: 19
+            UmlState: 20
+            UmlInitialState: 21
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn RoleOf(value i32) Role {
+    if value == 1 return Role.FlowStep
+    if value == 2 return Role.FlowDecision
+    if value == 3 return Role.FlowTerminator
+    if value == 4 return Role.BpmnStart
+    if value == 5 return Role.BpmnIntermediate
+    if value == 6 return Role.BpmnEnd
+    if value == 7 return Role.BpmnActivity
+    if value == 8 return Role.BpmnGateway
+    if value == 9 return Role.BpmnEventGateway
+    if value == 10 return Role.BpmnPool
+    if value == 11 return Role.BpmnLane
+    if value == 12 return Role.BpmnData
+    if value == 13 return Role.BpmnArtifact
+    if value == 14 return Role.UmlClass
+    if value == 15 return Role.UmlActor
+    if value == 16 return Role.UmlUsecase
+    if value == 17 return Role.UmlInitial
+    if value == 18 return Role.UmlFinal
+    if value == 19 return Role.UmlActivityNode
+    if value == 20 return Role.UmlState
+    if value == 21 return Role.UmlInitialState
+    Role.Other
+}
+
+struct flowData {
+    incoming cells.List<Connector>
+    outgoing cells.List<Connector>
+}
+
+struct Flow implements cells.Handle<Flow> {
+    cell cells.Cell<flowData>
+
+    fn Clone(self) Flow { Flow { cell = self.cell.Clone() } }
+
+    fn Same(self, other Flow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Incoming(self) cells.List<Connector> { cells.Read(self.cell, fn(data flowData) cells.List<Connector> { data.incoming.Clone() }) }
+
+    fn SetIncoming(self, value cells.List<Connector>) void { self.cell.Edit(fn(&data flowData) void capture(value) { data.incoming = value.Clone() }) }
+
+    fn Outgoing(self) cells.List<Connector> { cells.Read(self.cell, fn(data flowData) cells.List<Connector> { data.outgoing.Clone() }) }
+
+    fn SetOutgoing(self, value cells.List<Connector>) void { self.cell.Edit(fn(&data flowData) void capture(value) { data.outgoing = value.Clone() }) }
+}
+
+fn NoFlow() Flow { Flow { cell = cells.NullCell<flowData>() } }
+
+fn flowFields() flowData {
+
+    flowData {
+        incoming = cells.Handles<Connector>()
+        outgoing = cells.Handles<Connector>()
+    }
+}
+
+fn freshFlow() Flow {
+
+    Flow { cell = cells.NewCell(flowFields()) }
+}
+
+fn NewFlow() Flow {
+    const made = freshFlow()
+    made
+}
+
+struct validatorData {
+    made bool
+}
+
+struct Validator implements cells.Handle<Validator> {
+    cell cells.Cell<validatorData>
+
+    fn Clone(self) Validator { Validator { cell = self.cell.Clone() } }
+
+    fn Same(self, other Validator) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoValidator() Validator { Validator { cell = cells.NullCell<validatorData>() } }
+
+fn validatorFields() validatorData {
+
+    validatorData {
+        made = true
+    }
+}
+
+fn freshValidator() Validator {
+
+    Validator { cell = cells.NewCell(validatorFields()) }
+}
+
+fn NewValidator() Validator {
+    const made = freshValidator()
+    made
+}
+
+fn ValidatorRuleSets() cells.List<String> {
+    return cells.TextsOf(["flowchart", "bpmn", "uml"])
+}
+
+fn ValidatorRuleSetLabel(id String) String {
+    if id == "bpmn" return i18n.Tr("BPMN 2.0")
+    if id == "uml" return i18n.Tr("UML")
+    return i18n.Tr("Flowchart")
+}
+
+fn ValidatorRole(s Shape) Role {
+    const k = s.Kind()
+    if strings.StartsWith(k, "bpmn") {
+        if strings.Contains(k, "pool") || strings.Contains(k, "participant") return Role.BpmnPool
+        if strings.Contains(k, "lane") return Role.BpmnLane
+        if strings.Contains(k, "annotation") || strings.Contains(k, "group") return Role.BpmnArtifact
+        if strings.Contains(k, "data") || strings.Contains(k, "message-flow-marker") || strings.EndsWith(k, "-message-object") return Role.BpmnData
+        if strings.Contains(k, "gateway") {
+            return Role.BpmnEventGateway if strings.Contains(k, "event") else Role.BpmnGateway
+        }
+        if strings.Contains(k, "start") return Role.BpmnStart
+        if strings.Contains(k, "end") && !strings.Contains(k, "extend") return Role.BpmnEnd
+        if strings.Contains(k, "intermediate") || strings.Contains(k, "boundary") || k == "bpmn-timer" || k == "bpmn-message" return Role.BpmnIntermediate
+        if strings.Contains(k, "task") || strings.Contains(k, "subprocess") || strings.Contains(k, "activity") || strings.Contains(k, "transaction") || strings.Contains(k, "call") return Role.BpmnActivity
+        return Role.Other
+    }
+    if strings.StartsWith(k, "uml") {
+        if strings.Contains(k, "class") || strings.Contains(k, "interface") || strings.Contains(k, "enum") return Role.UmlClass
+        if strings.Contains(k, "actor") return Role.UmlActor
+        if strings.Contains(k, "usecase") || strings.Contains(k, "use-case") return Role.UmlUsecase
+        if k == "uml-initial" || strings.Contains(k, "initial-node") || strings.Contains(k, "activity-initial") return Role.UmlInitial
+        if strings.Contains(k, "initial") return Role.UmlInitialState
+        if strings.Contains(k, "final") return Role.UmlFinal
+        if strings.Contains(k, "state") return Role.UmlState
+        if strings.Contains(k, "action") || strings.Contains(k, "decision") || strings.Contains(k, "fork") || strings.Contains(k, "join") return Role.UmlActivityNode
+        return Role.Other
+    }
+    const e = ShapeLibraryFind(k)
+    if !e.IsNull() && e.Category() == "flowchart" {
+        if k == "decision" || strings.Contains(k, "decision") return Role.FlowDecision
+        if k == "terminator" || strings.Contains(k, "terminator") return Role.FlowTerminator
+        if k == "annotation" || k == "on-page" || k == "off-page" return Role.Other
+        return Role.FlowStep
+    }
+    return Role.Other
+}
+
+fn ValidatorDetect(doc Document) cells.List<String> {
+    const found = cells.Texts()
+    for p in doc.Pages().Items() {
+        for it in p.AllItems().Items() {
+            const s = it.AsShape()
+            if s.IsNull() continue
+            const r = ValidatorRole(s)
+            const set = "" if r == Role.Other else ("flowchart" if r.Value() <= Role.FlowTerminator.Value() else ("bpmn" if r.Value() <= Role.BpmnArtifact.Value() else "uml"))
+            if set != "" && !found.Contains(set) {
+                found.Add(strings.Copy(set))
+            }
+        }
+    }
+    return found
+}
+
+fn ValidatorActiveSets(doc Document) cells.List<String> {
+    if doc.ValidationRules() == "" return ValidatorDetect(doc)
+    const list = cells.Texts()
+    for s in cells.Split(doc.ValidationRules(), ",", 0).Items() {
+        if cells.Strip(s) != "" {
+            list.Add(cells.Strip(s))
+        }
+    }
+    return list
+}
+
+fn ValidatorReversed(c Connector) bool {
+    return c.base.Style().ArrowEnd() == ArrowKind.None && c.base.Style().ArrowStart() != ArrowKind.None
+}
+
+fn ValidatorFlows(page Page) cells.Map<String, Flow> {
+    const map = cells.TextMap<Flow>(fn(value Flow) Flow { value.Clone() })
+    for c in page.Connectors().Items() {
+        const a = c.Dst().ItemId() if ValidatorReversed(c) else c.Src().ItemId()
+        const b = c.Src().ItemId() if ValidatorReversed(c) else c.Dst().ItemId()
+        if a != "" {
+            if !map.Has(a) {
+                map.Set(strings.Copy(a), NewFlow())
+            }
+            values.ValueOr<Flow>(map.Get(a), NoFlow()).Outgoing().Add(c.Clone())
+        }
+        if b != "" {
+            if !map.Has(b) {
+                map.Set(strings.Copy(b), NewFlow())
+            }
+            values.ValueOr<Flow>(map.Get(b), NoFlow()).Incoming().Add(c.Clone())
+        }
+    }
+    return map
+}
+
+fn ValidatorFlowOf(map cells.Map<String, Flow>, it Item) Flow {
+    return values.ValueOr<Flow>(map.Get(it.IdValue()), NoFlow()) if map.Has(it.IdValue()) else NewFlow()
+}
+
+fn ValidatorIsMessageFlow(c Connector) bool {
+    return c.base.Style().Dash() != DashKind.Solid
+}
+
+fn ValidatorPoolOf(page Page, s Shape) Shape {
+    var cid = s.base.ContainerId()
+    var guard = 0
+    while true {
+        var holds = cid != ""
+        if holds {
+            const before = guard
+            guard += 1
+            holds = before < 20
+        }
+        if !holds break
+        const c = page.Find(cid).AsShape()
+        if c.IsNull() return NoShape()
+        if ValidatorRole(c) == Role.BpmnPool || c.Kind() == "pool" return c
+        cid = c.base.ContainerId()
+    }
+    return NoShape()
+}
+
+fn ValidatorLabel(s Shape) String {
+    const t = values.Replaced(cells.Strip(s.base.DisplayText()), "\n", " ")
+    return "“" + (cells.Substring(t, 0, 40) if cells.Length(t) > 40 else strings.Copy(t)) + "”" if t != "" else ShapeLibraryDisplayName(s.Kind())
+}
+
+fn ValidatorRun(doc Document, sets cells.List<String>) cells.List<ValidationIssue> {
+    const list = cells.Handles<ValidationIssue>()
+    const found = sets.Clone()
+    const active = found.Clone() if !found.IsNull() else ValidatorActiveSets(doc)
+    for page in doc.Pages().Items() {
+        if page.IsBackground() continue
+        const map = ValidatorFlows(page)
+        if active.Contains("flowchart") {
+            ValidatorFlowchart(page, map, list)
+        }
+        if active.Contains("bpmn") {
+            ValidatorBpmn(page, map, list)
+        }
+        if active.Contains("uml") {
+            ValidatorUml(page, map, list)
+        }
+        if active.Size() > 0 {
+            ValidatorConnectors(page, list, active.At(0))
+        }
+    }
+    const result = cells.Handles<ValidationIssue>()
+    for i in list.Items() {
+        if !doc.IgnoredIssues().Has(i.Key()) && !doc.IgnoredIssues().Has("rule:" + i.Rule()) {
+            result.Add(i.Clone())
+        }
+    }
+    return result
+}
+
+fn ValidatorConnectors(page Page, list cells.List<ValidationIssue>, set String) void {
+    for c in page.Connectors().Items() {
+        if !c.Src().Attached() || !c.Dst().Attached() {
+            list.Add(NewValidationIssue(set, "dangling-connector", page, c.base, i18n.Tr("Connector is not glued to a shape at both ends"), IssueSeverity.Error))
+        }
+    }
+}
+
+fn ValidatorFlowchart(page Page, map cells.Map<String, Flow>, list cells.List<ValidationIssue>) void {
+    var steps = 0
+    var terminators = 0
+    const shapes = cells.Handles<Shape>()
+    for it in page.AllItems().Items() {
+        const s = it.AsShape()
+        if s.IsNull() continue
+        const r = ValidatorRole(s)
+        if r != Role.FlowStep && r != Role.FlowDecision && r != Role.FlowTerminator continue
+        shapes.Add(s.Clone())
+        steps += 1
+        if r == Role.FlowTerminator {
+            terminators += 1
+        }
+    }
+    if steps == 0 return
+    if terminators == 0 && steps > 1 {
+        list.Add(NewValidationIssue("flowchart", "flow-no-terminator", page, NoItem(), i18n.Tr("The flowchart has no start or end shape"), IssueSeverity.Warning))
+    }
+    for s in shapes.Items() {
+        const f = ValidatorFlowOf(map, s.base)
+        const r = ValidatorRole(s)
+        const ins = f.Incoming().Size()
+        const outs = f.Outgoing().Size()
+        if ins + outs == 0 && steps > 1 {
+            list.Add(NewValidationIssue("flowchart", "flow-unconnected", page, s.base, i18n.Fill1(i18n.Tr("%s is not connected to the flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            continue
+        }
+        if cells.Strip(s.base.DisplayText()) == "" && r != Role.FlowTerminator {
+            list.Add(NewValidationIssue("flowchart", "flow-no-text", page, s.base, i18n.Fill1(i18n.Tr("%s has no text"), ShapeLibraryDisplayName(s.Kind())), IssueSeverity.Warning))
+        }
+        match r {
+            FlowDecision: {
+                if outs < 2 {
+                    list.Add(NewValidationIssue("flowchart", "flow-decision-branches", page, s.base, i18n.Fill1(i18n.Tr("Decision %s needs at least two outgoing connectors"), ValidatorLabel(s)), IssueSeverity.Error))
+                }
+                var unlabeled = false
+                for c in f.Outgoing().Items() {
+                    if cells.Strip(c.base.DisplayText()) == "" {
+                        unlabeled = true
+                    }
+                }
+                if outs >= 2 && unlabeled {
+                    list.Add(NewValidationIssue("flowchart", "flow-decision-labels", page, s.base, i18n.Fill1(i18n.Tr("Outgoing connectors of decision %s should be labeled"), ValidatorLabel(s)), IssueSeverity.Warning))
+                }
+                if ins == 0 {
+                    list.Add(NewValidationIssue("flowchart", "flow-no-incoming", page, s.base, i18n.Fill1(i18n.Tr("%s has no incoming connector"), ValidatorLabel(s)), IssueSeverity.Warning))
+                }
+            }
+            FlowTerminator: {
+                if ins > 0 && outs > 0 {
+                    list.Add(NewValidationIssue("flowchart", "flow-terminator-both", page, s.base, i18n.Fill1(i18n.Tr("Start or end shape %s has both incoming and outgoing connectors"), ValidatorLabel(s)), IssueSeverity.Error))
+                }
+            }
+            _: {
+                if outs == 0 {
+                    list.Add(NewValidationIssue("flowchart", "flow-dead-end", page, s.base, i18n.Fill1(i18n.Tr("%s has no outgoing connector; end the flow with an end shape"), ValidatorLabel(s)), IssueSeverity.Warning))
+                }
+                if ins == 0 {
+                    list.Add(NewValidationIssue("flowchart", "flow-no-incoming", page, s.base, i18n.Fill1(i18n.Tr("%s has no incoming connector"), ValidatorLabel(s)), IssueSeverity.Warning))
+                }
+            }
+        }
+    }
+}
+
+fn ValidatorBpmn(page Page, map cells.Map<String, Flow>, list cells.List<ValidationIssue>) void {
+    const shapes = cells.Handles<Shape>()
+    var starts = 0
+    var ends = 0
+    var nodes = 0
+    for it in page.AllItems().Items() {
+        const s = it.AsShape()
+        if s.IsNull() continue
+        const r = ValidatorRole(s)
+        if r == Role.Other || r.Value() > Role.BpmnArtifact.Value() continue
+        shapes.Add(s.Clone())
+        if r == Role.BpmnStart {
+            starts += 1
+        }
+        if r == Role.BpmnEnd {
+            ends += 1
+        }
+        if r == Role.BpmnActivity || r == Role.BpmnGateway || r == Role.BpmnEventGateway || r == Role.BpmnIntermediate {
+            nodes += 1
+        }
+    }
+    if shapes.Size() == 0 return
+    if nodes > 0 && starts == 0 {
+        list.Add(NewValidationIssue("bpmn", "bpmn-no-start", page, NoItem(), i18n.Tr("The process has no start event"), IssueSeverity.Warning))
+    }
+    if nodes > 0 && ends == 0 {
+        list.Add(NewValidationIssue("bpmn", "bpmn-no-end", page, NoItem(), i18n.Tr("The process has no end event"), IssueSeverity.Warning))
+    }
+    for s in shapes.Items() {
+        const f = ValidatorFlowOf(map, s.base)
+        const r = ValidatorRole(s)
+        var ins = 0
+        var outs = 0
+        for c in f.Incoming().Items() {
+            if !ValidatorIsMessageFlow(c) {
+                ins += 1
+            }
+        }
+        for c2 in f.Outgoing().Items() {
+            if !ValidatorIsMessageFlow(c2) {
+                outs += 1
+            }
+        }
+        if r == Role.BpmnStart {
+            if ins > 0 {
+                list.Add(NewValidationIssue("bpmn", "bpmn-start-incoming", page, s.base, i18n.Fill1(i18n.Tr("Start event %s cannot have incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            }
+            if outs == 0 {
+                list.Add(NewValidationIssue("bpmn", "bpmn-start-outgoing", page, s.base, i18n.Fill1(i18n.Tr("Start event %s has no outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            }
+        }
+        if r == Role.BpmnEnd {
+            if outs > 0 {
+                list.Add(NewValidationIssue("bpmn", "bpmn-end-outgoing", page, s.base, i18n.Fill1(i18n.Tr("End event %s cannot have outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            }
+            if ins == 0 {
+                list.Add(NewValidationIssue("bpmn", "bpmn-end-incoming", page, s.base, i18n.Fill1(i18n.Tr("End event %s has no incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            }
+        }
+        if r == Role.BpmnActivity || r == Role.BpmnIntermediate {
+            if ins == 0 && !strings.Contains(s.Kind(), "boundary") {
+                list.Add(NewValidationIssue("bpmn", "bpmn-unreachable", page, s.base, i18n.Fill1(i18n.Tr("%s has no incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            }
+            if outs == 0 {
+                list.Add(NewValidationIssue("bpmn", "bpmn-no-outgoing", page, s.base, i18n.Fill1(i18n.Tr("%s has no outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            }
+            if r == Role.BpmnActivity && cells.Strip(s.base.DisplayText()) == "" {
+                list.Add(NewValidationIssue("bpmn", "bpmn-unnamed", page, s.base, i18n.Tr("Activity has no name"), IssueSeverity.Warning))
+            }
+        }
+        if r == Role.BpmnGateway || r == Role.BpmnEventGateway {
+            if ins == 0 || outs == 0 {
+                list.Add(NewValidationIssue("bpmn", "bpmn-gateway-flow", page, s.base, i18n.Fill1(i18n.Tr("Gateway %s needs incoming and outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            } else {
+                if ins < 2 && outs < 2 {
+                    list.Add(NewValidationIssue("bpmn", "bpmn-gateway-useless", page, s.base, i18n.Fill1(i18n.Tr("Gateway %s neither splits nor joins the flow"), ValidatorLabel(s)), IssueSeverity.Warning))
+                }
+            }
+            if r == Role.BpmnEventGateway {
+                for c3 in f.Outgoing().Items() {
+                    const t = page.Find(c3.Src().ItemId() if ValidatorReversed(c3) else c3.Dst().ItemId()).AsShape()
+                    if t.IsNull() continue
+                    const tr = ValidatorRole(t)
+                    if tr != Role.BpmnIntermediate && !(tr == Role.BpmnActivity && strings.Contains(t.Kind(), "receive")) {
+                        list.Add(NewValidationIssue("bpmn", "bpmn-event-gateway-target", page, t.base, i18n.Tr("An event-based gateway must be followed by intermediate catch events or receive tasks"), IssueSeverity.Error))
+                    }
+                }
+            }
+        }
+    }
+    for c in page.Connectors().Items() {
+        const a = page.Find(c.Src().ItemId()).AsShape()
+        const b = page.Find(c.Dst().ItemId()).AsShape()
+        if a.IsNull() || b.IsNull() continue
+        if ValidatorRole(a) == Role.Other && ValidatorRole(b) == Role.Other continue
+        if ValidatorRole(a) == Role.BpmnData || ValidatorRole(b) == Role.BpmnData || ValidatorRole(a) == Role.BpmnArtifact || ValidatorRole(b) == Role.BpmnArtifact continue
+        const pa = ValidatorPoolOf(page, a)
+        const pb = ValidatorPoolOf(page, b)
+        const cross = !pa.IsNull() && !pb.IsNull() && !pa.Same(pb)
+        if cross && !ValidatorIsMessageFlow(c) {
+            list.Add(NewValidationIssue("bpmn", "bpmn-sequence-cross-pool", page, c.base, i18n.Tr("Sequence flow cannot cross pool boundaries; use a message flow"), IssueSeverity.Error))
+        }
+        if !cross && !pa.IsNull() && pa.Same(pb) && ValidatorIsMessageFlow(c) && c.base.Style().Dash() == DashKind.Dash {
+            list.Add(NewValidationIssue("bpmn", "bpmn-message-same-pool", page, c.base, i18n.Tr("Message flow must connect different pools"), IssueSeverity.Error))
+        }
+    }
+}
+
+fn ValidatorUml(page Page, map cells.Map<String, Flow>, list cells.List<ValidationIssue>) void {
+    const names = cells.TextMap<Shape>(fn(value Shape) Shape { value.Clone() })
+    var initials = 0
+    for it in page.AllItems().Items() {
+        const s = it.AsShape()
+        if s.IsNull() continue
+        const r = ValidatorRole(s)
+        const f = ValidatorFlowOf(map, s.base)
+        if r == Role.UmlClass {
+            while true {
+                const n = cells.Strip(values.Replaced(cells.Split(s.base.DisplayText(), "\n", 0).At(0), "«interface»", ""))
+                if n == "" || n == "ClassName" {
+                    if n == "" {
+                        list.Add(NewValidationIssue("uml", "uml-class-name", page, s.base, i18n.Tr("Class has no name"), IssueSeverity.Error))
+                    }
+                    break
+                }
+                if names.Has(n) {
+                    list.Add(NewValidationIssue("uml", "uml-duplicate-class", page, s.base, i18n.Fill1(i18n.Tr("Class name “%s” is used more than once"), n), IssueSeverity.Error))
+                } else {
+                    names.Set(strings.Copy(n), s.Clone())
+                }
+                break
+            }
+        }
+        if r == Role.UmlUsecase {
+            if f.Incoming().Size() + f.Outgoing().Size() == 0 {
+                list.Add(NewValidationIssue("uml", "uml-usecase-actor", page, s.base, i18n.Fill1(i18n.Tr("Use case %s is not associated with an actor"), ValidatorLabel(s)), IssueSeverity.Warning))
+            }
+        }
+        if r == Role.UmlInitial {
+            initials += 1
+            if f.Incoming().Size() > 0 {
+                list.Add(NewValidationIssue("uml", "uml-initial-incoming", page, s.base, i18n.Tr("Initial node cannot have incoming edges"), IssueSeverity.Error))
+            }
+            if f.Outgoing().Size() != 1 {
+                list.Add(NewValidationIssue("uml", "uml-initial-outgoing", page, s.base, i18n.Tr("Initial node must have exactly one outgoing edge"), IssueSeverity.Error))
+            }
+        }
+        if r == Role.UmlInitialState {
+            if f.Outgoing().Size() != 1 {
+                list.Add(NewValidationIssue("uml", "uml-initial-outgoing", page, s.base, i18n.Tr("Initial pseudostate must have exactly one outgoing transition"), IssueSeverity.Error))
+            }
+        }
+        if r == Role.UmlFinal {
+            if f.Outgoing().Size() > 0 {
+                list.Add(NewValidationIssue("uml", "uml-final-outgoing", page, s.base, i18n.Tr("Final node cannot have outgoing edges"), IssueSeverity.Error))
+            }
+        }
+        if r == Role.UmlActivityNode || r == Role.UmlState {
+            if f.Incoming().Size() + f.Outgoing().Size() == 0 {
+                list.Add(NewValidationIssue("uml", "uml-unconnected", page, s.base, i18n.Fill1(i18n.Tr("%s is not connected"), ValidatorLabel(s)), IssueSeverity.Warning))
+            }
+        }
+    }
+    if initials > 1 {
+        list.Add(NewValidationIssue("uml", "uml-multiple-initial", page, NoItem(), i18n.Tr("The activity has more than one initial node"), IssueSeverity.Warning))
+    }
+    const parents = cells.TextMap<cells.List<String>>(fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    for c in page.Connectors().Items() {
+        const genEnd = c.base.Style().ArrowEnd() == ArrowKind.TriangleOpen
+        const genStart = c.base.Style().ArrowStart() == ArrowKind.TriangleOpen
+        if !genEnd && !genStart continue
+        const child = c.Src().ItemId() if genEnd else c.Dst().ItemId()
+        const parent = c.Dst().ItemId() if genEnd else c.Src().ItemId()
+        if child == "" || parent == "" continue
+        if !parents.Has(child) {
+            parents.Set(strings.Copy(child), cells.Texts())
+        }
+        values.ValueOr<cells.List<String>>(parents.Get(child), cells.NullList<String>()).Add(strings.Copy(parent))
+    }
+    for start in parents.Keys().Items() {
+        const seen = cells.TextSet()
+        const stack = cells.Texts()
+        stack.AddAll(values.ValueOr<cells.List<String>>(parents.Get(start), cells.NullList<String>()))
+        var cycle = false
+        while stack.Size() > 0 && !cycle {
+            const cur = stack.RemoveAt(stack.Size() - 1)
+            if cur == start {
+                cycle = true
+            }
+            if seen.Has(cur) continue
+            discard seen.Add(strings.Copy(cur))
+            if parents.Has(cur) {
+                stack.AddAll(values.ValueOr<cells.List<String>>(parents.Get(cur), cells.NullList<String>()))
+            }
+        }
+        if cycle {
+            list.Add(NewValidationIssue("uml", "uml-generalization-cycle", page, page.Find(start), i18n.Tr("Generalization forms a cycle"), IssueSeverity.Error))
+        }
+    }
+}

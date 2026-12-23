@@ -1,0 +1,4501 @@
+// This file is derived from libvisio (https://git.libreoffice.org/libvisio),
+// in particular its VSD stream decompression, chunk header and pointer
+// handling.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+package draw
+
+import reals
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+import std.text as strings
+
+struct vsdData {
+    made bool
+}
+
+struct Vsd implements cells.Handle<Vsd> {
+    cell cells.Cell<vsdData>
+
+    fn Clone(self) Vsd { Vsd { cell = self.cell.Clone() } }
+
+    fn Same(self, other Vsd) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoVsd() Vsd { Vsd { cell = cells.NullCell<vsdData>() } }
+
+fn vsdFields() vsdData {
+
+    vsdData {
+        made = true
+    }
+}
+
+fn freshVsd() Vsd {
+
+    Vsd { cell = cells.NewCell(vsdFields()) }
+}
+
+fn NewVsd() Vsd {
+    const made = freshVsd()
+    made
+}
+
+fn VsdNone() u32 { 4294967295 }
+
+fn VsdLoad(data values.Octets) Result<Document, values.Fault> {
+    const got = VsdParse(data) else fault { return .Err(fault) }
+    const got2 = got.BuildDocument() else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn VsdLoadStencil(data values.Octets) Result<UserStencil, values.Fault> {
+    const got = VsdParse(data) else fault { return .Err(fault) }
+    const got2 = got.BuildStencil() else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn VsdVersionOf(data values.Octets) i32 {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NewCompoundFile(data) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const cfb = got.Clone()
+        const s = cfb.Read("VisioDocument")
+        if s.IsNull() || s.Size() <= 0x1a return -1
+        return i32.From(s.At(0x1a))
+    }
+    match failure {
+        Some(e): {
+            return -1
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn VsdIsXml(data values.Octets) bool {
+    var i = 0
+    while i < numeric.MinInt(data.Size(), 64) {
+        if i32.From(data.At(i)) == 60 return true
+        if i32.From(data.At(i)) != 32 && i32.From(data.At(i)) != 10 && i32.From(data.At(i)) != 13 && i32.From(data.At(i)) != 9 && i32.From(data.At(i)) != 0xef && i32.From(data.At(i)) != 0xbb && i32.From(data.At(i)) != 0xbf return false
+        i += 1
+    }
+    return false
+}
+
+fn VsdParse(data values.Octets) Result<VsdModel, values.Fault> {
+    if VsdIsXml(data) {
+        const got = VdxParserParse(FormatsAsText(data)) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    const got = NewCompoundFile(data) else fault { return .Err(fault) }
+    const cfb = got.Clone()
+    const stream = cfb.Read("VisioDocument")
+    if stream.IsNull() || stream.Size() < 0x40 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a Visio drawing.")))
+    }
+    const parser = NewVsdParser(stream)
+    const done = parser.Parse() else fault { return .Err(fault) }
+    discard done
+    return .Ok(parser.Model())
+}
+
+fn VsdAnsi(bytes values.Octets) String {
+    const sb = cells.NewWriter()
+    for b in bytes.Items() {
+        if i32.From(b) == 0 break
+        sb.Append(values.ByteText(b))
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = platform.Convert(values.OctetsOfText(sb.Text()), "UTF-8", "WINDOWS-1252") else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got.Text()
+    }
+    match failure {
+        Some(e): {
+            return values.OctetsOfText(sb.Text()).Text()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn VsdUtf16(bytes values.Octets) String {
+    const sb = cells.NewWriter()
+    var i = 0
+    while i + 1 < bytes.Size() {
+        const c = values.UintOfI32(i32.From(bytes.At(i)) | (i32.From(bytes.At(i + 1)) << 8))
+        i += 2
+        if c == 0 break
+        if c >= 0xd800 && c < 0xdc00 && i + 1 < bytes.Size() {
+            const lo = values.UintOfI32(i32.From(bytes.At(i)) | (i32.From(bytes.At(i + 1)) << 8))
+            if lo >= 0xdc00 && lo < 0xe000 {
+                i += 2
+                sb.AppendChar(values.AddU32(values.AddU32(u32.From(0x10000), values.ShlU32(values.SubU32(c, 0xd800), 10)), values.SubU32(lo, 0xdc00)))
+                continue
+            }
+        }
+        if c >= 0xd800 && c < 0xe000 continue
+        sb.AppendChar(c)
+    }
+    return sb.Text()
+}
+
+struct vsdBufData {
+    d values.Octets
+    pos i64
+}
+
+struct VsdBuf implements cells.Handle<VsdBuf> {
+    cell cells.Cell<vsdBufData>
+
+    fn Clone(self) VsdBuf { VsdBuf { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdBuf) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn D(self) values.Octets { cells.Read(self.cell, fn(data vsdBufData) values.Octets { data.d.Clone() }) }
+
+    fn SetD(self, value values.Octets) void { self.cell.Edit(fn(&data vsdBufData) void capture(value) { data.d = value.Clone() }) }
+
+    fn Pos(self) i64 { cells.Read(self.cell, fn(data vsdBufData) i64 { data.pos }) }
+
+    fn SetPos(self, value i64) void { self.cell.Edit(fn(&data vsdBufData) void capture(value) { data.pos = value }) }
+
+    fn Length(self) i64 {
+        return i64.From(self.D().Size())
+    }
+
+    fn AtEnd(self) bool {
+        return self.Pos() >= i64.From(self.D().Size())
+    }
+
+    fn Seek(self, p i64) void {
+        self.SetPos(0 if p < 0 else (i64.From(self.D().Size()) if p > i64.From(self.D().Size()) else p))
+    }
+
+    fn Skip(self, n i64) void {
+        self.Seek(self.Pos() + n)
+    }
+
+    fn Remaining(self) i64 {
+        return i64.From(self.D().Size()) - self.Pos()
+    }
+
+    fn U8(self) u8 {
+        if self.Pos() >= i64.From(self.D().Size()) {
+            self.SetPos(i64.From(self.D().Size()))
+            return 0
+        }
+        const before = self.Pos()
+        self.SetPos(self.Pos() + 1)
+        return self.D().At(values.IntOfI64(before))
+    }
+
+    fn U16(self) u32 {
+        const a = u32.From(self.U8())
+        const b = u32.From(self.U8())
+        return a | values.ShlU32(b, 8)
+    }
+
+    fn U32(self) u32 {
+        const a = self.U16()
+        const b = self.U16()
+        return a | values.ShlU32(b, 16)
+    }
+
+    fn S16(self) i32 {
+        return i32.From(values.ShortOfU32(self.U16()))
+    }
+
+    fn S32(self) i32 {
+        return values.IntOfU32(self.U32())
+    }
+
+    fn Dbl(self) f64 {
+        const lo = u64.From(self.U32())
+        const hi = u64.From(self.U32())
+        const v = reals.FromBits(lo | (hi << 32))
+        if numeric.IsNaN(v) || values.InfinitySign(v) != 0 || numeric.Abs(v) > 1e12 return 0.0
+        return v
+    }
+
+    fn Bytes(self, n i64) values.Octets {
+        var n2 = n
+        if n2 < 0 {
+            n2 = 0
+        }
+        if n2 > self.Remaining() {
+            n2 = self.Remaining()
+        }
+        const r = values.NewOctets(values.IntOfI64(n2))
+        var i i64 = 0
+        while i < n2 {
+            r.Set(values.IntOfI64(i), self.D().At(values.IntOfI64(self.Pos() + i)))
+            i = i + 1
+        }
+        self.SetPos(self.Pos() + n2)
+        return r.Copy()
+    }
+}
+
+fn NoVsdBuf() VsdBuf { VsdBuf { cell = cells.NullCell<vsdBufData>() } }
+
+fn vsdBufFields() vsdBufData {
+
+    vsdBufData {
+        d = values.NoOctets()
+        pos = 0
+    }
+}
+
+fn freshVsdBuf() VsdBuf {
+
+    VsdBuf { cell = cells.NewCell(vsdBufFields()) }
+}
+
+fn NewVsdBuf(d values.Octets) VsdBuf {
+    const made = freshVsdBuf()
+    made.SetD(d.Clone())
+    made
+}
+
+struct vsdPropsData {
+    hasLine bool
+    lineWidth f64
+    lineColor String
+    lineTrans f64
+    linePattern i32
+    beginArrow i32
+    endArrow i32
+    arrowSize f64
+    rounding f64
+    hasFill bool
+    fillColor String
+    fillTrans f64
+    fillBg String
+    fillPattern i32
+    shadowPattern i32
+    shadowColor String
+    hasChar bool
+    fontSize f64
+    textColor String
+    textTrans f64
+    charStyle i32
+    strike bool
+    font String
+    hasPara bool
+    align i32
+    hasBlock bool
+    valign i32
+}
+
+struct VsdProps implements cells.Handle<VsdProps> {
+    cell cells.Cell<vsdPropsData>
+
+    fn Clone(self) VsdProps { VsdProps { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdProps) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn HasLine(self) bool { cells.Read(self.cell, fn(data vsdPropsData) bool { data.hasLine }) }
+
+    fn SetHasLine(self, value bool) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.hasLine = value }) }
+
+    fn LineWidth(self) f64 { cells.Read(self.cell, fn(data vsdPropsData) f64 { data.lineWidth }) }
+
+    fn SetLineWidth(self, value f64) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.lineWidth = value }) }
+
+    fn LineColor(self) String { cells.Read(self.cell, fn(data vsdPropsData) String { strings.Copy(data.lineColor) }) }
+
+    fn SetLineColor(self, value String) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.lineColor = strings.Copy(value) }) }
+
+    fn LineTrans(self) f64 { cells.Read(self.cell, fn(data vsdPropsData) f64 { data.lineTrans }) }
+
+    fn SetLineTrans(self, value f64) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.lineTrans = value }) }
+
+    fn LinePattern(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.linePattern }) }
+
+    fn SetLinePattern(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.linePattern = value }) }
+
+    fn BeginArrow(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.beginArrow }) }
+
+    fn SetBeginArrow(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.beginArrow = value }) }
+
+    fn EndArrow(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.endArrow }) }
+
+    fn SetEndArrow(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.endArrow = value }) }
+
+    fn ArrowSize(self) f64 { cells.Read(self.cell, fn(data vsdPropsData) f64 { data.arrowSize }) }
+
+    fn SetArrowSize(self, value f64) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.arrowSize = value }) }
+
+    fn Rounding(self) f64 { cells.Read(self.cell, fn(data vsdPropsData) f64 { data.rounding }) }
+
+    fn SetRounding(self, value f64) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.rounding = value }) }
+
+    fn HasFill(self) bool { cells.Read(self.cell, fn(data vsdPropsData) bool { data.hasFill }) }
+
+    fn SetHasFill(self, value bool) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.hasFill = value }) }
+
+    fn FillColor(self) String { cells.Read(self.cell, fn(data vsdPropsData) String { strings.Copy(data.fillColor) }) }
+
+    fn SetFillColor(self, value String) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.fillColor = strings.Copy(value) }) }
+
+    fn FillTrans(self) f64 { cells.Read(self.cell, fn(data vsdPropsData) f64 { data.fillTrans }) }
+
+    fn SetFillTrans(self, value f64) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.fillTrans = value }) }
+
+    fn FillBg(self) String { cells.Read(self.cell, fn(data vsdPropsData) String { strings.Copy(data.fillBg) }) }
+
+    fn SetFillBg(self, value String) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.fillBg = strings.Copy(value) }) }
+
+    fn FillPattern(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.fillPattern }) }
+
+    fn SetFillPattern(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.fillPattern = value }) }
+
+    fn ShadowPattern(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.shadowPattern }) }
+
+    fn SetShadowPattern(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.shadowPattern = value }) }
+
+    fn ShadowColor(self) String { cells.Read(self.cell, fn(data vsdPropsData) String { strings.Copy(data.shadowColor) }) }
+
+    fn SetShadowColor(self, value String) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.shadowColor = strings.Copy(value) }) }
+
+    fn HasChar(self) bool { cells.Read(self.cell, fn(data vsdPropsData) bool { data.hasChar }) }
+
+    fn SetHasChar(self, value bool) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.hasChar = value }) }
+
+    fn FontSize(self) f64 { cells.Read(self.cell, fn(data vsdPropsData) f64 { data.fontSize }) }
+
+    fn SetFontSize(self, value f64) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.fontSize = value }) }
+
+    fn TextColor(self) String { cells.Read(self.cell, fn(data vsdPropsData) String { strings.Copy(data.textColor) }) }
+
+    fn SetTextColor(self, value String) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.textColor = strings.Copy(value) }) }
+
+    fn TextTrans(self) f64 { cells.Read(self.cell, fn(data vsdPropsData) f64 { data.textTrans }) }
+
+    fn SetTextTrans(self, value f64) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.textTrans = value }) }
+
+    fn CharStyle(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.charStyle }) }
+
+    fn SetCharStyle(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.charStyle = value }) }
+
+    fn Strike(self) bool { cells.Read(self.cell, fn(data vsdPropsData) bool { data.strike }) }
+
+    fn SetStrike(self, value bool) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.strike = value }) }
+
+    fn Font(self) String { cells.Read(self.cell, fn(data vsdPropsData) String { strings.Copy(data.font) }) }
+
+    fn SetFont(self, value String) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.font = strings.Copy(value) }) }
+
+    fn HasPara(self) bool { cells.Read(self.cell, fn(data vsdPropsData) bool { data.hasPara }) }
+
+    fn SetHasPara(self, value bool) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.hasPara = value }) }
+
+    fn Align(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.align }) }
+
+    fn SetAlign(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.align = value }) }
+
+    fn HasBlock(self) bool { cells.Read(self.cell, fn(data vsdPropsData) bool { data.hasBlock }) }
+
+    fn SetHasBlock(self, value bool) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.hasBlock = value }) }
+
+    fn Valign(self) i32 { cells.Read(self.cell, fn(data vsdPropsData) i32 { data.valign }) }
+
+    fn SetValign(self, value i32) void { self.cell.Edit(fn(&data vsdPropsData) void capture(value) { data.valign = value }) }
+}
+
+fn NoVsdProps() VsdProps { VsdProps { cell = cells.NullCell<vsdPropsData>() } }
+
+fn vsdPropsFields() vsdPropsData {
+
+    vsdPropsData {
+        hasLine = false
+        lineWidth = 0.01
+        lineColor = "#000000"
+        lineTrans = 0.0
+        linePattern = 1
+        beginArrow = 0
+        endArrow = 0
+        arrowSize = 2.0
+        rounding = 0.0
+        hasFill = false
+        fillColor = "#ffffff"
+        fillTrans = 0.0
+        fillBg = "#ffffff"
+        fillPattern = 1
+        shadowPattern = 0
+        shadowColor = "#000000"
+        hasChar = false
+        fontSize = 12.0 / 72.0
+        textColor = "#000000"
+        textTrans = 0.0
+        charStyle = 0
+        strike = false
+        font = ""
+        hasPara = false
+        align = 1
+        hasBlock = false
+        valign = 1
+    }
+}
+
+fn freshVsdProps() VsdProps {
+
+    VsdProps { cell = cells.NewCell(vsdPropsFields()) }
+}
+
+fn NewVsdProps() VsdProps {
+    const made = freshVsdProps()
+    made
+}
+
+struct vsdRowData {
+    kind i32
+    id u32
+    x f64
+    y f64
+    a f64
+    b f64
+    c f64
+    d f64
+    pts cells.List<f64>
+    knots cells.List<f64>
+    weights cells.List<f64>
+    degree i32
+    xtype i32
+    ytype i32
+    dataId u32
+    knot f64
+    knotPrev f64
+    weight f64
+    weightPrev f64
+}
+
+struct VsdRow implements cells.Handle<VsdRow> {
+    cell cells.Cell<vsdRowData>
+
+    fn Clone(self) VsdRow { VsdRow { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdRow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) i32 { cells.Read(self.cell, fn(data vsdRowData) i32 { data.kind }) }
+
+    fn SetKind(self, value i32) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.kind = value }) }
+
+    fn IdValue(self) u32 { cells.Read(self.cell, fn(data vsdRowData) u32 { data.id }) }
+
+    fn SetIdValue(self, value u32) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.id = value }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.y = value }) }
+
+    fn A(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.a }) }
+
+    fn SetA(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.a = value }) }
+
+    fn B(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.b }) }
+
+    fn SetB(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.b = value }) }
+
+    fn C(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.c }) }
+
+    fn SetC(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.c = value }) }
+
+    fn D(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.d }) }
+
+    fn SetD(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.d = value }) }
+
+    fn Pts(self) cells.List<f64> { cells.Read(self.cell, fn(data vsdRowData) cells.List<f64> { data.pts.Clone() }) }
+
+    fn SetPts(self, value cells.List<f64>) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.pts = value.Clone() }) }
+
+    fn Knots(self) cells.List<f64> { cells.Read(self.cell, fn(data vsdRowData) cells.List<f64> { data.knots.Clone() }) }
+
+    fn SetKnots(self, value cells.List<f64>) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.knots = value.Clone() }) }
+
+    fn Weights(self) cells.List<f64> { cells.Read(self.cell, fn(data vsdRowData) cells.List<f64> { data.weights.Clone() }) }
+
+    fn SetWeights(self, value cells.List<f64>) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.weights = value.Clone() }) }
+
+    fn Degree(self) i32 { cells.Read(self.cell, fn(data vsdRowData) i32 { data.degree }) }
+
+    fn SetDegree(self, value i32) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.degree = value }) }
+
+    fn Xtype(self) i32 { cells.Read(self.cell, fn(data vsdRowData) i32 { data.xtype }) }
+
+    fn SetXtype(self, value i32) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.xtype = value }) }
+
+    fn Ytype(self) i32 { cells.Read(self.cell, fn(data vsdRowData) i32 { data.ytype }) }
+
+    fn SetYtype(self, value i32) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.ytype = value }) }
+
+    fn DataId(self) u32 { cells.Read(self.cell, fn(data vsdRowData) u32 { data.dataId }) }
+
+    fn SetDataId(self, value u32) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.dataId = value }) }
+
+    fn Knot(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.knot }) }
+
+    fn SetKnot(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.knot = value }) }
+
+    fn KnotPrev(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.knotPrev }) }
+
+    fn SetKnotPrev(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.knotPrev = value }) }
+
+    fn Weight(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.weight }) }
+
+    fn SetWeight(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.weight = value }) }
+
+    fn WeightPrev(self) f64 { cells.Read(self.cell, fn(data vsdRowData) f64 { data.weightPrev }) }
+
+    fn SetWeightPrev(self, value f64) void { self.cell.Edit(fn(&data vsdRowData) void capture(value) { data.weightPrev = value }) }
+}
+
+fn NoVsdRow() VsdRow { VsdRow { cell = cells.NullCell<vsdRowData>() } }
+
+fn vsdRowFields() vsdRowData {
+
+    vsdRowData {
+        kind = 0
+        id = 0
+        x = 0.0
+        y = 0.0
+        a = 0.0
+        b = 0.0
+        c = 0.0
+        d = 0.0
+        pts = cells.Reals()
+        knots = cells.Reals()
+        weights = cells.Reals()
+        degree = 3
+        xtype = 1
+        ytype = 1
+        dataId = VsdNone()
+        knot = 0.0
+        knotPrev = 0.0
+        weight = 1.0
+        weightPrev = 1.0
+    }
+}
+
+fn freshVsdRow() VsdRow {
+
+    VsdRow { cell = cells.NewCell(vsdRowFields()) }
+}
+
+fn NewVsdRow() VsdRow {
+    const made = freshVsdRow()
+    made
+}
+
+struct vsdGeomData {
+    noFill bool
+    noLine bool
+    noShow bool
+    rows cells.List<VsdRow>
+    order cells.List<u32>
+}
+
+struct VsdGeom implements cells.Handle<VsdGeom> {
+    cell cells.Cell<vsdGeomData>
+
+    fn Clone(self) VsdGeom { VsdGeom { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdGeom) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn NoFill(self) bool { cells.Read(self.cell, fn(data vsdGeomData) bool { data.noFill }) }
+
+    fn SetNoFill(self, value bool) void { self.cell.Edit(fn(&data vsdGeomData) void capture(value) { data.noFill = value }) }
+
+    fn NoLine(self) bool { cells.Read(self.cell, fn(data vsdGeomData) bool { data.noLine }) }
+
+    fn SetNoLine(self, value bool) void { self.cell.Edit(fn(&data vsdGeomData) void capture(value) { data.noLine = value }) }
+
+    fn NoShow(self) bool { cells.Read(self.cell, fn(data vsdGeomData) bool { data.noShow }) }
+
+    fn SetNoShow(self, value bool) void { self.cell.Edit(fn(&data vsdGeomData) void capture(value) { data.noShow = value }) }
+
+    fn Rows(self) cells.List<VsdRow> { cells.Read(self.cell, fn(data vsdGeomData) cells.List<VsdRow> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.List<VsdRow>) void { self.cell.Edit(fn(&data vsdGeomData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn Order(self) cells.List<u32> { cells.Read(self.cell, fn(data vsdGeomData) cells.List<u32> { data.order.Clone() }) }
+
+    fn SetOrder(self, value cells.List<u32>) void { self.cell.Edit(fn(&data vsdGeomData) void capture(value) { data.order = value.Clone() }) }
+
+    fn Ordered(self) cells.List<VsdRow> {
+        if self.Order().Size() == 0 {
+            const list = cells.Handles<VsdRow>()
+            list.AddAll(self.Rows())
+            list.Sort(fn(a VsdRow, b VsdRow) i32 {
+                -1 if a.IdValue() < b.IdValue() else (1 if a.IdValue() > b.IdValue() else 0)
+            })
+            return list
+        }
+        const list = cells.Handles<VsdRow>()
+        for id in self.Order().Items() {
+            for r in self.Rows().Items() {
+                if r.IdValue() == id && !list.Contains(r) {
+                    list.Add(r.Clone())
+                }
+            }
+        }
+        for r in self.Rows().Items() {
+            if !list.Contains(r) {
+                list.Add(r.Clone())
+            }
+        }
+        return list
+    }
+}
+
+fn NoVsdGeom() VsdGeom { VsdGeom { cell = cells.NullCell<vsdGeomData>() } }
+
+fn vsdGeomFields() vsdGeomData {
+
+    vsdGeomData {
+        noFill = false
+        noLine = false
+        noShow = false
+        rows = cells.Handles<VsdRow>()
+        order = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    }
+}
+
+fn freshVsdGeom() VsdGeom {
+
+    VsdGeom { cell = cells.NewCell(vsdGeomFields()) }
+}
+
+fn NewVsdGeom() VsdGeom {
+    const made = freshVsdGeom()
+    made
+}
+
+struct vsdPolyDataData {
+    nurbs bool
+    xtype i32
+    ytype i32
+    degree i32
+    lastKnot f64
+    pts cells.List<f64>
+    knots cells.List<f64>
+    weights cells.List<f64>
+}
+
+struct VsdPolyData implements cells.Handle<VsdPolyData> {
+    cell cells.Cell<vsdPolyDataData>
+
+    fn Clone(self) VsdPolyData { VsdPolyData { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdPolyData) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Nurbs(self) bool { cells.Read(self.cell, fn(data vsdPolyDataData) bool { data.nurbs }) }
+
+    fn SetNurbs(self, value bool) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.nurbs = value }) }
+
+    fn Xtype(self) i32 { cells.Read(self.cell, fn(data vsdPolyDataData) i32 { data.xtype }) }
+
+    fn SetXtype(self, value i32) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.xtype = value }) }
+
+    fn Ytype(self) i32 { cells.Read(self.cell, fn(data vsdPolyDataData) i32 { data.ytype }) }
+
+    fn SetYtype(self, value i32) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.ytype = value }) }
+
+    fn Degree(self) i32 { cells.Read(self.cell, fn(data vsdPolyDataData) i32 { data.degree }) }
+
+    fn SetDegree(self, value i32) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.degree = value }) }
+
+    fn LastKnot(self) f64 { cells.Read(self.cell, fn(data vsdPolyDataData) f64 { data.lastKnot }) }
+
+    fn SetLastKnot(self, value f64) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.lastKnot = value }) }
+
+    fn Pts(self) cells.List<f64> { cells.Read(self.cell, fn(data vsdPolyDataData) cells.List<f64> { data.pts.Clone() }) }
+
+    fn SetPts(self, value cells.List<f64>) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.pts = value.Clone() }) }
+
+    fn Knots(self) cells.List<f64> { cells.Read(self.cell, fn(data vsdPolyDataData) cells.List<f64> { data.knots.Clone() }) }
+
+    fn SetKnots(self, value cells.List<f64>) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.knots = value.Clone() }) }
+
+    fn Weights(self) cells.List<f64> { cells.Read(self.cell, fn(data vsdPolyDataData) cells.List<f64> { data.weights.Clone() }) }
+
+    fn SetWeights(self, value cells.List<f64>) void { self.cell.Edit(fn(&data vsdPolyDataData) void capture(value) { data.weights = value.Clone() }) }
+}
+
+fn NoVsdPolyData() VsdPolyData { VsdPolyData { cell = cells.NullCell<vsdPolyDataData>() } }
+
+fn vsdPolyDataFields() vsdPolyDataData {
+
+    vsdPolyDataData {
+        nurbs = false
+        xtype = 1
+        ytype = 1
+        degree = 3
+        lastKnot = 0.0
+        pts = cells.Reals()
+        knots = cells.Reals()
+        weights = cells.Reals()
+    }
+}
+
+fn freshVsdPolyData() VsdPolyData {
+
+    VsdPolyData { cell = cells.NewCell(vsdPolyDataFields()) }
+}
+
+fn NewVsdPolyData() VsdPolyData {
+    const made = freshVsdPolyData()
+    made
+}
+
+struct vsdShapeData {
+    id u32
+    typeValue u32
+    parent u32
+    masterPage u32
+    masterShape u32
+    lineStyle u32
+    fillStyle u32
+    textStyle u32
+    hasXform bool
+    pinX f64
+    pinY f64
+    width f64
+    height f64
+    locX f64
+    locY f64
+    angle f64
+    flipX bool
+    flipY bool
+    oneD bool
+    bx f64
+    by f64
+    ex f64
+    ey f64
+    beginId u32
+    endId u32
+    props VsdProps
+    geoms cells.List<VsdGeom>
+    text Option<String>
+    foreign values.Octets
+    foreignType i32
+    foreignFormat i32
+    order cells.List<u32>
+    fields cells.List<DataField>
+    link String
+    name String
+    layers String
+    names cells.Map<u32, String>
+    data cells.Map<u32, VsdPolyData>
+}
+
+struct VsdShape implements cells.Handle<VsdShape> {
+    cell cells.Cell<vsdShapeData>
+
+    fn Clone(self) VsdShape { VsdShape { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdShape) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.id }) }
+
+    fn SetIdValue(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.id = value }) }
+
+    fn Type(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.typeValue }) }
+
+    fn SetType(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.typeValue = value }) }
+
+    fn Parent(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.parent }) }
+
+    fn SetParent(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.parent = value }) }
+
+    fn MasterPage(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.masterPage }) }
+
+    fn SetMasterPage(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.masterPage = value }) }
+
+    fn MasterShape(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.masterShape }) }
+
+    fn SetMasterShape(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.masterShape = value }) }
+
+    fn LineStyle(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.lineStyle }) }
+
+    fn SetLineStyle(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.lineStyle = value }) }
+
+    fn FillStyle(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.fillStyle }) }
+
+    fn SetFillStyle(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.fillStyle = value }) }
+
+    fn TextStyle(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.textStyle }) }
+
+    fn SetTextStyle(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.textStyle = value }) }
+
+    fn HasXform(self) bool { cells.Read(self.cell, fn(data vsdShapeData) bool { data.hasXform }) }
+
+    fn SetHasXform(self, value bool) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.hasXform = value }) }
+
+    fn PinX(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.pinX }) }
+
+    fn SetPinX(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.pinX = value }) }
+
+    fn PinY(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.pinY }) }
+
+    fn SetPinY(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.pinY = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.width = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.height = value }) }
+
+    fn LocX(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.locX }) }
+
+    fn SetLocX(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.locX = value }) }
+
+    fn LocY(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.locY }) }
+
+    fn SetLocY(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.locY = value }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.angle = value }) }
+
+    fn FlipX(self) bool { cells.Read(self.cell, fn(data vsdShapeData) bool { data.flipX }) }
+
+    fn SetFlipX(self, value bool) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.flipX = value }) }
+
+    fn FlipY(self) bool { cells.Read(self.cell, fn(data vsdShapeData) bool { data.flipY }) }
+
+    fn SetFlipY(self, value bool) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.flipY = value }) }
+
+    fn OneD(self) bool { cells.Read(self.cell, fn(data vsdShapeData) bool { data.oneD }) }
+
+    fn SetOneD(self, value bool) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.oneD = value }) }
+
+    fn Bx(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.bx }) }
+
+    fn SetBx(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.bx = value }) }
+
+    fn By(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.by }) }
+
+    fn SetBy(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.by = value }) }
+
+    fn Ex(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.ex }) }
+
+    fn SetEx(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.ex = value }) }
+
+    fn Ey(self) f64 { cells.Read(self.cell, fn(data vsdShapeData) f64 { data.ey }) }
+
+    fn SetEy(self, value f64) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.ey = value }) }
+
+    fn BeginId(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.beginId }) }
+
+    fn SetBeginId(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.beginId = value }) }
+
+    fn EndId(self) u32 { cells.Read(self.cell, fn(data vsdShapeData) u32 { data.endId }) }
+
+    fn SetEndId(self, value u32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.endId = value }) }
+
+    fn Props(self) VsdProps { cells.Read(self.cell, fn(data vsdShapeData) VsdProps { data.props.Clone() }) }
+
+    fn SetProps(self, value VsdProps) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.props = value.Clone() }) }
+
+    fn Geoms(self) cells.List<VsdGeom> { cells.Read(self.cell, fn(data vsdShapeData) cells.List<VsdGeom> { data.geoms.Clone() }) }
+
+    fn SetGeoms(self, value cells.List<VsdGeom>) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.geoms = value.Clone() }) }
+
+    fn Text(self) Option<String> { cells.Read(self.cell, fn(data vsdShapeData) Option<String> { cells.CopyOption(data.text) }) }
+
+    fn SetText(self, value Option<String>) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.text = cells.CopyOption(value) }) }
+
+    fn Foreign(self) values.Octets { cells.Read(self.cell, fn(data vsdShapeData) values.Octets { data.foreign.Clone() }) }
+
+    fn SetForeign(self, value values.Octets) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.foreign = value.Clone() }) }
+
+    fn ForeignType(self) i32 { cells.Read(self.cell, fn(data vsdShapeData) i32 { data.foreignType }) }
+
+    fn SetForeignType(self, value i32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.foreignType = value }) }
+
+    fn ForeignFormat(self) i32 { cells.Read(self.cell, fn(data vsdShapeData) i32 { data.foreignFormat }) }
+
+    fn SetForeignFormat(self, value i32) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.foreignFormat = value }) }
+
+    fn Order(self) cells.List<u32> { cells.Read(self.cell, fn(data vsdShapeData) cells.List<u32> { data.order.Clone() }) }
+
+    fn SetOrder(self, value cells.List<u32>) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.order = value.Clone() }) }
+
+    fn Fields(self) cells.List<DataField> { cells.Read(self.cell, fn(data vsdShapeData) cells.List<DataField> { data.fields.Clone() }) }
+
+    fn SetFields(self, value cells.List<DataField>) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.fields = value.Clone() }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data vsdShapeData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data vsdShapeData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Layers(self) String { cells.Read(self.cell, fn(data vsdShapeData) String { strings.Copy(data.layers) }) }
+
+    fn SetLayers(self, value String) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.layers = strings.Copy(value) }) }
+
+    fn Names(self) cells.Map<u32, String> { cells.Read(self.cell, fn(data vsdShapeData) cells.Map<u32, String> { data.names.Clone() }) }
+
+    fn SetNames(self, value cells.Map<u32, String>) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.names = value.Clone() }) }
+
+    fn Data(self) cells.Map<u32, VsdPolyData> { cells.Read(self.cell, fn(data vsdShapeData) cells.Map<u32, VsdPolyData> { data.data.Clone() }) }
+
+    fn SetData(self, value cells.Map<u32, VsdPolyData>) void { self.cell.Edit(fn(&data vsdShapeData) void capture(value) { data.data = value.Clone() }) }
+}
+
+fn NoVsdShape() VsdShape { VsdShape { cell = cells.NullCell<vsdShapeData>() } }
+
+fn vsdShapeFields() vsdShapeData {
+
+    vsdShapeData {
+        id = VsdNone()
+        typeValue = 0x48
+        parent = 0
+        masterPage = VsdNone()
+        masterShape = VsdNone()
+        lineStyle = VsdNone()
+        fillStyle = VsdNone()
+        textStyle = VsdNone()
+        hasXform = false
+        pinX = 0.0
+        pinY = 0.0
+        width = 0.0
+        height = 0.0
+        locX = 0.0
+        locY = 0.0
+        angle = 0.0
+        flipX = false
+        flipY = false
+        oneD = false
+        bx = 0.0
+        by = 0.0
+        ex = 0.0
+        ey = 0.0
+        beginId = VsdNone()
+        endId = VsdNone()
+        props = NewVsdProps()
+        geoms = cells.Handles<VsdGeom>()
+        text = .None
+        foreign = values.NoOctets()
+        foreignType = -1
+        foreignFormat = 0
+        order = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        fields = cells.Handles<DataField>()
+        link = ""
+        name = ""
+        layers = ""
+        names = cells.UintMap<String>(fn(value String) String { strings.Copy(value) })
+        data = cells.UintMap<VsdPolyData>(fn(value VsdPolyData) VsdPolyData { value.Clone() })
+    }
+}
+
+fn freshVsdShape() VsdShape {
+
+    VsdShape { cell = cells.NewCell(vsdShapeFields()) }
+}
+
+fn NewVsdShape() VsdShape {
+    const made = freshVsdShape()
+    made
+}
+
+struct vsdConnectData {
+    from u32
+    begin bool
+    to u32
+}
+
+struct VsdConnect implements cells.Handle<VsdConnect> {
+    cell cells.Cell<vsdConnectData>
+
+    fn Clone(self) VsdConnect { VsdConnect { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdConnect) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn From(self) u32 { cells.Read(self.cell, fn(data vsdConnectData) u32 { data.from }) }
+
+    fn SetFrom(self, value u32) void { self.cell.Edit(fn(&data vsdConnectData) void capture(value) { data.from = value }) }
+
+    fn Begin(self) bool { cells.Read(self.cell, fn(data vsdConnectData) bool { data.begin }) }
+
+    fn SetBegin(self, value bool) void { self.cell.Edit(fn(&data vsdConnectData) void capture(value) { data.begin = value }) }
+
+    fn To(self) u32 { cells.Read(self.cell, fn(data vsdConnectData) u32 { data.to }) }
+
+    fn SetTo(self, value u32) void { self.cell.Edit(fn(&data vsdConnectData) void capture(value) { data.to = value }) }
+}
+
+fn NoVsdConnect() VsdConnect { VsdConnect { cell = cells.NullCell<vsdConnectData>() } }
+
+fn vsdConnectFields() vsdConnectData {
+
+    vsdConnectData {
+        from = 0
+        begin = false
+        to = 0
+    }
+}
+
+fn freshVsdConnect() VsdConnect {
+
+    VsdConnect { cell = cells.NewCell(vsdConnectFields()) }
+}
+
+fn NewVsdConnect() VsdConnect {
+    const made = freshVsdConnect()
+    made
+}
+
+struct vsdLayerData {
+    id u32
+    name String
+    visible bool
+    printable bool
+}
+
+struct VsdLayer implements cells.Handle<VsdLayer> {
+    cell cells.Cell<vsdLayerData>
+
+    fn Clone(self) VsdLayer { VsdLayer { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdLayer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) u32 { cells.Read(self.cell, fn(data vsdLayerData) u32 { data.id }) }
+
+    fn SetIdValue(self, value u32) void { self.cell.Edit(fn(&data vsdLayerData) void capture(value) { data.id = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data vsdLayerData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data vsdLayerData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data vsdLayerData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data vsdLayerData) void capture(value) { data.visible = value }) }
+
+    fn Printable(self) bool { cells.Read(self.cell, fn(data vsdLayerData) bool { data.printable }) }
+
+    fn SetPrintable(self, value bool) void { self.cell.Edit(fn(&data vsdLayerData) void capture(value) { data.printable = value }) }
+}
+
+fn NoVsdLayer() VsdLayer { VsdLayer { cell = cells.NullCell<vsdLayerData>() } }
+
+fn vsdLayerFields() vsdLayerData {
+
+    vsdLayerData {
+        id = 0
+        name = ""
+        visible = true
+        printable = true
+    }
+}
+
+fn freshVsdLayer() VsdLayer {
+
+    VsdLayer { cell = cells.NewCell(vsdLayerFields()) }
+}
+
+fn NewVsdLayer() VsdLayer {
+    const made = freshVsdLayer()
+    made
+}
+
+struct vsdPageData {
+    id u32
+    name String
+    background bool
+    backId u32
+    width f64
+    height f64
+    shapes cells.List<VsdShape>
+    order cells.List<u32>
+    layers cells.List<VsdLayer>
+    connects cells.List<VsdConnect>
+}
+
+struct VsdPage implements cells.Handle<VsdPage> {
+    cell cells.Cell<vsdPageData>
+
+    fn Clone(self) VsdPage { VsdPage { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdPage) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) u32 { cells.Read(self.cell, fn(data vsdPageData) u32 { data.id }) }
+
+    fn SetIdValue(self, value u32) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.id = value }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data vsdPageData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Background(self) bool { cells.Read(self.cell, fn(data vsdPageData) bool { data.background }) }
+
+    fn SetBackground(self, value bool) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.background = value }) }
+
+    fn BackId(self) u32 { cells.Read(self.cell, fn(data vsdPageData) u32 { data.backId }) }
+
+    fn SetBackId(self, value u32) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.backId = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data vsdPageData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.width = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data vsdPageData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.height = value }) }
+
+    fn Shapes(self) cells.List<VsdShape> { cells.Read(self.cell, fn(data vsdPageData) cells.List<VsdShape> { data.shapes.Clone() }) }
+
+    fn SetShapes(self, value cells.List<VsdShape>) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.shapes = value.Clone() }) }
+
+    fn Order(self) cells.List<u32> { cells.Read(self.cell, fn(data vsdPageData) cells.List<u32> { data.order.Clone() }) }
+
+    fn SetOrder(self, value cells.List<u32>) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.order = value.Clone() }) }
+
+    fn Layers(self) cells.List<VsdLayer> { cells.Read(self.cell, fn(data vsdPageData) cells.List<VsdLayer> { data.layers.Clone() }) }
+
+    fn SetLayers(self, value cells.List<VsdLayer>) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.layers = value.Clone() }) }
+
+    fn Connects(self) cells.List<VsdConnect> { cells.Read(self.cell, fn(data vsdPageData) cells.List<VsdConnect> { data.connects.Clone() }) }
+
+    fn SetConnects(self, value cells.List<VsdConnect>) void { self.cell.Edit(fn(&data vsdPageData) void capture(value) { data.connects = value.Clone() }) }
+
+    fn Find(self, id u32) VsdShape {
+        for s in self.Shapes().Items() {
+            if s.IdValue() == id return s
+        }
+        return NoVsdShape()
+    }
+
+    fn IsTop(self, s VsdShape) bool {
+        return s.Parent() == 0 || s.Parent() == VsdNone() || s.Parent() == s.IdValue() || self.Find(s.Parent()).IsNull()
+    }
+
+    fn SortBy(self, list cells.List<VsdShape>, ids cells.List<u32>) cells.List<VsdShape> {
+        if ids.Size() == 0 return list.Clone()
+        const result = cells.Handles<VsdShape>()
+        for id in ids.Items() {
+            for s in list.Items() {
+                if s.IdValue() == id && !result.Contains(s) {
+                    result.Add(s.Clone())
+                }
+            }
+        }
+        for s in list.Items() {
+            if !result.Contains(s) {
+                result.Add(s.Clone())
+            }
+        }
+        return result
+    }
+
+    fn Top(self) cells.List<VsdShape> {
+        const list = cells.Handles<VsdShape>()
+        for s in self.Shapes().Items() {
+            if self.IsTop(s) {
+                list.Add(s.Clone())
+            }
+        }
+        return self.SortBy(list, self.Order())
+    }
+
+    fn ChildrenOf(self, g VsdShape) cells.List<VsdShape> {
+        const list = cells.Handles<VsdShape>()
+        for s in self.Shapes().Items() {
+            if !s.Same(g) && s.Parent() == g.IdValue() && s.IdValue() != g.IdValue() {
+                list.Add(s.Clone())
+            }
+        }
+        return self.SortBy(list, g.Order())
+    }
+
+    fn First(self) VsdShape {
+        const t = self.Top()
+        return t.At(0) if t.Size() > 0 else NoVsdShape()
+    }
+}
+
+fn NoVsdPage() VsdPage { VsdPage { cell = cells.NullCell<vsdPageData>() } }
+
+fn vsdPageFields() vsdPageData {
+
+    vsdPageData {
+        id = 0
+        name = ""
+        background = false
+        backId = VsdNone()
+        width = 8.5
+        height = 11.0
+        shapes = cells.Handles<VsdShape>()
+        order = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        layers = cells.Handles<VsdLayer>()
+        connects = cells.Handles<VsdConnect>()
+    }
+}
+
+fn freshVsdPage() VsdPage {
+
+    VsdPage { cell = cells.NewCell(vsdPageFields()) }
+}
+
+fn NewVsdPage() VsdPage {
+    const made = freshVsdPage()
+    made
+}
+
+struct vsdModelData {
+    version i32
+    pages cells.List<VsdPage>
+    masters cells.List<VsdPage>
+    styles cells.Map<u32, VsdShape>
+}
+
+struct VsdModel implements cells.Handle<VsdModel> {
+    cell cells.Cell<vsdModelData>
+
+    fn Clone(self) VsdModel { VsdModel { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdModel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Version(self) i32 { cells.Read(self.cell, fn(data vsdModelData) i32 { data.version }) }
+
+    fn SetVersion(self, value i32) void { self.cell.Edit(fn(&data vsdModelData) void capture(value) { data.version = value }) }
+
+    fn Pages(self) cells.List<VsdPage> { cells.Read(self.cell, fn(data vsdModelData) cells.List<VsdPage> { data.pages.Clone() }) }
+
+    fn SetPages(self, value cells.List<VsdPage>) void { self.cell.Edit(fn(&data vsdModelData) void capture(value) { data.pages = value.Clone() }) }
+
+    fn Masters(self) cells.List<VsdPage> { cells.Read(self.cell, fn(data vsdModelData) cells.List<VsdPage> { data.masters.Clone() }) }
+
+    fn SetMasters(self, value cells.List<VsdPage>) void { self.cell.Edit(fn(&data vsdModelData) void capture(value) { data.masters = value.Clone() }) }
+
+    fn Styles(self) cells.Map<u32, VsdShape> { cells.Read(self.cell, fn(data vsdModelData) cells.Map<u32, VsdShape> { data.styles.Clone() }) }
+
+    fn SetStyles(self, value cells.Map<u32, VsdShape>) void { self.cell.Edit(fn(&data vsdModelData) void capture(value) { data.styles = value.Clone() }) }
+
+    fn Master(self, id u32) VsdPage {
+        for m in self.Masters().Items() {
+            if m.IdValue() == id return m
+        }
+        return NoVsdPage()
+    }
+
+    fn BuildDocument(self) Result<Document, values.Fault> {
+        const b = NewVsdBuilder(self)
+        const got = b.Document() else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+
+    fn BuildStencil(self) Result<UserStencil, values.Fault> {
+        const b = NewVsdBuilder(self)
+        const got = b.Stencil() else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+}
+
+fn NoVsdModel() VsdModel { VsdModel { cell = cells.NullCell<vsdModelData>() } }
+
+fn vsdModelFields() vsdModelData {
+
+    vsdModelData {
+        version = 11
+        pages = cells.Handles<VsdPage>()
+        masters = cells.Handles<VsdPage>()
+        styles = cells.UintMap<VsdShape>(fn(value VsdShape) VsdShape { value.Clone() })
+    }
+}
+
+fn freshVsdModel() VsdModel {
+
+    VsdModel { cell = cells.NewCell(vsdModelFields()) }
+}
+
+fn NewVsdModel() VsdModel {
+    const made = freshVsdModel()
+    made
+}
+
+struct vsdPtrData {
+    typeValue u32
+    offset u32
+    length u32
+    format u32
+}
+
+struct VsdPtr implements cells.Handle<VsdPtr> {
+    cell cells.Cell<vsdPtrData>
+
+    fn Clone(self) VsdPtr { VsdPtr { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdPtr) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Type(self) u32 { cells.Read(self.cell, fn(data vsdPtrData) u32 { data.typeValue }) }
+
+    fn SetType(self, value u32) void { self.cell.Edit(fn(&data vsdPtrData) void capture(value) { data.typeValue = value }) }
+
+    fn Offset(self) u32 { cells.Read(self.cell, fn(data vsdPtrData) u32 { data.offset }) }
+
+    fn SetOffset(self, value u32) void { self.cell.Edit(fn(&data vsdPtrData) void capture(value) { data.offset = value }) }
+
+    fn Length(self) u32 { cells.Read(self.cell, fn(data vsdPtrData) u32 { data.length }) }
+
+    fn SetLength(self, value u32) void { self.cell.Edit(fn(&data vsdPtrData) void capture(value) { data.length = value }) }
+
+    fn Format(self) u32 { cells.Read(self.cell, fn(data vsdPtrData) u32 { data.format }) }
+
+    fn SetFormat(self, value u32) void { self.cell.Edit(fn(&data vsdPtrData) void capture(value) { data.format = value }) }
+}
+
+fn NoVsdPtr() VsdPtr { VsdPtr { cell = cells.NullCell<vsdPtrData>() } }
+
+fn vsdPtrFields() vsdPtrData {
+
+    vsdPtrData {
+        typeValue = 0
+        offset = 0
+        length = 0
+        format = 0
+    }
+}
+
+fn freshVsdPtr() VsdPtr {
+
+    VsdPtr { cell = cells.NewCell(vsdPtrFields()) }
+}
+
+fn NewVsdPtr() VsdPtr {
+    const made = freshVsdPtr()
+    made
+}
+
+struct vsdParserData {
+    doc values.Octets
+    version i32
+    model VsdModel
+    hType u32
+    hId u32
+    hList u32
+    hLen i64
+    hLevel u32
+    hUnknown u32
+    hTrailer i64
+    curLevel u32
+    shapeLevel u32
+    cur VsdShape
+    curRole i32
+    curGeom VsdGeom
+    inStyles bool
+    page VsdPage
+    curShapeId u32
+    colors cells.List<String>
+    fonts cells.Map<u32, String>
+    names cells.Map<u32, String>
+    nameMaps cells.Map<u32, cells.Map<u32, String>>
+    visited cells.Set<u32>
+    depth i32
+    streamCount i32
+    pageName String
+}
+
+struct VsdParser implements cells.Handle<VsdParser> {
+    cell cells.Cell<vsdParserData>
+
+    fn Clone(self) VsdParser { VsdParser { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdParser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) values.Octets { cells.Read(self.cell, fn(data vsdParserData) values.Octets { data.doc.Clone() }) }
+
+    fn SetDoc(self, value values.Octets) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Version(self) i32 { cells.Read(self.cell, fn(data vsdParserData) i32 { data.version }) }
+
+    fn SetVersion(self, value i32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.version = value }) }
+
+    fn Model(self) VsdModel { cells.Read(self.cell, fn(data vsdParserData) VsdModel { data.model.Clone() }) }
+
+    fn SetModel(self, value VsdModel) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.model = value.Clone() }) }
+
+    fn HType(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.hType }) }
+
+    fn SetHType(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.hType = value }) }
+
+    fn HId(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.hId }) }
+
+    fn SetHId(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.hId = value }) }
+
+    fn HList(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.hList }) }
+
+    fn SetHList(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.hList = value }) }
+
+    fn HLen(self) i64 { cells.Read(self.cell, fn(data vsdParserData) i64 { data.hLen }) }
+
+    fn SetHLen(self, value i64) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.hLen = value }) }
+
+    fn HLevel(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.hLevel }) }
+
+    fn SetHLevel(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.hLevel = value }) }
+
+    fn HUnknown(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.hUnknown }) }
+
+    fn SetHUnknown(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.hUnknown = value }) }
+
+    fn HTrailer(self) i64 { cells.Read(self.cell, fn(data vsdParserData) i64 { data.hTrailer }) }
+
+    fn SetHTrailer(self, value i64) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.hTrailer = value }) }
+
+    fn CurLevel(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.curLevel }) }
+
+    fn SetCurLevel(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.curLevel = value }) }
+
+    fn ShapeLevel(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.shapeLevel }) }
+
+    fn SetShapeLevel(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.shapeLevel = value }) }
+
+    fn Cur(self) VsdShape { cells.Read(self.cell, fn(data vsdParserData) VsdShape { data.cur.Clone() }) }
+
+    fn SetCur(self, value VsdShape) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.cur = value.Clone() }) }
+
+    fn CurRole(self) i32 { cells.Read(self.cell, fn(data vsdParserData) i32 { data.curRole }) }
+
+    fn SetCurRole(self, value i32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.curRole = value }) }
+
+    fn CurGeom(self) VsdGeom { cells.Read(self.cell, fn(data vsdParserData) VsdGeom { data.curGeom.Clone() }) }
+
+    fn SetCurGeom(self, value VsdGeom) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.curGeom = value.Clone() }) }
+
+    fn InStyles(self) bool { cells.Read(self.cell, fn(data vsdParserData) bool { data.inStyles }) }
+
+    fn SetInStyles(self, value bool) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.inStyles = value }) }
+
+    fn Page(self) VsdPage { cells.Read(self.cell, fn(data vsdParserData) VsdPage { data.page.Clone() }) }
+
+    fn SetPage(self, value VsdPage) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.page = value.Clone() }) }
+
+    fn CurShapeId(self) u32 { cells.Read(self.cell, fn(data vsdParserData) u32 { data.curShapeId }) }
+
+    fn SetCurShapeId(self, value u32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.curShapeId = value }) }
+
+    fn Colors(self) cells.List<String> { cells.Read(self.cell, fn(data vsdParserData) cells.List<String> { data.colors.Clone() }) }
+
+    fn SetColors(self, value cells.List<String>) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.colors = value.Clone() }) }
+
+    fn Fonts(self) cells.Map<u32, String> { cells.Read(self.cell, fn(data vsdParserData) cells.Map<u32, String> { data.fonts.Clone() }) }
+
+    fn SetFonts(self, value cells.Map<u32, String>) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.fonts = value.Clone() }) }
+
+    fn Names(self) cells.Map<u32, String> { cells.Read(self.cell, fn(data vsdParserData) cells.Map<u32, String> { data.names.Clone() }) }
+
+    fn SetNames(self, value cells.Map<u32, String>) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.names = value.Clone() }) }
+
+    fn NameMaps(self) cells.Map<u32, cells.Map<u32, String>> { cells.Read(self.cell, fn(data vsdParserData) cells.Map<u32, cells.Map<u32, String>> { data.nameMaps.Clone() }) }
+
+    fn SetNameMaps(self, value cells.Map<u32, cells.Map<u32, String>>) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.nameMaps = value.Clone() }) }
+
+    fn Visited(self) cells.Set<u32> { cells.Read(self.cell, fn(data vsdParserData) cells.Set<u32> { data.visited.Clone() }) }
+
+    fn SetVisited(self, value cells.Set<u32>) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.visited = value.Clone() }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data vsdParserData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.depth = value }) }
+
+    fn StreamCount(self) i32 { cells.Read(self.cell, fn(data vsdParserData) i32 { data.streamCount }) }
+
+    fn SetStreamCount(self, value i32) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.streamCount = value }) }
+
+    fn PageName(self) String { cells.Read(self.cell, fn(data vsdParserData) String { strings.Copy(data.pageName) }) }
+
+    fn SetPageName(self, value String) void { self.cell.Edit(fn(&data vsdParserData) void capture(value) { data.pageName = strings.Copy(value) }) }
+
+    fn Parse(self) Result<bool, values.Fault> {
+        const v = i32.From(self.Doc().At(0x1a))
+        if v == 11 {
+            self.SetVersion(11)
+        } else {
+            if v == 6 {
+                self.SetVersion(6)
+            } else {
+                if v >= 1 && v <= 5 {
+                    self.SetVersion(5)
+                } else {
+                    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.Tr("This version of Visio drawings is not supported.")))
+                }
+            }
+        }
+        self.Model().SetVersion(self.Version())
+        const b = NewVsdBuf(self.Doc().Copy())
+        b.Seek(0x24)
+        const ptr = self.ReadPointer(b)
+        const compressed = (ptr.Format() & 2) == 2
+        const trailer = NewVsdBuf(self.Decompress(ptr.Offset(), ptr.Length(), compressed))
+        if trailer.Length() == 0 {
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This Visio drawing is damaged.")))
+        }
+        self.HandleStreams(trailer, 0x14, 4 if compressed else 0, 0)
+        self.LevelChange(0)
+        self.Flush()
+        .Ok(true)
+    }
+
+    fn Decompress(self, offset u32, length u32, compressed bool) values.Octets {
+        if offset >= values.UintOfI32(self.Doc().Size()) return values.NewOctets(0)
+        const len = values.MinLong(i64.From(length), i64.From(self.Doc().Size()) - i64.From(offset))
+        if len < 2 return values.NewOctets(0)
+        if !compressed {
+            const r = values.NewOctets(values.IntOfI64(len))
+            var i i64 = 0
+            while i < len {
+                r.Set(values.IntOfI64(i), self.Doc().At(values.IntOfI64(i64.From(offset) + i)))
+                i = i + 1
+            }
+            return r.Copy()
+        }
+        const outBuf = values.NewOctets(0)
+        const ring = values.NewOctets(4096)
+        var pos u32 = 0
+        var o = i64.From(offset)
+        const end = i64.From(offset) + len
+        while o < end && outBuf.Size() < 64 * 1024 * 1024 {
+            const before = o
+            o = o + 1
+            const flag = u32.From(self.Doc().At(values.IntOfI64(before)))
+            if o > end - 1 break
+            var mask u32 = 1
+            var bit = 0
+            while bit < 8 && o < end {
+                if (flag & mask) != 0 {
+                    const before2 = o
+                    o = o + 1
+                    const c = self.Doc().At(values.IntOfI64(before2))
+                    ring.Set(values.IntOfU32(pos & 4095), c)
+                    outBuf.AddAll(values.OctetsOfInts([i32.From(c)]))
+                    pos = values.AddU32(pos, 1)
+                } else {
+                    if o > end - 2 break
+                    const before2 = o
+                    o = o + 1
+                    const a1 = u32.From(self.Doc().At(values.IntOfI64(before2)))
+                    const before3 = o
+                    o = o + 1
+                    const a2 = u32.From(self.Doc().At(values.IntOfI64(before3)))
+                    const lengthC = values.AddU32(a2 & 15, 3)
+                    var pointer = values.ShlU32(a2 & 0xf0, 4) | a1
+                    if pointer > 4078 {
+                        pointer = values.SubU32(pointer, 4078)
+                    } else {
+                        pointer = values.AddU32(pointer, 18)
+                    }
+                    var j u32 = 0
+                    while j < lengthC {
+                        const c = ring.At(values.IntOfU32(values.AddU32(pointer, j) & 4095))
+                        ring.Set(values.IntOfU32(values.AddU32(pos, j) & 4095), c)
+                        outBuf.AddAll(values.OctetsOfInts([i32.From(c)]))
+                        j = values.AddU32(j, 1)
+                    }
+                    pos = values.AddU32(pos, lengthC)
+                }
+                mask = values.ShlU32(mask, 1)
+                bit += 1
+            }
+        }
+        return outBuf.Clone()
+    }
+
+    fn ReadPointer(self, b VsdBuf) VsdPtr {
+        const p = NewVsdPtr()
+        if self.Version() == 5 {
+            p.SetType(b.U16() & 0xff)
+            p.SetFormat(b.U16() & 0xff)
+            b.Skip(4)
+            p.SetOffset(b.U32())
+            p.SetLength(b.U32())
+        } else {
+            p.SetType(b.U32())
+            b.Skip(4)
+            p.SetOffset(b.U32())
+            p.SetLength(b.U32())
+            p.SetFormat(b.U16())
+        }
+        return p
+    }
+
+    fn GetUint(self, b VsdBuf) u32 {
+        if self.Version() == 5 return values.UintOfI32(b.S16())
+        return b.U32()
+    }
+
+    fn HandleStreams(self, b VsdBuf, ptrType u32, shift i32, level u32) void {
+        if self.Depth() > 48 || self.StreamCount() > 200000 return
+        self.SetDepth(self.Depth() + 1)
+        var listSize u32 = 0
+        var count = 0
+        if self.Version() == 5 {
+            var at i64 = 0
+            if ptrType == 0x14 {
+                at = 0x82
+            }
+            if ptrType == 0x15 {
+                at = 0x42
+            }
+            if ptrType == 0x18 {
+                at = 0x2e
+            }
+            if ptrType == 0x1a {
+                at = 0x12
+            }
+            if ptrType == 0x1d || ptrType == 0x4e {
+                at = 0x1e
+            }
+            if ptrType == 0x1e {
+                at = 0x36
+            }
+            if ptrType != 0x14 && ptrType != 0x15 && ptrType != 0x18 && ptrType != 0x1a && ptrType != 0x1d && ptrType != 0x4e && ptrType != 0x1e {
+                at = 0x1e if ptrType > 0x45 else 0xa
+            }
+            b.Seek(i64.From(shift) + at)
+            count = b.S16()
+        } else {
+            b.Seek(i64.From(shift))
+            const off = i64.From(b.U32())
+            b.Seek(off + i64.From(shift) - 4)
+            listSize = b.U32()
+            count = b.S32()
+            b.Skip(4)
+        }
+        if count < 0 || count > 20000 {
+            count = 0
+        }
+        const ptrs = cells.IntMap<VsdPtr>(fn(value VsdPtr) VsdPtr { value.Clone() }).Ordered(cells.CompareInts)
+        const nameLists = cells.IntMap<VsdPtr>(fn(value VsdPtr) VsdPtr { value.Clone() }).Ordered(cells.CompareInts)
+        const nameIdx = cells.IntMap<VsdPtr>(fn(value VsdPtr) VsdPtr { value.Clone() }).Ordered(cells.CompareInts)
+        const faces = cells.IntMap<VsdPtr>(fn(value VsdPtr) VsdPtr { value.Clone() }).Ordered(cells.CompareInts)
+        var i = 0
+        while i < count && !b.AtEnd() {
+            const p = self.ReadPointer(b)
+            if p.Type() == 0 {
+                i += 1
+                continue
+            }
+            if p.Type() == 0xd8 {
+                faces.Set(i, p.Clone())
+            } else {
+                if p.Type() == 0x32 {
+                    nameLists.Set(i, p.Clone())
+                } else {
+                    if p.Type() == 0xc9 || p.Type() == 0x34 {
+                        nameIdx.Set(i, p.Clone())
+                    } else {
+                        ptrs.Set(i, p.Clone())
+                    }
+                }
+            }
+            i += 1
+        }
+        var order = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        if listSize > 1 && listSize < 20000 {
+            var i2 u32 = 0
+            while i2 < listSize && !b.AtEnd() {
+                order.Add(b.U32())
+                i2 = values.AddU32(i2, 1)
+            }
+        }
+        for key in nameLists.Keys().Items() {
+            const entry = nameLists.At(key)
+            self.HandleStream(entry, key, values.AddU32(level, 1))
+        }
+        for key2 in nameIdx.Keys().Items() {
+            const entry2 = nameIdx.At(key2)
+            self.HandleStream(entry2, key2, values.AddU32(level, 1))
+        }
+        for key3 in faces.Keys().Items() {
+            const entry3 = faces.At(key3)
+            self.HandleStream(entry3, key3, values.AddU32(level, 1))
+        }
+        for j in order.Items() {
+            if ptrs.Has(values.IntOfU32(j)) {
+                const p = values.ValueOr<VsdPtr>(ptrs.Get(values.IntOfU32(j)), NoVsdPtr())
+                discard ptrs.Unset(values.IntOfU32(j))
+                self.HandleStream(p, values.IntOfU32(j), values.AddU32(level, 1))
+            }
+        }
+        for key4 in ptrs.Keys().Items() {
+            const entry4 = ptrs.At(key4)
+            self.HandleStream(entry4, key4, values.AddU32(level, 1))
+        }
+        self.SetDepth(self.Depth() - 1)
+    }
+
+    fn NameFor(self, idx u32, level u32) String {
+        if self.NameMaps().Has(level) {
+            const m = values.ValueOr<cells.Map<u32, String>>(self.NameMaps().Get(level), cells.NullMap<u32, String>())
+            if m.Has(idx) return cells.OrEmpty(m.Get(idx))
+        }
+        return ""
+    }
+
+    fn HandleStream(self, ptr VsdPtr, idx i32, level u32) void {
+        self.SetStreamCount(self.StreamCount() + 1)
+        if self.StreamCount() > 200000 return
+        self.SetHLevel(level)
+        self.SetHId(values.UintOfI32(idx))
+        self.SetHType(ptr.Type())
+        self.LevelChange(level)
+        const subject = ptr.Type()
+        if subject == 0x1a {
+            self.SetInStyles(true)
+        }
+        if subject == 0x15 {
+            self.Flush()
+            self.SetPage(NewVsdPage())
+            self.Page().SetIdValue(values.UintOfI32(idx))
+            self.Page().SetBackground((ptr.Format() & 1) == 0)
+            self.Page().SetName(self.NameFor(values.UintOfI32(idx), values.AddU32(level, 1)))
+            self.Model().Pages().Add(self.Page())
+        }
+        if subject == 0x1e {
+            self.Flush()
+            self.SetPage(NewVsdPage())
+            self.Page().SetIdValue(values.UintOfI32(idx))
+            self.Page().SetName(self.NameFor(values.UintOfI32(idx), values.AddU32(level, 1)))
+            self.Model().Masters().Add(self.Page())
+        }
+        if subject == 0x47 || subject == 0x48 || subject == 0x4e {
+            self.SetCurShapeId(values.UintOfI32(idx))
+        }
+        const compressed = (ptr.Format() & 2) == 2
+        const data = NewVsdBuf(self.Decompress(ptr.Offset(), ptr.Length(), compressed))
+        self.SetHLen(data.Length())
+        const shift = 4 if compressed else 0
+        const kind = (ptr.Format() >> 4) & 0xf
+        if kind == 4 || kind == 5 || kind == 0 {
+            self.HandleBlob(data, shift, values.AddU32(level, 1))
+            if kind == 5 && ptr.Type() != 0x16 && !self.Visited().Has(ptr.Offset()) {
+                discard self.Visited().Add(ptr.Offset())
+                self.HandleStreams(data, ptr.Type(), shift, values.AddU32(level, 1))
+            }
+        } else {
+            if kind == 0xd || kind == 0xc || kind == 8 {
+                self.HandleChunks(data, values.AddU32(level, 1))
+            }
+        }
+        const subject2 = ptr.Type()
+        if subject2 == 0x1a {
+            self.LevelChange(0)
+            self.Flush()
+            self.SetInStyles(false)
+        }
+        if subject2 == 0x15 || subject2 == 0x1e {
+            self.LevelChange(0)
+            self.Flush()
+            self.SetPage(NoVsdPage())
+        }
+    }
+
+    fn HandleBlob(self, b VsdBuf, shift i32, level u32) void {
+        self.SetHLevel(level)
+        b.Seek(i64.From(shift))
+        self.SetHLen(self.HLen() - i64.From(shift))
+        self.SetHTrailer(0)
+        self.LevelChange(level)
+        self.HandleChunk(b)
+    }
+
+    fn ChunkHeader(self, b VsdBuf) bool {
+        var c u8 = 0
+        while !b.AtEnd() && i32.From(c) == 0 {
+            c = b.U8()
+        }
+        if b.AtEnd() && i32.From(c) == 0 return false
+        b.Skip(-1)
+        if self.Version() == 5 {
+            self.SetHType(self.GetUint(b))
+            self.SetHId(self.GetUint(b))
+            self.SetHLevel(u32.From(b.U8()))
+            self.SetHUnknown(u32.From(b.U8()))
+            self.SetHTrailer(0)
+            self.SetHList(self.GetUint(b))
+            self.SetHLen(i64.From(b.U32()))
+            return true
+        }
+        self.SetHType(b.U32())
+        self.SetHId(b.U32())
+        self.SetHList(b.U32())
+        self.SetHTrailer(0)
+        if self.Version() == 6 {
+            const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+            items.Add(0x76)
+            items.Add(0x73)
+            items.Add(0x72)
+            items.Add(0x71)
+            items.Add(0x70)
+            items.Add(0x6f)
+            items.Add(0x6e)
+            items.Add(0x6d)
+            items.Add(0x6c)
+            items.Add(0x6b)
+            items.Add(0x6a)
+            items.Add(0x69)
+            items.Add(0x68)
+            items.Add(0x67)
+            items.Add(0x66)
+            items.Add(0x65)
+            items.Add(0x64)
+            items.Add(0x2c)
+            items.Add(0xd)
+            const withTrailer = items.Clone()
+            if self.HList() != 0 || withTrailer.Contains(self.HType()) {
+                self.SetHTrailer(self.HTrailer() + 8)
+            }
+            self.SetHLen(i64.From(b.U32()))
+            self.SetHLevel(b.U16())
+            self.SetHUnknown(u32.From(b.U8()))
+            if self.HType() == 0x1f || self.HType() == 0xc9 {
+                self.SetHTrailer(0)
+            }
+            return true
+        }
+        const items = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items.Add(0x71)
+        items.Add(0x70)
+        items.Add(0x6b)
+        items.Add(0x6a)
+        items.Add(0x69)
+        items.Add(0x66)
+        items.Add(0x65)
+        items.Add(0x2c)
+        const eight = items.Clone()
+        if self.HList() != 0 || eight.Contains(self.HType()) {
+            self.SetHTrailer(self.HTrailer() + 8)
+        }
+        self.SetHLen(i64.From(b.U32()))
+        self.SetHLevel(b.U16())
+        self.SetHUnknown(u32.From(b.U8()))
+        if self.HList() != 0 || self.HLevel() == 2 && self.HUnknown() == 0x55 || self.HLevel() == 2 && self.HUnknown() == 0x54 && self.HType() == 0xaa || self.HLevel() == 3 && self.HUnknown() != 0x50 && self.HUnknown() != 0x54 {
+            self.SetHTrailer(self.HTrailer() + 4)
+        }
+        const items2 = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        items2.Add(0x64)
+        items2.Add(0x65)
+        items2.Add(0x66)
+        items2.Add(0x69)
+        items2.Add(0x6a)
+        items2.Add(0x6b)
+        items2.Add(0x6f)
+        items2.Add(0x71)
+        items2.Add(0x92)
+        items2.Add(0xa9)
+        items2.Add(0xb4)
+        items2.Add(0xb6)
+        items2.Add(0xb9)
+        items2.Add(0xc7)
+        const extra = items2.Clone()
+        if extra.Contains(self.HType()) && self.HTrailer() != 12 && self.HTrailer() != 4 {
+            self.SetHTrailer(self.HTrailer() + 4)
+        }
+        if self.HType() == 0x1f || self.HType() == 0xc9 || self.HType() == 0x2d || self.HType() == 0xd1 {
+            self.SetHTrailer(0)
+        }
+        return true
+    }
+
+    fn HandleChunks(self, b VsdBuf, level u32) void {
+        var guard = 0
+        while true {
+            var holds = !b.AtEnd()
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 1000000
+            }
+            if !holds break
+            const before2 = b.Pos()
+            if !self.ChunkHeader(b) return
+            self.SetHLevel(values.AddU32(self.HLevel(), level))
+            if self.HLen() < 0 || self.HLen() > b.Length() {
+                self.SetHLen(b.Remaining())
+            }
+            const end = b.Pos() + self.HLen() + self.HTrailer()
+            self.LevelChange(self.HLevel())
+            const start = b.Pos()
+            self.HandleChunk(b)
+            if end <= before2 break
+            b.Seek(end)
+            if b.Pos() <= start && self.HLen() == 0 && self.HTrailer() == 0 && b.Pos() <= before2 break
+        }
+    }
+
+    fn HandleRecords(self, b VsdBuf) void {
+        const start = b.Pos()
+        var end = start + self.HLen()
+        if end > b.Length() {
+            end = b.Length()
+        }
+        b.Seek(end - 4)
+        const n = b.U16()
+        const headerPos = end - i64.From(4) * (i64.From(n) + 1)
+        if headerPos <= start return
+        var endOffset = i64.From(b.U16())
+        if endOffset > headerPos - start {
+            endOffset = headerPos - start
+        }
+        const records = cells.LongMap<u32>(fn(value u32) u32 { value }).Ordered(cells.CompareLongs)
+        const lengths = cells.LongMap<i64>(fn(value i64) i64 { value })
+        b.Seek(headerPos)
+        var i u32 = 0
+        while i < n {
+            const typeValue = b.U16()
+            const offset = i64.From(b.U16())
+            var tmp = offset
+            while tmp % 4 != 0 {
+                tmp = tmp + 1
+            }
+            if tmp < endOffset {
+                records.Set(tmp, typeValue)
+                lengths.Set(tmp, endOffset - tmp)
+                endOffset = offset
+            }
+            i = values.AddU32(i, 1)
+        }
+        const level = values.AddU32(self.HLevel(), 1)
+        var id u32 = 0
+        for key in records.Keys().Items() {
+            const entry = records.At(key)
+            self.SetHType(entry)
+            self.SetHLen(values.ValueOr<i64>(lengths.Get(key), 0))
+            self.SetHLevel(level)
+            const before = id
+            id = values.AddU32(id, 1)
+            self.SetHId(before)
+            self.SetHTrailer(0)
+            b.Seek(start + key)
+            self.HandleChunk(b)
+        }
+    }
+
+    fn LevelChange(self, level u32) void {
+        if level == self.CurLevel() return
+        if !self.Cur().IsNull() && level <= self.ShapeLevel() {
+            self.Flush()
+        }
+        self.SetCurLevel(level)
+    }
+
+    fn Flush(self) void {
+        if self.Cur().IsNull() return
+        if self.CurRole() == 1 {
+            self.Model().Styles().Set(self.Cur().IdValue(), self.Cur())
+        } else {
+            if self.CurRole() == 0 && !self.Page().IsNull() {
+                self.Page().Shapes().Add(self.Cur())
+            }
+        }
+        self.SetCur(NoVsdShape())
+        self.SetCurGeom(NoVsdGeom())
+        self.SetShapeLevel(0)
+    }
+
+    fn ColorFromIndex(self, idx u32) String {
+        if idx < values.UintOfI32(self.Colors().Size()) return self.Colors().At(values.IntOfU32(idx))
+        return "#000000"
+    }
+
+    fn ReadTextBytes(self, b VsdBuf, n i64) String {
+        const bytes = b.Bytes(n)
+        if self.Version() == 11 return VsdUtf16(bytes)
+        return VsdAnsi(bytes)
+    }
+
+    fn ReadOrder(self, b VsdBuf) cells.List<u32> {
+        var ids = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        if self.HTrailer() == 0 return ids.Copy()
+        const sub = b.U32()
+        var children = b.U32()
+        b.Skip(i64.From(sub))
+        if i64.From(children) > b.Remaining() {
+            children = values.UintOfI64(b.Remaining())
+        }
+        var i u32 = 0
+        while i < children / 4 {
+            ids.Add(b.U32())
+            i = values.AddU32(i, 1)
+        }
+        return ids.Copy()
+    }
+
+    fn Geom(self) VsdGeom {
+        if self.CurGeom().IsNull() {
+            self.SetCurGeom(NewVsdGeom())
+            if !self.Cur().IsNull() {
+                self.Cur().Geoms().Add(self.CurGeom())
+            }
+        }
+        return self.CurGeom()
+    }
+
+    fn AddRow(self, r VsdRow) void {
+        if self.Cur().IsNull() return
+        r.SetIdValue(self.HId())
+        self.Geom().Rows().Add(r.Clone())
+    }
+
+    fn HandleChunk(self, b VsdBuf) void {
+        const start = b.Pos()
+        const subject = self.HType()
+        if subject == 0x47 || subject == 0x48 || subject == 0x4e {
+            self.ReadShape(b)
+        }
+        if subject == 0x4a {
+            self.Flush()
+            self.SetCur(NewVsdShape())
+            self.Cur().SetIdValue(self.HId())
+            self.SetCurRole(1)
+            self.SetShapeLevel(self.HLevel())
+            if self.Version() == 5 {
+                b.Skip(10)
+                self.Cur().SetLineStyle(self.GetUint(b))
+                self.Cur().SetFillStyle(self.GetUint(b))
+                self.Cur().SetTextStyle(self.GetUint(b))
+            } else {
+                b.Skip(0x22)
+                self.Cur().SetLineStyle(b.U32())
+                b.Skip(4)
+                self.Cur().SetFillStyle(b.U32())
+                b.Skip(4)
+                self.Cur().SetTextStyle(b.U32())
+            }
+        }
+        if subject == 0x46 {
+            self.Flush()
+            self.SetCur(NewVsdShape())
+            self.SetCurRole(2)
+            self.SetShapeLevel(self.HLevel())
+        }
+        if subject == 0x9b {
+            while true {
+                if self.Cur().IsNull() break
+                b.Skip(1)
+                self.Cur().SetPinX(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetPinY(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetWidth(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetHeight(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetLocX(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetLocY(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetAngle(b.Dbl())
+                self.Cur().SetFlipX(i32.From(b.U8()) != 0)
+                self.Cur().SetFlipY(i32.From(b.U8()) != 0)
+                self.Cur().SetHasXform(true)
+                break
+            }
+        }
+        if subject == 0x9d {
+            while true {
+                if self.Cur().IsNull() break
+                b.Skip(1)
+                self.Cur().SetBx(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetBy(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetEx(b.Dbl())
+                b.Skip(1)
+                self.Cur().SetEy(b.Dbl())
+                self.Cur().SetOneD(true)
+                break
+            }
+        }
+        if subject == 0x65 {
+            while true {
+                if self.Version() == 5 {
+                    self.HandleRecords(b)
+                    break
+                }
+                const ids = self.ReadOrder(b)
+                if ids.Size() == 0 break
+                if !self.Cur().IsNull() && self.CurRole() == 0 {
+                    self.Cur().SetOrder(ids.Copy())
+                } else {
+                    if !self.Page().IsNull() {
+                        self.Page().SetOrder(ids.Copy())
+                    }
+                }
+                break
+            }
+        }
+        if subject == 0x83 {
+            const sid = self.GetUint(b)
+            if !self.Cur().IsNull() && self.CurRole() == 0 {
+                var o = self.Cur().Order().Copy()
+                o.Add(sid)
+                self.Cur().SetOrder(o.Copy())
+            } else {
+                if !self.Page().IsNull() {
+                    var o = self.Page().Order().Copy()
+                    o.Add(sid)
+                    self.Page().SetOrder(o.Copy())
+                }
+            }
+        }
+        if subject == 0x85 {
+            self.ReadLine(b)
+        }
+        if subject == 0x86 {
+            self.ReadFill(b)
+        }
+        if subject == 0x6c {
+            while true {
+                if self.Cur().IsNull() break
+                self.SetCurGeom(NewVsdGeom())
+                self.Cur().Geoms().Add(self.CurGeom())
+                if self.Version() == 5 {
+                    self.HandleRecords(b)
+                } else {
+                    self.CurGeom().SetOrder(self.ReadOrder(b))
+                }
+                break
+            }
+        }
+        if subject == 0x89 {
+            while true {
+                if self.Cur().IsNull() break
+                const flags = b.U8()
+                const g = self.Geom()
+                g.SetNoFill((i32.From(flags) & 1) != 0)
+                g.SetNoLine((i32.From(flags) & 2) != 0)
+                g.SetNoShow((i32.From(flags) & 4) != 0)
+                break
+            }
+        }
+        if subject == 0x8a || subject == 0x8b {
+            const r = NewVsdRow()
+            r.SetKind(values.IntOfU32(self.HType()))
+            b.Skip(1)
+            r.SetX(b.Dbl())
+            b.Skip(1)
+            r.SetY(b.Dbl())
+            self.AddRow(r)
+        }
+        if subject == 0x8c {
+            const r = NewVsdRow()
+            r.SetKind(0x8c)
+            b.Skip(1)
+            r.SetX(b.Dbl())
+            b.Skip(1)
+            r.SetY(b.Dbl())
+            b.Skip(1)
+            r.SetA(b.Dbl())
+            self.AddRow(r)
+        }
+        if subject == 0x8f || subject == 0x90 || subject == 0x8d {
+            const r = NewVsdRow()
+            r.SetKind(values.IntOfU32(self.HType()))
+            b.Skip(1)
+            r.SetX(b.Dbl())
+            b.Skip(1)
+            r.SetY(b.Dbl())
+            b.Skip(1)
+            r.SetA(b.Dbl())
+            b.Skip(1)
+            r.SetB(b.Dbl())
+            if self.HType() != 0x8d {
+                b.Skip(1)
+                r.SetC(b.Dbl())
+                b.Skip(1)
+                r.SetD(b.Dbl())
+            }
+            self.AddRow(r)
+        }
+        if subject == 0xa5 || subject == 0xa6 {
+            const r = NewVsdRow()
+            r.SetKind(values.IntOfU32(self.HType()))
+            b.Skip(1)
+            r.SetX(b.Dbl())
+            b.Skip(1)
+            r.SetY(b.Dbl())
+            self.AddRow(r)
+        }
+        if subject == 0xc3 {
+            self.ReadNurbs(b, start)
+        }
+        if subject == 0xc1 {
+            self.ReadPolyline(b, start)
+        }
+        if subject == 0xd1 {
+            self.ReadShapeData(b)
+        }
+        if subject == 0x98 {
+            while true {
+                if self.Cur().IsNull() break
+                b.Skip(1)
+                discard b.Dbl()
+                b.Skip(1)
+                discard b.Dbl()
+                b.Skip(1)
+                discard b.Dbl()
+                b.Skip(1)
+                discard b.Dbl()
+                var ftype = values.IntOfU32(b.U16())
+                const mapMode = b.U16()
+                if mapMode == 8 {
+                    ftype = 4
+                }
+                b.Skip(9)
+                self.Cur().SetForeignType(ftype)
+                self.Cur().SetForeignFormat(values.IntOfU32(b.U32()))
+                break
+            }
+        }
+        if subject == 0x0c {
+            if !self.Cur().IsNull() {
+                self.Cur().SetForeign(b.Bytes(self.HLen()))
+            }
+        }
+        if subject == 0x1f {
+            if !self.Cur().IsNull() && self.Cur().Foreign().IsNull() {
+                self.Cur().SetForeign(b.Bytes(self.HLen()))
+            }
+        }
+        if subject == 0xc9 {
+            self.ReadNameIdx(b)
+        }
+        if subject == 0x34 {
+            const map = cells.UintMap<String>(fn(value String) String { strings.Copy(value) })
+            const stop = b.Pos() + self.HLen()
+            while !b.AtEnd() && b.Pos() < stop {
+                const nid = self.GetUint(b)
+                const eid = self.GetUint(b)
+                if self.Names().Has(nid) {
+                    map.Set(eid, cells.OrEmpty(self.Names().Get(nid)))
+                }
+            }
+            self.NameMaps().Set(self.HLevel(), map.Clone())
+        }
+        if subject == 0x92 {
+            b.Skip(1)
+            const pw = b.Dbl()
+            b.Skip(1)
+            const ph = b.Dbl()
+            if !self.Page().IsNull() && pw > 0.0 && ph > 0.0 {
+                self.Page().SetWidth(pw)
+                self.Page().SetHeight(ph)
+            }
+        }
+        if subject == 0x69 || subject == 0x6a || subject == 0x6b || subject == 0x66 || subject == 0x68 || subject == 0x6f {
+            if self.Version() == 5 {
+                self.HandleRecords(b)
+            }
+        }
+        if subject == 0x0e {
+            while true {
+                if self.Cur().IsNull() break
+                b.Skip(8)
+                self.Cur().SetText(.Some(self.ReadTextBytes(b, self.HLen() - 8)))
+                break
+            }
+        }
+        if subject == 0x94 {
+            self.ReadChar(b)
+        }
+        if subject == 0x95 {
+            while true {
+                if self.Cur().IsNull() || self.Cur().Props().HasPara() break
+                b.Skip(2 if self.Version() == 5 else 4)
+                b.Skip(54)
+                self.Cur().Props().SetAlign(i32.From(b.U8()))
+                self.Cur().Props().SetHasPara(true)
+                break
+            }
+        }
+        if subject == 0x87 {
+            while true {
+                if self.Cur().IsNull() || self.Cur().Props().HasBlock() break
+                b.Skip(36)
+                self.Cur().Props().SetValign(i32.From(b.U8()))
+                self.Cur().Props().SetHasBlock(true)
+                break
+            }
+        }
+        if subject == 0x19 {
+            const fstart = b.Pos()
+            b.Skip(2)
+            discard self.GetUint(b)
+            const left = self.HLen() - (b.Pos() - fstart)
+            const fname = cells.NewWriter()
+            var i i64 = 0
+            while i < left && i < 128 {
+                const ch = b.U8()
+                if i32.From(ch) == 0 break
+                fname.Append(values.ByteText(ch))
+                i = i + 1
+            }
+            self.Fonts().Set(self.HId(), VsdAnsi(values.OctetsOfText(fname.Text())))
+        }
+        if subject == 0xd7 {
+            b.Skip(4)
+            self.Fonts().Set(self.HId(), VsdUtf16(b.Bytes(64)))
+        }
+        if subject == 0x15 {
+            while true {
+                if self.Page().IsNull() break
+                if self.Version() == 5 {
+                    self.Page().SetBackId(self.GetUint(b))
+                } else {
+                    b.Skip(8)
+                    self.Page().SetBackId(b.U32())
+                }
+                break
+            }
+        }
+        if subject == 0x2c {
+            if !self.Cur().IsNull() {
+                self.Cur().Names().Clear()
+            }
+        }
+        if subject == 0x32 {
+            if self.Version() == 5 {
+                self.HandleRecords(b)
+            }
+        }
+        if subject == 0x2d {
+            if !self.Cur().IsNull() {
+                self.Cur().Names().Set(self.HId(), self.ReadTextBytes(b, self.HLen()))
+            }
+        }
+        if subject == 0x33 {
+            if self.Version() == 11 {
+                b.Skip(4)
+                const nb = values.NewOctets(0)
+                var i = 0
+                while i < 1024 && !b.AtEnd() {
+                    const u = b.U16()
+                    if u == 0 break
+                    nb.AddAll(values.OctetsOfInts([i32.From(values.ByteOfU32(u & 0xff)), i32.From(values.ByteOfU32(u >> 8))]))
+                    i += 1
+                }
+                self.Names().Set(self.HId(), VsdUtf16(nb))
+            } else {
+                b.Skip(2 if self.Version() == 5 else 4)
+                const nb = cells.NewWriter()
+                var i = 0
+                while i < 1024 && !b.AtEnd() {
+                    const ch = b.U8()
+                    if i32.From(ch) == 0 break
+                    nb.Append(values.ByteText(ch))
+                    i += 1
+                }
+                self.Names().Set(self.HId(), VsdAnsi(values.OctetsOfText(nb.Text())))
+            }
+        }
+        if subject == 0x16 {
+            b.Skip(2)
+            const n = u32.From(b.U8())
+            b.Skip(1)
+            var list = cells.Texts()
+            var i u32 = 0
+            while i < n {
+                const cr = u32.From(b.U8())
+                const cg = u32.From(b.U8())
+                const cb = u32.From(b.U8())
+                discard b.U8()
+                list.Add(VsdParserHex(cr, cg, cb))
+                i = values.AddU32(i, 1)
+            }
+            self.SetColors(list.Copy())
+        }
+        if subject == 0xa4 {
+            self.ReadMisc(b, start)
+        }
+        if subject == 0xa8 {
+            while true {
+                if self.Page().IsNull() || self.Version() == 5 break
+                const l = NewVsdLayer()
+                l.SetIdValue(self.HId())
+                b.Skip(8)
+                var cid = b.U8()
+                b.Skip(4)
+                if i32.From(cid) == 0xff {
+                    cid = 0
+                }
+                b.Skip(1)
+                l.SetVisible(i32.From(b.U8()) != 0)
+                l.SetPrintable(i32.From(b.U8()) != 0)
+                if !self.Cur().IsNull() && self.Cur().Names().Has(self.HId()) {
+                    l.SetName(cells.OrEmpty(self.Cur().Names().Get(self.HId())))
+                }
+                self.Page().Layers().Add(l.Clone())
+                break
+            }
+        }
+        if subject == 0xa7 {
+            while true {
+                if self.Cur().IsNull() break
+                b.Skip(13)
+                const tl = u32.From(b.U8())
+                self.Cur().SetLayers(VsdUtf16(b.Bytes(i64.From(values.MulU32(tl, 2)))) if self.Version() == 11 else VsdAnsi(b.Bytes(i64.From(tl))))
+                break
+            }
+        }
+    }
+
+    fn ReadShape(self, b VsdBuf) void {
+        self.Flush()
+        self.SetCurGeom(NoVsdGeom())
+        if self.HId() != VsdNone() {
+            self.SetCurShapeId(self.HId())
+        }
+        self.SetShapeLevel(self.HLevel())
+        const s = NewVsdShape()
+        s.SetType(self.HType())
+        if self.Version() == 5 {
+            b.Skip(2)
+            s.SetParent(self.GetUint(b))
+            b.Skip(2)
+            s.SetMasterPage(self.GetUint(b))
+            s.SetMasterShape(self.GetUint(b))
+            s.SetLineStyle(self.GetUint(b))
+            s.SetFillStyle(self.GetUint(b))
+            s.SetTextStyle(self.GetUint(b))
+        } else {
+            b.Skip(10)
+            s.SetParent(b.U32())
+            b.Skip(4)
+            s.SetMasterPage(b.U32())
+            b.Skip(4)
+            s.SetMasterShape(b.U32())
+            b.Skip(4)
+            s.SetFillStyle(b.U32())
+            b.Skip(4)
+            s.SetLineStyle(b.U32())
+            b.Skip(4)
+            s.SetTextStyle(b.U32())
+        }
+        s.SetIdValue(self.CurShapeId())
+        self.SetCurShapeId(VsdNone())
+        self.SetCur(s.Clone())
+        self.SetCurRole(0)
+    }
+
+    fn ReadLine(self, b VsdBuf) void {
+        if self.Cur().IsNull() return
+        const p = self.Cur().Props()
+        b.Skip(1)
+        p.SetLineWidth(b.Dbl())
+        if self.Version() == 5 {
+            p.SetLineColor(self.ColorFromIndex(u32.From(b.U8())))
+            p.SetLineTrans(0.0)
+        } else {
+            b.Skip(1)
+            const r = u32.From(b.U8())
+            const g = u32.From(b.U8())
+            const bl = u32.From(b.U8())
+            const a = u32.From(b.U8())
+            p.SetLineColor(VsdParserHex(r, g, bl))
+            p.SetLineTrans(f64.From(a) / 255.0)
+        }
+        p.SetLinePattern(i32.From(b.U8()))
+        b.Skip(1)
+        p.SetRounding(b.Dbl())
+        b.Skip(1)
+        p.SetBeginArrow(i32.From(b.U8()))
+        p.SetEndArrow(i32.From(b.U8()))
+        p.SetHasLine(true)
+    }
+
+    fn ReadFill(self, b VsdBuf) void {
+        if self.Cur().IsNull() return
+        const p = self.Cur().Props()
+        if self.Version() == 5 {
+            p.SetFillColor(self.ColorFromIndex(u32.From(b.U8())))
+            p.SetFillBg(self.ColorFromIndex(u32.From(b.U8())))
+            p.SetFillPattern(i32.From(b.U8()))
+            p.SetShadowColor(self.ColorFromIndex(u32.From(b.U8())))
+            b.Skip(1)
+            p.SetShadowPattern(i32.From(b.U8()))
+            p.SetFillTrans(0.0)
+            p.SetHasFill(true)
+            return
+        }
+        const fi = u32.From(b.U8())
+        const fr = u32.From(b.U8())
+        const fg = u32.From(b.U8())
+        const fb = u32.From(b.U8())
+        const fa = u32.From(b.U8())
+        const bi = u32.From(b.U8())
+        const br = u32.From(b.U8())
+        const bg = u32.From(b.U8())
+        const bb = u32.From(b.U8())
+        const ba = u32.From(b.U8())
+        if (((((((fr | fg) | fb) | fa) | br) | bg) | bb) | ba) == 0 {
+            p.SetFillColor(self.ColorFromIndex(fi))
+            p.SetFillBg(self.ColorFromIndex(bi))
+            p.SetFillTrans(0.0)
+        } else {
+            p.SetFillColor(VsdParserHex(fr, fg, fb))
+            p.SetFillBg(VsdParserHex(br, bg, bb))
+            p.SetFillTrans(f64.From(fa) / 255.0)
+        }
+        p.SetFillPattern(i32.From(b.U8()))
+        const si = u32.From(b.U8())
+        const sr = u32.From(b.U8())
+        const sg = u32.From(b.U8())
+        const sb = u32.From(b.U8())
+        discard b.U8()
+        b.Skip(5)
+        p.SetShadowColor(self.ColorFromIndex(si) if ((sr | sg) | sb) == 0 else VsdParserHex(sr, sg, sb))
+        p.SetShadowPattern(i32.From(b.U8()))
+        p.SetHasFill(true)
+    }
+
+    fn ReadChar(self, b VsdBuf) void {
+        if self.Cur().IsNull() || self.Cur().Props().HasChar() return
+        const p = self.Cur().Props()
+        if self.Version() == 5 {
+            discard b.U16()
+        } else {
+            discard b.U32()
+        }
+        const fid = b.U16()
+        if self.Fonts().Has(fid) {
+            p.SetFont(cells.OrEmpty(self.Fonts().Get(fid)))
+        }
+        if self.Version() == 5 {
+            p.SetTextColor(self.ColorFromIndex(u32.From(b.U8())))
+        } else {
+            b.Skip(1)
+            const r = u32.From(b.U8())
+            const g = u32.From(b.U8())
+            const bl = u32.From(b.U8())
+            const a = u32.From(b.U8())
+            p.SetTextColor(VsdParserHex(r, g, bl))
+            p.SetTextTrans(f64.From(a) / 255.0)
+        }
+        const m1 = u32.From(b.U8())
+        discard b.U8()
+        discard b.U8()
+        p.SetCharStyle(values.IntOfU32(m1 & 7))
+        discard b.U16()
+        b.Skip(2)
+        const size = b.Dbl()
+        if size > 0.0 {
+            p.SetFontSize(size)
+        }
+        if self.Version() != 5 {
+            const m4 = u32.From(b.U8())
+            p.SetStrike((m4 & 4) != 0)
+        }
+        p.SetHasChar(true)
+    }
+
+    fn ReadNameIdx(self, b VsdBuf) void {
+        const map = cells.UintMap<String>(fn(value String) String { strings.Copy(value) })
+        if self.Version() == 5 {
+            var n = b.U16()
+            if i64.From(n) > b.Remaining() / 4 {
+                n = values.UintOfI64(b.Remaining() / 4)
+            }
+            var i u32 = 0
+            while i < n {
+                const nid = b.U16()
+                const eid = b.U16()
+                if self.Names().Has(nid) {
+                    map.Set(eid, cells.OrEmpty(self.Names().Get(nid)))
+                }
+                i = values.AddU32(i, 1)
+            }
+        } else {
+            var n = b.U32()
+            if i64.From(n) > b.Remaining() / 13 {
+                n = values.UintOfI64(b.Remaining() / 13)
+            }
+            var i u32 = 0
+            while i < n {
+                const nid = b.U32()
+                discard b.U32()
+                const eid = b.U32()
+                b.Skip(1)
+                if self.Names().Has(nid) {
+                    map.Set(eid, cells.OrEmpty(self.Names().Get(nid)))
+                }
+                i = values.AddU32(i, 1)
+            }
+        }
+        self.NameMaps().Set(self.HLevel(), map.Clone())
+    }
+
+    fn ReadMisc(self, b VsdBuf, start i64) void {
+        if self.Cur().IsNull() || self.Version() == 5 return
+        b.Seek(start + i64.From(45 if self.Version() == 11 else 23))
+        const stop = start + self.HLen() + self.HTrailer()
+        var guard = 0
+        while true {
+            var holds = !b.AtEnd() && b.Pos() < stop
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 1000
+            }
+            if !holds break
+            const at = b.Pos()
+            const len = b.U32()
+            if len == 0 break
+            const block = u32.From(b.U8())
+            b.Skip(1)
+            if block == 2 && i32.From(b.U8()) == 0x74 && b.U32() == 0x6000004e {
+                const sid = b.U32()
+                if i32.From(b.U8()) == 0x7a && b.U32() == 0x40000073 {
+                    if self.Cur().BeginId() == VsdNone() {
+                        self.Cur().SetBeginId(sid)
+                    } else {
+                        if self.Cur().EndId() == VsdNone() {
+                            self.Cur().SetEndId(sid)
+                        }
+                    }
+                }
+            }
+            b.Seek(at + i64.From(len))
+        }
+    }
+
+    fn ReadNurbs(self, b VsdBuf, start i64) void {
+        if self.Cur().IsNull() return
+        const r = NewVsdRow()
+        r.SetKind(0xc3)
+        b.Skip(1)
+        r.SetX(b.Dbl())
+        b.Skip(1)
+        r.SetY(b.Dbl())
+        r.SetKnot(b.Dbl())
+        r.SetWeight(b.Dbl())
+        r.SetKnotPrev(b.Dbl())
+        r.SetWeightPrev(b.Dbl())
+        b.Skip(1)
+        const useData = u32.From(b.U8())
+        if useData == 0x8a {
+            b.Skip(3)
+            r.SetDataId(b.U32())
+            self.AddRow(r)
+            return
+        }
+        b.Seek(start + 0x50)
+        var read i64 = 0x50
+        var cell u32 = 0
+        var length i64 = 0
+        var at = b.Pos()
+        var guard = 0
+        while true {
+            var holds = cell != 6 && !b.AtEnd() && self.HLen() - read > 4
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 1000
+            }
+            if !holds break
+            length = i64.From(b.U32())
+            b.Skip(1)
+            cell = u32.From(b.U8())
+            if cell < 6 {
+                if length < 6 break
+                b.Skip(length - 6)
+            }
+            read += b.Pos() - at
+            at = b.Pos()
+        }
+        if cell != 6 || b.AtEnd() {
+            r.SetKind(0x8b)
+            self.AddRow(r)
+            return
+        }
+        const param = u32.From(b.U8())
+        var last = 0.0
+        var reps u32 = 0
+        if param == 0x8a {
+            last = b.Dbl()
+            r.SetDegree(values.IntOfU32(b.U16()))
+            r.SetXtype(i32.From(b.U8()))
+            r.SetYtype(i32.From(b.U8()))
+            reps = b.U32()
+        } else {
+            last = b.Dbl() if param == 0x20 else f64.From(b.U16())
+            b.Skip(1)
+            r.SetDegree(values.IntOfU32(b.U16()))
+            b.Skip(1)
+            r.SetXtype(values.IntOfU32(b.U16()))
+            b.Skip(1)
+            r.SetYtype(values.IntOfU32(b.U16()))
+        }
+        var pts = cells.Reals()
+        var knots = cells.RealsOf([r.KnotPrev()])
+        var weights = cells.RealsOf([r.WeightPrev()])
+        var block = b.Pos() - at
+        var flag = u32.From(b.U8()) if param != 0x8a else 0
+        var count = 0
+        while true {
+            var holds2 = (reps > 0 if param == 0x8a else flag != 0x81) && block < length && !b.AtEnd()
+            if holds2 {
+                const before2 = count
+                count += 1
+                holds2 = before2 < 10000
+            }
+            if !holds2 break
+            const p0 = b.Pos()
+            var cx = 0.0
+            var cy = 0.0
+            var k = 0.0
+            var wgt = 0.0
+            if param == 0x8a {
+                cx = b.Dbl()
+                cy = b.Dbl()
+                k = b.Dbl()
+                wgt = b.Dbl()
+                reps = values.SubU32(reps, 1)
+            } else {
+                cx = b.Dbl() if flag == 0x20 else f64.From(b.U16())
+                var t = u32.From(b.U8())
+                cy = b.Dbl() if t == 0x20 else f64.From(b.U16())
+                t = u32.From(b.U8())
+                if t == 0x20 {
+                    k = b.Dbl()
+                } else {
+                    if t == 0x62 {
+                        k = f64.From(b.U16())
+                    }
+                }
+                t = u32.From(b.U8())
+                if t == 0x20 {
+                    wgt = b.Dbl()
+                } else {
+                    if t == 0x62 {
+                        wgt = f64.From(b.U16())
+                    }
+                }
+                flag = u32.From(b.U8())
+            }
+            pts.Add(cx)
+            pts.Add(cy)
+            knots.Add(k)
+            weights.Add(wgt)
+            block += b.Pos() - p0
+        }
+        knots.Add(r.Knot())
+        knots.Add(last)
+        weights.Add(r.Weight())
+        r.SetPts(pts.Copy())
+        r.SetKnots(knots.Copy())
+        r.SetWeights(weights.Copy())
+        self.AddRow(r)
+    }
+
+    fn ReadPolyline(self, b VsdBuf, start i64) void {
+        if self.Cur().IsNull() return
+        const r = NewVsdRow()
+        r.SetKind(0xc1)
+        b.Skip(1)
+        r.SetX(b.Dbl())
+        b.Skip(1)
+        r.SetY(b.Dbl())
+        b.Skip(1)
+        const useData = u32.From(b.U8())
+        if useData == 0x8b {
+            b.Skip(3)
+            r.SetDataId(b.U32())
+            self.AddRow(r)
+            return
+        }
+        b.Seek(start + 0x30)
+        var read i64 = 0x30
+        var cell u32 = 0
+        var length i64 = 0
+        var at = b.Pos()
+        var guard = 0
+        while true {
+            var holds = cell != 2 && !b.AtEnd() && self.HLen() - read > 4
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 1000
+            }
+            if !holds break
+            length = i64.From(b.U32())
+            if length == 0 break
+            b.Skip(1)
+            cell = u32.From(b.U8())
+            if cell < 2 {
+                if length < 6 break
+                b.Skip(length - 6)
+            }
+            read += b.Pos() - at
+            at = b.Pos()
+        }
+        if cell != 2 || b.AtEnd() {
+            r.SetKind(0x8b)
+            self.AddRow(r)
+            return
+        }
+        var block i64 = 6
+        at = b.Pos()
+        b.Skip(1)
+        r.SetXtype(values.IntOfU32(b.U16() & 0xff))
+        b.Skip(1)
+        r.SetYtype(values.IntOfU32(b.U16() & 0xff))
+        var flag = u32.From(b.U8())
+        block += b.Pos() - at
+        var pts = cells.Reals()
+        var count = 0
+        while true {
+            var holds2 = flag != 0x81 && block < length && !b.AtEnd()
+            if holds2 {
+                const before2 = count
+                count += 1
+                holds2 = before2 < 10000
+            }
+            if !holds2 break
+            const p0 = b.Pos()
+            const px = b.Dbl() if flag == 0x20 else f64.From(b.U16())
+            const t = u32.From(b.U8())
+            const py = b.Dbl() if t == 0x20 else f64.From(b.U16())
+            pts.Add(px)
+            pts.Add(py)
+            flag = u32.From(b.U8())
+            block += b.Pos() - p0
+        }
+        r.SetPts(pts.Copy())
+        self.AddRow(r)
+    }
+
+    fn ReadShapeData(self, b VsdBuf) void {
+        if self.Cur().IsNull() return
+        const typeValue = u32.From(b.U8())
+        b.Skip(15)
+        const d = NewVsdPolyData()
+        if typeValue == 0x80 {
+            d.SetXtype(i32.From(b.U8()))
+            d.SetYtype(i32.From(b.U8()))
+            var n = b.U32()
+            if i64.From(n) > b.Remaining() / 16 {
+                n = values.UintOfI64(b.Remaining() / 16)
+            }
+            var pts = cells.Reals()
+            var i u32 = 0
+            while i < n {
+                pts.Add(b.Dbl())
+                pts.Add(b.Dbl())
+                i = values.AddU32(i, 1)
+            }
+            d.SetPts(pts.Copy())
+            self.Cur().Data().Set(self.HId(), d.Clone())
+        } else {
+            if typeValue == 0x82 {
+                d.SetNurbs(true)
+                d.SetLastKnot(b.Dbl())
+                d.SetDegree(values.IntOfU32(b.U16()))
+                d.SetXtype(i32.From(b.U8()))
+                d.SetYtype(i32.From(b.U8()))
+                var n = b.U32()
+                if i64.From(n) > b.Remaining() / 32 {
+                    n = values.UintOfI64(b.Remaining() / 32)
+                }
+                var pts = cells.Reals()
+                var knots = cells.Reals()
+                var weights = cells.Reals()
+                var i u32 = 0
+                while i < n {
+                    pts.Add(b.Dbl())
+                    pts.Add(b.Dbl())
+                    knots.Add(b.Dbl())
+                    weights.Add(b.Dbl())
+                    i = values.AddU32(i, 1)
+                }
+                d.SetPts(pts.Copy())
+                d.SetKnots(knots.Copy())
+                d.SetWeights(weights.Copy())
+                self.Cur().Data().Set(self.HId(), d.Clone())
+            }
+        }
+    }
+}
+
+fn NoVsdParser() VsdParser { VsdParser { cell = cells.NullCell<vsdParserData>() } }
+
+fn vsdParserFields() vsdParserData {
+
+    vsdParserData {
+        doc = values.NoOctets()
+        version = 11
+        model = NewVsdModel()
+        hType = 0
+        hId = 0
+        hList = 0
+        hLen = 0
+        hLevel = 0
+        hUnknown = 0
+        hTrailer = 0
+        curLevel = 0
+        shapeLevel = 0
+        cur = NoVsdShape()
+        curRole = 0
+        curGeom = NoVsdGeom()
+        inStyles = false
+        page = NoVsdPage()
+        curShapeId = VsdNone()
+        colors = cells.Texts()
+        fonts = cells.UintMap<String>(fn(value String) String { strings.Copy(value) })
+        names = cells.UintMap<String>(fn(value String) String { strings.Copy(value) })
+        nameMaps = cells.UintMap<cells.Map<u32, String>>(fn(value cells.Map<u32, String>) cells.Map<u32, String> { value.Clone() })
+        visited = cells.UintSet()
+        depth = 0
+        streamCount = 0
+        pageName = ""
+    }
+}
+
+fn freshVsdParser() VsdParser {
+
+    VsdParser { cell = cells.NewCell(vsdParserFields()) }
+}
+
+fn NewVsdParser(doc values.Octets) VsdParser {
+    const made = freshVsdParser()
+    made.SetDoc(doc.Copy())
+    made
+}
+
+fn VsdParserHex(r u32, g u32, b u32) String {
+    return "#" + values.Hex(u64.From(r & 0xff), 2) + values.Hex(u64.From(g & 0xff), 2) + values.Hex(u64.From(b & 0xff), 2)
+}
+
+struct vdxParserData {
+    model VsdModel
+    colors cells.Map<String, String>
+    faces cells.Map<String, String>
+}
+
+struct VdxParser implements cells.Handle<VdxParser> {
+    cell cells.Cell<vdxParserData>
+
+    fn Clone(self) VdxParser { VdxParser { cell = self.cell.Clone() } }
+
+    fn Same(self, other VdxParser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Model(self) VsdModel { cells.Read(self.cell, fn(data vdxParserData) VsdModel { data.model.Clone() }) }
+
+    fn SetModel(self, value VsdModel) void { self.cell.Edit(fn(&data vdxParserData) void capture(value) { data.model = value.Clone() }) }
+
+    fn Colors(self) cells.Map<String, String> { cells.Read(self.cell, fn(data vdxParserData) cells.Map<String, String> { data.colors.Clone() }) }
+
+    fn SetColors(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data vdxParserData) void capture(value) { data.colors = value.Clone() }) }
+
+    fn Faces(self) cells.Map<String, String> { cells.Read(self.cell, fn(data vdxParserData) cells.Map<String, String> { data.faces.Clone() }) }
+
+    fn SetFaces(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data vdxParserData) void capture(value) { data.faces = value.Clone() }) }
+
+    fn Color(self, v Option<String>, fallback String) String {
+        if v.IsNone() return strings.Copy(fallback)
+        const t = cells.Strip(cells.OrEmpty(v))
+        if strings.StartsWith(t, "#") && cells.Length(t) >= 7 return values.Down(cells.Substring(t, 0, 7))
+        if self.Colors().Has(t) return cells.OrEmpty(self.Colors().Get(t))
+        var d = 0.0
+        if values.TryReal(t, &d) {
+            const palette = cells.TextsOf(["#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff", "#800000", "#008000", "#000080", "#808000", "#800080", "#008080", "#c0c0c0", "#e6e6e6", "#cdcdcd", "#b3b3b3", "#9a9a9a", "#808080", "#666666", "#4d4d4d", "#333333", "#1a1a1a"])
+            const i = values.IntOfF64(d)
+            if i >= 0 && i < palette.Size() return palette.At(i)
+        }
+        return strings.Copy(fallback)
+    }
+
+    fn Read(self, root xmldoc.Node) void {
+        for c in Children(Child(root, "Colors", .None), .Some("ColorEntry"), .None).Items() {
+            self.Colors().Set(AttrOr(c, "IX", "", .None), values.Down(AttrOr(c, "RGB", "#000000", .None)))
+        }
+        for f in Children(Child(root, "FaceNames", .None), .Some("FaceName"), .None).Items() {
+            self.Faces().Set(AttrOr(f, "ID", "", .None), AttrOr(f, "Name", "", .None))
+        }
+        for sn in Children(Child(root, "StyleSheets", .None), .Some("StyleSheet"), .None).Items() {
+            const s = NewVsdShape()
+            s.SetIdValue(VdxParserIdAttr(sn, "ID"))
+            s.SetLineStyle(VdxParserIdAttr(sn, "LineStyle"))
+            s.SetFillStyle(VdxParserIdAttr(sn, "FillStyle"))
+            s.SetTextStyle(VdxParserIdAttr(sn, "TextStyle"))
+            self.ReadProps(sn, s.Props())
+            self.Model().Styles().Set(s.IdValue(), s.Clone())
+        }
+        for mn in Children(Child(root, "Masters", .None), .Some("Master"), .None).Items() {
+            const p = NewVsdPage()
+            p.SetIdValue(VdxParserIdAttr(mn, "ID"))
+            p.SetName(cells.Or(Attr(mn, "NameU", .None), AttrOr(mn, "Name", "", .None)))
+            self.ReadShapes(Child(mn, "Shapes", .None), p, 0)
+            self.Model().Masters().Add(p.Clone())
+        }
+        for pn in Children(Child(root, "Pages", .None), .Some("Page"), .None).Items() {
+            const p = NewVsdPage()
+            p.SetIdValue(VdxParserIdAttr(pn, "ID"))
+            p.SetName(cells.Or(Attr(pn, "Name", .None), AttrOr(pn, "NameU", "", .None)))
+            p.SetBackground(AttrOr(pn, "Background", "0", .None) == "1")
+            p.SetBackId(VdxParserIdAttr(pn, "BackPage"))
+            const ps = Child(pn, "PageSheet", .None)
+            if !ps.IsNull() {
+                const props = Child(ps, "PageProps", .None)
+                if !props.IsNull() {
+                    p.SetWidth(VdxParserNum(VdxParserCell(props, "PageWidth"), 8.5))
+                    p.SetHeight(VdxParserNum(VdxParserCell(props, "PageHeight"), 11.0))
+                }
+                for ln in Children(ps, .Some("Layer"), .None).Items() {
+                    const l = NewVsdLayer()
+                    l.SetIdValue(VdxParserIdAttr(ln, "IX"))
+                    l.SetName(cells.Or(VdxParserCell(ln, "Name"), ""))
+                    l.SetVisible(VdxParserNum(VdxParserCell(ln, "Visible"), 1.0) != 0.0)
+                    l.SetPrintable(VdxParserNum(VdxParserCell(ln, "Print"), 1.0) != 0.0)
+                    p.Layers().Add(l.Clone())
+                }
+            }
+            self.ReadShapes(Child(pn, "Shapes", .None), p, 0)
+            for cn in Children(Child(pn, "Connects", .None), .Some("Connect"), .None).Items() {
+                const fc = AttrOr(cn, "FromCell", "", .None)
+                if fc != "BeginX" && fc != "EndX" continue
+                const c2 = NewVsdConnect()
+                c2.SetFrom(VdxParserIdAttr(cn, "FromSheet"))
+                c2.SetTo(VdxParserIdAttr(cn, "ToSheet"))
+                c2.SetBegin(fc == "BeginX")
+                p.Connects().Add(c2.Clone())
+            }
+            self.Model().Pages().Add(p.Clone())
+        }
+    }
+
+    fn ReadProps(self, n xmldoc.Node, p VsdProps) void {
+        const line = Child(n, "Line", .None)
+        if !line.IsNull() {
+            p.SetHasLine(true)
+            p.SetLineWidth(VdxParserNum(VdxParserCell(line, "LineWeight"), 0.01))
+            p.SetLineColor(self.Color(VdxParserCell(line, "LineColor"), "#000000"))
+            p.SetLineTrans(VdxParserNum(VdxParserCell(line, "LineColorTrans"), 0.0))
+            p.SetLinePattern(values.IntOfF64(VdxParserNum(VdxParserCell(line, "LinePattern"), 1.0)))
+            p.SetRounding(VdxParserNum(VdxParserCell(line, "Rounding"), 0.0))
+            p.SetBeginArrow(values.IntOfF64(VdxParserNum(VdxParserCell(line, "BeginArrow"), 0.0)))
+            p.SetEndArrow(values.IntOfF64(VdxParserNum(VdxParserCell(line, "EndArrow"), 0.0)))
+            p.SetArrowSize(VdxParserNum(VdxParserCell(line, "EndArrowSize"), 2.0))
+        }
+        const fill = Child(n, "Fill", .None)
+        if !fill.IsNull() {
+            p.SetHasFill(true)
+            p.SetFillColor(self.Color(VdxParserCell(fill, "FillForegnd"), "#ffffff"))
+            p.SetFillBg(self.Color(VdxParserCell(fill, "FillBkgnd"), "#ffffff"))
+            p.SetFillTrans(VdxParserNum(VdxParserCell(fill, "FillForegndTrans"), 0.0))
+            p.SetFillPattern(values.IntOfF64(VdxParserNum(VdxParserCell(fill, "FillPattern"), 1.0)))
+            p.SetShadowPattern(values.IntOfF64(VdxParserNum(VdxParserCell(fill, "ShdwPattern"), 0.0)))
+            p.SetShadowColor(self.Color(VdxParserCell(fill, "ShdwForegnd"), "#000000"))
+        }
+        for ch in Children(n, .Some("Char"), .None).Items() {
+            if AttrOr(ch, "IX", "0", .None) != "0" continue
+            p.SetHasChar(true)
+            const f = VdxParserCell(ch, "Font")
+            if !f.IsNone() && self.Faces().Has(cells.Strip(cells.OrEmpty(f))) {
+                p.SetFont(cells.OrEmpty(self.Faces().Get(cells.Strip(cells.OrEmpty(f)))))
+            }
+            p.SetTextColor(self.Color(VdxParserCell(ch, "Color"), "#000000"))
+            p.SetTextTrans(VdxParserNum(VdxParserCell(ch, "ColorTrans"), 0.0))
+            p.SetCharStyle(values.IntOfF64(VdxParserNum(VdxParserCell(ch, "Style"), 0.0)))
+            p.SetStrike(VdxParserNum(VdxParserCell(ch, "Strikethru"), 0.0) != 0.0)
+            const size = VdxParserNum(VdxParserCell(ch, "Size"), 0.0)
+            if size > 0.0 {
+                p.SetFontSize(size)
+            }
+        }
+        for pa in Children(n, .Some("Para"), .None).Items() {
+            if AttrOr(pa, "IX", "0", .None) != "0" continue
+            p.SetHasPara(true)
+            p.SetAlign(values.IntOfF64(VdxParserNum(VdxParserCell(pa, "HorzAlign"), 1.0)))
+        }
+        const tb = Child(n, "TextBlock", .None)
+        if !tb.IsNull() && !VdxParserCell(tb, "VerticalAlign").IsNone() {
+            p.SetHasBlock(true)
+            p.SetValign(values.IntOfF64(VdxParserNum(VdxParserCell(tb, "VerticalAlign"), 1.0)))
+        }
+    }
+
+    fn ReadShapes(self, container xmldoc.Node, page VsdPage, parent u32) void {
+        if container.IsNull() return
+        for sn in Children(container, .Some("Shape"), .None).Items() {
+            if AttrOr(sn, "Del", "0", .None) == "1" continue
+            const s = NewVsdShape()
+            s.SetIdValue(VdxParserIdAttr(sn, "ID"))
+            s.SetParent(parent)
+            const typeValue = AttrOr(sn, "Type", "Shape", .None)
+            s.SetType(0x47 if typeValue == "Group" else values.UintOfI32(0x4e if typeValue == "Foreign" else (0x4d if typeValue == "Guide" else 0x48)))
+            s.SetMasterPage(VdxParserIdAttr(sn, "Master"))
+            s.SetMasterShape(VdxParserIdAttr(sn, "MasterShape"))
+            s.SetLineStyle(VdxParserIdAttr(sn, "LineStyle"))
+            s.SetFillStyle(VdxParserIdAttr(sn, "FillStyle"))
+            s.SetTextStyle(VdxParserIdAttr(sn, "TextStyle"))
+            s.SetName(cells.Or(Attr(sn, "Name", .None), AttrOr(sn, "NameU", "", .None)))
+            const xf = Child(sn, "XForm", .None)
+            if !xf.IsNull() {
+                s.SetHasXform(true)
+                s.SetWidth(VdxParserNum(VdxParserCell(xf, "Width"), 0.0))
+                s.SetHeight(VdxParserNum(VdxParserCell(xf, "Height"), 0.0))
+                s.SetPinX(VdxParserNum(VdxParserCell(xf, "PinX"), 0.0))
+                s.SetPinY(VdxParserNum(VdxParserCell(xf, "PinY"), 0.0))
+                s.SetLocX(VdxParserNum(VdxParserCell(xf, "LocPinX"), s.Width() / 2.0))
+                s.SetLocY(VdxParserNum(VdxParserCell(xf, "LocPinY"), s.Height() / 2.0))
+                s.SetAngle(VdxParserNum(VdxParserCell(xf, "Angle"), 0.0))
+                s.SetFlipX(VdxParserNum(VdxParserCell(xf, "FlipX"), 0.0) != 0.0)
+                s.SetFlipY(VdxParserNum(VdxParserCell(xf, "FlipY"), 0.0) != 0.0)
+            }
+            const x1 = Child(sn, "XForm1D", .None)
+            if !x1.IsNull() {
+                s.SetOneD(true)
+                s.SetBx(VdxParserNum(VdxParserCell(x1, "BeginX"), 0.0))
+                s.SetBy(VdxParserNum(VdxParserCell(x1, "BeginY"), 0.0))
+                s.SetEx(VdxParserNum(VdxParserCell(x1, "EndX"), 0.0))
+                s.SetEy(VdxParserNum(VdxParserCell(x1, "EndY"), 0.0))
+            }
+            self.ReadProps(sn, s.Props())
+            for gn in Children(sn, .Some("Geom"), .None).Items() {
+                if AttrOr(gn, "Del", "0", .None) == "1" continue
+                const g = NewVsdGeom()
+                g.SetNoFill(VdxParserNum(VdxParserCell(gn, "NoFill"), 0.0) != 0.0)
+                g.SetNoLine(VdxParserNum(VdxParserCell(gn, "NoLine"), 0.0) != 0.0)
+                g.SetNoShow(VdxParserNum(VdxParserCell(gn, "NoShow"), 0.0) != 0.0)
+                for rn in Children(gn, .None, .None).Items() {
+                    if AttrOr(rn, "Del", "0", .None) == "1" continue
+                    const r = NewVsdRow()
+                    r.SetIdValue(VdxParserIdAttr(rn, "IX"))
+                    r.SetX(VdxParserNum(VdxParserCell(rn, "X"), 0.0))
+                    r.SetY(VdxParserNum(VdxParserCell(rn, "Y"), 0.0))
+                    r.SetA(VdxParserNum(VdxParserCell(rn, "A"), 0.0))
+                    r.SetB(VdxParserNum(VdxParserCell(rn, "B"), 0.0))
+                    r.SetC(VdxParserNum(VdxParserCell(rn, "C"), 0.0))
+                    r.SetD(VdxParserNum(VdxParserCell(rn, "D"), 1.0))
+                    const subject = rn.Name()
+                    if subject == "MoveTo" {
+                        r.SetKind(0x8a)
+                    }
+                    if subject == "LineTo" {
+                        r.SetKind(0x8b)
+                    }
+                    if subject == "ArcTo" {
+                        r.SetKind(0x8c)
+                    }
+                    if subject == "Ellipse" {
+                        r.SetKind(0x8f)
+                    }
+                    if subject == "EllipticalArcTo" {
+                        r.SetKind(0x90)
+                    }
+                    if subject == "InfiniteLine" {
+                        r.SetKind(0x8d)
+                    }
+                    if subject == "SplineStart" {
+                        r.SetKind(0xa5)
+                    }
+                    if subject == "SplineKnot" {
+                        r.SetKind(0xa6)
+                    }
+                    if subject == "PolylineTo" {
+                        r.SetKind(0xc1)
+                        const an = Child(rn, "A", .None)
+                        const pn = VdxParserFormulaNumbers(Attr(an, "F", .None) if !an.IsNull() else .None)
+                        if pn.Size() >= 2 {
+                            r.SetXtype(values.IntOfF64(pn.At(0)))
+                            r.SetYtype(values.IntOfF64(pn.At(1)))
+                            r.SetPts(pn.Slice(2, pn.Size()))
+                        }
+                    }
+                    if subject == "NURBSTo" {
+                        r.SetKind(0xc3)
+                        const en = Child(rn, "E", .None)
+                        const nn = VdxParserFormulaNumbers(Attr(en, "F", .None) if !en.IsNull() else .None)
+                        if nn.Size() >= 4 {
+                            r.SetDegree(values.IntOfF64(nn.At(1)))
+                            r.SetXtype(values.IntOfF64(nn.At(2)))
+                            r.SetYtype(values.IntOfF64(nn.At(3)))
+                            var pts = cells.Reals()
+                            var knots = cells.RealsOf([r.C()])
+                            var weights = cells.RealsOf([VdxParserNum(VdxParserCell(rn, "D"), 1.0)])
+                            var i = 4
+                            while i + 3 < nn.Size() {
+                                pts.Add(nn.At(i))
+                                pts.Add(nn.At(i + 1))
+                                knots.Add(nn.At(i + 2))
+                                weights.Add(nn.At(i + 3))
+                                i += 4
+                            }
+                            knots.Add(r.A())
+                            knots.Add(nn.At(0))
+                            weights.Add(r.B())
+                            r.SetPts(pts.Copy())
+                            r.SetKnots(knots.Copy())
+                            r.SetWeights(weights.Copy())
+                        } else {
+                            r.SetKind(0x8b)
+                        }
+                    }
+                    if subject != "MoveTo" && subject != "LineTo" && subject != "ArcTo" && subject != "Ellipse" && subject != "EllipticalArcTo" && subject != "InfiniteLine" && subject != "SplineStart" && subject != "SplineKnot" && subject != "PolylineTo" && subject != "NURBSTo" {
+                        continue
+                    }
+                    g.Rows().Add(r.Clone())
+                }
+                s.Geoms().Add(g.Clone())
+            }
+            const tn = Child(sn, "Text", .None)
+            if !tn.IsNull() {
+                s.SetText(.Some(XmlUtilText(tn)))
+            }
+            for pr in Children(sn, .Some("Prop"), .None).Items() {
+                const key = cells.Or(VdxParserCell(pr, "Label"), cells.Or(Attr(pr, "NameU", .None), AttrOr(pr, "Name", "", .None)))
+                if cells.Strip(key) == "" continue
+                s.Fields().Add(NewDataField(key, cells.Or(VdxParserCell(pr, "Value"), "")))
+            }
+            const hl = Child(sn, "Hyperlink", .None)
+            if !hl.IsNull() {
+                s.SetLink(cells.Or(VdxParserCell(hl, "Address"), ""))
+            }
+            const lm = Child(sn, "LayerMem", .None)
+            if !lm.IsNull() {
+                s.SetLayers(cells.Or(VdxParserCell(lm, "LayerMember"), ""))
+            }
+            const fd = Child(sn, "ForeignData", .None)
+            if !fd.IsNull() {
+                const ft = AttrOr(fd, "ForeignType", "Bitmap", .None)
+                s.SetForeignType(1 if ft == "Bitmap" else 0)
+                s.SetForeignFormat(4)
+                s.SetForeign(values.DecodeBase64(cells.Strip(XmlUtilText(fd))))
+                s.SetType(0x4e)
+            }
+            page.Shapes().Add(s.Clone())
+            self.ReadShapes(Child(sn, "Shapes", .None), page, s.IdValue())
+        }
+    }
+}
+
+fn NoVdxParser() VdxParser { VdxParser { cell = cells.NullCell<vdxParserData>() } }
+
+fn vdxParserFields() vdxParserData {
+
+    vdxParserData {
+        model = NewVsdModel()
+        colors = cells.TextTable()
+        faces = cells.TextTable()
+    }
+}
+
+fn freshVdxParser() VdxParser {
+
+    VdxParser { cell = cells.NewCell(vdxParserFields()) }
+}
+
+fn NewVdxParser() VdxParser {
+    const made = freshVdxParser()
+    made
+}
+
+fn VdxParserParse(text String) Result<VsdModel, values.Fault> {
+    const got = XmlUtilParse(text) else fault { return .Err(fault) }
+    const x = got
+    const root = x.Root()
+    if root.Name() != "VisioDocument" {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a Visio drawing.")))
+    }
+    const p = NewVdxParser()
+    p.Read(root)
+    return .Ok(p.Model())
+}
+
+fn VdxParserNum(s Option<String>, fallback f64) f64 {
+    if s.IsNone() return fallback
+    var d = 0.0
+    if values.TryReal(cells.Strip(cells.OrEmpty(s)), &d) return d
+    return fallback
+}
+
+fn VdxParserIdAttr(n xmldoc.Node, name String) u32 {
+    const v = Attr(n, name, .None)
+    if v.IsNone() || cells.Strip(cells.OrEmpty(v)) == "" return VsdNone()
+    return values.UintOfI32(numeric.ParseInt(cells.OrEmpty(v)))
+}
+
+fn VdxParserCell(n xmldoc.Node, name String) Option<String> {
+    const c = Child(n, name, .None)
+    if c.IsNull() return .None
+    return .Some(XmlUtilText(c))
+}
+
+fn VdxParserFormulaNumbers(f Option<String>) cells.List<f64> {
+    var outV = cells.Reals()
+    if f.IsNone() return outV.Copy()
+    const open = cells.IndexOf(cells.OrEmpty(f), "(", 0)
+    const close = values.LastIndexOf(cells.OrEmpty(f), ")", 0)
+    if open < 0 || close < open return outV.Copy()
+    for part in cells.Split(cells.Substring(cells.OrEmpty(f), open + 1, close - open - 1), ",", 0).Items() {
+        var t = cells.Strip(part)
+        const sp = cells.IndexOf(t, " ", 0)
+        if sp > 0 {
+            t = cells.Substring(t, 0, sp)
+        }
+        var d = 0.0
+        outV.Add(d if values.TryReal(t, &d) else 0.0)
+    }
+    return outV.Copy()
+}
+
+struct vsdBuilderData {
+    m VsdModel
+    pageH f64
+    pageNo i32
+    prefix String
+    items cells.Map<u32, Item>
+    connectorShapes cells.List<VsdShape>
+    layers cells.List<Layer>
+    layerPage VsdPage
+}
+
+struct VsdBuilder implements cells.Handle<VsdBuilder> {
+    cell cells.Cell<vsdBuilderData>
+
+    fn Clone(self) VsdBuilder { VsdBuilder { cell = self.cell.Clone() } }
+
+    fn Same(self, other VsdBuilder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn M(self) VsdModel { cells.Read(self.cell, fn(data vsdBuilderData) VsdModel { data.m.Clone() }) }
+
+    fn SetM(self, value VsdModel) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.m = value.Clone() }) }
+
+    fn PageH(self) f64 { cells.Read(self.cell, fn(data vsdBuilderData) f64 { data.pageH }) }
+
+    fn SetPageH(self, value f64) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.pageH = value }) }
+
+    fn PageNo(self) i32 { cells.Read(self.cell, fn(data vsdBuilderData) i32 { data.pageNo }) }
+
+    fn SetPageNo(self, value i32) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.pageNo = value }) }
+
+    fn Prefix(self) String { cells.Read(self.cell, fn(data vsdBuilderData) String { strings.Copy(data.prefix) }) }
+
+    fn SetPrefix(self, value String) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.prefix = strings.Copy(value) }) }
+
+    fn Items(self) cells.Map<u32, Item> { cells.Read(self.cell, fn(data vsdBuilderData) cells.Map<u32, Item> { data.items.Clone() }) }
+
+    fn SetItems(self, value cells.Map<u32, Item>) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.items = value.Clone() }) }
+
+    fn ConnectorShapes(self) cells.List<VsdShape> { cells.Read(self.cell, fn(data vsdBuilderData) cells.List<VsdShape> { data.connectorShapes.Clone() }) }
+
+    fn SetConnectorShapes(self, value cells.List<VsdShape>) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.connectorShapes = value.Clone() }) }
+
+    fn Layers(self) cells.List<Layer> { cells.Read(self.cell, fn(data vsdBuilderData) cells.List<Layer> { data.layers.Clone() }) }
+
+    fn SetLayers(self, value cells.List<Layer>) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.layers = value.Clone() }) }
+
+    fn LayerPage(self) VsdPage { cells.Read(self.cell, fn(data vsdBuilderData) VsdPage { data.layerPage.Clone() }) }
+
+    fn SetLayerPage(self, value VsdPage) void { self.cell.Edit(fn(&data vsdBuilderData) void capture(value) { data.layerPage = value.Clone() }) }
+
+    fn Document(self) Result<Document, values.Fault> {
+        const doc = NewDocument()
+        doc.Pages().Clear()
+        const map = cells.UintMap<Page>(fn(value Page) Page { value.Clone() })
+        for vp in self.M().Pages().Items() {
+            self.SetPageNo(self.PageNo() + 1)
+            const p = self.BuildPage(vp, "page" + format.I32(self.PageNo()))
+            map.Set(vp.IdValue(), p.Clone())
+            doc.Pages().Add(p.Clone())
+        }
+        for vp2 in self.M().Pages().Items() {
+            if vp2.BackId() == VsdNone() || vp2.BackId() == vp2.IdValue() || !map.Has(vp2.BackId()) continue
+            const bg = values.ValueOr<Page>(map.Get(vp2.BackId()), NoPage())
+            if !bg.IsBackground() continue
+            values.ValueOr<Page>(map.Get(vp2.IdValue()), NoPage()).SetBackPage(bg.IdValue())
+        }
+        if doc.Pages().Size() == 0 {
+            const p = NewPage(i18n.Tr("Page 1"))
+            p.SetIdValue("page1")
+            doc.Pages().Add(p.Clone())
+        }
+        var first = 0
+        for i in range(0, doc.Pages().Size(), 1) {
+            if !doc.Pages().At(i).IsBackground() {
+                first = i
+                break
+            }
+        }
+        doc.SetPageIndex(first)
+        return .Ok(doc)
+    }
+
+    fn Stencil(self) Result<UserStencil, values.Fault> {
+        const st = NewUserStencil()
+        st.SetName("")
+        var n = 0
+        for mp in self.M().Masters().Items() {
+            n += 1
+            self.SetPageNo(n)
+            self.SetPrefix("m")
+            self.Items().Clear()
+            self.ConnectorShapes().Clear()
+            self.SetPageH(mp.Height())
+            const list = cells.Handles<Item>()
+            for s in mp.Top().Items() {
+                const it = self.BuildItem(s, mp, sit.IdentityMatrix(), NoVsdPage())
+                if !it.IsNull() {
+                    list.Add(it.Clone())
+                }
+            }
+            if list.Size() == 0 continue
+            const master = StencilMasterFromItems(mp.Name() if mp.Name() != "" else i18n.Fill1(i18n.Tr("Master %d"), format.I32(n)), list)
+            master.SetIdValue(st.NewMasterId())
+            master.SetKeywords(values.Down(mp.Name()))
+            st.Masters().Add(master.Clone())
+        }
+        if st.Masters().Size() == 0 {
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This file has no masters.")))
+        }
+        return .Ok(st)
+    }
+
+    fn BuildPage(self, vp VsdPage, id String) Page {
+        var pageName = vp.Name()
+        if pageName == "" {
+            pageName = i18n.Fill1(i18n.Tr("Background %d"), format.I32(self.PageNo())) if vp.Background() else i18n.Fill1(i18n.Tr("Page %d"), format.I32(self.PageNo()))
+        }
+        const page = NewPage(pageName)
+        page.SetIdValue(strings.Copy(id))
+        page.SetIsBackground(vp.Background())
+        page.SetWidth(vp.Width() * PxPerIn())
+        page.SetHeight(vp.Height() * PxPerIn())
+        self.SetPageH(vp.Height())
+        self.Items().Clear()
+        self.ConnectorShapes().Clear()
+        self.Layers().Clear()
+        self.SetLayerPage(vp.Clone())
+        if vp.Layers().Size() > 0 {
+            page.Layers().Clear()
+            var i = 0
+            for vl in vp.Layers().Items() {
+                const l = NewLayer("layer" + format.I32(i + 1), vl.Name() if vl.Name() != "" else i18n.Fill1(i18n.Tr("Layer %d"), format.I32(i + 1)))
+                l.SetVisible(vl.Visible())
+                l.SetPrintable(vl.Printable())
+                page.Layers().Add(l.Clone())
+                self.Layers().Add(l.Clone())
+                i += 1
+            }
+            page.SetActiveLayer(page.Layers().At(0).IdValue())
+        }
+        for s in vp.Top().Items() {
+            const it = self.BuildItem(s, vp, sit.IdentityMatrix(), NoVsdPage())
+            if !it.IsNull() {
+                page.Items().Add(it.Clone())
+            }
+        }
+        for s2 in self.ConnectorShapes().Items() {
+            const c = values.ValueOr<Item>(self.Items().Get(s2.IdValue()), NoItem()).AsConnector()
+            if c.IsNull() continue
+            self.Attach(c.Src(), s2.BeginId())
+            self.Attach(c.Dst(), s2.EndId())
+        }
+        for cn in vp.Connects().Items() {
+            if !self.Items().Has(cn.From()) continue
+            const c = values.ValueOr<Item>(self.Items().Get(cn.From()), NoItem()).AsConnector()
+            if c.IsNull() continue
+            self.Attach(c.Src() if cn.Begin() else c.Dst(), cn.To())
+        }
+        for it in self.Items().Values().Items() {
+            const c = it.AsConnector()
+            if c.IsNull() continue
+            if !c.Src().Attached() {
+                self.GlueNear(c.Src(), c)
+            }
+            if !c.Dst().Attached() {
+                self.GlueNear(c.Dst(), c)
+            }
+        }
+        return page
+    }
+
+    fn GlueNear(self, e Endpoint, c Connector) void {
+        var best = NoShape()
+        var bestArea = numeric.Infinity()
+        for it in self.Items().Values().Items() {
+            const s = it.AsShape()
+            if s.IsNull() || it.Same(c.base) continue
+            const b = s.Bounds()
+            if !b.Inflate(2.0).Contains(e.X(), e.Y()) continue
+            const d = numeric.Min(numeric.Min(numeric.Abs(e.X() - b.X), numeric.Abs(e.X() - b.X2())), numeric.Min(numeric.Abs(e.Y() - b.Y), numeric.Abs(e.Y() - b.Y2())))
+            if d > 3.0 continue
+            const area = b.W * b.H
+            if area < bestArea {
+                best = s.Clone()
+                bestArea = area
+            }
+        }
+        if best.IsNull() return
+        e.SetItemId(best.base.IdValue())
+        e.SetPort(-1)
+    }
+
+    fn Attach(self, e Endpoint, target u32) void {
+        if target == VsdNone() || !self.Items().Has(target) return
+        const t = values.ValueOr<Item>(self.Items().Get(target), NoItem())
+        if t.IsConnector() return
+        e.SetItemId(t.IdValue())
+        e.SetPort(-1)
+    }
+
+    fn ToPx(self) sit.Matrix {
+        return sit.NewMatrix(PxPerIn(), 0.0, 0.0, -PxPerIn(), 0.0, self.PageH() * PxPerIn())
+    }
+
+    fn MasterOf(self, s VsdShape, scope VsdPage) VsdShape {
+        if s.MasterPage() != VsdNone() {
+            const mp = self.M().Master(s.MasterPage())
+            if mp.IsNull() return NoVsdShape()
+            if s.MasterShape() == VsdNone() return mp.First()
+            return mp.Find(s.MasterShape())
+        }
+        if !scope.IsNull() && s.MasterShape() != VsdNone() return scope.Find(s.MasterShape())
+        return NoVsdShape()
+    }
+
+    fn StyleProp(self, id u32, kind i32, depth i32) VsdProps {
+        if id == VsdNone() || depth > 16 || !self.M().Styles().Has(id) return NoVsdProps()
+        const st = values.ValueOr<VsdShape>(self.M().Styles().Get(id), NoVsdShape())
+        const has = st.Props().HasLine() if kind == 0 else (st.Props().HasFill() if kind == 1 else (st.Props().HasChar() if kind == 2 else (st.Props().HasPara() if kind == 3 else st.Props().HasBlock())))
+        if has return st.Props()
+        const parent = st.LineStyle() if kind == 0 else (st.FillStyle() if kind == 1 else st.TextStyle())
+        if parent == id return NoVsdProps()
+        return self.StyleProp(parent, kind, depth + 1)
+    }
+
+    fn Prop(self, s VsdShape, master VsdShape, kind i32) VsdProps {
+        const items = cells.Handles<VsdShape>()
+        items.Add(s.Clone())
+        items.Add(master.Clone())
+        const chain = items.Clone()
+        for c in chain.Items() {
+            if c.IsNull() continue
+            const p = c.Props()
+            const has = p.HasLine() if kind == 0 else (p.HasFill() if kind == 1 else (p.HasChar() if kind == 2 else (p.HasPara() if kind == 3 else p.HasBlock())))
+            if has return p
+        }
+        for c2 in chain.Items() {
+            if c2.IsNull() continue
+            const sid = c2.LineStyle() if kind == 0 else (c2.FillStyle() if kind == 1 else c2.TextStyle())
+            const r = self.StyleProp(sid, kind, 0)
+            if !r.IsNull() return r
+        }
+        return NoVsdProps()
+    }
+
+    fn ApplyStyle(self, s VsdShape, master VsdShape, st Style, oneD bool) void {
+        const lp = self.Prop(s, master, 0)
+        if !lp.IsNull() {
+            if lp.LinePattern() == 0 {
+                st.SetStroke("none")
+            } else {
+                st.SetStroke(VsdBuilderWithAlpha(lp.LineColor(), lp.LineTrans()))
+                st.SetStrokeWidth(numeric.Max(lp.LineWidth() * PxPerIn(), 0.5))
+                st.SetDash(VsdxDashFromVisio(lp.LinePattern()))
+            }
+            st.SetCornerRadius(lp.Rounding() * PxPerIn())
+            st.SetArrowStart(VsdxArrowFromVisio(lp.BeginArrow()))
+            st.SetArrowEnd(VsdxArrowFromVisio(lp.EndArrow()))
+            st.SetArrowSize(numeric.Max(lp.ArrowSize() / 2.0, 0.5))
+        } else {
+            st.SetStroke("#000000")
+            st.SetStrokeWidth(1.0)
+        }
+        const fp = self.Prop(s, master, 1)
+        if oneD || !fp.IsNull() && fp.FillPattern() == 0 {
+            st.SetFillKind(FillKind.None)
+        } else {
+            if !fp.IsNull() {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill(VsdBuilderWithAlpha(fp.FillColor(), fp.FillTrans()))
+                st.SetFill2(fp.FillBg())
+                if fp.FillPattern() >= 25 && fp.FillPattern() <= 40 {
+                    st.SetFillKind(FillKind.Linear)
+                    st.SetGradientAngle(90.0)
+                }
+            } else {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill("#ffffff")
+            }
+        }
+        if !fp.IsNull() && fp.ShadowPattern() != 0 && !oneD {
+            st.SetShadow(true)
+            st.SetShadowColor(VsdBuilderWithAlpha(fp.ShadowColor(), 0.6))
+        }
+        const cp = self.Prop(s, master, 2)
+        if !cp.IsNull() {
+            st.SetFontSize(cp.FontSize() * 72.0)
+            st.SetTextColor(VsdBuilderWithAlpha(cp.TextColor(), cp.TextTrans()))
+            st.SetBold((cp.CharStyle() & 1) != 0)
+            st.SetItalic((cp.CharStyle() & 2) != 0)
+            st.SetUnderline((cp.CharStyle() & 4) != 0)
+            st.SetStrike(cp.Strike())
+            if cp.Font() != "" && cp.Font() != "Themed" {
+                st.SetFontFamily(cp.Font())
+            }
+        }
+        const pp = self.Prop(s, master, 3)
+        if !pp.IsNull() {
+            st.SetHalign(TextHAlign.Left if pp.Align() == 0 else (TextHAlign.Right if pp.Align() == 2 else TextHAlign.Center))
+        }
+        const bp = self.Prop(s, master, 4)
+        if !bp.IsNull() {
+            st.SetValign(TextVAlign.Top if bp.Valign() == 0 else (TextVAlign.Bottom if bp.Valign() == 2 else TextVAlign.Middle))
+        }
+    }
+
+    fn LocalMatrix(self, x VsdShape) sit.Matrix {
+        var mt = sit.IdentityMatrix()
+        mt.Translate(x.PinX(), x.PinY())
+        if x.Angle() != 0.0 {
+            mt.Rotate(x.Angle())
+        }
+        mt.Scale(-1.0 if x.FlipX() else 1.0, -1.0 if x.FlipY() else 1.0)
+        mt.Translate(-x.LocX(), -x.LocY())
+        return mt
+    }
+
+    fn BuildItem(self, s VsdShape, owner VsdPage, parent sit.Matrix, scope VsdPage) Item {
+        if s.Type() == 0x4d return NoItem()
+        const master = self.MasterOf(s, scope)
+        const childScope = self.M().Master(s.MasterPage()) if s.MasterPage() != VsdNone() else scope.Clone()
+        const xf = s.Clone() if s.HasXform() || master.IsNull() || !master.HasXform() else master.Clone()
+        const oneD = s.OneD() || !master.IsNull() && master.OneD() && !s.HasXform()
+        const local = VsdBuilderMul(self.LocalMatrix(xf), parent)
+        var it = NoItem()
+        const kids = owner.ChildrenOf(s)
+        if oneD {
+            it = self.BuildConnector(s, master, xf, parent, local).base.Clone()
+            self.ConnectorShapes().Add(s.Clone())
+        } else {
+            if s.Type() == 0x47 || kids.Size() > 0 {
+                const g = NewGroup()
+                self.ApplyStyle(s, master, g.base.Style(), false)
+                g.base.SetText(VsdBuilderCleanText(values.EitherText(s.Text(), master.Text() if !master.IsNull() else .None)))
+                for c in kids.Items() {
+                    const ci = self.BuildItem(c, owner, local, childScope)
+                    if !ci.IsNull() {
+                        g.Children().Add(ci.Clone())
+                    }
+                }
+                if kids.Size() == 0 && !master.IsNull() && !childScope.IsNull() {
+                    for c2 in childScope.ChildrenOf(master).Items() {
+                        const ci = self.BuildItem(c2, childScope, local, childScope)
+                        if !ci.IsNull() {
+                            g.Children().Add(ci.Clone())
+                        }
+                    }
+                }
+                if g.Children().Size() == 0 {
+                    it = self.BuildShape(s, master, xf, local).base.Clone()
+                } else {
+                    it = g.base.Clone()
+                }
+            } else {
+                it = self.BuildShape(s, master, xf, local).base.Clone()
+            }
+        }
+        if it.IsNull() return NoItem()
+        it.SetIdValue(self.Prefix() + format.I32(self.PageNo()) + "_" + format.U32(s.IdValue()))
+        if s.Name() != "" {
+            it.SetName(s.Name())
+        }
+        if s.Link() != "" {
+            it.SetLink(s.Link())
+        }
+        for f in s.Fields().Items() {
+            it.Fields().Add(NewDataField(f.Key(), f.Value()))
+        }
+        if it.Fields().Size() == 0 && !master.IsNull() {
+            for f2 in master.Fields().Items() {
+                it.Fields().Add(NewDataField(f2.Key(), f2.Value()))
+            }
+        }
+        const lm = s.Layers() if s.Layers() != "" else (master.Layers() if !master.IsNull() else "")
+        if self.Layers().Size() > 0 {
+            var li = 0
+            if cells.Strip(lm) != "" {
+                li = numeric.ParseInt(cells.Split(lm, ";", 0).At(0))
+            }
+            it.SetLayerId(self.Layers().At(li).IdValue() if li >= 0 && li < self.Layers().Size() else self.Layers().At(0).IdValue())
+        }
+        self.Items().Set(s.IdValue(), it.Clone())
+        return it
+    }
+
+    fn Geometry(self, s VsdShape, master VsdShape, xf VsdShape, &fromMaster bool) cells.List<GeomPart> {
+        fromMaster = false
+        var src = s.Clone()
+        var sx = 1.0
+        var sy = 1.0
+        if s.Geoms().Size() == 0 && !master.IsNull() && master.Geoms().Size() > 0 {
+            src = master.Clone()
+            fromMaster = true
+            if numeric.Abs(master.Width()) > 1e-9 {
+                sx = xf.Width() / master.Width()
+            }
+            if numeric.Abs(master.Height()) > 1e-9 {
+                sy = xf.Height() / master.Height()
+            }
+        }
+        const parts = cells.Handles<GeomPart>()
+        const toLocal = sit.NewMatrix(PxPerIn() * sx, 0.0, 0.0, -PxPerIn() * sy, 0.0, xf.Height() * PxPerIn())
+        for g in src.Geoms().Items() {
+            if g.NoShow() || g.NoFill() && g.NoLine() continue
+            const path = self.BuildPath(g, src, xf.Width() if src.Same(s) else src.Width(), xf.Height() if src.Same(s) else src.Height())
+            if path.IsEmpty() continue
+            path.Transform(toLocal)
+            const closed = path.HasClosedSubpath()
+            var mode = PartMode.FillStroke
+            if !closed || g.NoFill() {
+                mode = PartMode.Stroke
+            } else {
+                if g.NoLine() {
+                    mode = PartMode.FillOnly
+                } else {
+                    mode = PartMode.FillStroke
+                }
+            }
+            parts.Add(NewGeomPart(path, mode, .None))
+        }
+        return parts
+    }
+
+    fn BuildShape(self, s VsdShape, master VsdShape, xf VsdShape, local sit.Matrix) Shape {
+        const wi = xf.Width()
+        const hi = xf.Height()
+        const wpx = wi * PxPerIn()
+        const hpx = hi * PxPerIn()
+        const lm = sit.NewMatrix(1.0 / PxPerIn(), 0.0, 0.0, -1.0 / PxPerIn(), 0.0, hi)
+        const a = VsdBuilderMul(VsdBuilderMul(lm, local), self.ToPx())
+        const foreign = s.Type() == 0x4e || !master.IsNull() && master.Type() == 0x4e
+        const found = s.Foreign()
+        const fdata = found.Clone() if !found.IsNull() else master.Foreign() if !master.IsNull() else values.NoOctets()
+        const text = VsdBuilderCleanText(values.EitherText(s.Text(), master.Text() if !master.IsNull() else .None))
+        var shape = NoShape()
+        var fm = false
+        const parts = cells.Handles<GeomPart>() if foreign else self.Geometry(s, master, xf, &fm)
+        var mname = ""
+        if s.MasterPage() != VsdNone() {
+            const mp = self.M().Master(s.MasterPage())
+            if !mp.IsNull() {
+                mname = mp.Name()
+            }
+        }
+        const mapped = VsdBuilderKindForMaster(mname)
+        if foreign && !fdata.IsNull() && fdata.Size() > 0 {
+            const img = NewImageShape()
+            const ftype = s.ForeignType() if s.ForeignType() >= 0 else (master.ForeignType() if !master.IsNull() else 1)
+            const fformat = s.ForeignFormat() if s.ForeignType() >= 0 else (master.ForeignFormat() if !master.IsNull() else 0)
+            img.SetBytes(VsdBuilderImageBytes(fdata, ftype, fformat))
+            img.SetMime(ImageShapeSniffMime(img.Bytes()))
+            shape = img.base.Clone()
+        } else {
+            if !mapped.IsNone() && parts.Size() > 0 {
+                shape = NewShape(cells.OrEmpty(mapped), 0.0, 0.0, 120.0, 60.0)
+            } else {
+                if parts.Size() == 0 {
+                    if text == "" return NoShape()
+                    shape = NewShape("text", 0.0, 0.0, 120.0, 60.0)
+                } else {
+                    if parts.Size() == 1 && VsdBuilderIsBox(parts.At(0).Path(), wpx, hpx) && parts.At(0).Mode() == PartMode.FillStroke {
+                        shape = NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)
+                    } else {
+                        const ps = NewPathShape()
+                        const path = NewPathData()
+                        var anyFill = false
+                        var anyLine = false
+                        for part in parts.Items() {
+                            path.Append(part.Path())
+                            if part.Mode() != PartMode.Stroke {
+                                anyFill = true
+                            }
+                            if part.Mode() != PartMode.FillOnly {
+                                anyLine = true
+                            }
+                        }
+                        ps.SetPath(path.Clone())
+                        ps.SetNaturalW(numeric.Max(wpx, 1e-3))
+                        ps.SetNaturalH(numeric.Max(hpx, 1e-3))
+                        shape = ps.base.Clone()
+                        self.ApplyStyle(s, master, shape.base.Style(), false)
+                        if !anyFill {
+                            shape.base.Style().SetFillKind(FillKind.None)
+                        }
+                        if !anyLine {
+                            shape.base.Style().SetStroke("none")
+                        }
+                        shape.SetW(wpx)
+                        shape.SetH(hpx)
+                        VsdBuilderDecompose(a, shape)
+                        shape.base.SetText(strings.Copy(text))
+                        return shape
+                    }
+                }
+            }
+        }
+        shape.SetW(wpx)
+        shape.SetH(hpx)
+        VsdBuilderDecompose(a, shape)
+        self.ApplyStyle(s, master, shape.base.Style(), false)
+        if shape.Kind() == "text" && !shape.base.IsImageShape() {
+            shape.base.Style().SetFillKind(FillKind.None)
+            shape.base.Style().SetStroke("none")
+        }
+        if shape.base.IsImageShape() {
+            shape.base.Style().SetFillKind(FillKind.None)
+            shape.base.Style().SetStroke("none")
+        } else {
+            shape.base.SetText(strings.Copy(text))
+        }
+        return shape
+    }
+
+    fn PagePoint(self, parent sit.Matrix, x f64, y f64) Point {
+        var x2 = x
+        var y2 = y
+        const mt = VsdBuilderMul(parent, self.ToPx())
+        const moved = mt.TransformPoint(x2, y2)
+        x2 = moved[0]
+        y2 = moved[1]
+        return NewPoint(x2, y2)
+    }
+
+    fn BuildConnector(self, s VsdShape, master VsdShape, xf VsdShape, parent sit.Matrix, local sit.Matrix) Connector {
+        const c = NewConnector()
+        self.ApplyStyle(s, master, c.base.Style(), true)
+        c.base.Style().SetFillKind(FillKind.None)
+        const src = s.Clone() if s.OneD() else master.Clone()
+        const b = self.PagePoint(parent, src.Bx(), src.By())
+        const e = self.PagePoint(parent, src.Ex(), src.Ey())
+        c.Src().SetX(b.X)
+        c.Src().SetY(b.Y)
+        c.Dst().SetX(e.X)
+        c.Dst().SetY(e.Y)
+        var pts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        const mt = VsdBuilderMul(local, self.ToPx())
+        const gsrc = s.Clone() if s.Geoms().Size() > 0 else master.Clone()
+        if !gsrc.IsNull() {
+            for g in gsrc.Geoms().Items() {
+                if g.NoShow() continue
+                const path = self.BuildPath(g, gsrc, xf.Width(), xf.Height())
+                path.Transform(mt)
+                for poly in path.Flatten(0.5).Items() {
+                    for p in poly.Pts().Items() {
+                        pts.Add(p)
+                    }
+                }
+                break
+            }
+        }
+        var ortho = pts.Size() > 2
+        for i in range(1, pts.Size(), 1) {
+            if numeric.Abs(pts.At(i).X - pts.At(i - 1).X) > 0.5 && numeric.Abs(pts.At(i).Y - pts.At(i - 1).Y) > 0.5 {
+                ortho = false
+            }
+        }
+        var mname = ""
+        if s.MasterPage() != VsdNone() {
+            const mp = self.M().Master(s.MasterPage())
+            if !mp.IsNull() {
+                mname = values.Down(mp.Name())
+            }
+        }
+        if strings.Contains(mname, "dynamic connector") || ortho {
+            c.SetRoute(RouteKind.Orthogonal)
+        } else {
+            c.SetRoute(RouteKind.Straight)
+        }
+        var chosen cells.List<Point> = cells.NullList<Point>()
+        if pts.Size() >= 2 {
+            chosen = pts.Copy()
+        } else {
+            const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+            items.Add(b)
+            items.Add(e)
+            chosen = items.Clone()
+        }
+        c.SetPoints(chosen.Clone())
+        if c.Route() == RouteKind.Straight && pts.Size() > 2 {
+            var wp = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+            for i in range(1, pts.Size() - 1, 1) {
+                wp.Add(pts.At(i))
+            }
+            c.SetWaypoints(wp.Copy())
+        }
+        c.base.SetText(VsdBuilderCleanText(values.EitherText(s.Text(), master.Text() if !master.IsNull() else .None)))
+        return c
+    }
+
+    fn BuildPath(self, g VsdGeom, owner VsdShape, w f64, h f64) PathData {
+        const p = NewPathData()
+        var cx = 0.0
+        var cy = 0.0
+        var sx = 0.0
+        var sy = 0.0
+        var started = false
+        for r in g.Ordered().Items() {
+            const x = r.X()
+            const y = r.Y()
+            const subject = r.Kind()
+            if subject == 0x8a {
+                VsdBuilderCloseIf(p, cx, cy, sx, sy, started)
+                p.MoveTo(x, y)
+                sx = x
+                cx = sx
+                sy = y
+                cy = sy
+                started = true
+                continue
+            }
+            if subject == 0x8b || subject == 0xa5 || subject == 0xa6 {
+                VsdBuilderEnsureStart(p, &started, cx, cy, &sx, &sy)
+                p.LineTo(x, y)
+            }
+            if subject == 0x8c {
+                VsdBuilderEnsureStart(p, &started, cx, cy, &sx, &sy)
+                const dx = x - cx
+                const dy = y - cy
+                const len = numeric.Hypot(dx, dy)
+                if numeric.Abs(r.A()) < 1e-9 || len < 1e-9 {
+                    p.LineTo(x, y)
+                } else {
+                    const mx = (cx + x) / 2.0 + r.A() * dy / len
+                    const my = (cy + y) / 2.0 - r.A() * dx / len
+                    VsdBuilderArc3(p, cx, cy, mx, my, x, y)
+                }
+            }
+            if subject == 0x90 {
+                VsdBuilderEnsureStart(p, &started, cx, cy, &sx, &sy)
+                VsdBuilderEllArc(p, cx, cy, r.A(), r.B(), x, y, r.C(), r.D())
+            }
+            if subject == 0x8f {
+                VsdBuilderCloseIf(p, cx, cy, sx, sy, started)
+                VsdBuilderAddEllipse(p, x, y, r.A(), r.B(), r.C(), r.D())
+                started = false
+                sx = x
+                cx = sx
+                sy = y
+                cy = sy
+                continue
+            }
+            if subject == 0x8d continue
+            if subject == 0xc1 {
+                VsdBuilderEnsureStart(p, &started, cx, cy, &sx, &sy)
+                var pts = r.Pts().Copy()
+                var xt = r.Xtype()
+                var yt = r.Ytype()
+                if r.DataId() != VsdNone() && owner.Data().Has(r.DataId()) {
+                    const d = values.ValueOr<VsdPolyData>(owner.Data().Get(r.DataId()), NoVsdPolyData())
+                    pts = d.Pts().Copy()
+                    xt = d.Xtype()
+                    yt = d.Ytype()
+                }
+                var i = 0
+                while i + 1 < pts.Size() {
+                    p.LineTo(pts.At(i) * w if xt == 0 else pts.At(i), pts.At(i + 1) * h if yt == 0 else pts.At(i + 1))
+                    i += 2
+                }
+                p.LineTo(x, y)
+            }
+            if subject == 0xc3 {
+                VsdBuilderEnsureStart(p, &started, cx, cy, &sx, &sy)
+                var ctrl = r.Pts().Copy()
+                var knots = r.Knots().Copy()
+                var weights = r.Weights().Copy()
+                var deg = r.Degree()
+                var nxt = r.Xtype()
+                var nyt = r.Ytype()
+                if r.DataId() != VsdNone() && owner.Data().Has(r.DataId()) {
+                    const d = values.ValueOr<VsdPolyData>(owner.Data().Get(r.DataId()), NoVsdPolyData())
+                    ctrl = d.Pts().Copy()
+                    deg = d.Degree()
+                    nxt = d.Xtype()
+                    nyt = d.Ytype()
+                    var kn = cells.RealsOf([r.KnotPrev()])
+                    for v in d.Knots().Items() {
+                        kn.Add(v)
+                    }
+                    kn.Add(r.Knot())
+                    kn.Add(d.LastKnot())
+                    knots = kn.Copy()
+                    var wt = cells.RealsOf([r.WeightPrev()])
+                    for v2 in d.Weights().Items() {
+                        wt.Add(v2)
+                    }
+                    wt.Add(r.Weight())
+                    weights = wt.Copy()
+                }
+                var absCtrl = cells.Reals()
+                var i = 0
+                while i + 1 < ctrl.Size() {
+                    absCtrl.Add(ctrl.At(i) * w if nxt == 0 else ctrl.At(i))
+                    absCtrl.Add(ctrl.At(i + 1) * h if nyt == 0 else ctrl.At(i + 1))
+                    i += 2
+                }
+                if absCtrl.Size() == 0 {
+                    p.LineTo(x, y)
+                } else {
+                    VsdBuilderNurbs(p, cx, cy, absCtrl, knots, weights, deg, x, y)
+                }
+            }
+            if subject != 0x8a && subject != 0x8b && subject != 0xa5 && subject != 0xa6 && subject != 0x8c && subject != 0x90 && subject != 0x8f && subject != 0x8d && subject != 0xc1 && subject != 0xc3 {
+                continue
+            }
+            cx = x
+            cy = y
+        }
+        VsdBuilderCloseIf(p, cx, cy, sx, sy, started)
+        return p
+    }
+}
+
+fn NoVsdBuilder() VsdBuilder { VsdBuilder { cell = cells.NullCell<vsdBuilderData>() } }
+
+fn vsdBuilderFields() vsdBuilderData {
+
+    vsdBuilderData {
+        m = NoVsdModel()
+        pageH = 11.0
+        pageNo = 0
+        prefix = "v"
+        items = cells.UintMap<Item>(fn(value Item) Item { value.Clone() })
+        connectorShapes = cells.Handles<VsdShape>()
+        layers = cells.Handles<Layer>()
+        layerPage = NoVsdPage()
+    }
+}
+
+fn freshVsdBuilder() VsdBuilder {
+
+    VsdBuilder { cell = cells.NewCell(vsdBuilderFields()) }
+}
+
+fn NewVsdBuilder(m VsdModel) VsdBuilder {
+    const made = freshVsdBuilder()
+    made.SetM(m.Clone())
+    made
+}
+
+fn VsdBuilderMul(a sit.Matrix, b sit.Matrix) sit.Matrix {
+    var r = sit.IdentityMatrix()
+    r = a.Then(b)
+    return r
+}
+
+fn VsdBuilderWithAlpha(c String, trans f64) String {
+    if trans <= 0.001 return strings.Copy(c)
+    var rgba = ZeroRgba()
+    if !ColorsParse(.Some(strings.Copy(c)), &rgba) return strings.Copy(c)
+    rgba.A = numeric.Clamp(1.0 - trans, 0.0, 1.0)
+    return ToHex(rgba, true)
+}
+
+fn VsdBuilderCleanText(t Option<String>) String {
+    if t.IsNone() return ""
+    const sb = cells.NewWriter()
+    var i = 0
+    var c u32 = 0
+    while cells.NextChar(cells.OrEmpty(t), &i, &c) {
+        if c == 0xfffc || c == 0 continue
+        if c == 13 || c == 0x2028 || c == 0x2029 || c == 0x0b {
+            c = 10
+        }
+        sb.AppendChar(c)
+    }
+    var r = values.Replaced(sb.Text(), "\n\n", "\n")
+    while strings.EndsWith(r, "\n") {
+        r = cells.Substring(r, 0, cells.Length(r) - 1)
+    }
+    return r
+}
+
+fn VsdBuilderDecompose(a sit.Matrix, shape Shape) void {
+    const det = a.Xx * a.Yy - a.Xy * a.Yx
+    const flip = det < 0.0
+    const fx = -1.0 if flip else 1.0
+    var r = numeric.Atan2(fx * a.Yx, fx * a.Xx) * 180.0 / numeric.Pi()
+    if numeric.Abs(r) < 1e-7 {
+        r = 0.0
+    }
+    shape.SetFlipH(flip)
+    shape.SetFlipV(false)
+    shape.SetRotation(DocumentNormalizeAngle(r))
+    if numeric.Abs(shape.Rotation() - 360.0) < 1e-6 {
+        shape.SetRotation(0.0)
+    }
+    var cx = shape.W() / 2.0
+    var cy = shape.H() / 2.0
+    const moved = a.TransformPoint(cx, cy)
+    cx = moved[0]
+    cy = moved[1]
+    shape.SetX(cx - shape.W() / 2.0)
+    shape.SetY(cy - shape.H() / 2.0)
+}
+
+fn VsdBuilderKindForMaster(name String) Option<String> {
+    var n = cells.Strip(values.Down(name))
+    const dot = values.LastIndexOf(n, ".", 0)
+    var d = 0.0
+    if dot > 0 && values.TryReal(cells.Substring(n, dot + 1, -1), &d) {
+        n = cells.Substring(n, 0, dot)
+    }
+    if n == "rectangle" || n == "square" return .Some("rectangle")
+    if n == "rounded rectangle" return .Some("rounded-rectangle")
+    if n == "ellipse" return .Some("ellipse")
+    if n == "circle" return .Some("circle")
+    if n == "process" return .Some("process")
+    if n == "decision" return .Some("decision")
+    if n == "start/end" || n == "terminator" return .Some("terminator")
+    if n == "data" return .Some("data")
+    if n == "document" return .Some("document")
+    if n == "multiple documents" return .Some("multi-document")
+    if n == "database" return .Some("database")
+    if n == "stored data" return .Some("stored-data")
+    if n == "predefined process" || n == "subprocess" return .Some("predefined-process")
+    if n == "manual input" return .Some("manual-input")
+    if n == "manual operation" return .Some("manual-operation")
+    if n == "preparation" return .Some("preparation")
+    if n == "display" return .Some("display")
+    if n == "delay" return .Some("delay")
+    if n == "internal storage" return .Some("internal-storage")
+    if n == "card" return .Some("card")
+    if n == "paper tape" return .Some("punched-tape")
+    if n == "off-page reference" return .Some("off-page")
+    if n == "on-page reference" return .Some("on-page")
+    if n == "loop limit" return .Some("loop-limit")
+    if n == "triangle" return .Some("triangle")
+    if n == "pentagon" return .Some("pentagon")
+    if n == "hexagon" return .Some("hexagon")
+    if n == "octagon" return .Some("octagon")
+    if n == "diamond" return .Some("diamond")
+    if n == "parallelogram" return .Some("parallelogram")
+    if n == "trapezoid" return .Some("trapezoid")
+    if n == "cross" return .Some("cross")
+    if n == "5-point star" || n == "star" return .Some("star")
+    if n == "cloud" return .Some("cloud")
+    if n == "cube" return .Some("cube")
+    if n == "cylinder" return .Some("cylinder")
+    if n == "heart" return .Some("heart")
+    return .None
+}
+
+fn VsdBuilderImageBytes(data values.Octets, typeValue i32, formatValue i32) values.Octets {
+    if typeValue == 1 && (formatValue == 0 || formatValue == 255) && data.Size() > 16 && !(i32.From(data.At(0)) == 66 && i32.From(data.At(1)) == 77) {
+        const header = values.UintOfI32((i32.From(data.At(0)) | (i32.From(data.At(1)) << 8)) | (i32.From(data.At(2)) << 16)) | (u32.From(data.At(3)) << 24)
+        var bits = values.UintOfI32(i32.From(data.At(14)) | (i32.From(data.At(15)) << 8)) if data.Size() > 15 else 24
+        var used = values.UintOfI32((i32.From(data.At(32)) | (i32.From(data.At(33)) << 8)) | (i32.From(data.At(34)) << 16)) | (u32.From(data.At(35)) << 24) if data.Size() > 35 else 0
+        if header == 12 {
+            bits = values.UintOfI32(i32.From(data.At(10)) | (i32.From(data.At(11)) << 8)) if data.Size() > 11 else 24
+            used = 0
+        }
+        const colors = used if used > 0 else (values.ShlU32(u32.From(1), values.IntOfU32(bits)) if bits <= 8 else 0)
+        const off = values.AddU32(values.AddU32(u32.From(14), header), values.MulU32(colors, values.UintOfI32(3 if header == 12 else 4)))
+        const size = values.UintOfI32(data.Size() + 14)
+        const buf = values.NewOctets(0)
+        buf.AddAll(values.OctetsOfInts([66, 77, i32.From(values.ByteOfU32(size & 0xff)), i32.From(values.ByteOfU32((size >> 8) & 0xff)), i32.From(values.ByteOfU32((size >> 16) & 0xff)), i32.From(values.ByteOfU32(size >> 24)), 0, 0, 0, 0, i32.From(values.ByteOfU32(off & 0xff)), i32.From(values.ByteOfU32((off >> 8) & 0xff)), i32.From(values.ByteOfU32((off >> 16) & 0xff)), i32.From(values.ByteOfU32(off >> 24))]))
+        buf.AddAll(data)
+        return buf.Clone()
+    }
+    return data.Copy()
+}
+
+fn VsdBuilderIsBox(p PathData, w f64, h f64) bool {
+    const polys = p.Flatten(0.5)
+    if polys.Size() != 1 || !polys.At(0).Closed() || polys.At(0).Pts().Size() != 4 return false
+    for pt in polys.At(0).Pts().Items() {
+        const okx = numeric.Abs(pt.X) < 0.5 || numeric.Abs(pt.X - w) < 0.5
+        const oky = numeric.Abs(pt.Y) < 0.5 || numeric.Abs(pt.Y - h) < 0.5
+        if !okx || !oky return false
+    }
+    return true
+}
+
+fn VsdBuilderArc3(p PathData, sx f64, sy f64, mx f64, my f64, ex f64, ey f64) void {
+    const d = 2.0 * (sx * (my - ey) + mx * (ey - sy) + ex * (sy - my))
+    if numeric.Abs(d) < 1e-12 {
+        p.LineTo(ex, ey)
+        return
+    }
+    const s2 = sx * sx + sy * sy
+    const m2 = mx * mx + my * my
+    const e2 = ex * ex + ey * ey
+    const cx = (s2 * (my - ey) + m2 * (ey - sy) + e2 * (sy - my)) / d
+    const cy = (s2 * (ex - mx) + m2 * (sx - ex) + e2 * (mx - sx)) / d
+    const r = numeric.Hypot(sx - cx, sy - cy)
+    const a0 = numeric.Atan2(sy - cy, sx - cx)
+    const am = numeric.Atan2(my - cy, mx - cx)
+    const a1 = numeric.Atan2(ey - cy, ex - cx)
+    const d1 = VsdBuilderNorm(a1 - a0)
+    const dm = VsdBuilderNorm(am - a0)
+    const sweep = d1 if dm <= d1 else d1 - 2.0 * numeric.Pi()
+    const n = numeric.MaxInt(4, values.IntOfF64(numeric.Ceil(numeric.Abs(sweep) / (numeric.Pi() / 12.0))))
+    for i in range(1, n + 1, 1) {
+        const t = a0 + sweep * f64.From(i) / f64.From(n)
+        if i == n {
+            p.LineTo(ex, ey)
+        } else {
+            p.LineTo(cx + r * numeric.Cos(t), cy + r * numeric.Sin(t))
+        }
+    }
+}
+
+fn VsdBuilderNorm(a f64) f64 {
+    var a2 = a
+    if numeric.IsNaN(a2) || values.InfinitySign(a2) != 0 return 0.0
+    while a2 < 0.0 {
+        a2 += 2.0 * numeric.Pi()
+    }
+    while a2 >= 2.0 * numeric.Pi() {
+        a2 -= 2.0 * numeric.Pi()
+    }
+    return a2
+}
+
+fn VsdBuilderEllArc(p PathData, sx f64, sy f64, ax f64, ay f64, ex f64, ey f64, angle f64, ratio f64) void {
+    var ratio2 = ratio
+    if numeric.Abs(ratio2) < 1e-9 {
+        ratio2 = 1.0
+    }
+    const ca = numeric.Cos(-angle)
+    const sa = numeric.Sin(-angle)
+    const tsx = sx * ca - sy * sa
+    const tsy = (sx * sa + sy * ca) * ratio2
+    const tax = ax * ca - ay * sa
+    const tay = (ax * sa + ay * ca) * ratio2
+    const tex = ex * ca - ey * sa
+    const tey = (ex * sa + ey * ca) * ratio2
+    const tmp = NewPathData()
+    tmp.MoveTo(tsx, tsy)
+    VsdBuilderArc3(tmp, tsx, tsy, tax, tay, tex, tey)
+    const cb = numeric.Cos(angle)
+    const sb = numeric.Sin(angle)
+    var i = 1
+    while i < tmp.Segs().Size() {
+        const s = tmp.Segs().At(i)
+        const x = s.X()
+        const y = s.Y() / ratio2
+        p.LineTo(x * cb - y * sb, x * sb + y * cb)
+        i += 1
+    }
+    const last = p.Segs().At(p.Segs().Size() - 1)
+    last.SetX(ex)
+    last.SetY(ey)
+}
+
+fn VsdBuilderAddEllipse(p PathData, x f64, y f64, a f64, b f64, c f64, d f64) void {
+    const ux = a - x
+    const uy = b - y
+    const vx = c - x
+    const vy = d - y
+    const k = PathDataKappa()
+    p.MoveTo(x + ux, y + uy)
+    p.CurveTo(x + ux + k * vx, y + uy + k * vy, x + vx + k * ux, y + vy + k * uy, x + vx, y + vy)
+    p.CurveTo(x + vx - k * ux, y + vy - k * uy, x - ux + k * vx, y - uy + k * vy, x - ux, y - uy)
+    p.CurveTo(x - ux - k * vx, y - uy - k * vy, x - vx - k * ux, y - vy - k * uy, x - vx, y - vy)
+    p.CurveTo(x - vx + k * ux, y - vy + k * uy, x + ux - k * vx, y + uy - k * vy, x + ux, y + uy)
+    p.Close()
+}
+
+fn VsdBuilderNurbs(p PathData, sx f64, sy f64, ctrl cells.List<f64>, knotsIn cells.List<f64>, weightsIn cells.List<f64>, degree i32, ex f64, ey f64) void {
+    var degree2 = degree
+    var cx = cells.RealsOf([sx])
+    var cy = cells.RealsOf([sy])
+    var i = 0
+    while i + 1 < ctrl.Size() {
+        cx.Add(ctrl.At(i))
+        cy.Add(ctrl.At(i + 1))
+        i += 2
+    }
+    cx.Add(ex)
+    cy.Add(ey)
+    const n = cx.Size()
+    if degree2 < 1 {
+        degree2 = 1
+    }
+    if degree2 > 10 {
+        degree2 = 10
+    }
+    if degree2 >= n {
+        degree2 = n - 1
+    }
+    var w = cells.Reals()
+    for i2 in range(0, n, 1) {
+        w.Add(weightsIn.At(i2) if i2 < weightsIn.Size() && weightsIn.At(i2) > 1e-9 else 1.0)
+    }
+    var k = cells.Reals()
+    for v in knotsIn.Items() {
+        if numeric.IsNaN(v) || values.InfinitySign(v) != 0 {
+            p.LineTo(ex, ey)
+            return
+        }
+        k.Add(k.At(k.Size() - 1) if k.Size() > 0 && v < k.At(k.Size() - 1) else v)
+    }
+    if k.Size() == 0 || n < 2 || degree2 < 1 {
+        p.LineTo(ex, ey)
+        return
+    }
+    var lead = 0
+    while lead < k.Size() && k.At(lead) == k.At(0) {
+        lead += 1
+    }
+    while lead < degree2 + 1 && k.Size() < n + degree2 + 1 {
+        var pre = cells.RealsOf([k.At(0)])
+        for v2 in k.Items() {
+            pre.Add(v2)
+        }
+        k = pre.Copy()
+        lead += 1
+    }
+    while k.Size() < n + degree2 + 1 {
+        k.Add(k.At(k.Size() - 1))
+    }
+    const k0 = k.At(degree2)
+    const k1 = k.At(n)
+    if k1 - k0 < 1e-12 {
+        for i2 in range(1, n, 1) {
+            p.LineTo(cx.At(i2), cy.At(i2))
+        }
+        return
+    }
+    const steps = numeric.MinInt(200, numeric.MaxInt(16, n * 8))
+    for s in range(1, steps + 1, 1) {
+        const t = k0 + (k1 - k0) * f64.From(s) / f64.From(steps)
+        if s == steps {
+            p.LineTo(ex, ey)
+            break
+        }
+        var span = degree2
+        while span < n - 1 && t >= k.At(span + 1) {
+            span += 1
+        }
+        const dx = values.RealsFilled(degree2 + 1, 0.0)
+        const dy = values.RealsFilled(degree2 + 1, 0.0)
+        const dw = values.RealsFilled(degree2 + 1, 0.0)
+        for j in range(0, degree2 + 1, 1) {
+            const idx = numeric.ClampInt(span - degree2 + j, 0, n - 1)
+            dw.Set(j, w.At(idx))
+            dx.Set(j, cx.At(idx) * w.At(idx))
+            dy.Set(j, cy.At(idx) * w.At(idx))
+        }
+        for r in range(1, degree2 + 1, 1) {
+            for j in range(degree2, r - 1, -1) {
+                const i2 = span - degree2 + j
+                const denom = k.At(numeric.ClampInt(i2 + degree2 - r + 1, 0, k.Size() - 1)) - k.At(numeric.ClampInt(i2, 0, k.Size() - 1))
+                const alpha = 0.0 if numeric.Abs(denom) < 1e-12 else (t - k.At(numeric.ClampInt(i2, 0, k.Size() - 1))) / denom
+                dx.Set(j, (1.0 - alpha) * dx.At(j - 1) + alpha * dx.At(j))
+                dy.Set(j, (1.0 - alpha) * dy.At(j - 1) + alpha * dy.At(j))
+                dw.Set(j, (1.0 - alpha) * dw.At(j - 1) + alpha * dw.At(j))
+            }
+        }
+        const ww = 1.0 if numeric.Abs(dw.At(degree2)) < 1e-12 else dw.At(degree2)
+        p.LineTo(dx.At(degree2) / ww, dy.At(degree2) / ww)
+    }
+}
+
+fn VsdBuilderEnsureStart(p PathData, &started bool, cx f64, cy f64, &sx f64, &sy f64) void {
+    if started return
+    p.MoveTo(cx, cy)
+    sx = cx
+    sy = cy
+    started = true
+}
+
+fn VsdBuilderCloseIf(p PathData, cx f64, cy f64, sx f64, sy f64, started bool) void {
+    if !started || p.Segs().Size() < 2 return
+    const last = p.Segs().At(p.Segs().Size() - 1)
+    if last.Kind() == SegKind.Close || last.Kind() == SegKind.Move return
+    if numeric.Abs(cx - sx) < 1e-7 && numeric.Abs(cy - sy) < 1e-7 {
+        p.Close()
+    }
+}

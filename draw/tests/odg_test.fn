@@ -1,0 +1,627 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+@threadlocal
+var odgChecksKept i32 = 0
+
+fn odgChecks() i32 { odgChecksKept.With(fn(value i32) i32 { value }) }
+
+fn odgSetChecks(fresh i32) void {
+    odgChecksKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn odgCheck(ok bool, what String) void {
+    odgSetChecks(odgChecks() + 1)
+    if !ok {
+        panic(what)
+    }
+}
+
+fn odgNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn odgMakePng() values.Octets {
+    const surf = drawing.NewPicture(6, 4)
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(0.9, 0.2, 0.1)
+    cr.Paint()
+    return surf.Png()
+}
+
+fn odgBuildSample() Document {
+    const d = NewDocument()
+    d.SetGridSize(12.0)
+    d.SetUnits("mm")
+    d.SetTitle("Sample & <Title>")
+    const p = d.Page()
+    p.SetName("Main \"page\"")
+    p.SetWidth(900.0)
+    p.SetHeight(640.5)
+    p.SetBackground("#fdf6e3")
+    const notes = NewLayer("notes", "Notes")
+    notes.SetVisible(false)
+    notes.SetLocked(true)
+    notes.SetPrintable(false)
+    p.Layers().Add(notes.Clone())
+    p.SetActiveLayer("notes")
+    var i = 0
+    for e in ShapeLibraryEntries().Items() {
+        const s = NewShape(e.Kind(), f64.From(10 + i % 10 * 90), f64.From(10 + i / 10 * 70), e.W(), e.H())
+        ShapeLibraryApplyDefaults(s)
+        s.base.SetText(ShapeLibraryDefaultText(e.Kind()))
+        if i % 3 == 0 {
+            s.SetRotation(f64.From(30 + i))
+        }
+        if i % 4 == 1 {
+            s.SetFlipH(true)
+        }
+        if i % 5 == 2 {
+            s.SetFlipV(true)
+        }
+        d.AddItem(s.base, -1)
+        i += 1
+    }
+    const fancy = NewShape("rounded-rectangle", 100.25, 200.5, 150.75, 80.125)
+    fancy.base.Style().SetFillKind(FillKind.Linear)
+    fancy.base.Style().SetFill("#ff0000")
+    fancy.base.Style().SetFill2("#0000ff80")
+    fancy.base.Style().SetGradientAngle(33.0)
+    fancy.base.Style().SetDash(DashKind.DashDot)
+    fancy.base.Style().SetShadow(true)
+    fancy.base.Style().SetShadowColor("#11223344")
+    fancy.base.Style().SetShadowBlur(9.0)
+    fancy.base.Style().SetCornerRadius(7.0)
+    fancy.base.Style().SetOpacity(0.6)
+    fancy.base.Style().SetFontFamily("DejaVu Serif")
+    fancy.base.Style().SetFontSize(17.5)
+    fancy.base.Style().SetBold(true)
+    fancy.base.Style().SetItalic(true)
+    fancy.base.Style().SetUnderline(true)
+    fancy.base.Style().SetStrike(true)
+    fancy.base.Style().SetTextColor("#336699")
+    fancy.base.Style().SetHalign(TextHAlign.Right)
+    fancy.base.Style().SetValign(TextVAlign.Bottom)
+    fancy.base.Style().SetWrap(false)
+    fancy.base.SetText("  leading\ttab  double  space &<>\"'\n\nünïcödé trailing  ")
+    fancy.base.SetName("Fancy")
+    fancy.base.SetLocked(true)
+    fancy.base.SetLink("https://example.org/?a=1&b=2")
+    fancy.base.SetField("Owner", "Ada; Lovelace=1")
+    fancy.base.SetField("Cost", "12,5 %")
+    fancy.base.SetLayerId("notes")
+    d.AddItem(fancy.base, -1)
+    fancy.base.SetIdValue("fancy-one")
+    const radial = NewShape("ellipse", 400.0, 300.0, 80.0, 60.0)
+    radial.base.Style().SetFillKind(FillKind.Radial)
+    radial.base.Style().SetFill("#ffffff")
+    radial.base.Style().SetFill2("#00aa00")
+    radial.base.Style().SetStroke("none")
+    d.AddItem(radial.base, -1)
+    const path = NewPathShape()
+    const pd = NewPathData()
+    pd.MoveTo(0.0, 0.0)
+    pd.CurveTo(20.0, -30.0, 60.0, 30.0, 80.0, 0.0)
+    pd.LineTo(100.0, 40.0)
+    path.SetPagePath(pd)
+    path.base.MoveBy(300.0, 400.0)
+    path.base.SetW(150.0)
+    path.base.base.Style().SetArrowStart(ArrowKind.DiamondOpen)
+    path.base.base.Style().SetArrowEnd(ArrowKind.Stealth)
+    path.base.base.Style().SetArrowSize(1.5)
+    path.base.base.Style().SetDash(DashKind.Dot)
+    d.AddItem(path.base.base, -1)
+    const closed = NewPathShape()
+    const cp = NewPathData()
+    cp.MoveTo(0.0, 0.0)
+    cp.LineTo(50.0, 0.0)
+    cp.LineTo(25.0, 40.0)
+    cp.Close()
+    cp.MoveTo(10.0, 5.0)
+    cp.LineTo(40.0, 5.0)
+    cp.LineTo(25.0, 30.0)
+    cp.Close()
+    closed.SetPagePath(cp)
+    closed.base.MoveBy(500.0, 500.0)
+    closed.base.SetRotation(45.0)
+    d.AddItem(closed.base.base, -1)
+    const hline = NewPathShape()
+    const hl = NewPathData()
+    hl.MoveTo(0.0, 0.0)
+    hl.LineTo(100.0, 0.0)
+    hline.SetPagePath(hl)
+    hline.base.MoveBy(20.0, 600.0)
+    d.AddItem(hline.base.base, -1)
+    const img = NewImageShape()
+    img.SetBytes(odgMakePng())
+    img.base.SetX(600.0)
+    img.base.SetY(50.0)
+    img.base.SetW(60.0)
+    img.base.SetH(40.0)
+    img.base.SetRotation(15.0)
+    img.base.base.Style().SetStroke("#000000")
+    img.base.base.Style().SetStrokeWidth(2.0)
+    d.AddItem(img.base.base, -1)
+    const t = NewTableShape(3, 2)
+    t.base.SetX(50.0)
+    t.base.SetY(450.0)
+    t.base.SetW(200.0)
+    t.base.SetH(90.0)
+    t.SetCell(0, 0, "Name")
+    t.SetCell(0, 1, "Value")
+    t.SetCell(1, 0, "multi\nline")
+    t.SetCell(2, 1, "  x  ")
+    t.SetColFracs(cells.RealsOf([0.3, 0.7]))
+    t.SetRowFracs(cells.RealsOf([0.2, 0.5, 0.3]))
+    t.SetHeaderFill("#ffcc00")
+    d.AddItem(t.base.base, -1)
+    const t2 = NewTableShape(2, 2)
+    t2.SetHeaderRow(false)
+    t2.base.SetX(300.0)
+    t2.base.SetY(450.0)
+    d.AddItem(t2.base.base, -1)
+    const a1 = NewShape("process", 700.0, 300.0, 80.0, 40.0)
+    const a2 = NewShape("process", 700.0, 400.0, 80.0, 40.0)
+    const inner = NewGroup()
+    const a3 = NewShape("ellipse", 820.0, 300.0, 30.0, 30.0)
+    inner.Children().Add(a3.base.Clone())
+    inner.base.SetIdValue("inner")
+    const g = NewGroup()
+    g.Children().Add(a1.base.Clone())
+    g.Children().Add(a2.base.Clone())
+    g.Children().Add(inner.base.Clone())
+    g.base.SetName("Outer group")
+    g.base.SetField("k", "v")
+    d.AddItem(g.base, -1)
+    a1.base.SetIdValue(d.NewId("s"))
+    a2.base.SetIdValue(d.NewId("s"))
+    a3.base.SetIdValue(d.NewId("s"))
+    const pool = NewShape("pool", 10.0, 700.0, 500.0, 150.0)
+    d.AddItem(pool.base, -1)
+    const member = NewShape("process", 100.0, 720.0, 80.0, 40.0)
+    d.AddItem(member.base, -1)
+    odgCheck(member.base.ContainerId() == pool.base.IdValue(), "container assigned")
+    const c1 = NewConnector()
+    c1.Src().SetItemId(a1.base.IdValue())
+    c1.Src().SetPort(2)
+    c1.Dst().SetItemId(fancy.base.IdValue())
+    c1.Dst().SetPort(-1)
+    c1.SetRoute(RouteKind.Curved)
+    c1.base.SetText("yes & no")
+    c1.SetLabelPos(0.25)
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(NewPoint(500.5, 250.25))
+    items.Add(NewPoint(520.0, 260.0))
+    c1.SetWaypoints(items.Clone())
+    c1.base.Style().SetArrowStart(ArrowKind.CrowsFoot)
+    c1.base.Style().SetArrowEnd(ArrowKind.One)
+    c1.SetJumps(true)
+    d.AddItem(c1.base, -1)
+    const c2 = NewConnector()
+    c2.Src().SetX(10.0)
+    c2.Src().SetY(10.0)
+    c2.Dst().SetItemId(a3.base.IdValue())
+    c2.Dst().SetPort(1)
+    c2.SetRoute(RouteKind.Straight)
+    c2.base.Style().SetArrowEnd(ArrowKind.CircleOpen)
+    d.AddItem(c2.base, -1)
+    const c3 = NewConnector()
+    c3.Src().SetItemId(member.base.IdValue())
+    c3.Dst().SetItemId(radial.base.IdValue())
+    c3.base.Style().SetArrowEnd(ArrowKind.Bar)
+    c3.base.Style().SetArrowStart(ArrowKind.TriangleOpen)
+    d.AddItem(c3.base, -1)
+    const p2 = d.AddPage(-1, .Some("Second"))
+    p2.SetWidth(500.0)
+    p2.SetHeight(1000.0)
+    p2.SetBackground("none")
+    const t3 = NewShape("text", 10.0, 10.0, 200.0, 40.0)
+    ShapeLibraryApplyDefaults(t3)
+    t3.base.SetText("Hello second page")
+    p2.Items().Add(t3.base.Clone())
+    t3.base.SetLayerId(p2.ActiveLayer())
+    t3.base.SetIdValue(d.NewId("s"))
+    const ca = NewShape("circle", 100.0, 100.0, 50.0, 50.0)
+    ca.base.SetIdValue(d.NewId("s"))
+    ca.base.SetLayerId(p2.ActiveLayer())
+    p2.Items().Add(ca.base.Clone())
+    const cc = NewConnector()
+    cc.base.SetIdValue(d.NewId("s"))
+    cc.Src().SetItemId(t3.base.IdValue())
+    cc.Src().SetPort(0)
+    cc.Dst().SetItemId(ca.base.IdValue())
+    cc.Dst().SetPort(3)
+    cc.base.SetLayerId(p2.ActiveLayer())
+    p2.Items().Add(cc.base.Clone())
+    d.SetPageIndex(1)
+    for pg in d.Pages().Items() {
+        RouterRouteAll(pg)
+    }
+    return d
+}
+
+fn odgCompareStyle(a Style, b Style, where String) void {
+    odgCheck(a.Serialize() == b.Serialize(), "style " + where + ": " + a.Serialize() + " != " + b.Serialize())
+}
+
+fn odgCompareItem(a Item, b Item) void {
+    const w = "item " + a.IdValue()
+    odgCheck(a.SortName() == b.SortName(), w + " type")
+    odgCheck(a.IdValue() == b.IdValue(), w + " id " + b.IdValue())
+    odgCheck(a.Name() == b.Name(), w + " name")
+    odgCheck(a.LayerId() == b.LayerId(), w + " layer " + a.LayerId() + " vs " + b.LayerId())
+    odgCheck(a.Text() == b.Text(), w + " text [" + a.Text() + "] vs [" + b.Text() + "]")
+    odgCheck(a.Locked() == b.Locked(), w + " locked")
+    odgCheck(a.ContainerId() == b.ContainerId(), w + " container")
+    odgCheck(a.Link() == b.Link(), w + " link")
+    odgCheck(a.Fields().Size() == b.Fields().Size(), w + " fields")
+    for i in range(0, a.Fields().Size(), 1) {
+        odgCheck(a.Fields().At(i).Key() == b.Fields().At(i).Key() && a.Fields().At(i).Value() == b.Fields().At(i).Value(), w + " field value")
+    }
+    odgCompareStyle(a.Style(), b.Style(), w)
+    const sa = a.AsShape()
+    if !sa.IsNull() {
+        const sb = b.AsShape()
+        odgCheck(sa.Kind() == sb.Kind(), w + " kind")
+        odgCheck(odgNear(sa.X(), sb.X(), 0.001) && odgNear(sa.Y(), sb.Y(), 0.001) && odgNear(sa.W(), sb.W(), 0.001) && odgNear(sa.H(), sb.H(), 0.001), w + " box")
+        odgCheck(odgNear(sa.Rotation(), sb.Rotation(), 1e-5), w + " rotation")
+        odgCheck(sa.FlipH() == sb.FlipH() && sa.FlipV() == sb.FlipV(), w + " flip")
+    }
+    const pa = a.AsPathShape()
+    if !pa.IsNull() {
+        const pb = b.AsPathShape()
+        odgCheck(pa.Path().Segs().Size() == pb.Path().Segs().Size(), w + " path segs")
+        for i in range(0, pa.Path().Segs().Size(), 1) {
+            odgCheck(pa.Path().Segs().At(i).Kind() == pb.Path().Segs().At(i).Kind(), w + " seg kind")
+            odgCheck(odgNear(pa.Path().Segs().At(i).X(), pb.Path().Segs().At(i).X(), 0.001) && odgNear(pa.Path().Segs().At(i).Y(), pb.Path().Segs().At(i).Y(), 0.001), w + " seg pos")
+            odgCheck(odgNear(pa.Path().Segs().At(i).X1(), pb.Path().Segs().At(i).X1(), 0.001) && odgNear(pa.Path().Segs().At(i).Y2(), pb.Path().Segs().At(i).Y2(), 0.001), w + " seg ctrl")
+        }
+        odgCheck(odgNear(pa.NaturalW(), pb.NaturalW(), 0.001) && odgNear(pa.NaturalH(), pb.NaturalH(), 0.001), w + " natural")
+    }
+    const ia = a.AsImageShape()
+    if !ia.IsNull() {
+        const ib = b.AsImageShape()
+        odgCheck(ia.Mime() == ib.Mime(), w + " mime")
+        odgCheck(ia.Bytes().Size() == ib.Bytes().Size() && values.CompareBytes(ia.Bytes(), 0, ib.Bytes(), 0, ia.Bytes().Size()) == 0, w + " image bytes")
+    }
+    const ta = a.AsTableShape()
+    if !ta.IsNull() {
+        const tb = b.AsTableShape()
+        odgCheck(ta.Rows() == tb.Rows() && ta.Cols() == tb.Cols(), w + " table size")
+        for i in range(0, ta.Cells().Size(), 1) {
+            odgCheck(ta.Cells().At(i) == tb.Cells().At(i), w + " cell [" + ta.Cells().At(i) + "] vs [" + tb.Cells().At(i) + "]")
+        }
+        var i = 0
+        while i < ta.Cols() {
+            odgCheck(odgNear(ta.ColFracs().At(i), tb.ColFracs().At(i), 1e-6), w + " col frac")
+            i += 1
+        }
+        var i2 = 0
+        while i2 < ta.Rows() {
+            odgCheck(odgNear(ta.RowFracs().At(i2), tb.RowFracs().At(i2), 1e-6), w + " row frac")
+            i2 += 1
+        }
+        odgCheck(ta.HeaderRow() == tb.HeaderRow() && ta.HeaderFill() == tb.HeaderFill(), w + " header")
+    }
+    const ga = a.AsGroup()
+    if !ga.IsNull() {
+        const gb = b.AsGroup()
+        odgCheck(ga.Children().Size() == gb.Children().Size(), w + " children")
+        for i in range(0, ga.Children().Size(), 1) {
+            odgCompareItem(ga.Children().At(i), gb.Children().At(i))
+        }
+    }
+    const ca = a.AsConnector()
+    if !ca.IsNull() {
+        const cb = b.AsConnector()
+        odgCheck(ca.Route() == cb.Route(), w + " route")
+        odgCheck(ca.Src().ItemId() == cb.Src().ItemId() && ca.Src().Port() == cb.Src().Port(), w + " src")
+        odgCheck(ca.Dst().ItemId() == cb.Dst().ItemId() && ca.Dst().Port() == cb.Dst().Port(), w + " dst")
+        odgCheck(odgNear(ca.Src().X(), cb.Src().X(), 0.001) && odgNear(ca.Dst().Y(), cb.Dst().Y(), 0.001), w + " endpoint pos")
+        odgCheck(ca.Waypoints().Size() == cb.Waypoints().Size(), w + " waypoints")
+        for i in range(0, ca.Waypoints().Size(), 1) {
+            odgCheck(odgNear(ca.Waypoints().At(i).X, cb.Waypoints().At(i).X, 0.001) && odgNear(ca.Waypoints().At(i).Y, cb.Waypoints().At(i).Y, 0.001), w + " waypoint")
+        }
+        odgCheck(odgNear(ca.LabelPos(), cb.LabelPos(), 1e-6), w + " label pos")
+        odgCheck(ca.Jumps() == cb.Jumps(), w + " jumps")
+    }
+}
+
+fn odgCompareDocs(a Document, b Document) void {
+    odgCheck(a.Pages().Size() == b.Pages().Size(), "page count")
+    odgCheck(odgNear(a.GridSize(), b.GridSize(), 0.01), "grid")
+    odgCheck(a.Units() == b.Units(), "units")
+    odgCheck(a.Title() == b.Title(), "title")
+    odgCheck(a.PageIndex() == b.PageIndex(), "page index")
+    for i in range(0, a.Pages().Size(), 1) {
+        const pa = a.Pages().At(i)
+        const pb = b.Pages().At(i)
+        odgCheck(pa.IdValue() == pb.IdValue() && pa.Name() == pb.Name(), "page id/name " + pb.Name())
+        odgCheck(odgNear(pa.Width(), pb.Width(), 0.001) && odgNear(pa.Height(), pb.Height(), 0.001), "page size")
+        odgCheck(pa.Background() == pb.Background(), "page background")
+        odgCheck(pa.ActiveLayer() == pb.ActiveLayer(), "active layer")
+        odgCheck(pa.Layers().Size() == pb.Layers().Size(), "layer count")
+        for l in range(0, pa.Layers().Size(), 1) {
+            const la = pa.Layers().At(l)
+            const lb = pb.Layers().At(l)
+            odgCheck(la.IdValue() == lb.IdValue() && la.Name() == lb.Name() && la.Visible() == lb.Visible() && la.Locked() == lb.Locked() && la.Printable() == lb.Printable(), "layer " + la.IdValue())
+        }
+        odgCheck(pa.Items().Size() == pb.Items().Size(), "item count")
+        for k in range(0, pa.Items().Size(), 1) {
+            odgCompareItem(pa.Items().At(k), pb.Items().At(k))
+        }
+    }
+}
+
+fn odgScratch() String {
+    const dir = values.JoinPath([values.TemporaryDirectory(), "odg-test"])
+    discard values.MakeDirectories(dir)
+    return dir
+}
+
+fn odgTestRoundtrip() Result<bool, values.Fault> {
+    const d = odgBuildSample()
+    const got = OdgSave(d) else fault { return .Err(fault) }
+    const data = got.Clone()
+    odgCheck(data.Size() > 100, "zip written")
+    odgCheck(i32.From(data.At(30)) == 109 && i32.From(data.At(31)) == 105 && i32.From(data.At(37)) == 101, "mimetype first")
+    odgCheck(i32.From(data.At(8)) == 0 && i32.From(data.At(9)) == 0, "mimetype stored")
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got2.Clone()
+    const got3 = zip.ReadText("mimetype") else fault { return .Err(fault) }
+    odgCheck(cells.IsText(got3, "application/vnd.oasis.opendocument.graphics"), "mimetype content")
+    for part in cells.TextsOf(["content.xml", "styles.xml", "meta.xml", "META-INF/manifest.xml"]).Items() {
+        odgCheck(zip.Has(part), "part " + part)
+    }
+    const got4 = zip.ReadText("META-INF/manifest.xml") else fault { return .Err(fault) }
+    const manifest = cells.CopyOption(got4)
+    odgCheck(strings.Contains(cells.OrEmpty(manifest), "Pictures/image1.png"), "manifest picture")
+    odgCheck(zip.Has("Pictures/image1.png"), "picture stored")
+    const got5 = zip.ReadText("content.xml") else fault { return .Err(fault) }
+    const content = cells.CopyOption(got5)
+    odgCheck(strings.Contains(cells.OrEmpty(content), "draw:custom-shape") && strings.Contains(cells.OrEmpty(content), "draw:connector") && strings.Contains(cells.OrEmpty(content), "table:table") && strings.Contains(cells.OrEmpty(content), "draw:enhanced-path"), "odf elements")
+    odgCheck(strings.Contains(cells.OrEmpty(content), "draw:start-shape"), "connector glue")
+    const got6 = zip.ReadText("styles.xml") else fault { return .Err(fault) }
+    const styles = cells.CopyOption(got6)
+    odgCheck(strings.Contains(cells.OrEmpty(styles), "draw:gradient") && strings.Contains(cells.OrEmpty(styles), "draw:marker") && strings.Contains(cells.OrEmpty(styles), "draw:stroke-dash") && strings.Contains(cells.OrEmpty(styles), "draw:layer-set"), "style defs")
+    odgCheck(strings.Contains(cells.OrEmpty(styles), "fo:page-width"), "page layout")
+    const dir = odgScratch()
+    const done = values.WriteFile(values.JoinPath([strings.Copy(dir), "content.xml"]), values.OctetsOfText(cells.OrEmpty(content))) else fault { return .Err(fault) }
+    discard done
+    const done2 = values.WriteFile(values.JoinPath([strings.Copy(dir), "styles.xml"]), values.OctetsOfText(cells.OrEmpty(styles))) else fault { return .Err(fault) }
+    discard done2
+    const done3 = values.WriteFile(values.JoinPath([strings.Copy(dir), "sample.odg"]), data) else fault { return .Err(fault) }
+    discard done3
+    const got7 = OdgLoad(data) else fault { return .Err(fault) }
+    const back = got7.Clone()
+    odgCompareDocs(d, back)
+    const got8 = OdgSave(back) else fault { return .Err(fault) }
+    const again = got8.Clone()
+    const got9 = OdgLoad(again) else fault { return .Err(fault) }
+    const back2 = got9.Clone()
+    odgCompareDocs(d, back2)
+    const got10 = FormatsLoad(values.JoinPath([strings.Copy(dir), "sample.odg"])) else fault { return .Err(fault) }
+    const loaded = got10.Clone()
+    odgCompareDocs(d, loaded)
+    odgCheck(!loaded.Path().IsNone(), "odg keeps path")
+    .Ok(true)
+}
+
+fn odgTestFlatRoundtrip() Result<bool, values.Fault> {
+    const d = odgBuildSample()
+    const got = OdgSaveFlat(d) else fault { return .Err(fault) }
+    const flat = strings.Copy(got)
+    odgCheck(strings.Contains(flat, "office:mimetype=\"application/vnd.oasis.opendocument.graphics\""), "flat mimetype")
+    odgCheck(strings.Contains(flat, "office:binary-data"), "flat image data")
+    const done = values.WriteFile(values.JoinPath([odgScratch(), "sample.fodg"]), values.OctetsOfText(flat)) else fault { return .Err(fault) }
+    discard done
+    const got2 = OdgLoadFlat(flat) else fault { return .Err(fault) }
+    const back = got2.Clone()
+    odgCompareDocs(d, back)
+    const got3 = FormatsLoadData(values.OctetsOfText(flat), "x.fodg") else fault { return .Err(fault) }
+    const via = got3.Clone()
+    odgCompareDocs(d, via)
+    .Ok(true)
+}
+
+fn odgAddDir(zip ZipWriter, root String, rel String) Result<bool, values.Fault> {
+    const names = cells.Texts()
+    const found = values.ListDirectory(values.JoinPath([strings.Copy(root), strings.Copy(rel)])) else fault { return .Err(fault) }
+    for name in found.Items() { names.Add(name) }
+    names.Sort(strings.Compare)
+    for n in names.Items() {
+        const r Option<String> = .Some(strings.Copy(n)) if rel == "" else .Some(rel + "/" + n)
+        if cells.IsText(r, "mimetype") continue
+        const full = values.JoinPath([strings.Copy(root), cells.OrEmpty(r)])
+        if values.IsDirectory(full) {
+            const done = odgAddDir(zip, root, cells.OrEmpty(r)) else fault { return .Err(fault) }
+            discard done
+        } else {
+            var data = values.NoOctets()
+            const got = values.ReadFile(full) else fault { return .Err(fault) }
+            data = got.Clone()
+            const done = zip.Add(cells.OrEmpty(r), data, true) else fault { return .Err(fault) }
+            discard done
+        }
+    }
+    .Ok(true)
+}
+
+fn odgZipFixture(dir String) Result<values.Octets, values.Fault> {
+    const zip = NewZipWriter()
+    var mt Option<String> = .None
+    const got = values.ReadFile(values.JoinPath([strings.Copy(dir), "mimetype"])) else fault { return .Err(fault) }
+    mt = .Some(got.Text())
+    const done = zip.AddText("mimetype", cells.Strip(cells.OrEmpty(mt)), false) else fault { return .Err(fault) }
+    discard done
+    const done2 = odgAddDir(zip, dir, "") else fault { return .Err(fault) }
+    discard done2
+    return .Ok(zip.Finish())
+}
+
+fn odgByName(p Page, name String) Item {
+    for it in p.AllItems().Items() {
+        if it.Name() == name return it
+    }
+    return NoItem()
+}
+
+fn odgCheckLoDoc(d Document, label String) void {
+    odgCheck(d.Pages().Size() == 2, label + " two pages")
+    const p = d.Pages().At(0)
+    odgCheck(p.Name() == "Flow", label + " page name")
+    odgCheck(odgNear(p.Width(), 28.0 * PxPerCm(), 0.1) && odgNear(p.Height(), 21.0 * PxPerCm(), 0.1), label + " page size")
+    odgCheck(d.Pages().At(1).Name() == "Details", label + " second page name")
+    odgCheck(p.Layers().Size() == 2 && p.Layers().At(1).Name() == "Annotations", label + " layers")
+    odgCheck(p.Layers().At(1).Visible() && p.Layers().At(1).Locked(), label + " layer flags")
+    const start = odgByName(p, "Start").AsShape()
+    odgCheck(!start.IsNull() && start.Kind() == "terminator", label + " terminator kind")
+    odgCheck(odgNear(start.X(), 2.0 * PxPerCm(), 0.1) && odgNear(start.Y(), 1.0 * PxPerCm(), 0.1), label + " start pos")
+    odgCheck(odgNear(start.W(), 4.0 * PxPerCm(), 0.1) && odgNear(start.H(), 1.5 * PxPerCm(), 0.1), label + " start size")
+    odgCheck(start.base.Text() == "Begin here", label + " start text [" + start.base.Text() + "]")
+    odgCheck(RgbHex(start.base.Style().Fill()) == "#b3e5fc", label + " start fill " + start.base.Style().Fill())
+    odgCheck(RgbHex(start.base.Style().Stroke()) == "#01579b", label + " start stroke")
+    odgCheck(start.base.Style().Bold(), label + " start bold from span")
+    odgCheck(odgNear(start.base.Style().FontSize(), 14.0, 0.01), label + " font size")
+    const dec = odgByName(p, "Check").AsShape()
+    odgCheck(!dec.IsNull() && dec.Kind() == "decision", label + " decision")
+    odgCheck(odgNear(dec.Rotation(), 30.0, 0.01), label + " decision rotation " + values.RealText(dec.Rotation()))
+    odgCheck(odgNear(dec.Cx(), 8.0 * PxPerCm(), 0.2) && odgNear(dec.Cy(), 6.0 * PxPerCm(), 0.2), label + " decision center")
+    odgCheck(dec.base.Text() == "Ok?\nReally", label + " decision text")
+    odgCheck(dec.base.Style().FillKind() == FillKind.Linear, label + " gradient fill")
+    odgCheck(dec.base.Style().Shadow(), label + " shadow")
+    const rect = odgByName(p, "Box").AsShape()
+    odgCheck(!rect.IsNull() && rect.Kind() == "rectangle" && odgNear(rect.base.Style().CornerRadius(), 0.5 * PxPerCm(), 0.1), label + " rounded rect")
+    odgCheck(rect.base.Style().Dash() == DashKind.Dash, label + " dash")
+    odgCheck(RgbHex(rect.base.Style().Fill()) == "#729fcf", label + " default style fill inheritance " + rect.base.Style().Fill())
+    odgCheck(rect.base.LayerId() == p.Layers().At(1).IdValue(), label + " rect on annotations layer")
+    const ell = odgByName(p, "Oval").AsShape()
+    odgCheck(!ell.IsNull() && ell.Kind() == "ellipse", label + " ellipse")
+    odgCheck(ell.base.Style().FillKind() == FillKind.None, label + " fill none")
+    const conn = odgByName(p, "Link").AsConnector()
+    odgCheck(!conn.IsNull(), label + " connector")
+    odgCheck(conn.Src().ItemId() == start.base.IdValue() && conn.Src().Port() == 2, label + " connector src")
+    odgCheck(conn.Dst().ItemId() == dec.base.IdValue() && conn.Dst().Port() == 0, label + " connector dst")
+    odgCheck(conn.base.Style().ArrowEnd() == ArrowKind.Triangle && conn.base.Style().ArrowStart() == ArrowKind.None, label + " arrow")
+    odgCheck(conn.Route() == RouteKind.Orthogonal, label + " route")
+    odgCheck(conn.base.Text() == "go", label + " connector text")
+    const freeLine = odgByName(p, "Rule").AsPathShape()
+    odgCheck(!freeLine.IsNull() && freeLine.Path().Segs().Size() == 2, label + " line")
+    const pp = freeLine.PagePath()
+    odgCheck(odgNear(pp.Segs().At(0).X(), 1.0 * PxPerCm(), 0.1) && odgNear(pp.Segs().At(1).X(), 10.0 * PxPerCm(), 0.1) && odgNear(pp.Segs().At(1).Y(), 12.0 * PxPerCm(), 0.1), label + " line points")
+    odgCheck(freeLine.base.base.Style().ArrowEnd() == ArrowKind.Open, label + " line arrow")
+    const poly = odgByName(p, "Tri").AsPathShape()
+    odgCheck(!poly.IsNull() && poly.IsClosed(), label + " polygon")
+    const tpp = poly.PagePath()
+    odgCheck(odgNear(tpp.Segs().At(1).X(), 14.0 * PxPerCm(), 0.1) && odgNear(tpp.Segs().At(1).Y(), 10.0 * PxPerCm(), 0.1), label + " polygon point")
+    const custom = odgByName(p, "Blob").AsPathShape()
+    odgCheck(!custom.IsNull(), label + " enhanced path shape")
+    const cb = custom.PagePath().Bounds()
+    odgCheck(odgNear(cb.X, 15.0 * PxPerCm(), 0.5) && odgNear(cb.W, 4.0 * PxPerCm(), 0.5), label + " enhanced path bounds " + values.RealText(cb.X) + " " + values.RealText(cb.W))
+    const group = odgByName(p, "Pair").AsGroup()
+    odgCheck(!group.IsNull() && group.Children().Size() == 2, label + " group")
+    const img = odgByName(p, "Logo").AsImageShape()
+    odgCheck(!img.IsNull() && img.Bytes().Size() > 0 && img.Mime() == "image/png", label + " image")
+    odgCheck(!RendererPixbufFor(img).IsNull(), label + " image decodes")
+    const tb = odgByName(p, "Grid").AsTableShape()
+    odgCheck(!tb.IsNull() && tb.Rows() == 3 && tb.Cols() == 2, label + " table size")
+    odgCheck(tb.GetCell(0, 0) == "Item" && tb.GetCell(2, 1) == "42", label + " table cells")
+    odgCheck(tb.HeaderRow(), label + " table header")
+    odgCheck(odgNear(tb.ColFracs().At(0), 0.25, 0.01), label + " column widths")
+    const tbox = odgByName(p, "Caption").AsShape()
+    odgCheck(!tbox.IsNull() && tbox.Kind() == "text" && tbox.base.Text() == "A caption  with spaces", label + " text box [" + (tbox.base.Text() if !tbox.IsNull() else "") + "]")
+    const p2 = d.Pages().At(1)
+    const arrow = odgByName(p2, "Next").AsShape()
+    odgCheck(!arrow.IsNull() && arrow.Kind() == "arrow-right", label + " arrow shape")
+    odgCheck(arrow.FlipH(), label + " mirrored")
+    const cyl = odgByName(p2, "Store").AsShape()
+    odgCheck(!cyl.IsNull() && cyl.Kind() == "database", label + " magnetic disk")
+}
+
+fn odgTestLibreofficeFixture() Result<bool, values.Fault> {
+    const root = cells.Or(values.EnvironmentText("DRAW_FIXTURES"), "../tests/fixtures")
+    const got = odgZipFixture(values.JoinPath([strings.Copy(root), "odg", "lo-sample"])) else fault { return .Err(fault) }
+    const data = got.Clone()
+    const got2 = OdgLoad(data) else fault { return .Err(fault) }
+    const d = got2.Clone()
+    odgCheckLoDoc(d, "zip")
+    var flat Option<String> = .None
+    const got3 = values.ReadFile(values.JoinPath([strings.Copy(root), "odg", "lo-sample.fodg"])) else fault { return .Err(fault) }
+    flat = .Some(got3.Text())
+    const got4 = OdgLoadFlat(cells.OrEmpty(flat)) else fault { return .Err(fault) }
+    const f = got4.Clone()
+    odgCheckLoDoc(f, "flat")
+    const got5 = OdgSave(d) else fault { return .Err(fault) }
+    const got6 = OdgLoad(got5) else fault { return .Err(fault) }
+    const again = got6.Clone()
+    odgCheck(again.Pages().Size() == 2 && again.Pages().At(0).Items().Size() == d.Pages().At(0).Items().Size(), "reexport keeps items")
+    .Ok(true)
+}
+
+fn odgTestFormulas() void {
+    const eqs = cells.TextTable()
+    eqs.Set("f0", "$0 * 2")
+    eqs.Set("f1", "?f0 + width / 4")
+    eqs.Set("f2", "max(?f1, 10) - min(3, 4)")
+    eqs.Set("f3", "if(-1, 5, sqrt(16))")
+    eqs.Set("f4", "cos(pi) * -(2 + 3)")
+    eqs.Set("f5", "?f5 + 1")
+    const g = NewEnhancedGeometrySimple(NewRect(0.0, 0.0, 100.0, 200.0), cells.RealsOf([7.0]), eqs)
+    odgCheck(odgNear(g.Equation("f0"), 14.0, 0.01), "f0")
+    odgCheck(odgNear(g.Equation("f1"), 39.0, 0.01), "f1")
+    odgCheck(odgNear(g.Equation("f2"), 36.0, 0.01), "f2")
+    odgCheck(odgNear(g.Equation("f3"), 4.0, 0.01), "f3")
+    odgCheck(odgNear(g.Equation("f4"), 5.0, 0.01), "f4")
+    odgCheck(odgNear(g.Equation("f5"), 1.0, 0.01), "recursive guard")
+    const p = g.BuildPath("M 0 0 L ?f0 0 100 200 Z N", 50.0, 100.0)
+    odgCheck(p.Segs().Size() == 4, "path segs")
+    odgCheck(odgNear(p.Segs().At(1).X(), 7.0, 0.01) && odgNear(p.Segs().At(2).X(), 50.0, 0.01) && odgNear(p.Segs().At(2).Y(), 100.0, 0.01), "path scale")
+    const arc = g.BuildPath("U 50 100 50 100 0 360 Z N", 100.0, 200.0)
+    const b = arc.Bounds()
+    odgCheck(odgNear(b.W, 100.0, 0.5) && odgNear(b.H, 200.0, 0.5), "angle ellipse")
+    const wa = g.BuildPath("M 0 100 W 0 0 100 200 0 100 100 100 Z", 100.0, 200.0)
+    const wb = wa.Bounds()
+    odgCheck(odgNear(wb.Y, 0.0, 0.5) && odgNear(wb.H, 100.0, 0.5), "clockwise arc goes up " + values.RealText(wb.Y) + " " + values.RealText(wb.H))
+    const m = OdgParseTransform("rotate (1.5707963) translate (2cm 1cm)")
+    var x = 10.0
+    var y = 0.0
+    const moved = m.TransformPoint(x, y)
+    x = moved[0]
+    y = moved[1]
+    odgCheck(odgNear(x, 2.0 * PxPerCm(), 0.01) && odgNear(y, 1.0 * PxPerCm() - 10.0, 0.01), "transform order")
+}
+
+
+test "odg formulas" {
+    values.UseLocale()
+    odgTestFormulas()
+}
+
+test "odg roundtrip" {
+    values.UseLocale()
+    match odgTestRoundtrip() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "odg flat roundtrip" {
+    values.UseLocale()
+    match odgTestFlatRoundtrip() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "odg libreoffice fixture" {
+    values.UseLocale()
+    match odgTestLibreofficeFixture() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}

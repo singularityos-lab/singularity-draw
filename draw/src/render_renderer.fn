@@ -1,0 +1,1347 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct spellFuncData {
+    run fn(String) bool
+}
+
+struct SpellFunc implements cells.Handle<SpellFunc> {
+    cell cells.Cell<spellFuncData>
+
+    fn Clone(self) SpellFunc { SpellFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other SpellFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, word String) bool { cells.Read(self.cell, fn(data spellFuncData) bool capture(word) { runSpellFunc(data.run, word) }) }
+}
+
+fn NoSpellFunc() SpellFunc { SpellFunc { cell = cells.NullCell<spellFuncData>() } }
+
+fn NewSpellFunc($run fn(String) bool) SpellFunc { SpellFunc { cell = cells.NewCell<spellFuncData>(spellFuncData { run = run }) } }
+
+fn runSpellFunc(call fn(String) bool, word String) bool { call(word) }
+
+struct renderOptionsData {
+    background bool
+    printValue bool
+    drawHiddenText bool
+    editingId Option<String>
+    decorations bool
+    jumps JumpMap
+    doc Document
+    spelling bool
+}
+
+struct RenderOptions implements cells.Handle<RenderOptions> {
+    cell cells.Cell<renderOptionsData>
+
+    fn Clone(self) RenderOptions { RenderOptions { cell = self.cell.Clone() } }
+
+    fn Same(self, other RenderOptions) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Background(self) bool { cells.Read(self.cell, fn(data renderOptionsData) bool { data.background }) }
+
+    fn SetBackground(self, value bool) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.background = value }) }
+
+    fn Print(self) bool { cells.Read(self.cell, fn(data renderOptionsData) bool { data.printValue }) }
+
+    fn SetPrint(self, value bool) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.printValue = value }) }
+
+    fn DrawHiddenText(self) bool { cells.Read(self.cell, fn(data renderOptionsData) bool { data.drawHiddenText }) }
+
+    fn SetDrawHiddenText(self, value bool) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.drawHiddenText = value }) }
+
+    fn EditingId(self) Option<String> { cells.Read(self.cell, fn(data renderOptionsData) Option<String> { cells.CopyOption(data.editingId) }) }
+
+    fn SetEditingId(self, value Option<String>) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.editingId = cells.CopyOption(value) }) }
+
+    fn Decorations(self) bool { cells.Read(self.cell, fn(data renderOptionsData) bool { data.decorations }) }
+
+    fn SetDecorations(self, value bool) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.decorations = value }) }
+
+    fn Jumps(self) JumpMap { cells.Read(self.cell, fn(data renderOptionsData) JumpMap { data.jumps.Clone() }) }
+
+    fn SetJumps(self, value JumpMap) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.jumps = value.Clone() }) }
+
+    fn Doc(self) Document { cells.Read(self.cell, fn(data renderOptionsData) Document { data.doc.Clone() }) }
+
+    fn SetDoc(self, value Document) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Spelling(self) bool { cells.Read(self.cell, fn(data renderOptionsData) bool { data.spelling }) }
+
+    fn SetSpelling(self, value bool) void { self.cell.Edit(fn(&data renderOptionsData) void capture(value) { data.spelling = value }) }
+}
+
+fn NoRenderOptions() RenderOptions { RenderOptions { cell = cells.NullCell<renderOptionsData>() } }
+
+fn renderOptionsFields() renderOptionsData {
+
+    renderOptionsData {
+        background = true
+        printValue = false
+        drawHiddenText = true
+        editingId = .None
+        decorations = true
+        jumps = NoJumpMap()
+        doc = NoDocument()
+        spelling = false
+    }
+}
+
+fn freshRenderOptions() RenderOptions {
+
+    RenderOptions { cell = cells.NewCell(renderOptionsFields()) }
+}
+
+fn NewRenderOptions() RenderOptions {
+    const made = freshRenderOptions()
+    made
+}
+
+struct rendererData {
+    made bool
+}
+
+struct Renderer implements cells.Handle<Renderer> {
+    cell cells.Cell<rendererData>
+
+    fn Clone(self) Renderer { Renderer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Renderer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoRenderer() Renderer { Renderer { cell = cells.NullCell<rendererData>() } }
+
+fn rendererFields() rendererData {
+
+    rendererData {
+        made = true
+    }
+}
+
+fn freshRenderer() Renderer {
+
+    Renderer { cell = cells.NewCell(rendererFields()) }
+}
+
+fn NewRenderer() Renderer {
+    const made = freshRenderer()
+    made
+}
+
+fn RendererLayoutCacheLimit() i32 { 8192 }
+
+struct spellHook {
+    check Option<fn(String) bool>
+}
+
+@threadlocal
+var rendererSpellerKept SpellFunc = NoSpellFunc()
+
+fn RendererSpeller() SpellFunc { rendererSpellerKept.With(fn(value SpellFunc) SpellFunc { value.Clone() }) }
+
+fn SetRendererSpeller(fresh SpellFunc) void {
+    rendererSpellerKept.Edit(fn(&value SpellFunc) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var rendererLayoutCacheKept cells.Map<String, drawing.TextLayout> = cells.NullMap<String, drawing.TextLayout>()
+
+fn RendererLayoutCache() cells.Map<String, drawing.TextLayout> { rendererLayoutCacheKept.With(fn(value cells.Map<String, drawing.TextLayout>) cells.Map<String, drawing.TextLayout> { value.Clone() }) }
+
+fn SetRendererLayoutCache(fresh cells.Map<String, drawing.TextLayout>) void {
+    rendererLayoutCacheKept.Edit(fn(&value cells.Map<String, drawing.TextLayout>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var rendererPhotosKept cells.Map<String, drawing.Picture> = cells.NullMap<String, drawing.Picture>()
+
+fn RendererPhotos() cells.Map<String, drawing.Picture> { rendererPhotosKept.With(fn(value cells.Map<String, drawing.Picture>) cells.Map<String, drawing.Picture> { value.Clone() }) }
+
+fn SetRendererPhotos(fresh cells.Map<String, drawing.Picture>) void {
+    rendererPhotosKept.Edit(fn(&value cells.Map<String, drawing.Picture>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn RendererDrawPage(cr sit.Canvas, page Page, opts RenderOptions) void {
+    if opts.Background() && !IsNone(.Some(page.Background())) {
+        var bg = ZeroRgba()
+        discard ColorsParse(.Some(page.Background()), &bg)
+        bg.Apply(cr, 1.0)
+        cr.Rectangle(0.0, 0.0, page.Width(), page.Height())
+        cr.Fill()
+    }
+    RendererDrawBackgroundPages(cr, page, opts, 0)
+    RendererDrawPageItems(cr, page, opts)
+    if opts.Decorations() {
+        RendererDrawDecorations(cr, page, opts)
+    }
+}
+
+fn RendererDrawBackgroundPages(cr sit.Canvas, page Page, opts RenderOptions, depth i32) void {
+    const bg = page.BackRef()
+    if bg.IsNull() || bg.Same(page) || depth > 6 return
+    RendererDrawBackgroundPages(cr, bg, opts, depth + 1)
+    const o = NewRenderOptions()
+    o.SetBackground(false)
+    o.SetPrint(opts.Print())
+    o.SetDecorations(false)
+    RendererDrawPageItems(cr, bg, o)
+}
+
+fn RendererDrawPageItems(cr sit.Canvas, page Page, opts RenderOptions) void {
+    const jumps = LineJumpsCompute(page) if page.JumpStyle() != JumpStyle.None else NoJumpMap()
+    opts.SetJumps(jumps.Clone())
+    RendererDrawCalloutLeaders(cr, page)
+    for it in page.Items().Items() {
+        if !page.ItemPrintable(it) if opts.Print() else !page.ItemVisible(it) continue
+        const ras = it.AsRasterItem()
+        if !ras.IsNull() {
+            const l = page.LayerOf(ras.base.base.base)
+            RendererDrawRaster(cr, ras, l.Opacity() if !l.IsNull() else 1.0, l.Blend() if !l.IsNull() else BlendMode.Normal)
+            continue
+        }
+        const over = DataGraphicsFillOverride(page, it)
+        if !over.IsNone() {
+            const saved = it.Style()
+            const tmp = saved.Copy()
+            tmp.SetFill(cells.OrEmpty(over))
+            if tmp.FillKind() == FillKind.None || tmp.FillKind() == FillKind.Linear || tmp.FillKind() == FillKind.Radial {
+                tmp.SetFillKind(FillKind.Solid)
+            }
+            it.SetStyle(tmp.Clone())
+            RendererDrawItem(cr, it, opts)
+            it.SetStyle(saved.Clone())
+        } else {
+            RendererDrawItem(cr, it, opts)
+        }
+    }
+}
+
+fn RendererDrawRaster(cr sit.Canvas, r RasterItem, opacity f64, blend BlendMode) void {
+    const surf = r.Pixels()
+    cr.Save()
+    cr.Transform(r.base.base.Transform())
+    cr.Rectangle(0.0, 0.0, r.base.base.W(), r.base.base.H())
+    cr.Clip()
+    cr.Scale(r.base.base.W() / f64.From(surf.Width()), r.base.base.H() / f64.From(surf.Height()))
+    cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+    var dx = 1.0
+    var dy = 0.0
+    const moved = cr.UserToDeviceDistance(dx, dy)
+    dx = moved[0]
+    dy = moved[1]
+    const zoom = numeric.Hypot(dx, dy)
+    drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Nearest if zoom >= 2.0 else sit.CanvasFilter.Good)
+    cr.SetOperator(blend.ToOperator())
+    cr.PaintWithAlpha(numeric.Clamp(opacity * r.base.base.base.Style().Opacity(), 0.0, 1.0))
+    cr.Restore()
+}
+
+fn RendererDrawItems(cr sit.Canvas, items cells.List<Item>, opts RenderOptions) void {
+    for it in items.Items() {
+        RendererDrawItem(cr, it, opts)
+    }
+}
+
+fn RendererDrawItem(cr sit.Canvas, it Item, opts RenderOptions) void {
+    const ras = it.AsRasterItem()
+    if !ras.IsNull() {
+        RendererDrawRaster(cr, ras, 1.0, BlendMode.Normal)
+        return
+    }
+    const g = it.AsGroup()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            RendererDrawItem(cr, c, opts)
+        }
+        if g.base.Text() != "" && !cells.IsText(opts.EditingId(), g.base.IdValue()) {
+            RendererDrawGroupText(cr, g)
+        }
+        return
+    }
+    const c = it.AsConnector()
+    if !c.IsNull() {
+        RendererDrawConnector(cr, c, opts)
+        return
+    }
+    const s = it.AsShape()
+    if !s.IsNull() {
+        RendererDrawShape(cr, s, opts)
+    }
+}
+
+fn RendererFillPattern(st Style, box Rect) drawing.Ink {
+    var c1 = ZeroRgba()
+    var c2 = ZeroRgba()
+    if st.FillKind() == FillKind.None return drawing.NoInk()
+    if !ColorsParse(.Some(st.Fill()), &c1) {
+        if st.FillKind() == FillKind.Solid return drawing.NoInk()
+        c1 = NewRgba(1.0, 1.0, 1.0, 0.0)
+    }
+    if st.FillKind() == FillKind.Solid return drawing.SolidInk(c1.R, c1.G, c1.B, c1.A)
+    if !ColorsParse(.Some(st.Fill2()), &c2) {
+        c2 = NewRgba(1.0, 1.0, 1.0, 0.0)
+    }
+    var pat = drawing.NoInk()
+    if st.FillKind() == FillKind.Linear {
+        const a = st.GradientAngle() * numeric.Pi() / 180.0
+        const dx = numeric.Cos(a)
+        const dy = numeric.Sin(a)
+        const half = (box.W * numeric.Abs(dx) + box.H * numeric.Abs(dy)) / 2.0
+        const cx = box.Cx()
+        const cy = box.Cy()
+        pat = drawing.LinearInk(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half)
+    } else {
+        const rad = numeric.Hypot(box.W, box.H) / 2.0
+        pat = drawing.RadialInk(box.Cx(), box.Cy(), 0.0, box.Cx(), box.Cy(), rad)
+    }
+    pat.AddStop(0.0, c1.R, c1.G, c1.B, c1.A)
+    pat.AddStop(1.0, c2.R, c2.G, c2.B, c2.A)
+    return pat
+}
+
+fn RendererShadeColor(st Style) String {
+    const baseColor = "#ffffff" if IsNone(.Some(st.Fill())) else st.Fill()
+    return Mix(baseColor, "#1f2a36", 0.16)
+}
+
+fn RendererSetStroke(cr sit.Canvas, st Style, opacity f64) void {
+    var sc = ZeroRgba()
+    discard ColorsParse(.Some(st.Stroke()), &sc)
+    sc.Apply(cr, opacity)
+    cr.SetLineWidth(st.StrokeWidth())
+    cr.SetLineJoin(sit.LineJoin.Round)
+    cr.SetLineCap(sit.LineCap.Round if st.Dash() == DashKind.Dot else sit.LineCap.Butt)
+    const pat = st.Dash().Pattern(st.StrokeWidth())
+    drawing.SetDash(cr, pat, 0.0)
+}
+
+fn RendererDrawShadow(cr sit.Canvas, st Style, paths cells.List<PathData>, closed bool) void {
+    var sc = ZeroRgba()
+    if !ColorsParse(.Some(st.ShadowColor()), &sc) return
+    cr.Save()
+    const passes = 4 if st.ShadowBlur() > 0.5 else 1
+    for i in range(passes, 1 - 1, -1) {
+        const grow = st.ShadowBlur() * f64.From(i) / f64.From(passes)
+        const alpha = sc.A * st.Opacity() / f64.From(passes) * (1.4 if passes > 1 else 1.0)
+        cr.NewPath()
+        for p in paths.Items() {
+            p.ToCairo(cr)
+        }
+        cr.SetSourceRgba(sc.R, sc.G, sc.B, numeric.Clamp(alpha, 0.0, 1.0))
+        if closed {
+            cr.FillPreserve()
+        }
+        cr.SetLineWidth(st.StrokeWidth() + grow * 2.0)
+        cr.SetLineJoin(sit.LineJoin.Round)
+        cr.SetSolid()
+        cr.Stroke()
+    }
+    cr.Restore()
+}
+
+fn RendererDrawShape(cr sit.Canvas, s Shape, opts RenderOptions) void {
+    const st = s.base.Style()
+    const geo = s.Geometry()
+    const op = numeric.Clamp(st.Opacity(), 0.0, 1.0)
+    if st.Shadow() {
+        const shadowPaths = cells.Handles<PathData>()
+        var anyClosed = false
+        for part in geo.Parts().Items() {
+            if part.Mode() == PartMode.Stroke continue
+            shadowPaths.Add(part.Path())
+            anyClosed = true
+        }
+        if shadowPaths.Size() == 0 {
+            for part2 in geo.Parts().Items() {
+                shadowPaths.Add(part2.Path())
+            }
+        }
+        cr.Save()
+        cr.Translate(st.ShadowDx(), st.ShadowDy())
+        cr.Transform(s.Transform())
+        RendererDrawShadow(cr, st, shadowPaths, anyClosed || s.base.IsImageShape() || s.base.IsTableShape())
+        cr.Restore()
+    }
+    cr.Save()
+    cr.Transform(s.Transform())
+    const img = s.base.AsImageShape()
+    if !img.IsNull() {
+        RendererDrawImage(cr, img, op)
+    }
+    const box = NewRect(0.0, 0.0, s.W(), s.H())
+    for part in geo.Parts().Items() {
+        cr.NewPath()
+        part.Path().ToCairo(cr)
+        cr.SetFillRule(sit.FillRule.Winding)
+        const pc = part.ResolveColor(st)
+        if !pc.IsNone() {
+            var pcol = ZeroRgba()
+            if ColorsParse(pc, &pcol) {
+                if part.Mode() == PartMode.Stroke {
+                    RendererSetStroke(cr, st, op)
+                    if st.StrokeWidth() <= 0.0 {
+                        cr.SetLineWidth(1.5)
+                    }
+                    cr.SetLineCap(sit.LineCap.Round)
+                    pcol.Apply(cr, op)
+                    cr.StrokePreserve()
+                } else {
+                    pcol.Apply(cr, op)
+                    cr.FillPreserve()
+                    if part.Mode() == PartMode.FillStroke && st.HasStroke() {
+                        RendererSetStroke(cr, st, op)
+                        cr.StrokePreserve()
+                    }
+                }
+            }
+            cr.NewPath()
+            continue
+        }
+        const subject = part.Mode()
+        if subject == PartMode.FillStroke || subject == PartMode.FillOnly {
+            const pat = RendererFillPattern(st, box)
+            if !pat.IsNull() {
+                if op < 1.0 {
+                    cr.PushGroup()
+                    pat.Apply(cr)
+                    cr.FillPreserve()
+                    cr.PopGroupToSource()
+                    cr.PaintWithAlpha(op)
+                } else {
+                    pat.Apply(cr)
+                    cr.FillPreserve()
+                }
+            }
+            if part.Mode() == PartMode.FillStroke && st.HasStroke() && !(!img.IsNull()) {
+                RendererSetStroke(cr, st, op)
+                cr.StrokePreserve()
+            }
+        }
+        if subject == PartMode.FillShade {
+            if st.HasFill() {
+                var sh = ZeroRgba()
+                discard ColorsParse(.Some(RendererShadeColor(st)), &sh)
+                sh.Apply(cr, op)
+                cr.FillPreserve()
+            }
+            if st.HasStroke() {
+                RendererSetStroke(cr, st, op)
+                cr.StrokePreserve()
+            }
+        }
+        if subject == PartMode.FillDark {
+            var dk = ZeroRgba()
+            if !ColorsParse(.Some(st.Stroke()), &dk) {
+                discard ColorsParse(.Some(st.Fill()), &dk)
+            }
+            dk.Apply(cr, op)
+            cr.FillPreserve()
+        }
+        if subject == PartMode.Stroke {
+            if st.HasStroke() {
+                RendererSetStroke(cr, st, op)
+                cr.StrokePreserve()
+            }
+        }
+        cr.NewPath()
+    }
+    if !img.IsNull() && st.HasStroke() {
+        cr.Rectangle(0.0, 0.0, s.W(), s.H())
+        RendererSetStroke(cr, st, op)
+        cr.Stroke()
+    }
+    const ps = s.base.AsPathShape()
+    if !ps.IsNull() && !ps.IsClosed() || s.Kind() == "line-shape" {
+        const p = ps.LocalPath() if !ps.IsNull() else geo.Parts().At(0).Path()
+        RendererDrawPathArrows(cr, p, st, op)
+    }
+    const tb = s.base.AsTableShape()
+    if !tb.IsNull() {
+        RendererDrawTable(cr, tb, op)
+    }
+    const gantt = s.base.AsGanttShape()
+    if !gantt.IsNull() {
+        gantt.DrawContent(cr)
+    }
+    if strings.StartsWith(s.Kind(), "org-") {
+        RendererDrawOrgPhoto(cr, s)
+    }
+    cr.Restore()
+    if tb.IsNull() && !cells.IsText(opts.EditingId(), s.base.IdValue()) {
+        RendererDrawShapeText(cr, s, geo)
+    }
+}
+
+fn RendererDrawDecorations(cr sit.Canvas, page Page, opts RenderOptions) void {
+    DataGraphicsDrawPage(cr, page)
+}
+
+fn RendererDrawCalloutLeaders(cr sit.Canvas, page Page) void {
+    for it in page.AllItems().Items() {
+        const s = it.AsShape()
+        if s.IsNull() || s.CalloutTarget() == "" || !page.ItemVisible(page.TopLevel(s.base)) continue
+        const t = page.Find(s.CalloutTarget()).AsShape()
+        if t.IsNull() continue
+        const tb = t.Bounds()
+        const from = RouterPerimeterRect(s.Bounds(), NewPoint(tb.Cx(), tb.Cy()))
+        const to = RouterPerimeter(t, NewPoint(s.Cx(), s.Cy()))
+        var sc = ZeroRgba()
+        if !ColorsParse(.Some("#4a5561") if IsNone(.Some(s.base.Style().Stroke())) else .Some(s.base.Style().Stroke()), &sc) continue
+        cr.Save()
+        sc.Apply(cr, s.base.Style().Opacity())
+        cr.SetLineWidth(numeric.Max(s.base.Style().StrokeWidth(), 1.0))
+        cr.SetSolid()
+        cr.MoveTo(from.X, from.Y)
+        cr.LineTo(to.X, to.Y)
+        cr.Stroke()
+        cr.Arc(to.X, to.Y, 2.5, 0.0, 2.0 * numeric.Pi())
+        cr.Fill()
+        cr.Restore()
+    }
+}
+
+fn RendererDrawImage(cr sit.Canvas, img ImageShape, op f64) void {
+    const pix = RendererPixbufFor(img)
+    if pix.IsNull() {
+        cr.Rectangle(0.0, 0.0, img.base.W(), img.base.H())
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.2)
+        cr.Fill()
+        cr.MoveTo(0.0, 0.0)
+        cr.LineTo(img.base.W(), img.base.H())
+        cr.MoveTo(img.base.W(), 0.0)
+        cr.LineTo(0.0, img.base.H())
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.6)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+        return
+    }
+    cr.Save()
+    cr.Rectangle(0.0, 0.0, img.base.W(), img.base.H())
+    cr.Clip()
+    const sx = img.base.W() / f64.From(pix.Width())
+    const sy = img.base.H() / f64.From(pix.Height())
+    cr.Scale(sx, sy)
+    cr.SetSourceSurface(pix.Surface(), 0.0, 0.0)
+    const pat = drawing.SourceOf(cr)
+    pat.SetFilter(sit.CanvasFilter.Good if sx < 1.0 || sy < 1.0 else sit.CanvasFilter.Bilinear)
+    cr.PaintWithAlpha(op)
+    cr.Restore()
+}
+
+fn RendererPixbufFor(img ImageShape) drawing.Picture {
+    const cached = img.Cache()
+    if !cached.IsNull() return cached
+    if img.Bytes().Size() == 0 return drawing.NoPicture()
+    var failure Option<values.Fault> = .None
+    while true {
+        const loader = drawing.NewPictureLoader()
+        loader.Write(img.Bytes())
+        const done = loader.Close() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        const pix = loader.Picture()
+        if !pix.IsNull() {
+            img.SetCache(pix.Clone())
+            img.SetPixelWidth(pix.Width())
+            img.SetPixelHeight(pix.Height())
+        }
+        return pix
+    }
+    match failure {
+        Some(e): {
+            return drawing.NoPicture()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn RendererPhotoPath(it Item) Option<String> {
+    for k in cells.TextsOf(["Photo", "Picture", "Image", "photo", "picture", "image"]).Items() {
+        const v = it.GetField(k)
+        if !v.IsNone() && cells.Strip(cells.OrEmpty(v)) != "" return .Some(cells.Strip(cells.OrEmpty(v)))
+    }
+    return .None
+}
+
+fn RendererDrawOrgPhoto(cr sit.Canvas, s Shape) void {
+    var path = RendererPhotoPath(s.base)
+    if path.IsNone() return
+    if strings.StartsWith(cells.OrEmpty(path), "file://") {
+        path = values.EitherText(platform.FileForUri(cells.OrEmpty(path)).GetPath(), path)
+    }
+    if RendererPhotos().IsNull() {
+        SetRendererPhotos(cells.TextMap<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }))
+    }
+    if !RendererPhotos().Has(cells.OrEmpty(path)) {
+        var pb = drawing.NoPicture()
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = drawing.OpenPictureFitting(cells.OrEmpty(path), 160, 160) else fault {
+                failure = .Some(fault)
+                break
+            }
+            pb = got.Clone()
+            break
+        }
+        RendererPhotos().Set(cells.OrEmpty(path), pb.Clone())
+    }
+    const pix = values.ValueOr<drawing.Picture>(RendererPhotos().Get(cells.OrEmpty(path)), drawing.NoPicture())
+    if pix.IsNull() return
+    const av = numeric.Min(s.H() - 16.0, 40.0)
+    const cx = 12.0 + av / 2.0
+    const cy = s.H() / 2.0
+    const r = av / 2.0
+    cr.Save()
+    cr.NewPath()
+    cr.Arc(cx, cy, r, 0.0, 2.0 * numeric.Pi())
+    cr.Clip()
+    const sc = av / numeric.Min(f64.From(pix.Width()), f64.From(pix.Height()))
+    cr.Translate(cx - f64.From(pix.Width()) * sc / 2.0, cy - f64.From(pix.Height()) * sc / 2.0)
+    cr.Scale(sc, sc)
+    cr.SetSourceSurface(pix.Surface(), 0.0, 0.0)
+    cr.Paint()
+    cr.Restore()
+}
+
+fn RendererDrawGroupText(cr sit.Canvas, g Group) void {
+    const text = g.base.DisplayText()
+    const b = g.Bounds()
+    if text == "" || b.IsEmpty() return
+    const st = g.base.Style()
+    const layout = RendererItemLayout(cr, g.base, st, text, b.W - 8.0, st.Wrap())
+    var lw = 0
+    var lh = 0
+    const size = layout.PixelSize()
+    lw = size.Width
+    lh = size.Height
+    var y = b.Y + (b.H - f64.From(lh)) / 2.0
+    if st.Valign() == TextVAlign.Top {
+        y = b.Y + 4.0
+    } else {
+        if st.Valign() == TextVAlign.Bottom {
+            y = b.Y2() - f64.From(lh) - 4.0
+        }
+    }
+    var tc = ZeroRgba()
+    if !ColorsParse(.Some(st.TextColor()), &tc) {
+        tc = NewRgba(0.0, 0.0, 0.0, 1.0)
+    }
+    cr.Save()
+    tc.Apply(cr, st.Opacity())
+    cr.MoveTo(b.X + 4.0, y)
+    layout.Show(cr)
+    cr.Restore()
+}
+
+fn RendererFontFor(st Style) drawing.FontSpec {
+    const fd = drawing.NewFontSpec()
+    fd.SetFamily(st.FontFamily() if st.FontFamily() != "" else "Sans")
+    fd.SetAbsoluteSize(numeric.Max(st.FontSize(), 1.0) * PxPerPt() * f64.From(1024))
+    fd.SetWeight(sit.FontWeight.Bold if st.Bold() else sit.FontWeight.Normal)
+    fd.SetStyle(sit.FontStyle.Italic if st.Italic() else sit.FontStyle.Normal)
+    return fd
+}
+
+fn RendererCachedLayout(cr sit.Canvas, st Style, text String, width f64, wrap bool) drawing.TextLayout {
+    if RendererLayoutCache().IsNull() {
+        SetRendererLayoutCache(cells.TextMap<drawing.TextLayout>(fn(value drawing.TextLayout) drawing.TextLayout { value.Clone() }))
+    }
+    const key = RendererFontFor(st).Text() + "\n" + (values.Fixed(width, 3) if wrap else "") + "\n" + format.I32(st.Halign().Value()) + "\n" + format.I32(1 if wrap else 0) + "\n" + format.I32(1 if st.Underline() else 0) + "\n" + format.I32(1 if st.Strike() else 0) + "\n" + text
+    var layout = values.ValueOr<drawing.TextLayout>(RendererLayoutCache().Get(key), drawing.NoTextLayout())
+    if layout.IsNull() {
+        if RendererLayoutCache().Size() >= RendererLayoutCacheLimit() {
+            RendererLayoutCache().Clear()
+        }
+        layout = RendererMakeLayout(cr, st, text, width, wrap)
+        RendererLayoutCache().Set(strings.Copy(key), layout.Clone())
+    } else {
+    }
+    return layout
+}
+
+fn RendererMakeLayout(cr sit.Canvas, st Style, text String, width f64, wrap bool) drawing.TextLayout {
+    const layout = drawing.NewTextLayout(cr)
+    layout.SetFont(RendererFontFor(st))
+    if wrap && width > 0.0 {
+        layout.SetWidth(values.IntOfF64(width * f64.From(1024)))
+        layout.SetWrap(sit.WrapMode.WordChar)
+    }
+    const subject = st.Halign()
+    match subject {
+        Left: {
+            layout.SetAlignment(sit.LayoutAlignment.Left)
+        }
+        Right: {
+            layout.SetAlignment(sit.LayoutAlignment.Right)
+        }
+        _: {
+            layout.SetAlignment(sit.LayoutAlignment.Center)
+        }
+    }
+    const attrs = drawing.NewTextAttributes()
+    attrs.Insert(drawing.HyphensAttribute(false))
+    if st.Underline() {
+        attrs.Insert(drawing.UnderlineAttribute("single"))
+    }
+    if st.Strike() {
+        attrs.Insert(drawing.StrikeAttribute(true))
+    }
+    layout.SetAttributes(attrs)
+    layout.SetText(text)
+    return layout
+}
+
+fn RendererItemLayout(cr sit.Canvas, it Item, st Style, text String, width f64, wrap bool) drawing.TextLayout {
+    const layout = RendererMakeLayout(cr, st, text, width, wrap)
+    const runs = it.RichRuns() if text == it.Text() else cells.NullList<TextRun>()
+    if !runs.IsNull() {
+        Apply(layout, runs)
+    }
+    return layout
+}
+
+fn RendererTextMatrix(s Shape) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    m.Translate(s.X() + s.W() / 2.0, s.Y() + s.H() / 2.0)
+    if s.Rotation() != 0.0 {
+        m.Rotate(s.Rotation() * numeric.Pi() / 180.0)
+    }
+    m.Translate(-s.W() / 2.0, -s.H() / 2.0)
+    return m
+}
+
+fn RendererTextRectFor(s Shape, geo Geometry) Rect {
+    var r = geo.TextRect()
+    if s.FlipH() {
+        r.X = s.W() - r.X - r.W
+    }
+    if s.FlipV() {
+        r.Y = s.H() - r.Y - r.H
+    }
+    return r
+}
+
+fn RendererDrawShapeText(cr sit.Canvas, s Shape, geo Geometry) void {
+    const text = s.base.DisplayText()
+    if text == "" return
+    const st = s.base.Style()
+    cr.Save()
+    cr.Transform(RendererTextMatrix(s))
+    var r = RendererTextRectFor(s, geo)
+    var tc = ZeroRgba()
+    if !ColorsParse(.Some(st.TextColor()), &tc) {
+        tc = NewRgba(0.0, 0.0, 0.0, 1.0)
+    }
+    if s.Kind() == "uml-class" || s.Kind() == "uml-interface" {
+        RendererDrawCompartments(cr, s, text, tc)
+        cr.Restore()
+        return
+    }
+    if s.Kind() == "swimlane-h" || s.Kind() == "pool" || s.Kind() == "bpmn-pool" || s.Kind() == "cff-phase-h" {
+        cr.Translate(r.X + r.W / 2.0, r.Y + r.H / 2.0)
+        cr.Rotate(-numeric.Pi() / 2.0)
+        r = NewRect(-r.H / 2.0 + 4.0, -r.W / 2.0, r.H - 8.0, r.W)
+    }
+    if s.Kind() == "org-manager" || s.Kind() == "org-person" || s.Kind() == "org-assistant" || s.Kind() == "org-team" {
+        RendererDrawOrgText(cr, s, text, r, tc)
+        cr.Restore()
+        return
+    }
+    const runs = s.base.RichRuns() if text == s.base.Text() else cells.NullList<TextRun>()
+    const layout = RendererCachedLayout(cr, st, text, r.W, st.Wrap()) if runs.IsNull() else RendererMakeLayout(cr, st, text, r.W, st.Wrap())
+    if !runs.IsNull() {
+        Apply(layout, runs)
+    }
+    var lw = 0
+    var lh = 0
+    const size = layout.PixelSize()
+    lw = size.Width
+    lh = size.Height
+    var y = r.Y
+    if st.Valign() == TextVAlign.Middle {
+        y = r.Y + (r.H - f64.From(lh)) / 2.0
+    } else {
+        if st.Valign() == TextVAlign.Bottom {
+            y = r.Y + r.H - f64.From(lh)
+        }
+    }
+    var x = r.X
+    if !st.Wrap() {
+        if st.Halign() == TextHAlign.Center {
+            x = r.X + (r.W - f64.From(lw)) / 2.0
+        } else {
+            if st.Halign() == TextHAlign.Right {
+                x = r.X + r.W - f64.From(lw)
+            }
+        }
+    }
+    tc.Apply(cr, st.Opacity())
+    cr.MoveTo(x, y)
+    layout.Show(cr)
+    if !RendererSpeller().IsNull() {
+        RendererUnderlineMisspelled(cr, layout, text, x, y)
+    }
+    cr.Restore()
+}
+
+fn RendererUnderlineMisspelled(cr sit.Canvas, layout drawing.TextLayout, text String, x f64, y f64) void {
+    var i = 0
+    var start = -1
+    var c u32 = 0
+    var prev = 0
+    while true {
+        prev = i
+        const more = cells.NextChar(text, &i, &c)
+        const letter = more && (cells.IsLetter(c) || c == 39)
+        if letter && start < 0 {
+            start = prev
+        }
+        if !letter && start >= 0 {
+            var w = cells.Substring(text, start, prev - start)
+            while strings.EndsWith(w, "'") {
+                w = cells.Substring(w, 0, cells.Length(w) - 1)
+            }
+            if cells.CharCount(w) > 1 && !RendererSpeller().Call(w) {
+                const a = layout.IndexToPosition(start)
+                const b = layout.IndexToPosition(start + cells.Length(w) - 1)
+                var x1 = x + f64.From(a.X) / f64.From(1024)
+                var x2 = x + f64.From(b.X + b.Width) / f64.From(1024)
+                const yy = y + f64.From(a.Y + a.Height) / f64.From(1024) - 1.0
+                if x2 < x1 {
+                    const t = x1
+                    x1 = x2
+                    x2 = t
+                }
+                cr.Save()
+                cr.SetSourceRgba(0.86, 0.15, 0.15, 0.9)
+                cr.SetLineWidth(0.8)
+                cr.MoveTo(x1, yy)
+                var up = true
+                var xx = x1 + 2.0
+                while xx <= x2 {
+                    cr.LineTo(xx, yy - 1.5 if up else yy)
+                    up = !up
+                    xx = xx + 2.0
+                }
+                cr.Stroke()
+                cr.Restore()
+            }
+            start = -1
+        }
+        if !more break
+    }
+}
+
+fn RendererDrawOrgText(cr sit.Canvas, s Shape, text String, r Rect, tc Rgba) void {
+    const lines = cells.Split(text, "\n", 2)
+    const st = s.base.Style()
+    const titleStyle = st.Copy()
+    titleStyle.SetBold(true)
+    titleStyle.SetHalign(TextHAlign.Left)
+    const subStyle = st.Copy()
+    subStyle.SetFontSize(st.FontSize() * 0.85)
+    subStyle.SetHalign(TextHAlign.Left)
+    const l1 = RendererMakeLayout(cr, titleStyle, lines.At(0), r.W, true)
+    l1.SetEllipsize(sit.EllipsizeMode.End)
+    const l2 = RendererMakeLayout(cr, subStyle, lines.At(1), r.W, true) if lines.Size() > 1 else drawing.NoTextLayout()
+    var w1 = 0
+    var h1 = 0
+    var w2 = 0
+    var h2 = 0
+    const size = l1.PixelSize()
+    w1 = size.Width
+    h1 = size.Height
+    if !l2.IsNull() {
+        const size2 = l2.PixelSize()
+        w2 = size2.Width
+        h2 = size2.Height
+    }
+    const total = f64.From(h1 + (h2 + 2 if !l2.IsNull() else 0))
+    const y = r.Y + (r.H - total) / 2.0
+    tc.Apply(cr, st.Opacity())
+    cr.MoveTo(r.X, y)
+    l1.Show(cr)
+    if !l2.IsNull() {
+        cr.SetSourceRgba(tc.R, tc.G, tc.B, tc.A * st.Opacity() * 0.72)
+        cr.MoveTo(r.X, y + f64.From(h1) + 2.0)
+        l2.Show(cr)
+    }
+}
+
+fn RendererDrawCompartments(cr sit.Canvas, s Shape, text String, tc Rgba) void {
+    const st = s.base.Style()
+    const sections = cells.Texts()
+    const cur = cells.NewWriter()
+    for line in cells.Split(text, "\n", 0).Items() {
+        if cells.Strip(line) == "--" || cells.Strip(line) == "---" {
+            sections.Add(cur.Text())
+            cur.Truncate(0)
+            continue
+        }
+        if cur.Len() > 0 {
+            cur.AppendChar(10)
+        }
+        cur.Append(line)
+    }
+    sections.Add(cur.Text())
+    var y = 4.0
+    const pad = 6.0
+    for i in range(0, sections.Size(), 1) {
+        const ls = st.Copy()
+        if i == 0 {
+            ls.SetBold(true)
+            ls.SetHalign(TextHAlign.Center)
+        }
+        const layout = RendererMakeLayout(cr, ls, sections.At(i), s.W() - 2.0 * pad, true)
+        var lw = 0
+        var lh = 0
+        const size = layout.PixelSize()
+        lw = size.Width
+        lh = size.Height
+        if i > 0 {
+            var sc = ZeroRgba()
+            if ColorsParse(.Some(st.Stroke()), &sc) {
+                sc.Apply(cr, st.Opacity())
+                cr.SetLineWidth(st.StrokeWidth())
+                cr.SetSolid()
+                cr.MoveTo(s.W(), y)
+                cr.LineTo(0.0, y)
+                cr.Stroke()
+            }
+            y = y + 4.0
+        }
+        tc.Apply(cr, st.Opacity())
+        cr.MoveTo(pad, y)
+        layout.Show(cr)
+        y = y + f64.From(lh + 4)
+    }
+}
+
+fn RendererDrawTable(cr sit.Canvas, t TableShape, op f64) void {
+    const st = t.base.base.Style()
+    if t.HeaderRow() && t.Rows() > 0 {
+        var hf = ZeroRgba()
+        if ColorsParse(.Some(t.HeaderFill()), &hf) {
+            hf.Apply(cr, op)
+            cr.Rectangle(0.0, 0.0, t.base.W(), t.RowY(1))
+            cr.Fill()
+        }
+    }
+    var sc = ZeroRgba()
+    if ColorsParse(.Some(st.Stroke()), &sc) && st.StrokeWidth() > 0.0 {
+        sc.Apply(cr, op)
+        cr.SetLineWidth(numeric.Max(st.StrokeWidth() * 0.75, 0.5))
+        cr.SetSolid()
+        var r = 1
+        while r < t.Rows() {
+            cr.MoveTo(0.0, t.RowY(r))
+            cr.LineTo(t.base.W(), t.RowY(r))
+            r += 1
+        }
+        var c = 1
+        while c < t.Cols() {
+            cr.MoveTo(t.ColX(c), 0.0)
+            cr.LineTo(t.ColX(c), t.base.H())
+            c += 1
+        }
+        cr.Stroke()
+        cr.SetLineWidth(st.StrokeWidth())
+        cr.Rectangle(0.0, 0.0, t.base.W(), t.base.H())
+        cr.Stroke()
+    }
+    var tc = ZeroRgba()
+    if !ColorsParse(.Some(st.TextColor()), &tc) {
+        tc = NewRgba(0.0, 0.0, 0.0, 1.0)
+    }
+    var r = 0
+    while r < t.Rows() {
+        var c = 0
+        while c < t.Cols() {
+            const v = t.GetCell(r, c)
+            if v == "" {
+                c += 1
+                continue
+            }
+            var cs = st.Clone()
+            if r == 0 && t.HeaderRow() {
+                cs = st.Copy()
+                cs.SetBold(true)
+            }
+            const cx = t.ColX(c)
+            const cw = t.ColX(c + 1) - cx
+            const ry = t.RowY(r)
+            const rh = t.RowY(r + 1) - ry
+            const layout = RendererMakeLayout(cr, cs, v, numeric.Max(cw - 10.0, 4.0), true)
+            var lw = 0
+            var lh = 0
+            const size = layout.PixelSize()
+            lw = size.Width
+            lh = size.Height
+            cr.Save()
+            cr.Rectangle(cx, ry, cw, rh)
+            cr.Clip()
+            tc.Apply(cr, op)
+            var yy = ry + (rh - f64.From(lh)) / 2.0
+            if cs.Valign() == TextVAlign.Top {
+                yy = ry + 4.0
+            } else {
+                if cs.Valign() == TextVAlign.Bottom {
+                    yy = ry + rh - f64.From(lh) - 4.0
+                }
+            }
+            cr.MoveTo(cx + 5.0, yy)
+            layout.Show(cr)
+            cr.Restore()
+            c += 1
+        }
+        r += 1
+    }
+}
+
+fn RendererArrowLength(k ArrowKind, st Style) f64 {
+    const sz = (6.0 + st.StrokeWidth() * 2.2) * st.ArrowSize()
+    if k == ArrowKind.None return 0.0
+    if k == ArrowKind.Diamond || k == ArrowKind.DiamondOpen return sz * 1.6
+    if k == ArrowKind.Circle || k == ArrowKind.CircleOpen return sz * 0.9
+    if k == ArrowKind.Bar || k == ArrowKind.Open || k == ArrowKind.CrowsFoot || k == ArrowKind.One {
+        return 0.0
+    }
+    return sz
+}
+
+fn RendererEndTangent(p PathData, atStart bool, &tip Point, &dir Point) void {
+    tip = NewPoint(0.0, 0.0)
+    dir = NewPoint(1.0, 0.0)
+    const segs = p.Segs()
+    if segs.Size() == 0 return
+    if atStart {
+        const first = segs.At(0)
+        tip = NewPoint(first.X(), first.Y())
+        for i in range(1, segs.Size(), 1) {
+            const s = segs.At(i)
+            if s.Kind() == SegKind.Close || s.Kind() == SegKind.Move break
+            var ox = s.X1() if s.Kind() == SegKind.Curve else s.X()
+            var oy = s.Y1() if s.Kind() == SegKind.Curve else s.Y()
+            if numeric.Hypot(ox - tip.X, oy - tip.Y) < 1e-6 && s.Kind() == SegKind.Curve {
+                ox = s.X2()
+                oy = s.Y2()
+            }
+            if numeric.Hypot(ox - tip.X, oy - tip.Y) < 1e-6 {
+                ox = s.X()
+                oy = s.Y()
+            }
+            const l = numeric.Hypot(tip.X - ox, tip.Y - oy)
+            if l > 1e-6 {
+                dir = NewPoint((tip.X - ox) / l, (tip.Y - oy) / l)
+                return
+            }
+        }
+        return
+    }
+    var last = segs.Size() - 1
+    while last > 0 && segs.At(last).Kind() == SegKind.Close {
+        last -= 1
+    }
+    const ls = segs.At(last)
+    tip = NewPoint(ls.X(), ls.Y())
+    for i in range(last, 1 - 1, -1) {
+        const s = segs.At(i)
+        var ox = 0.0
+        var oy = 0.0
+        if i == last && s.Kind() == SegKind.Curve {
+            ox = s.X2()
+            oy = s.Y2()
+            if numeric.Hypot(ox - tip.X, oy - tip.Y) < 1e-6 {
+                ox = s.X1()
+                oy = s.Y1()
+            }
+        } else {
+            const prev = segs.At(i - 1)
+            ox = prev.X()
+            oy = prev.Y()
+        }
+        if i == last && s.Kind() == SegKind.Line {
+            const prev = segs.At(i - 1)
+            ox = prev.X()
+            oy = prev.Y()
+        }
+        const l = numeric.Hypot(tip.X - ox, tip.Y - oy)
+        if l > 1e-6 {
+            dir = NewPoint((tip.X - ox) / l, (tip.Y - oy) / l)
+            return
+        }
+    }
+}
+
+fn RendererShorten(p PathData, startCut f64, endCut f64) PathData {
+    const q = p.Copy()
+    if q.Segs().Size() < 2 return q
+    if startCut > 0.0 {
+        var tip = ZeroPoint()
+        var dir = ZeroPoint()
+        RendererEndTangent(q, true, &tip, &dir)
+        const first = q.Segs().At(0)
+        first.SetX(tip.X - dir.X * startCut)
+        first.SetY(tip.Y - dir.Y * startCut)
+    }
+    if endCut > 0.0 {
+        var tip = ZeroPoint()
+        var dir = ZeroPoint()
+        RendererEndTangent(q, false, &tip, &dir)
+        var last = q.Segs().Size() - 1
+        while last > 0 && q.Segs().At(last).Kind() == SegKind.Close {
+            last -= 1
+        }
+        const ls = q.Segs().At(last)
+        const nx = tip.X - dir.X * endCut
+        const ny = tip.Y - dir.Y * endCut
+        if ls.Kind() == SegKind.Curve {
+            ls.SetX2(ls.X2() + (nx - ls.X()))
+            ls.SetY2(ls.Y2() + (ny - ls.Y()))
+        }
+        ls.SetX(nx)
+        ls.SetY(ny)
+    }
+    return q
+}
+
+fn RendererDrawPathArrows(cr sit.Canvas, p PathData, st Style, op f64) void {
+    if st.ArrowStart() == ArrowKind.None && st.ArrowEnd() == ArrowKind.None return
+    var tip = ZeroPoint()
+    var dir = ZeroPoint()
+    if st.ArrowStart() != ArrowKind.None {
+        RendererEndTangent(p, true, &tip, &dir)
+        RendererDrawArrow(cr, tip, dir, st.ArrowStart(), st, op)
+    }
+    if st.ArrowEnd() != ArrowKind.None {
+        RendererEndTangent(p, false, &tip, &dir)
+        RendererDrawArrow(cr, tip, dir, st.ArrowEnd(), st, op)
+    }
+}
+
+fn RendererArrowPath(tip Point, dir Point, k ArrowKind, st Style, &filled bool, &closed bool) PathData {
+    const sz = (6.0 + st.StrokeWidth() * 2.2) * st.ArrowSize()
+    const px = -dir.Y
+    const py = dir.X
+    const p = NewPathData()
+    filled = true
+    closed = true
+    const bx = tip.X - dir.X * sz
+    const by = tip.Y - dir.Y * sz
+    if k == ArrowKind.Triangle || k == ArrowKind.TriangleOpen {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(tip)
+        items.Add(NewPoint(bx + px * sz * 0.45, by + py * sz * 0.45))
+        items.Add(NewPoint(bx - px * sz * 0.45, by - py * sz * 0.45))
+        p.AddPolygon(items, true)
+        filled = k == ArrowKind.Triangle
+    }
+    if k == ArrowKind.Stealth {
+        const mx = tip.X - dir.X * sz * 0.7
+        const my = tip.Y - dir.Y * sz * 0.7
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(tip)
+        items.Add(NewPoint(bx + px * sz * 0.45, by + py * sz * 0.45))
+        items.Add(NewPoint(mx, my))
+        items.Add(NewPoint(bx - px * sz * 0.45, by - py * sz * 0.45))
+        p.AddPolygon(items, true)
+    }
+    if k == ArrowKind.Open {
+        p.MoveTo(bx + px * sz * 0.45, by + py * sz * 0.45)
+        p.LineTo(tip.X, tip.Y)
+        p.LineTo(bx - px * sz * 0.45, by - py * sz * 0.45)
+        filled = false
+        closed = false
+    }
+    if k == ArrowKind.Diamond || k == ArrowKind.DiamondOpen {
+        const l = sz * 1.6
+        const mdx = tip.X - dir.X * l / 2.0
+        const mdy = tip.Y - dir.Y * l / 2.0
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(tip)
+        items.Add(NewPoint(mdx + px * sz * 0.4, mdy + py * sz * 0.4))
+        items.Add(NewPoint(tip.X - dir.X * l, tip.Y - dir.Y * l))
+        items.Add(NewPoint(mdx - px * sz * 0.4, mdy - py * sz * 0.4))
+        p.AddPolygon(items, true)
+        filled = k == ArrowKind.Diamond
+    }
+    if k == ArrowKind.Circle || k == ArrowKind.CircleOpen {
+        const rr = sz * 0.45
+        p.AddEllipse(tip.X - dir.X * rr, tip.Y - dir.Y * rr, rr, rr)
+        filled = k == ArrowKind.Circle
+    }
+    if k == ArrowKind.Bar {
+        p.MoveTo(tip.X + px * sz * 0.5, tip.Y + py * sz * 0.5)
+        p.LineTo(tip.X - px * sz * 0.5, tip.Y - py * sz * 0.5)
+        filled = false
+        closed = false
+    }
+    if k == ArrowKind.CrowsFoot {
+        p.MoveTo(tip.X + px * sz * 0.55, tip.Y + py * sz * 0.55)
+        p.LineTo(bx, by)
+        p.LineTo(tip.X - px * sz * 0.55, tip.Y - py * sz * 0.55)
+        p.MoveTo(tip.X, tip.Y)
+        p.LineTo(bx, by)
+        p.MoveTo(bx - dir.X * 3.0 + px * sz * 0.45, by - dir.Y * 3.0 + py * sz * 0.45)
+        p.LineTo(bx - dir.X * 3.0 - px * sz * 0.45, by - dir.Y * 3.0 - py * sz * 0.45)
+        filled = false
+        closed = false
+    }
+    if k == ArrowKind.One {
+        const ox = tip.X - dir.X * sz * 0.6
+        const oy = tip.Y - dir.Y * sz * 0.6
+        p.MoveTo(ox + px * sz * 0.5, oy + py * sz * 0.5)
+        p.LineTo(ox - px * sz * 0.5, oy - py * sz * 0.5)
+        const ox2 = tip.X - dir.X * sz
+        const oy2 = tip.Y - dir.Y * sz
+        p.MoveTo(ox2 + px * sz * 0.5, oy2 + py * sz * 0.5)
+        p.LineTo(ox2 - px * sz * 0.5, oy2 - py * sz * 0.5)
+        filled = false
+        closed = false
+    }
+    return p
+}
+
+fn RendererDrawArrow(cr sit.Canvas, tip Point, dir Point, k ArrowKind, st Style, op f64) void {
+    var filled = false
+    var closed = false
+    const p = RendererArrowPath(tip, dir, k, st, &filled, &closed)
+    var sc = ZeroRgba()
+    if !ColorsParse(.Some(st.Stroke()), &sc) return
+    cr.Save()
+    cr.NewPath()
+    p.ToCairo(cr)
+    cr.SetSolid()
+    cr.SetLineJoin(sit.LineJoin.Miter)
+    cr.SetLineWidth(numeric.Max(st.StrokeWidth(), 1.0))
+    if filled {
+        sc.Apply(cr, op)
+        cr.FillPreserve()
+        cr.Stroke()
+    } else {
+        if closed {
+            cr.SetSourceRgba(1.0, 1.0, 1.0, op)
+            cr.FillPreserve()
+        }
+        sc.Apply(cr, op)
+        cr.Stroke()
+    }
+    cr.Restore()
+}
+
+fn RendererDrawConnector(cr sit.Canvas, c Connector, opts RenderOptions) void {
+    const st = c.base.Style()
+    const op = numeric.Clamp(st.Opacity(), 0.0, 1.0)
+    const path = c.Path()
+    var drawn = RendererShorten(path, RendererArrowLength(st.ArrowStart(), st) * 0.8, RendererArrowLength(st.ArrowEnd(), st) * 0.8)
+    const jl = opts.Jumps().GetJumps(c) if !opts.Jumps().IsNull() else cells.NullList<JumpPoint>()
+    if !jl.IsNull() && jl.Size() > 0 && c.Points().Size() >= 2 && c.Route() != RouteKind.Curved {
+        const r = (4.0 + st.StrokeWidth() * 1.5) * opts.Jumps().Size()
+        const jp = LineJumpsJumpedPath(c, jl, opts.Jumps().Style(), r)
+        drawn = RendererShorten(jp, RendererArrowLength(st.ArrowStart(), st) * 0.8, RendererArrowLength(st.ArrowEnd(), st) * 0.8)
+    }
+    if st.Shadow() {
+        const list = cells.Handles<PathData>()
+        list.Add(drawn.Clone())
+        cr.Save()
+        cr.Translate(st.ShadowDx(), st.ShadowDy())
+        RendererDrawShadow(cr, st, list, false)
+        cr.Restore()
+    }
+    if st.HasStroke() {
+        cr.Save()
+        cr.NewPath()
+        drawn.ToCairo(cr)
+        RendererSetStroke(cr, st, op)
+        cr.SetLineCap(sit.LineCap.Round)
+        cr.Stroke()
+        cr.Restore()
+        RendererDrawPathArrows(cr, path, st, op)
+    }
+    if !cells.IsText(opts.EditingId(), c.base.IdValue()) {
+        RendererDrawConnectorLabel(cr, c)
+    }
+}
+
+fn RendererConnectorLabelRect(cr sit.Canvas, c Connector) Rect {
+    const text = c.base.DisplayText()
+    const p = c.LabelPoint()
+    if text == "" return NewRect(p.X, p.Y, 0.0, 0.0)
+    const layout = RendererItemLayout(cr, c.base, c.base.Style(), text, 0.0, false)
+    var lw = 0
+    var lh = 0
+    const size = layout.PixelSize()
+    lw = size.Width
+    lh = size.Height
+    return NewRect(p.X - f64.From(lw) / 2.0 - 4.0, p.Y - f64.From(lh) / 2.0 - 2.0, f64.From(lw + 8), f64.From(lh + 4))
+}
+
+fn RendererDrawConnectorLabel(cr sit.Canvas, c Connector) void {
+    const text = c.base.DisplayText()
+    if text == "" return
+    const st = c.base.Style()
+    const p = c.LabelPoint()
+    const layout = RendererItemLayout(cr, c.base, st, text, 0.0, false)
+    var lw = 0
+    var lh = 0
+    const size = layout.PixelSize()
+    lw = size.Width
+    lh = size.Height
+    cr.Save()
+    var bg = ZeroRgba()
+    const labelBg = "#ffffff" if IsNone(.Some(st.Fill())) || st.FillKind() == FillKind.None else st.Fill()
+    if ColorsParse(.Some(strings.Copy(labelBg)), &bg) {
+        bg.Apply(cr, st.Opacity() * 0.92)
+        cr.Rectangle(p.X - f64.From(lw) / 2.0 - 3.0, p.Y - f64.From(lh) / 2.0 - 1.0, f64.From(lw + 6), f64.From(lh + 2))
+        cr.Fill()
+    }
+    var tc = ZeroRgba()
+    if !ColorsParse(.Some(st.TextColor()), &tc) {
+        tc = NewRgba(0.0, 0.0, 0.0, 1.0)
+    }
+    tc.Apply(cr, st.Opacity())
+    cr.MoveTo(p.X - f64.From(lw) / 2.0, p.Y - f64.From(lh) / 2.0)
+    layout.Show(cr)
+    cr.Restore()
+}
+
+fn RendererDrawThumbnail(cr sit.Canvas, page Page, width f64, height f64, contentOnly bool) void {
+    var bounds = page.ContentBounds() if contentOnly else NewRect(0.0, 0.0, page.Width(), page.Height())
+    if bounds.IsEmpty() || bounds.W < 1.0 || bounds.H < 1.0 {
+        bounds = NewRect(0.0, 0.0, page.Width(), page.Height())
+    }
+    bounds = bounds.Inflate(20.0) if contentOnly else bounds
+    const sc = numeric.Min(width / bounds.W, height / bounds.H)
+    cr.Save()
+    cr.Translate((width - bounds.W * sc) / 2.0, (height - bounds.H * sc) / 2.0)
+    cr.Scale(sc, sc)
+    cr.Translate(-bounds.X, -bounds.Y)
+    const opts = NewRenderOptions()
+    opts.SetBackground(!contentOnly)
+    RendererDrawPage(cr, page, opts)
+    cr.Restore()
+}

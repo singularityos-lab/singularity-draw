@@ -1,0 +1,506 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+
+struct stencilsEngineeringExtraData {
+    made bool
+}
+
+struct StencilsEngineeringExtra implements cells.Handle<StencilsEngineeringExtra> {
+    cell cells.Cell<stencilsEngineeringExtraData>
+
+    fn Clone(self) StencilsEngineeringExtra { StencilsEngineeringExtra { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilsEngineeringExtra) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilsEngineeringExtra() StencilsEngineeringExtra { StencilsEngineeringExtra { cell = cells.NullCell<stencilsEngineeringExtraData>() } }
+
+fn stencilsEngineeringExtraFields() stencilsEngineeringExtraData {
+
+    stencilsEngineeringExtraData {
+        made = true
+    }
+}
+
+fn freshStencilsEngineeringExtra() StencilsEngineeringExtra {
+
+    StencilsEngineeringExtra { cell = cells.NewCell(stencilsEngineeringExtraFields()) }
+}
+
+fn NewStencilsEngineeringExtra() StencilsEngineeringExtra {
+    const made = freshStencilsEngineeringExtra()
+    made
+}
+
+fn StencilsEngineeringExtraInk() String { "fill-kind:none;stroke:#1e1e1e;stroke-width:1.5;font-size:9" }
+
+fn StencilsEngineeringExtraPart() String { "fill:#ffffff;stroke:#1e1e1e;stroke-width:1.5;font-size:9" }
+
+fn StencilsEngineeringExtraPen() TechPen {
+    return NewTechPen(0.0, 0.0, 24.0)
+}
+
+fn StencilsEngineeringExtraSym(kind String, name String, w f64, h f64, kw String, style String) StencilDef {
+    return StencilsShape(kind, name, w, h, kw).Box(w, h).Defaults(style).Label(0.0, h + 2.0, w, 14.0)
+}
+
+fn StencilsEngineeringExtraTwo(kind String, name String, kw String, body String) StencilDef {
+    return StencilsEngineeringExtraSym(kind, name, 80.0, 30.0, kw, StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 20.0, 15.0).Line(60.0, 15.0, 80.0, 15.0).Str()).Line(body).Port(0.0, 15.0).Port(80.0, 15.0)
+}
+
+fn StencilsEngineeringExtraTri(x f64, y f64, right bool) String {
+    return StencilsEngineeringExtraPen().Poly(cells.RealsOf([x, y - 10.0, x + 20.0, y, x, y + 10.0]), true).Str() if right else StencilsEngineeringExtraPen().Poly(cells.RealsOf([x + 20.0, y - 10.0, x, y, x + 20.0, y + 10.0]), true).Str()
+}
+
+fn StencilsEngineeringExtraArrowsIn(x f64, y f64) String {
+    return StencilsEngineeringExtraPen().Arrow(x, y, x + 8.0, y + 8.0, 3.0).Arrow(x + 7.0, y - 2.0, x + 15.0, y + 6.0, 3.0).Str()
+}
+
+fn StencilsEngineeringExtraArrowsOut(x f64, y f64) String {
+    return StencilsEngineeringExtraPen().Arrow(x, y, x + 8.0, y - 8.0, 3.0).Arrow(x + 6.0, y + 2.0, x + 14.0, y - 6.0, 3.0).Str()
+}
+
+fn StencilsEngineeringExtraDiode(kind String, name String, kw String, extra String) StencilDef {
+    return StencilsEngineeringExtraTwo(kind, name, kw, StencilsEngineeringExtraPen().Line(20.0, 15.0, 60.0, 15.0).Line(50.0, 5.0, 50.0, 25.0).Str() + (" " + extra if extra != "" else "")).Dark(StencilsEngineeringExtraTri(30.0, 15.0, true))
+}
+
+fn StencilsEngineeringExtraCircled(kind String, name String, kw String, letter String, w f64) StencilDef {
+    return StencilsEngineeringExtraSym(kind, name, w, 40.0, kw, StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, w / 2.0 - 16.0, 20.0).Line(w / 2.0 + 16.0, 20.0, w, 20.0).Circle(w / 2.0, 20.0, 16.0).Str()).Text(letter).Label(w / 2.0 - 14.0, 8.0, 28.0, 24.0).Port(0.0, 20.0).Port(w, 20.0)
+}
+
+fn StencilsEngineeringExtraContact(kind String, name String, kw String, closed bool, actuator String) StencilDef {
+    const p = StencilsEngineeringExtraPen().Line(0.0, 25.0, 22.0, 25.0).Line(58.0, 25.0, 80.0, 25.0)
+    if closed {
+        discard p.Line(22.0, 25.0, 60.0, 18.0).Line(58.0, 25.0, 58.0, 14.0)
+    } else {
+        discard p.Line(22.0, 25.0, 54.0, 10.0)
+    }
+    return StencilsEngineeringExtraSym(kind, name, 80.0, 34.0, kw, StencilsEngineeringExtraInk()).Line(p.Str()).Line(actuator).Port(0.0, 25.0).Port(80.0, 25.0)
+}
+
+fn StencilsEngineeringExtraRegisterElectrical() void {
+    StencilsCategory("electrical-power", i18n.Tr("Electrical: Power and Control"), "draw-shapes-symbolic", Engineering())
+    discard StencilsEngineeringExtraDiode("elx-varactor", i18n.Tr("Varactor Diode"), "varicap tuning diode capacitance", StencilsEngineeringExtraPen().Line(55.0, 5.0, 55.0, 25.0).Str())
+    discard StencilsEngineeringExtraDiode("elx-tvs", i18n.Tr("TVS Diode"), "transient voltage suppressor protection", StencilsEngineeringExtraPen().M(46.0, 1.0).L(50.0, 5.0).M(50.0, 25.0).L(54.0, 29.0).Str()).Dark(StencilsEngineeringExtraTri(50.0, 15.0, false))
+    discard StencilsEngineeringExtraDiode("elx-tunnel", i18n.Tr("Tunnel Diode"), "esaki tunnel diode", StencilsEngineeringExtraPen().Line(50.0, 5.0, 46.0, 5.0).Line(50.0, 25.0, 46.0, 25.0).Str())
+    discard StencilsEngineeringExtraDiode("elx-laser-diode", i18n.Tr("Laser Diode"), "laser diode emitter", StencilsEngineeringExtraPen().Line(34.0, 2.0, 34.0, 28.0).Str()).Ink(StencilsEngineeringExtraArrowsOut(44.0, -1.0), "@stroke")
+    discard StencilsEngineeringExtraTwo("elx-diac", i18n.Tr("DIAC"), "diac trigger diode bidirectional", StencilsEngineeringExtraPen().Line(20.0, 15.0, 60.0, 15.0).Line(40.0, 2.0, 40.0, 28.0).Line(44.0, 2.0, 44.0, 28.0).Str()).Dark(StencilsEngineeringExtraPen().Poly(cells.RealsOf([24.0, 2.0, 40.0, 9.0, 24.0, 15.0]), true).Poly(cells.RealsOf([60.0, 15.0, 44.0, 21.0, 60.0, 28.0]), true).Str())
+    discard StencilsEngineeringExtraSym("elx-triac", i18n.Tr("TRIAC"), 80.0, 44.0, "triac ac switch thyristor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 80.0, 15.0).Line(36.0, 2.0, 36.0, 28.0).Line(44.0, 2.0, 44.0, 28.0).Line(44.0, 28.0, 58.0, 44.0).Str()).Dark(StencilsEngineeringExtraPen().Poly(cells.RealsOf([20.0, 2.0, 36.0, 9.0, 20.0, 15.0]), true).Poly(cells.RealsOf([60.0, 15.0, 44.0, 21.0, 60.0, 28.0]), true).Str()).Port(0.0, 15.0).Port(80.0, 15.0).Port(58.0, 44.0)
+    discard StencilsEngineeringExtraSym("elx-scr", i18n.Tr("Thyristor (SCR)"), 80.0, 44.0, "scr silicon controlled rectifier thyristor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 80.0, 15.0).Line(50.0, 5.0, 50.0, 25.0).Line(50.0, 25.0, 62.0, 44.0).Str()).Dark(StencilsEngineeringExtraTri(30.0, 15.0, true)).Port(0.0, 15.0).Port(80.0, 15.0).Port(62.0, 44.0)
+    discard StencilsEngineeringExtraSym("elx-gto", i18n.Tr("GTO Thyristor"), 80.0, 44.0, "gate turn off thyristor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 80.0, 15.0).Line(50.0, 5.0, 50.0, 25.0).Line(50.0, 25.0, 62.0, 44.0).Line(54.0, 33.0, 60.0, 30.0).Str()).Dark(StencilsEngineeringExtraTri(30.0, 15.0, true)).Port(0.0, 15.0).Port(80.0, 15.0).Port(62.0, 44.0)
+    discard StencilsEngineeringExtraSym("elx-darlington", i18n.Tr("Darlington Transistor"), 80.0, 80.0, "darlington pair npn transistor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Circle(44.0, 40.0, 34.0).Line(0.0, 40.0, 18.0, 40.0).Line(18.0, 26.0, 18.0, 54.0).Line(18.0, 32.0, 36.0, 18.0).Line(18.0, 48.0, 30.0, 56.0).Line(30.0, 56.0, 30.0, 34.0).Line(30.0, 34.0, 34.0, 34.0).Line(34.0, 22.0, 34.0, 46.0).Line(34.0, 28.0, 58.0, 6.0).Line(34.0, 40.0, 58.0, 66.0).Line(58.0, 66.0, 58.0, 80.0).Line(58.0, 6.0, 58.0, 0.0).Line(36.0, 18.0, 58.0, 6.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(40.0, 46.0, 54.0, 62.0, 4.0).Str(), "@stroke").Port(0.0, 40.0).Port(58.0, 0.0).Port(58.0, 80.0)
+    discard StencilsEngineeringExtraSym("elx-phototransistor", i18n.Tr("Phototransistor"), 80.0, 70.0, "photo transistor light sensor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Circle(44.0, 35.0, 24.0).Line(34.0, 22.0, 34.0, 48.0).Line(34.0, 30.0, 54.0, 14.0).Line(54.0, 14.0, 54.0, 0.0).Line(34.0, 40.0, 54.0, 56.0).Line(54.0, 56.0, 54.0, 70.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(42.0, 46.0, 52.0, 54.0, 4.0).Str(), "@stroke").Ink(StencilsEngineeringExtraArrowsIn(4.0, 14.0), "@stroke").Port(54.0, 0.0).Port(54.0, 70.0)
+    discard StencilsEngineeringExtraSym("elx-igbt", i18n.Tr("IGBT"), 80.0, 70.0, "insulated gate bipolar transistor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 45.0, 24.0, 45.0).Line(24.0, 25.0, 24.0, 45.0).Line(30.0, 22.0, 30.0, 48.0).Line(30.0, 28.0, 50.0, 14.0).Line(50.0, 14.0, 50.0, 0.0).Line(30.0, 42.0, 50.0, 56.0).Line(50.0, 56.0, 50.0, 70.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(38.0, 48.0, 48.0, 55.0, 4.0).Str(), "@stroke").Port(0.0, 45.0).Port(50.0, 0.0).Port(50.0, 70.0)
+    discard StencilsEngineeringExtraSym("elx-nmos-depletion", i18n.Tr("N-Channel MOSFET (Depletion)"), 70.0, 70.0, "depletion mode nmos fet", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 50.0, 20.0, 50.0).Line(20.0, 22.0, 20.0, 50.0).Line(28.0, 18.0, 28.0, 52.0).Line(28.0, 22.0, 50.0, 22.0).Line(50.0, 22.0, 50.0, 0.0).Line(28.0, 48.0, 50.0, 48.0).Line(50.0, 48.0, 50.0, 70.0).Line(28.0, 35.0, 50.0, 35.0).Line(50.0, 35.0, 50.0, 48.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(46.0, 35.0, 31.0, 35.0, 4.0).Str(), "@stroke").Port(0.0, 50.0).Port(50.0, 0.0).Port(50.0, 70.0)
+    discard StencilsEngineeringExtraSym("elx-pmos-depletion", i18n.Tr("P-Channel MOSFET (Depletion)"), 70.0, 70.0, "depletion mode pmos fet", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 50.0, 20.0, 50.0).Line(20.0, 22.0, 20.0, 50.0).Line(28.0, 18.0, 28.0, 52.0).Line(28.0, 22.0, 50.0, 22.0).Line(50.0, 22.0, 50.0, 0.0).Line(28.0, 48.0, 50.0, 48.0).Line(50.0, 48.0, 50.0, 70.0).Line(28.0, 35.0, 50.0, 35.0).Line(50.0, 35.0, 50.0, 48.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(31.0, 35.0, 46.0, 35.0, 4.0).Str(), "@stroke").Port(0.0, 50.0).Port(50.0, 0.0).Port(50.0, 70.0)
+    discard StencilsEngineeringExtraSym("elx-pjfet", i18n.Tr("P-Channel JFET"), 70.0, 70.0, "pjfet junction field effect transistor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Circle(37.0, 35.0, 22.0).Line(0.0, 45.0, 28.0, 45.0).Line(28.0, 20.0, 28.0, 50.0).Line(28.0, 25.0, 46.0, 25.0).Line(46.0, 25.0, 46.0, 0.0).Line(28.0, 45.0, 46.0, 45.0).Line(46.0, 45.0, 46.0, 70.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(26.0, 45.0, 12.0, 45.0, 5.0).Str(), "@stroke").Port(0.0, 45.0).Port(46.0, 0.0).Port(46.0, 70.0)
+    discard StencilsEngineeringExtraSym("elx-ujt", i18n.Tr("Unijunction Transistor"), 70.0, 70.0, "ujt unijunction", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Circle(37.0, 35.0, 22.0).Line(28.0, 18.0, 28.0, 52.0).Line(28.0, 24.0, 46.0, 24.0).Line(46.0, 24.0, 46.0, 0.0).Line(28.0, 46.0, 46.0, 46.0).Line(46.0, 46.0, 46.0, 70.0).Line(0.0, 50.0, 16.0, 50.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(12.0, 52.0, 27.0, 40.0, 4.0).Str(), "@stroke").Port(0.0, 50.0).Port(46.0, 0.0).Port(46.0, 70.0)
+    discard StencilsEngineeringExtraSym("elx-optocoupler", i18n.Tr("Optocoupler"), 100.0, 70.0, "optoisolator opto coupler isolation", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 80.0, 70.0).Line(0.0, 15.0, 30.0, 15.0).Line(30.0, 15.0, 30.0, 25.0).Line(30.0, 45.0, 30.0, 55.0).Line(0.0, 55.0, 30.0, 55.0).Line(20.0, 25.0, 40.0, 25.0).Line(64.0, 22.0, 64.0, 48.0).Line(64.0, 30.0, 80.0, 18.0).Line(80.0, 18.0, 100.0, 18.0).Line(64.0, 40.0, 80.0, 52.0).Line(80.0, 52.0, 100.0, 52.0).Str()).Dark(StencilsEngineeringExtraPen().Poly(cells.RealsOf([20.0, 45.0, 40.0, 45.0, 30.0, 25.0]), true).Str()).Ink(StencilsEngineeringExtraPen().Arrow(42.0, 30.0, 56.0, 36.0, 3.0).Arrow(42.0, 40.0, 56.0, 46.0, 3.0).Str(), "@stroke").Port(0.0, 15.0).Port(0.0, 55.0).Port(100.0, 18.0).Port(100.0, 52.0)
+    discard StencilsEngineeringExtraTwo("elx-varistor", i18n.Tr("Varistor"), "mov metal oxide varistor vdr", StencilsEngineeringExtraPen().Rect(20.0, 9.0, 40.0, 12.0).M(14.0, 26.0).L(24.0, 26.0).L(56.0, 4.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-ntc", i18n.Tr("NTC Thermistor"), "ntc negative temperature coefficient", StencilsEngineeringExtraPen().Rect(20.0, 9.0, 40.0, 12.0).M(16.0, 28.0).L(24.0, 28.0).L(56.0, 2.0).Str()).Text("-t°")
+    discard StencilsEngineeringExtraTwo("elx-ptc", i18n.Tr("PTC Thermistor"), "ptc positive temperature coefficient", StencilsEngineeringExtraPen().Rect(20.0, 9.0, 40.0, 12.0).M(16.0, 28.0).L(24.0, 28.0).L(56.0, 2.0).Str()).Text("+t°")
+    discard StencilsEngineeringExtraTwo("elx-trimmer-cap", i18n.Tr("Trimmer Capacitor"), "trimmer capacitor preset", StencilsEngineeringExtraPen().Line(37.0, 2.0, 37.0, 28.0).Line(43.0, 2.0, 43.0, 28.0).Line(28.0, 26.0, 52.0, 4.0).Line(48.0, 1.0, 55.0, 7.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-ferrite", i18n.Tr("Ferrite Bead"), "ferrite bead emi filter", StencilsEngineeringExtraPen().Round(24.0, 6.0, 32.0, 18.0, 3.0).Line(28.0, 2.0, 52.0, 28.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-inductor-variable", i18n.Tr("Variable Inductor"), "variable inductor tuning coil", StencilsEngineeringExtraPen().M(20.0, 15.0).A(5.0, 5.0, false, true, 30.0, 15.0).A(5.0, 5.0, false, true, 40.0, 15.0).A(5.0, 5.0, false, true, 50.0, 15.0).A(5.0, 5.0, false, true, 60.0, 15.0).Arrow(24.0, 28.0, 58.0, 0.0, 4.0).Str())
+    discard StencilsEngineeringExtraSym("elx-inductor-tapped", i18n.Tr("Tapped Inductor"), 80.0, 40.0, "center tap inductor coil", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 20.0, 15.0).Line(60.0, 15.0, 80.0, 15.0).M(20.0, 15.0).A(5.0, 5.0, false, true, 30.0, 15.0).A(5.0, 5.0, false, true, 40.0, 15.0).A(5.0, 5.0, false, true, 50.0, 15.0).A(5.0, 5.0, false, true, 60.0, 15.0).Line(40.0, 15.0, 40.0, 40.0).Str()).Port(0.0, 15.0).Port(80.0, 15.0).Port(40.0, 40.0)
+    discard StencilsEngineeringExtraSym("elx-transformer-ct", i18n.Tr("Center Tapped Transformer"), 70.0, 70.0, "center tap transformer", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 20.0, 15.0).Line(0.0, 55.0, 20.0, 55.0).Line(40.0, 15.0, 70.0, 15.0).Line(40.0, 55.0, 70.0, 55.0).Line(40.0, 35.0, 70.0, 35.0).Line(28.0, 12.0, 28.0, 58.0).Line(32.0, 12.0, 32.0, 58.0).Str()).Line(StencilsEngineeringExtraPen().M(20.0, 15.0).A(5.0, 5.0, false, true, 20.0, 25.0).A(5.0, 5.0, false, true, 20.0, 35.0).A(5.0, 5.0, false, true, 20.0, 45.0).A(5.0, 5.0, false, true, 20.0, 55.0).Str()).Line(StencilsEngineeringExtraPen().M(40.0, 15.0).A(5.0, 5.0, false, false, 40.0, 25.0).A(5.0, 5.0, false, false, 40.0, 35.0).A(5.0, 5.0, false, false, 40.0, 45.0).A(5.0, 5.0, false, false, 40.0, 55.0).Str()).Port(0.0, 15.0).Port(0.0, 55.0).Port(70.0, 15.0).Port(70.0, 35.0).Port(70.0, 55.0)
+    discard StencilsEngineeringExtraSym("elx-autotransformer", i18n.Tr("Autotransformer"), 60.0, 80.0, "autotransformer variac", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 10.0, 30.0, 10.0).Line(0.0, 70.0, 30.0, 70.0).Line(30.0, 40.0, 60.0, 40.0).Line(60.0, 70.0, 30.0, 70.0).M(30.0, 10.0).A(6.0, 6.0, false, true, 30.0, 22.0).A(6.0, 6.0, false, true, 30.0, 34.0).A(6.0, 6.0, false, true, 30.0, 46.0).A(6.0, 6.0, false, true, 30.0, 58.0).A(6.0, 6.0, false, true, 30.0, 70.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(50.0, 66.0, 36.0, 30.0, 4.0).Str(), "@stroke").Port(0.0, 10.0).Port(0.0, 70.0).Port(60.0, 40.0).Port(60.0, 70.0)
+    discard StencilsEngineeringExtraSym("elx-current-transformer", i18n.Tr("Current Transformer"), 80.0, 40.0, "ct current transformer measuring", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 80.0, 20.0).Circle(40.0, 20.0, 12.0).Line(34.0, 32.0, 34.0, 40.0).Line(46.0, 32.0, 46.0, 40.0).Str()).Port(0.0, 20.0).Port(80.0, 20.0).Port(34.0, 40.0).Port(46.0, 40.0)
+    discard StencilsEngineeringExtraCircled("elx-wattmeter", i18n.Tr("Wattmeter"), "watt meter power", "W", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-frequency-meter", i18n.Tr("Frequency Meter"), "frequency hertz meter", "Hz", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-energy-meter", i18n.Tr("Energy Meter"), "kwh energy meter", "Wh", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-power-factor", i18n.Tr("Power Factor Meter"), "cos phi power factor", "cosφ", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-galvanometer", i18n.Tr("Galvanometer"), "galvanometer current detector", "", 60.0).Ink(StencilsEngineeringExtraPen().Arrow(20.0, 32.0, 40.0, 8.0, 4.0).Str(), "@stroke")
+    discard StencilsEngineeringExtraCircled("elx-tachometer", i18n.Tr("Tachometer"), "rpm speed meter", "n", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-motor-3ph", i18n.Tr("Three-Phase Motor"), "three phase induction motor", "M3~", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-motor-dc", i18n.Tr("DC Motor"), "dc motor brushed", "M=", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-stepper", i18n.Tr("Stepper Motor"), "stepper stepping motor", "MS", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-servo", i18n.Tr("Servo Motor"), "servomotor feedback", "SM", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-alternator", i18n.Tr("Alternator"), "alternator ac generator", "G~", 60.0)
+    discard StencilsEngineeringExtraCircled("elx-lamp-signal", i18n.Tr("Signal Lamp"), "indicator pilot lamp", "×", 60.0)
+    discard StencilsEngineeringExtraSym("elx-thermocouple", i18n.Tr("Thermocouple"), 70.0, 40.0, "thermocouple temperature sensor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 10.0, 40.0, 10.0).Line(0.0, 30.0, 40.0, 30.0).Line(40.0, 10.0, 56.0, 20.0).Line(40.0, 30.0, 56.0, 20.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(56.0, 20.0, 3.0).Str(), "@stroke").Port(0.0, 10.0).Port(0.0, 30.0)
+    discard StencilsEngineeringExtraSym("elx-hall", i18n.Tr("Hall Sensor"), 60.0, 50.0, "hall effect magnetic sensor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Rect(10.0, 10.0, 40.0, 30.0).Line(30.0, 0.0, 30.0, 10.0).Line(30.0, 40.0, 30.0, 50.0).Line(0.0, 25.0, 10.0, 25.0).Line(50.0, 25.0, 60.0, 25.0).Str()).Text("H").Label(10.0, 10.0, 40.0, 30.0).Port(30.0, 0.0).Port(30.0, 50.0).Port(0.0, 25.0).Port(60.0, 25.0)
+    discard StencilsEngineeringExtraTwo("elx-strain-gauge", i18n.Tr("Strain Gauge"), "strain gauge load cell", StencilsEngineeringExtraPen().Rect(20.0, 9.0, 40.0, 12.0).Arrow(26.0, 26.0, 54.0, 26.0, 4.0).Str())
+    discard StencilsEngineeringExtraSym("elx-reed", i18n.Tr("Reed Switch"), 80.0, 30.0, "reed switch magnetic", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 30.0, 15.0).Line(50.0, 15.0, 80.0, 15.0).Line(30.0, 15.0, 48.0, 11.0).Round(18.0, 4.0, 44.0, 22.0, 10.0).Str()).Port(0.0, 15.0).Port(80.0, 15.0)
+    discard StencilsEngineeringExtraContact("elx-limit-no", i18n.Tr("Limit Switch (NO)"), "limit switch position normally open", false, StencilsEngineeringExtraPen().M(34.0, 4.0).L(40.0, 0.0).L(46.0, 4.0).Str())
+    discard StencilsEngineeringExtraContact("elx-limit-nc", i18n.Tr("Limit Switch (NC)"), "limit switch position normally closed", true, StencilsEngineeringExtraPen().M(34.0, 4.0).L(40.0, 0.0).L(46.0, 4.0).Str())
+    discard StencilsEngineeringExtraContact("elx-float-switch", i18n.Tr("Float Switch"), "level float switch", false, StencilsEngineeringExtraPen().Line(38.0, 16.0, 38.0, 2.0).Circle(38.0, 0.0, 4.0).Str())
+    discard StencilsEngineeringExtraContact("elx-pressure-switch", i18n.Tr("Pressure Switch"), "pressure switch pressostat", false, StencilsEngineeringExtraPen().Line(38.0, 16.0, 38.0, 6.0).Poly(cells.RealsOf([30.0, 6.0, 46.0, 6.0, 38.0, 0.0]), true).Str())
+    discard StencilsEngineeringExtraContact("elx-temperature-switch", i18n.Tr("Temperature Switch"), "thermostat temperature switch", false, StencilsEngineeringExtraPen().Line(38.0, 16.0, 38.0, 6.0).M(32.0, 6.0).L(36.0, 0.0).L(40.0, 6.0).L(44.0, 0.0).Str())
+    discard StencilsEngineeringExtraContact("elx-key-switch", i18n.Tr("Key Switch"), "key operated switch", false, StencilsEngineeringExtraPen().Line(38.0, 16.0, 38.0, 6.0).Circle(38.0, 3.0, 3.0).Line(41.0, 3.0, 50.0, 3.0).Str())
+    discard StencilsEngineeringExtraContact("elx-foot-switch", i18n.Tr("Foot Switch"), "pedal foot switch", false, StencilsEngineeringExtraPen().Line(38.0, 16.0, 38.0, 8.0).Poly(cells.RealsOf([30.0, 8.0, 48.0, 8.0, 44.0, 2.0, 30.0, 2.0]), true).Str())
+    discard StencilsEngineeringExtraContact("elx-emergency-stop", i18n.Tr("Emergency Stop"), "emergency stop e-stop mushroom", true, StencilsEngineeringExtraPen().Line(40.0, 14.0, 40.0, 6.0).M(30.0, 6.0).A(10.0, 6.0, false, true, 50.0, 6.0).L(30.0, 6.0).Str())
+    discard StencilsEngineeringExtraContact("elx-time-on", i18n.Tr("Time Delay Contact (On)"), "timer on delay contact", false, StencilsEngineeringExtraPen().Line(40.0, 16.0, 40.0, 8.0).M(32.0, 0.0).A(8.0, 8.0, false, false, 48.0, 0.0).Str())
+    discard StencilsEngineeringExtraContact("elx-time-off", i18n.Tr("Time Delay Contact (Off)"), "timer off delay contact", false, StencilsEngineeringExtraPen().Line(40.0, 16.0, 40.0, 8.0).M(32.0, 8.0).A(8.0, 8.0, false, true, 48.0, 8.0).Str())
+    discard StencilsEngineeringExtraSym("elx-selector-3", i18n.Tr("Three-Position Selector"), 80.0, 50.0, "selector switch hand off auto", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 25.0, 22.0, 25.0).Line(22.0, 25.0, 54.0, 25.0).Line(60.0, 5.0, 80.0, 5.0).Line(60.0, 25.0, 80.0, 25.0).Line(60.0, 45.0, 80.0, 45.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(22.0, 25.0, 2.0).Circle(58.0, 5.0, 2.0).Circle(58.0, 25.0, 2.0).Circle(58.0, 45.0, 2.0).Str(), "@stroke").Port(0.0, 25.0).Port(80.0, 5.0).Port(80.0, 25.0).Port(80.0, 45.0)
+    discard StencilsEngineeringExtraSym("elx-rotary", i18n.Tr("Rotary Switch"), 80.0, 60.0, "rotary selector switch multi position", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 22.0, 30.0).Line(22.0, 30.0, 52.0, 14.0).Arc(22.0, 30.0, 34.0, -60.0, 60.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(22.0, 30.0, 2.0).Circle(39.0, 0.6, 2.0).Circle(52.0, 13.0, 2.0).Circle(56.0, 30.0, 2.0).Circle(52.0, 47.0, 2.0).Circle(39.0, 59.4, 2.0).Str(), "@stroke").Port(0.0, 30.0)
+    discard StencilsEngineeringExtraTwo("elx-ssr", i18n.Tr("Solid State Relay"), "ssr solid state relay", StencilsEngineeringExtraPen().Rect(24.0, 3.0, 32.0, 24.0).Line(24.0, 27.0, 56.0, 3.0).Str()).Text("SSR")
+    discard StencilsEngineeringExtraTwo("elx-contactor-coil", i18n.Tr("Contactor Coil"), "contactor coil km", StencilsEngineeringExtraPen().Rect(26.0, 3.0, 28.0, 24.0).Str()).Text("K")
+    discard StencilsEngineeringExtraSym("elx-contactor-3p", i18n.Tr("Three-Pole Contactor"), 90.0, 60.0, "three pole main contactor", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(15.0, 0.0, 15.0, 20.0).Line(15.0, 20.0, 25.0, 42.0).Line(15.0, 44.0, 15.0, 60.0).Line(45.0, 0.0, 45.0, 20.0).Line(45.0, 20.0, 55.0, 42.0).Line(45.0, 44.0, 45.0, 60.0).Line(75.0, 0.0, 75.0, 20.0).Line(75.0, 20.0, 85.0, 42.0).Line(75.0, 44.0, 75.0, 60.0).Line(20.0, 31.0, 80.0, 31.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(15.0, 44.0, 2.0).Circle(45.0, 44.0, 2.0).Circle(75.0, 44.0, 2.0).Str(), "@stroke").Port(15.0, 0.0).Port(45.0, 0.0).Port(75.0, 0.0).Port(15.0, 60.0).Port(45.0, 60.0).Port(75.0, 60.0)
+    discard StencilsEngineeringExtraSym("elx-overload", i18n.Tr("Thermal Overload Relay"), 90.0, 50.0, "thermal overload protection relay", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Rect(5.0, 10.0, 80.0, 30.0).Line(15.0, 0.0, 15.0, 10.0).Line(45.0, 0.0, 45.0, 10.0).Line(75.0, 0.0, 75.0, 10.0).Line(15.0, 40.0, 15.0, 50.0).Line(45.0, 40.0, 45.0, 50.0).Line(75.0, 40.0, 75.0, 50.0).M(35.0, 30.0).L(35.0, 20.0).L(55.0, 20.0).L(55.0, 30.0).Str()).Port(15.0, 0.0).Port(45.0, 0.0).Port(75.0, 0.0).Port(15.0, 50.0).Port(45.0, 50.0).Port(75.0, 50.0)
+    discard StencilsEngineeringExtraTwo("elx-rcd", i18n.Tr("Residual Current Device"), "rcd rccb gfci earth leakage", StencilsEngineeringExtraPen().Line(22.0, 15.0, 54.0, 2.0).Round(30.0, 18.0, 20.0, 10.0, 5.0).Str())
+    discard StencilsEngineeringExtraSym("elx-surge", i18n.Tr("Surge Arrester"), 40.0, 70.0, "surge arrester lightning protection spd", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(20.0, 0.0, 20.0, 15.0).Rect(10.0, 15.0, 20.0, 36.0).Line(20.0, 51.0, 20.0, 60.0).Line(8.0, 60.0, 32.0, 60.0).Line(12.0, 65.0, 28.0, 65.0).Line(16.0, 70.0, 24.0, 70.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(20.0, 22.0, 20.0, 44.0, 4.0).Str(), "@stroke").Port(20.0, 0.0)
+    discard StencilsEngineeringExtraTwo("elx-disconnector", i18n.Tr("Disconnector"), "isolator disconnect switch", StencilsEngineeringExtraPen().Line(22.0, 15.0, 54.0, 2.0).Line(58.0, 9.0, 58.0, 21.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-fuse-switch", i18n.Tr("Fuse Switch"), "fuse switch disconnector", StencilsEngineeringExtraPen().Line(22.0, 15.0, 54.0, 2.0).Str()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([32.0, 7.0, 46.0, 1.0, 48.0, 6.0, 34.0, 12.0]), true).Str())
+    discard StencilsEngineeringExtraTwo("elx-thermal-fuse", i18n.Tr("Thermal Fuse"), "thermal cutoff fuse", StencilsEngineeringExtraPen().Rect(22.0, 9.0, 36.0, 12.0).Line(20.0, 15.0, 60.0, 15.0).M(34.0, 28.0).L(38.0, 24.0).L(42.0, 28.0).L(46.0, 24.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-spark-gap", i18n.Tr("Spark Gap"), "spark gap discharge", StencilsEngineeringExtraPen().Line(20.0, 15.0, 34.0, 15.0).Line(46.0, 15.0, 60.0, 15.0).Poly(cells.RealsOf([34.0, 10.0, 40.0, 15.0, 34.0, 20.0]), false).Poly(cells.RealsOf([46.0, 10.0, 40.0, 15.0, 46.0, 20.0]), false).Str())
+    discard StencilsEngineeringExtraTwo("elx-piezo", i18n.Tr("Piezoelectric Element"), "piezo crystal transducer", StencilsEngineeringExtraPen().Line(34.0, 4.0, 34.0, 26.0).Line(46.0, 4.0, 46.0, 26.0).Rect(37.0, 8.0, 6.0, 14.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-solenoid", i18n.Tr("Solenoid"), "solenoid actuator coil", StencilsEngineeringExtraPen().Rect(24.0, 4.0, 32.0, 22.0).Line(28.0, 4.0, 28.0, 26.0).Line(52.0, 4.0, 52.0, 26.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-electromagnet", i18n.Tr("Electromagnet"), "electromagnet coil iron", StencilsEngineeringExtraPen().M(20.0, 15.0).A(5.0, 5.0, false, true, 30.0, 15.0).A(5.0, 5.0, false, true, 40.0, 15.0).A(5.0, 5.0, false, true, 50.0, 15.0).A(5.0, 5.0, false, true, 60.0, 15.0).Line(18.0, 26.0, 62.0, 26.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-bell", i18n.Tr("Bell"), "bell alarm ringer", StencilsEngineeringExtraPen().M(26.0, 26.0).A(14.0, 14.0, false, true, 54.0, 26.0).L(26.0, 26.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-siren", i18n.Tr("Siren"), "siren alarm sounder", StencilsEngineeringExtraPen().Poly(cells.RealsOf([28.0, 8.0, 52.0, 8.0, 56.0, 26.0, 24.0, 26.0]), true).Line(34.0, 8.0, 34.0, 2.0).Line(46.0, 8.0, 46.0, 2.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-horn", i18n.Tr("Horn"), "horn klaxon audible", StencilsEngineeringExtraPen().Poly(cells.RealsOf([26.0, 10.0, 34.0, 10.0, 52.0, 0.0, 52.0, 30.0, 34.0, 20.0, 26.0, 20.0]), true).Str())
+    discard StencilsEngineeringExtraTwo("elx-earphone", i18n.Tr("Earphone"), "earphone headphone receiver", StencilsEngineeringExtraPen().M(26.0, 24.0).A(14.0, 14.0, false, true, 54.0, 24.0).Line(26.0, 24.0, 26.0, 15.0).Line(54.0, 24.0, 54.0, 15.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-neon", i18n.Tr("Neon Lamp"), "neon glow lamp indicator", StencilsEngineeringExtraPen().Ellipse(40.0, 15.0, 16.0, 12.0).Line(32.0, 15.0, 37.0, 15.0).Line(43.0, 15.0, 48.0, 15.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(35.0, 15.0, 2.0).Str(), "@stroke")
+    discard StencilsEngineeringExtraTwo("elx-fluorescent", i18n.Tr("Fluorescent Lamp"), "fluorescent tube lamp", StencilsEngineeringExtraPen().Rect(22.0, 6.0, 36.0, 18.0).Line(26.0, 10.0, 26.0, 20.0).Line(54.0, 10.0, 54.0, 20.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-coax", i18n.Tr("Coaxial Cable"), "coax shielded cable rf", StencilsEngineeringExtraPen().Line(20.0, 15.0, 60.0, 15.0).Ellipse(40.0, 15.0, 10.0, 8.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-shielded", i18n.Tr("Shielded Conductor"), "shielded wire screen cable", StencilsEngineeringExtraPen().Line(20.0, 15.0, 60.0, 15.0).Line(24.0, 7.0, 56.0, 7.0).Line(24.0, 23.0, 56.0, 23.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-twisted-pair", i18n.Tr("Twisted Pair"), "twisted pair cable", StencilsEngineeringExtraPen().M(20.0, 10.0).C(30.0, 10.0, 30.0, 20.0, 40.0, 20.0).C(50.0, 20.0, 50.0, 10.0, 60.0, 10.0).M(20.0, 20.0).C(30.0, 20.0, 30.0, 10.0, 40.0, 10.0).C(50.0, 10.0, 50.0, 20.0, 60.0, 20.0).Str())
+    discard StencilsEngineeringExtraSym("elx-busbar", i18n.Tr("Busbar"), 160.0, 20.0, "busbar bus rail", StencilsEngineeringExtraInk()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 6.0, 160.0, 8.0).Str()).Defaults("fill:#1e1e1e").Port(0.0, 10.0).Port(40.0, 10.0).Port(80.0, 10.0).Port(120.0, 10.0).Port(160.0, 10.0)
+    discard StencilsEngineeringExtraSym("elx-crossing", i18n.Tr("Wire Crossing"), 40.0, 40.0, "wire crossover hop", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 14.0, 20.0).M(14.0, 20.0).A(6.0, 6.0, false, true, 26.0, 20.0).Line(26.0, 20.0, 40.0, 20.0).Line(20.0, 0.0, 20.0, 40.0).Str()).Port(0.0, 20.0).Port(40.0, 20.0).Port(20.0, 0.0).Port(20.0, 40.0)
+    discard StencilsEngineeringExtraSym("elx-test-point", i18n.Tr("Test Point"), 30.0, 40.0, "test point probe tp", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(15.0, 40.0, 15.0, 16.0).Circle(15.0, 9.0, 7.0).Str()).Port(15.0, 40.0)
+    discard StencilsEngineeringExtraSym("elx-earth-protective", i18n.Tr("Protective Earth"), 40.0, 40.0, "protective earth pe ground", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Circle(20.0, 22.0, 17.0).Line(20.0, 0.0, 20.0, 18.0).Line(10.0, 18.0, 30.0, 18.0).Line(13.0, 24.0, 27.0, 24.0).Line(16.0, 30.0, 24.0, 30.0).Str()).Port(20.0, 0.0)
+    discard StencilsEngineeringExtraSym("elx-noiseless-earth", i18n.Tr("Noiseless Earth"), 40.0, 40.0, "clean earth functional ground", StencilsEngineeringExtraInk()).Line(StencilsEngineeringExtraPen().Line(20.0, 0.0, 20.0, 18.0).Line(6.0, 18.0, 34.0, 18.0).Line(10.0, 24.0, 30.0, 24.0).Line(14.0, 30.0, 26.0, 30.0).M(4.0, 22.0).A(16.0, 16.0, false, false, 36.0, 22.0).Str()).Port(20.0, 0.0)
+    discard StencilsEngineeringExtraSym("elx-dc-supply", i18n.Tr("DC Power Supply"), 80.0, 60.0, "power supply psu ac dc converter", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 60.0, 60.0).Line(10.0, 60.0, 70.0, 0.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(70.0, 30.0, 80.0, 30.0).M(16.0, 14.0).Q(20.0, 8.0, 24.0, 14.0).Q(28.0, 20.0, 32.0, 14.0).Line(50.0, 46.0, 62.0, 46.0).Line(50.0, 50.0, 62.0, 50.0).Str()).Port(0.0, 30.0).Port(80.0, 30.0)
+    discard StencilsEngineeringExtraSym("elx-inverter", i18n.Tr("Inverter"), 80.0, 60.0, "inverter dc ac converter", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 60.0, 60.0).Line(10.0, 60.0, 70.0, 0.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(70.0, 30.0, 80.0, 30.0).Line(18.0, 14.0, 30.0, 14.0).Line(18.0, 18.0, 30.0, 18.0).M(48.0, 46.0).Q(52.0, 40.0, 56.0, 46.0).Q(60.0, 52.0, 64.0, 46.0).Str()).Port(0.0, 30.0).Port(80.0, 30.0)
+    discard StencilsEngineeringExtraSym("elx-rectifier-block", i18n.Tr("Rectifier"), 80.0, 60.0, "rectifier ac dc block", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 60.0, 60.0).Line(10.0, 60.0, 70.0, 0.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(70.0, 30.0, 80.0, 30.0).M(16.0, 14.0).Q(20.0, 8.0, 24.0, 14.0).Q(28.0, 20.0, 32.0, 14.0).Line(50.0, 46.0, 62.0, 46.0).Str()).Dark(StencilsEngineeringExtraPen().Poly(cells.RealsOf([50.0, 36.0, 58.0, 40.0, 50.0, 44.0]), true).Str()).Port(0.0, 30.0).Port(80.0, 30.0)
+    discard StencilsEngineeringExtraSym("elx-ups-block", i18n.Tr("Uninterruptible Supply"), 80.0, 60.0, "ups uninterruptible power supply", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 60.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(70.0, 30.0, 80.0, 30.0).Line(30.0, 40.0, 30.0, 52.0).Line(36.0, 44.0, 36.0, 48.0).Line(42.0, 40.0, 42.0, 52.0).Line(48.0, 44.0, 48.0, 48.0).Str()).Text("UPS").Label(10.0, 4.0, 60.0, 30.0).Port(0.0, 30.0).Port(80.0, 30.0)
+    discard StencilsEngineeringExtraSym("elx-vfd", i18n.Tr("Variable Frequency Drive"), 80.0, 60.0, "vfd inverter drive motor speed", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 60.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(70.0, 30.0, 80.0, 30.0).Str()).Text("VFD").Label(10.0, 0.0, 60.0, 60.0).Port(0.0, 30.0).Port(80.0, 30.0)
+    discard StencilsEngineeringExtraSym("elx-plc", i18n.Tr("PLC Module"), 90.0, 70.0, "plc programmable logic controller io", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 90.0, 70.0).Str()).Line(StencilsEngineeringExtraPen().Rect(6.0, 6.0, 78.0, 16.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(12.0, 34.0, 2.0).Circle(24.0, 34.0, 2.0).Circle(36.0, 34.0, 2.0).Circle(48.0, 34.0, 2.0).Circle(60.0, 34.0, 2.0).Circle(72.0, 34.0, 2.0).Circle(12.0, 58.0, 2.0).Circle(24.0, 58.0, 2.0).Circle(36.0, 58.0, 2.0).Circle(48.0, 58.0, 2.0).Circle(60.0, 58.0, 2.0).Circle(72.0, 58.0, 2.0).Str(), "@stroke").Text("PLC").Label(6.0, 6.0, 78.0, 16.0).PortsBox()
+    discard StencilsEngineeringExtraSym("elx-555", i18n.Tr("Timer IC 555"), 80.0, 80.0, "555 timer ic astable", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(15.0, 0.0, 50.0, 80.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 15.0, 15.0).Line(0.0, 35.0, 15.0, 35.0).Line(0.0, 55.0, 15.0, 55.0).Line(65.0, 15.0, 80.0, 15.0).Line(65.0, 40.0, 80.0, 40.0).Line(65.0, 65.0, 80.0, 65.0).Str()).Text("555").Label(15.0, 0.0, 50.0, 80.0).Port(0.0, 15.0).Port(0.0, 35.0).Port(0.0, 55.0).Port(80.0, 15.0).Port(80.0, 40.0).Port(80.0, 65.0)
+    discard StencilsEngineeringExtraSym("elx-microcontroller", i18n.Tr("Microcontroller"), 100.0, 100.0, "mcu microcontroller chip", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(15.0, 15.0, 70.0, 70.0).Str()).Line(StencilsEngineeringExtraPen().Line(25.0, 0.0, 25.0, 15.0).Line(41.0, 0.0, 41.0, 15.0).Line(59.0, 0.0, 59.0, 15.0).Line(75.0, 0.0, 75.0, 15.0).Line(25.0, 85.0, 25.0, 100.0).Line(41.0, 85.0, 41.0, 100.0).Line(59.0, 85.0, 59.0, 100.0).Line(75.0, 85.0, 75.0, 100.0).Line(0.0, 25.0, 15.0, 25.0).Line(0.0, 41.0, 15.0, 41.0).Line(0.0, 59.0, 15.0, 59.0).Line(0.0, 75.0, 15.0, 75.0).Line(85.0, 25.0, 100.0, 25.0).Line(85.0, 41.0, 100.0, 41.0).Line(85.0, 59.0, 100.0, 59.0).Line(85.0, 75.0, 100.0, 75.0).Str()).Text("MCU").Label(15.0, 15.0, 70.0, 70.0).PortsBox()
+    discard StencilsEngineeringExtraTwo("elx-fuse-ansi", i18n.Tr("Fuse (ANSI)"), "fuse ansi s curve", StencilsEngineeringExtraPen().M(20.0, 15.0).C(28.0, 2.0, 36.0, 2.0, 40.0, 15.0).C(44.0, 28.0, 52.0, 28.0, 60.0, 15.0).Str())
+    discard StencilsEngineeringExtraTwo("elx-battery-rechargeable", i18n.Tr("Rechargeable Battery"), "accumulator rechargeable cell", StencilsEngineeringExtraPen().Line(34.0, 3.0, 34.0, 27.0).Line(40.0, 9.0, 40.0, 21.0).Line(46.0, 3.0, 46.0, 27.0).Arrow(28.0, 28.0, 54.0, 2.0, 4.0).Str())
+}
+
+fn StencilsEngineeringExtraPositionFlow(pattern String, x f64) String {
+    const p = StencilsEngineeringExtraPen()
+    const top = 10.0
+    const bot = 40.0
+    if pattern == "open" {
+        discard p.Arrow(x + 15.0, bot - 2.0, x + 15.0, top + 2.0, 4.0)
+    }
+    if pattern == "closed" {
+        discard p.Line(x + 15.0, bot, x + 15.0, bot - 8.0).Line(x + 10.0, bot - 8.0, x + 20.0, bot - 8.0).Line(x + 15.0, top, x + 15.0, top + 8.0).Line(x + 10.0, top + 8.0, x + 20.0, top + 8.0)
+    }
+    if pattern == "p-a" {
+        discard p.Arrow(x + 10.0, bot - 2.0, x + 10.0, top + 2.0, 4.0).Line(x + 22.0, bot, x + 22.0, bot - 8.0).Line(x + 17.0, bot - 8.0, x + 27.0, bot - 8.0)
+    }
+    if pattern == "a-t" {
+        discard p.Arrow(x + 10.0, top + 2.0, x + 22.0, bot - 2.0, 4.0).Line(x + 10.0, bot, x + 10.0, bot - 8.0).Line(x + 5.0, bot - 8.0, x + 15.0, bot - 8.0)
+    }
+    if pattern == "par4" {
+        discard p.Arrow(x + 8.0, bot - 2.0, x + 8.0, top + 2.0, 4.0).Arrow(x + 22.0, top + 2.0, x + 22.0, bot - 2.0, 4.0)
+    }
+    if pattern == "x4" {
+        discard p.Arrow(x + 8.0, bot - 2.0, x + 22.0, top + 2.0, 4.0).Arrow(x + 8.0, top + 2.0, x + 22.0, bot - 2.0, 4.0)
+    }
+    if pattern == "closed4" {
+        for px in cells.RealsOf([x + 8.0, x + 22.0]).Items() {
+            discard p.Line(px, bot, px, bot - 7.0).Line(px - 4.0, bot - 7.0, px + 4.0, bot - 7.0).Line(px, top, px, top + 7.0).Line(px - 4.0, top + 7.0, px + 4.0, top + 7.0)
+        }
+    }
+    if pattern == "open4" {
+        discard p.Line(x + 8.0, top, x + 8.0, bot).Line(x + 22.0, top, x + 22.0, bot).Line(x + 8.0, 25.0, x + 22.0, 25.0)
+    }
+    if pattern == "tandem4" {
+        discard p.Line(x + 8.0, bot, x + 8.0, 30.0).Line(x + 8.0, 30.0, x + 22.0, 30.0).Line(x + 22.0, 30.0, x + 22.0, bot).Line(x + 8.0, top, x + 8.0, top + 7.0).Line(x + 4.0, top + 7.0, x + 12.0, top + 7.0).Line(x + 22.0, top, x + 22.0, top + 7.0).Line(x + 18.0, top + 7.0, x + 26.0, top + 7.0)
+    }
+    if pattern == "float4" {
+        discard p.Line(x + 8.0, top, x + 8.0, 30.0).Line(x + 22.0, top, x + 22.0, bot).Line(x + 8.0, 30.0, x + 22.0, 30.0).Line(x + 8.0, bot, x + 8.0, bot - 7.0).Line(x + 4.0, bot - 7.0, x + 12.0, bot - 7.0)
+    }
+    if pattern == "par5" {
+        discard p.Arrow(x + 15.0, bot - 2.0, x + 9.0, top + 2.0, 4.0).Arrow(x + 21.0, top + 2.0, x + 26.0, bot - 2.0, 4.0).Line(x + 4.0, bot, x + 4.0, bot - 7.0).Line(x + 1.0, bot - 7.0, x + 7.0, bot - 7.0)
+    }
+    if pattern == "x5" {
+        discard p.Arrow(x + 15.0, bot - 2.0, x + 21.0, top + 2.0, 4.0).Arrow(x + 9.0, top + 2.0, x + 4.0, bot - 2.0, 4.0).Line(x + 26.0, bot, x + 26.0, bot - 7.0).Line(x + 23.0, bot - 7.0, x + 29.0, bot - 7.0)
+    }
+    if pattern == "closed5" {
+        for px in cells.RealsOf([x + 4.0, x + 15.0, x + 26.0]).Items() {
+            discard p.Line(px, bot, px, bot - 7.0).Line(px - 3.0, bot - 7.0, px + 3.0, bot - 7.0)
+        }
+        for px2 in cells.RealsOf([x + 9.0, x + 21.0]).Items() {
+            discard p.Line(px2, top, px2, top + 7.0).Line(px2 - 3.0, top + 7.0, px2 + 3.0, top + 7.0)
+        }
+    }
+    if pattern == "exhaust5" {
+        discard p.Arrow(x + 9.0, top + 2.0, x + 4.0, bot - 2.0, 4.0).Arrow(x + 21.0, top + 2.0, x + 26.0, bot - 2.0, 4.0).Line(x + 15.0, bot, x + 15.0, bot - 7.0).Line(x + 12.0, bot - 7.0, x + 18.0, bot - 7.0)
+    }
+    if pattern == "pressure5" {
+        discard p.Arrow(x + 15.0, bot - 2.0, x + 9.0, top + 2.0, 4.0).Arrow(x + 15.0, bot - 2.0, x + 21.0, top + 2.0, 4.0)
+        for px in cells.RealsOf([x + 4.0, x + 26.0]).Items() {
+            discard p.Line(px, bot, px, bot - 7.0).Line(px - 3.0, bot - 7.0, px + 3.0, bot - 7.0)
+        }
+    }
+    return p.Str()
+}
+
+fn StencilsEngineeringExtraActuator(act String, x f64, left bool) String {
+    const p = StencilsEngineeringExtraPen()
+    const d = -1.0 if left else 1.0
+    if act == "solenoid" {
+        const sx = x - 14.0 if left else x
+        discard p.Rect(sx, 15.0, 14.0, 20.0).Line(sx, 35.0, sx + 14.0, 15.0)
+    }
+    if act == "spring" {
+        discard p.M(x, 25.0)
+        for i in range(0, 5, 1) {
+            discard p.L(x + d * f64.From(3 + i * 3), 19.0 if i % 2 == 0 else 31.0)
+        }
+        discard p.L(x + d * 16.0, 25.0)
+    }
+    if act == "lever" {
+        discard p.Line(x, 25.0, x + d * 8.0, 25.0).Line(x + d * 8.0, 25.0, x + d * 16.0, 14.0).Circle(x + d * 16.0, 12.0, 2.0)
+    }
+    if act == "button" {
+        discard p.Line(x, 25.0, x + d * 8.0, 25.0).M(x + d * 8.0, 17.0).A(8.0, 8.0, false, !left, x + d * 8.0, 33.0)
+    }
+    if act == "pilot" {
+        discard p.Line(x, 25.0, x + d * 4.0, 25.0).Poly(cells.RealsOf([x + d * 4.0, 18.0, x + d * 4.0, 32.0, x + d * 14.0, 25.0]), true).Line(x + d * 14.0, 25.0, x + d * 20.0, 25.0)
+    }
+    if act == "detent" {
+        discard p.Line(x, 25.0, x + d * 10.0, 25.0).M(x + d * 6.0, 21.0).L(x + d * 10.0, 25.0).L(x + d * 6.0, 29.0)
+    }
+    return p.Str()
+}
+
+fn StencilsEngineeringExtraValve(bodyId String, bodyName String, positions cells.List<String>, portCount i32, left String, right String, actId String, actName String) void {
+    const n = positions.Size()
+    const w = f64.From(n * 30 + 40)
+    const x0 = 20.0
+    const boxes = StencilsEngineeringExtraPen()
+    for i in range(0, n, 1) {
+        discard boxes.Rect(x0 + f64.From(i * 30), 10.0, 30.0, 30.0)
+    }
+    const flows = cells.NewWriter()
+    for i in range(0, n, 1) {
+        flows.Append(StencilsEngineeringExtraPositionFlow(positions.At(i), x0 + f64.From(i * 30)))
+        flows.Append(" ")
+    }
+    const normal = 1 if n == 3 else n - 1
+    const nx = x0 + f64.From(normal * 30)
+    const lines = StencilsEngineeringExtraPen()
+    var bottom = cells.Reals()
+    var top = cells.Reals()
+    if portCount == 2 {
+        bottom = cells.RealsOf([15.0])
+        top = cells.RealsOf([15.0])
+    }
+    if portCount == 3 {
+        bottom = cells.RealsOf([10.0, 22.0])
+        top = cells.RealsOf([10.0])
+    }
+    if portCount == 4 {
+        bottom = cells.RealsOf([8.0, 22.0])
+        top = cells.RealsOf([8.0, 22.0])
+    }
+    if portCount != 2 && portCount != 3 && portCount != 4 {
+        bottom = cells.RealsOf([4.0, 15.0, 26.0])
+        top = cells.RealsOf([9.0, 21.0])
+    }
+    for b in bottom.Items() {
+        discard lines.Line(nx + b, 40.0, nx + b, 50.0)
+    }
+    for t in top.Items() {
+        discard lines.Line(nx + t, 0.0, nx + t, 10.0)
+    }
+    const kw = bodyName + " directional control valve fluid power iso 1219 pneumatic hydraulic " + values.Down(actName)
+    const d = StencilsEngineeringExtraSym("fp-valve-" + bodyId + "-" + actId, i18n.Fill2(i18n.Tr("%s Valve, %s"), bodyName, actName), w, 50.0, kw, StencilsEngineeringExtraPart()).Fill(boxes.Str()).Line(cells.Strip(flows.Text())).Line(lines.Str()).Line(StencilsEngineeringExtraActuator(left, x0, true)).Line(StencilsEngineeringExtraActuator(right, x0 + f64.From(n * 30), false))
+    for b2 in bottom.Items() {
+        discard d.Port(nx + b2, 50.0)
+    }
+    for t2 in top.Items() {
+        discard d.Port(nx + t2, 0.0)
+    }
+}
+
+fn StencilsEngineeringExtraRegisterFluidPower() void {
+    StencilsCategory("fluid-power", i18n.Tr("Fluid Power (ISO 1219)"), "draw-shapes-symbolic", Engineering())
+    const bodies2 = values.GridOf<String>(cells.TextsOf(["22nc", "2/2 Normally Closed", "open,closed", "2", "22no", "2/2 Normally Open", "closed,open", "2", "32nc", "3/2 Normally Closed", "p-a,a-t", "3", "32no", "3/2 Normally Open", "a-t,p-a", "3", "42", "4/2", "par4,x4", "4", "52", "5/2", "par5,x5", "5", "42d", "4/2 Detented", "par4,x4", "4"]), 4)
+    const acts2 = values.GridOf<String>(cells.TextsOf(["sol", "Solenoid and Spring", "solenoid", "spring", "dsol", "Double Solenoid", "solenoid", "solenoid", "lever", "Lever and Spring", "lever", "spring", "button", "Push Button and Spring", "button", "spring", "pilot", "Pilot and Spring", "pilot", "spring"]), 4)
+    var b = 0
+    while b < bodies2.Rows() {
+        var a = 0
+        while a < acts2.Rows() {
+            var right = acts2.At(a, 3)
+            if bodies2.At(b, 0) == "42d" {
+                if a != 1 && a != 2 {
+                    a += 1
+                    continue
+                }
+                right = "detent"
+            }
+            StencilsEngineeringExtraValve(bodies2.At(b, 0), i18n.Tr(bodies2.At(b, 1)), cells.Split(bodies2.At(b, 2), ",", 0), numeric.ParseInt(bodies2.At(b, 3)), acts2.At(a, 2), right, acts2.At(a, 0), i18n.Tr(acts2.At(a, 1)))
+            a += 1
+        }
+        b += 1
+    }
+    const bodies3 = values.GridOf<String>(cells.TextsOf(["43cc", "4/3 Closed Center", "par4,closed4,x4", "4", "43oc", "4/3 Open Center", "par4,open4,x4", "4", "43tc", "4/3 Tandem Center", "par4,tandem4,x4", "4", "43fc", "4/3 Float Center", "par4,float4,x4", "4", "53cc", "5/3 Closed Center", "par5,closed5,x5", "5", "53ec", "5/3 Exhaust Center", "par5,exhaust5,x5", "5", "53pc", "5/3 Pressure Center", "par5,pressure5,x5", "5"]), 4)
+    const acts3 = values.GridOf<String>(cells.TextsOf(["sol", "Solenoids, Spring Centered", "solenoid", "solenoid", "lever", "Lever", "lever", "detent", "pilot", "Pilots, Spring Centered", "pilot", "pilot"]), 4)
+    var b2 = 0
+    while b2 < bodies3.Rows() {
+        var a = 0
+        while a < acts3.Rows() {
+            StencilsEngineeringExtraValve(bodies3.At(b2, 0), i18n.Tr(bodies3.At(b2, 1)), cells.Split(bodies3.At(b2, 2), ",", 0), numeric.ParseInt(bodies3.At(b2, 3)), acts3.At(a, 2), acts3.At(a, 3), acts3.At(a, 0), i18n.Tr(acts3.At(a, 1)))
+            a += 1
+        }
+        b2 += 1
+    }
+    discard StencilsEngineeringExtraSym("fp-cyl-single", i18n.Tr("Single-Acting Cylinder, Spring Return"), 140.0, 48.0, "single acting cylinder spring return pneumatic", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 90.0, 40.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(16.0, 4.0, 6.0, 32.0).Str()).Line(StencilsEngineeringExtraPen().Line(22.0, 20.0, 140.0, 20.0).Zigzag(24.0, 26.0, 88.0, 5, 5.0).Line(6.0, 40.0, 6.0, 48.0).Str()).Port(6.0, 48.0).Port(140.0, 20.0)
+    discard StencilsEngineeringExtraSym("fp-cyl-double", i18n.Tr("Double-Acting Cylinder"), 140.0, 48.0, "double acting cylinder", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 90.0, 40.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(46.0, 4.0, 6.0, 32.0).Str()).Line(StencilsEngineeringExtraPen().Line(52.0, 20.0, 140.0, 20.0).Line(8.0, 40.0, 8.0, 48.0).Line(82.0, 40.0, 82.0, 48.0).Str()).Port(8.0, 48.0).Port(82.0, 48.0).Port(140.0, 20.0)
+    discard StencilsEngineeringExtraSym("fp-cyl-double-rod", i18n.Tr("Double-Rod Cylinder"), 160.0, 48.0, "through rod double ended cylinder", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(30.0, 0.0, 100.0, 40.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(77.0, 4.0, 6.0, 32.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 77.0, 20.0).Line(83.0, 20.0, 160.0, 20.0).Line(38.0, 40.0, 38.0, 48.0).Line(122.0, 40.0, 122.0, 48.0).Str()).Port(38.0, 48.0).Port(122.0, 48.0).Port(0.0, 20.0).Port(160.0, 20.0)
+    discard StencilsEngineeringExtraSym("fp-cyl-cushion", i18n.Tr("Cylinder with Adjustable Cushions"), 140.0, 48.0, "cushioned cylinder damping", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 90.0, 40.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(46.0, 4.0, 6.0, 32.0).Str()).Line(StencilsEngineeringExtraPen().Line(52.0, 20.0, 140.0, 20.0).Rect(4.0, 12.0, 8.0, 16.0).Rect(78.0, 12.0, 8.0, 16.0).Arrow(2.0, 34.0, 14.0, 6.0, 3.0).Arrow(76.0, 34.0, 88.0, 6.0, 3.0).Line(8.0, 40.0, 8.0, 48.0).Line(82.0, 40.0, 82.0, 48.0).Str()).Port(8.0, 48.0).Port(82.0, 48.0).Port(140.0, 20.0)
+    discard StencilsEngineeringExtraSym("fp-cyl-telescopic", i18n.Tr("Telescopic Cylinder"), 160.0, 48.0, "telescopic multi stage cylinder", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 70.0, 40.0).Rect(70.0, 6.0, 40.0, 28.0).Str()).Line(StencilsEngineeringExtraPen().Line(110.0, 20.0, 160.0, 20.0).Line(8.0, 40.0, 8.0, 48.0).Str()).Port(8.0, 48.0).Port(160.0, 20.0)
+    discard StencilsEngineeringExtraSym("fp-rotary-actuator", i18n.Tr("Rotary Actuator"), 60.0, 60.0, "semi rotary actuator oscillating", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(30.0, 30.0, 22.0).Str()).Line(StencilsEngineeringExtraPen().Arc(30.0, 30.0, 14.0, 200.0, 340.0).Line(16.0, 52.0, 16.0, 60.0).Line(44.0, 52.0, 44.0, 60.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(17.0, 25.0, 13.0, 34.0, 4.0).Arrow(43.0, 25.0, 47.0, 34.0, 4.0).Str(), "@stroke").Port(16.0, 60.0).Port(44.0, 60.0)
+    discard StencilsEngineeringExtraSym("fp-air-motor", i18n.Tr("Pneumatic Motor"), 60.0, 70.0, "air motor pneumatic rotation", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(30.0, 35.0, 22.0).Str()).Line(StencilsEngineeringExtraPen().Poly(cells.RealsOf([30.0, 23.0, 22.0, 13.0, 38.0, 13.0]), true).Line(30.0, 0.0, 30.0, 13.0).Line(30.0, 57.0, 30.0, 70.0).Line(52.0, 35.0, 60.0, 35.0).Str()).Port(30.0, 0.0).Port(30.0, 70.0).Port(60.0, 35.0)
+    discard StencilsEngineeringExtraSym("fp-compressor", i18n.Tr("Air Compressor"), 60.0, 70.0, "compressor air supply pneumatic", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(30.0, 35.0, 22.0).Str()).Line(StencilsEngineeringExtraPen().Poly(cells.RealsOf([30.0, 13.0, 22.0, 23.0, 38.0, 23.0]), true).Line(30.0, 0.0, 30.0, 13.0).Line(30.0, 57.0, 30.0, 70.0).Str()).Port(30.0, 0.0).Port(30.0, 70.0)
+    discard StencilsEngineeringExtraSym("fp-vacuum-pump", i18n.Tr("Vacuum Pump"), 60.0, 70.0, "vacuum pump generator", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(30.0, 35.0, 22.0).Str()).Line(StencilsEngineeringExtraPen().Poly(cells.RealsOf([30.0, 57.0, 22.0, 47.0, 38.0, 47.0]), true).Line(30.0, 0.0, 30.0, 13.0).Line(30.0, 57.0, 30.0, 70.0).Str()).Port(30.0, 0.0).Port(30.0, 70.0)
+    discard StencilsEngineeringExtraSym("fp-variable-pump", i18n.Tr("Variable Displacement Pump"), 70.0, 70.0, "variable pump adjustable hydraulic", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(35.0, 35.0, 22.0).Str()).Dark(StencilsEngineeringExtraPen().Poly(cells.RealsOf([35.0, 13.0, 27.0, 25.0, 43.0, 25.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(35.0, 0.0, 35.0, 13.0).Line(35.0, 57.0, 35.0, 70.0).Arrow(8.0, 62.0, 62.0, 8.0, 5.0).Str()).Port(35.0, 0.0).Port(35.0, 70.0)
+    discard StencilsEngineeringExtraSym("fp-frl", i18n.Tr("Filter Regulator Lubricator"), 120.0, 60.0, "frl air preparation unit", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 100.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(110.0, 30.0, 120.0, 30.0).Line(43.0, 0.0, 43.0, 60.0).Line(77.0, 0.0, 77.0, 60.0).Poly(cells.RealsOf([26.0, 14.0, 36.0, 30.0, 26.0, 46.0, 16.0, 30.0]), true).Line(16.0, 30.0, 36.0, 30.0).Poly(cells.RealsOf([94.0, 14.0, 104.0, 30.0, 94.0, 46.0, 84.0, 30.0]), true).Line(94.0, 46.0, 94.0, 34.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(52.0, 44.0, 68.0, 16.0, 4.0).Str(), "@stroke").Port(0.0, 30.0).Port(120.0, 30.0)
+    discard StencilsEngineeringExtraSym("fp-filter-water", i18n.Tr("Filter with Water Separator"), 50.0, 60.0, "water separator drain filter", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([25.0, 6.0, 47.0, 30.0, 25.0, 54.0, 3.0, 30.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 3.0, 30.0).Line(47.0, 30.0, 50.0, 30.0).Line(10.0, 30.0, 40.0, 30.0).Line(25.0, 54.0, 25.0, 60.0).Line(18.0, 44.0, 32.0, 44.0).Str()).Port(0.0, 30.0).Port(50.0, 30.0).Port(25.0, 60.0)
+    discard StencilsEngineeringExtraSym("fp-lubricator", i18n.Tr("Lubricator"), 50.0, 60.0, "oil lubricator mist", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([25.0, 6.0, 47.0, 30.0, 25.0, 54.0, 3.0, 30.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 3.0, 30.0).Line(47.0, 30.0, 50.0, 30.0).Line(25.0, 22.0, 25.0, 46.0).Str()).Port(0.0, 30.0).Port(50.0, 30.0)
+    discard StencilsEngineeringExtraSym("fp-regulator", i18n.Tr("Pressure Regulator"), 60.0, 60.0, "pressure reducing regulator valve", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 10.0, 40.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(50.0, 30.0, 60.0, 30.0).Line(30.0, 50.0, 30.0, 60.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(16.0, 44.0, 44.0, 16.0, 4.0).Arrow(22.0, 30.0, 38.0, 30.0, 4.0).Str(), "@stroke").Port(0.0, 30.0).Port(60.0, 30.0)
+    discard StencilsEngineeringExtraSym("fp-relief", i18n.Tr("Pressure Relief Valve"), 60.0, 60.0, "relief safety valve", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 10.0, 40.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(30.0, 50.0, 30.0, 60.0).Line(30.0, 0.0, 30.0, 10.0).M(50.0, 30.0).L(54.0, 26.0).L(58.0, 34.0).L(60.0, 30.0).Line(14.0, 20.0, 26.0, 20.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(36.0, 46.0, 36.0, 14.0, 4.0).Str(), "@stroke").Port(30.0, 0.0).Port(30.0, 60.0)
+    discard StencilsEngineeringExtraSym("fp-sequence", i18n.Tr("Sequence Valve"), 60.0, 60.0, "sequence valve pressure", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 10.0, 40.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(30.0, 50.0, 30.0, 60.0).Line(30.0, 0.0, 30.0, 10.0).M(50.0, 30.0).L(54.0, 26.0).L(58.0, 34.0).L(60.0, 30.0).Line(14.0, 50.0, 14.0, 58.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(26.0, 46.0, 34.0, 14.0, 4.0).Str(), "@stroke").Port(30.0, 0.0).Port(30.0, 60.0).Port(14.0, 58.0)
+    discard StencilsEngineeringExtraSym("fp-flow-control", i18n.Tr("Flow Control Valve"), 80.0, 40.0, "throttle flow control needle", StencilsEngineeringExtraPart()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 30.0, 20.0).Line(50.0, 20.0, 80.0, 20.0).M(30.0, 10.0).Q(40.0, 20.0, 30.0, 30.0).M(50.0, 10.0).Q(40.0, 20.0, 50.0, 30.0).Arrow(28.0, 36.0, 52.0, 4.0, 4.0).Str()).Port(0.0, 20.0).Port(80.0, 20.0)
+    discard StencilsEngineeringExtraSym("fp-flow-check", i18n.Tr("One-Way Flow Control Valve"), 80.0, 60.0, "flow control with check valve bypass", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 60.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(70.0, 30.0, 80.0, 30.0).M(30.0, 8.0).Q(40.0, 18.0, 30.0, 26.0).M(50.0, 8.0).Q(40.0, 18.0, 50.0, 26.0).Circle(40.0, 44.0, 6.0).Line(30.0, 52.0, 36.0, 48.0).Line(50.0, 52.0, 44.0, 48.0).Str()).Port(0.0, 30.0).Port(80.0, 30.0)
+    discard StencilsEngineeringExtraSym("fp-shuttle", i18n.Tr("Shuttle Valve"), 60.0, 50.0, "shuttle or valve", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 10.0, 40.0, 30.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 25.0, 10.0, 25.0).Line(50.0, 25.0, 60.0, 25.0).Line(30.0, 0.0, 30.0, 10.0).Circle(30.0, 25.0, 6.0).Line(14.0, 15.0, 22.0, 25.0).Line(14.0, 35.0, 22.0, 25.0).Line(46.0, 15.0, 38.0, 25.0).Line(46.0, 35.0, 38.0, 25.0).Str()).Port(0.0, 25.0).Port(60.0, 25.0).Port(30.0, 0.0)
+    discard StencilsEngineeringExtraSym("fp-quick-exhaust", i18n.Tr("Quick Exhaust Valve"), 60.0, 60.0, "quick exhaust fast venting", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 10.0, 40.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 10.0, 30.0).Line(50.0, 30.0, 60.0, 30.0).Line(30.0, 50.0, 30.0, 60.0).Circle(30.0, 30.0, 6.0).Line(24.0, 52.0, 36.0, 52.0).Str()).Port(0.0, 30.0).Port(60.0, 30.0).Port(30.0, 60.0)
+    discard StencilsEngineeringExtraSym("fp-silencer", i18n.Tr("Silencer"), 40.0, 40.0, "muffler exhaust silencer", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(8.0, 12.0, 24.0, 28.0).Str()).Line(StencilsEngineeringExtraPen().Line(20.0, 0.0, 20.0, 12.0).Line(12.0, 18.0, 28.0, 18.0).Line(12.0, 24.0, 28.0, 24.0).Line(12.0, 30.0, 28.0, 30.0).Str()).Port(20.0, 0.0)
+    discard StencilsEngineeringExtraSym("fp-air-dryer", i18n.Tr("Air Dryer"), 50.0, 60.0, "air dryer desiccant", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([25.0, 6.0, 47.0, 30.0, 25.0, 54.0, 3.0, 30.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 3.0, 30.0).Line(47.0, 30.0, 50.0, 30.0).Line(14.0, 18.0, 36.0, 42.0).Line(14.0, 42.0, 36.0, 18.0).Str()).Port(0.0, 30.0).Port(50.0, 30.0)
+    discard StencilsEngineeringExtraSym("fp-cooler", i18n.Tr("Fluid Cooler"), 50.0, 60.0, "cooler heat exchanger hydraulic", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([25.0, 6.0, 47.0, 30.0, 25.0, 54.0, 3.0, 30.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 3.0, 30.0).Line(47.0, 30.0, 50.0, 30.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(25.0, 20.0, 25.0, 6.0, 4.0).Arrow(25.0, 40.0, 25.0, 54.0, 4.0).Str(), "@stroke").Port(0.0, 30.0).Port(50.0, 30.0)
+    discard StencilsEngineeringExtraSym("fp-heater", i18n.Tr("Fluid Heater"), 50.0, 60.0, "heater heat exchanger hydraulic", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([25.0, 6.0, 47.0, 30.0, 25.0, 54.0, 3.0, 30.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 3.0, 30.0).Line(47.0, 30.0, 50.0, 30.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(25.0, 8.0, 25.0, 22.0, 4.0).Arrow(25.0, 52.0, 25.0, 38.0, 4.0).Str(), "@stroke").Port(0.0, 30.0).Port(50.0, 30.0)
+    discard StencilsEngineeringExtraSym("fp-pressure-switch", i18n.Tr("Fluid Pressure Switch"), 60.0, 50.0, "pressure switch transducer", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(16.0, 10.0, 36.0, 30.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 25.0, 16.0, 25.0).Line(24.0, 32.0, 44.0, 18.0).Line(44.0, 18.0, 44.0, 14.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(24.0, 32.0, 2.0).Str(), "@stroke").Port(0.0, 25.0)
+    discard StencilsEngineeringExtraSym("fp-flow-meter", i18n.Tr("Fluid Flow Meter"), 50.0, 60.0, "flowmeter flow measurement", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(25.0, 30.0, 18.0).Str()).Line(StencilsEngineeringExtraPen().Line(25.0, 0.0, 25.0, 12.0).Line(25.0, 48.0, 25.0, 60.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(25.0, 42.0, 25.0, 18.0, 4.0).Str(), "@stroke").Port(25.0, 0.0).Port(25.0, 60.0)
+    discard StencilsEngineeringExtraSym("fp-thermometer", i18n.Tr("Fluid Thermometer"), 40.0, 60.0, "temperature gauge thermometer", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(20.0, 30.0, 16.0).Str()).Line(StencilsEngineeringExtraPen().Line(20.0, 46.0, 20.0, 60.0).Line(20.0, 20.0, 20.0, 36.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(20.0, 38.0, 4.0).Str(), "@stroke").Port(20.0, 60.0)
+    discard StencilsEngineeringExtraSym("fp-pressure-source", i18n.Tr("Pressure Source"), 40.0, 40.0, "pneumatic pressure source supply", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Circle(20.0, 20.0, 14.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(20.0, 20.0, 4.0).Str(), "@stroke").Line(StencilsEngineeringExtraPen().Line(20.0, 34.0, 20.0, 40.0).Str()).Port(20.0, 40.0)
+    discard StencilsEngineeringExtraSym("fp-exhaust", i18n.Tr("Exhaust Port"), 40.0, 30.0, "exhaust vent atmosphere", StencilsEngineeringExtraPart()).Line(StencilsEngineeringExtraPen().Line(20.0, 0.0, 20.0, 14.0).Poly(cells.RealsOf([8.0, 14.0, 32.0, 14.0, 20.0, 28.0]), true).Str()).Port(20.0, 0.0)
+    discard StencilsEngineeringExtraSym("fp-plugged-port", i18n.Tr("Plugged Port"), 30.0, 30.0, "blocked plugged port", StencilsEngineeringExtraPart()).Line(StencilsEngineeringExtraPen().Line(15.0, 0.0, 15.0, 16.0).Line(5.0, 16.0, 25.0, 16.0).Str()).Port(15.0, 0.0)
+    discard StencilsEngineeringExtraSym("fp-quick-coupling", i18n.Tr("Quick Coupling"), 70.0, 30.0, "quick connect coupling", StencilsEngineeringExtraPart()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 24.0, 15.0).Line(46.0, 15.0, 70.0, 15.0).Line(24.0, 6.0, 24.0, 24.0).Line(46.0, 6.0, 46.0, 24.0).Line(30.0, 15.0, 40.0, 15.0).Str()).Dark(StencilsEngineeringExtraPen().Poly(cells.RealsOf([30.0, 10.0, 36.0, 15.0, 30.0, 20.0]), true).Poly(cells.RealsOf([40.0, 10.0, 34.0, 15.0, 40.0, 20.0]), true).Str()).Port(0.0, 15.0).Port(70.0, 15.0)
+    discard StencilsEngineeringExtraSym("fp-rotary-joint", i18n.Tr("Rotary Joint"), 50.0, 50.0, "rotary union swivel joint", StencilsEngineeringExtraPart()).Line(StencilsEngineeringExtraPen().Circle(25.0, 25.0, 12.0).Line(0.0, 25.0, 13.0, 25.0).Line(37.0, 25.0, 50.0, 25.0).Circle(25.0, 25.0, 4.0).Str()).Port(0.0, 25.0).Port(50.0, 25.0)
+    discard StencilsEngineeringExtraSym("fp-intensifier", i18n.Tr("Pressure Intensifier"), 120.0, 50.0, "booster intensifier multiplier", StencilsEngineeringExtraPart()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 60.0, 50.0).Rect(60.0, 15.0, 40.0, 20.0).Str()).Line(StencilsEngineeringExtraPen().Line(100.0, 25.0, 120.0, 25.0).Line(30.0, 0.0, 30.0, 50.0).Str()).Port(0.0, 25.0).Port(120.0, 25.0)
+    discard StencilsEngineeringExtraSym("fp-hose", i18n.Tr("Flexible Hose"), 80.0, 30.0, "hose flexible line", StencilsEngineeringExtraPart()).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 14.0, 15.0).M(14.0, 15.0).C(30.0, 0.0, 50.0, 30.0, 66.0, 15.0).Line(66.0, 15.0, 80.0, 15.0).Str()).Port(0.0, 15.0).Port(80.0, 15.0)
+    discard StencilsEngineeringExtraSym("fp-pilot-line", i18n.Tr("Pilot Line"), 80.0, 20.0, "pilot control line dashed", StencilsEngineeringExtraPart()).Line(StencilKitDashedLine(0.0, 10.0, 80.0, 10.0, 6.0, 4.0)).Port(0.0, 10.0).Port(80.0, 10.0)
+}
+
+fn StencilsEngineeringExtraRegisterHvac() void {
+    StencilsCategory("hvac", i18n.Tr("HVAC"), "draw-shapes-symbolic", Engineering())
+    const duct = "fill:#eef4fa;stroke:#2f5f8f;stroke-width:1.2;font-size:9"
+    discard StencilsEngineeringExtraSym("hvac-diffuser-square", i18n.Tr("Square Supply Diffuser"), 60.0, 60.0, "ceiling diffuser supply air four way", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Rect(10.0, 10.0, 40.0, 40.0).Rect(20.0, 20.0, 20.0, 20.0).Line(0.0, 0.0, 20.0, 20.0).Line(60.0, 0.0, 40.0, 20.0).Line(0.0, 60.0, 20.0, 40.0).Line(60.0, 60.0, 40.0, 40.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-diffuser-round", i18n.Tr("Round Diffuser"), 60.0, 60.0, "round ceiling diffuser", duct).Fill(StencilsEngineeringExtraPen().Circle(30.0, 30.0, 29.0).Str()).Line(StencilsEngineeringExtraPen().Circle(30.0, 30.0, 20.0).Circle(30.0, 30.0, 11.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-linear-diffuser", i18n.Tr("Linear Slot Diffuser"), 160.0, 24.0, "slot linear diffuser", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 160.0, 24.0).Str()).Line(StencilsEngineeringExtraPen().Line(6.0, 8.0, 154.0, 8.0).Line(6.0, 16.0, 154.0, 16.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-exhaust-grille", i18n.Tr("Exhaust Grille"), 60.0, 60.0, "exhaust extract grille", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 0.0, 60.0, 60.0).Line(60.0, 0.0, 0.0, 60.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-exhaust-fan", i18n.Tr("Exhaust Fan"), 60.0, 60.0, "extract fan ventilation", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Circle(30.0, 30.0, 22.0).M(30.0, 30.0).Q(40.0, 14.0, 30.0, 8.0).M(30.0, 30.0).Q(46.0, 40.0, 52.0, 30.0).M(30.0, 30.0).Q(20.0, 46.0, 10.0, 40.0).M(30.0, 30.0).Q(14.0, 20.0, 12.0, 28.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-ahu", i18n.Tr("Air Handling Unit"), 200.0, 70.0, "ahu air handler", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 200.0, 70.0).Str()).Line(StencilsEngineeringExtraPen().Line(40.0, 0.0, 40.0, 70.0).Line(80.0, 0.0, 80.0, 70.0).Line(120.0, 0.0, 120.0, 70.0).Line(160.0, 0.0, 160.0, 70.0).Line(8.0, 10.0, 32.0, 60.0).Line(16.0, 10.0, 40.0, 60.0).Circle(100.0, 35.0, 16.0).Line(128.0, 10.0, 152.0, 60.0).Line(152.0, 10.0, 128.0, 60.0).Str()).Text("AHU").Label(160.0, 0.0, 40.0, 70.0).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-fcu", i18n.Tr("Fan Coil Unit"), 100.0, 50.0, "fcu fan coil", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 100.0, 50.0).Str()).Line(StencilsEngineeringExtraPen().Circle(30.0, 25.0, 14.0).Zigzag(56.0, 25.0, 92.0, 4, 10.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-vav", i18n.Tr("VAV Box"), 100.0, 50.0, "variable air volume terminal", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 100.0, 50.0).Str()).Line(StencilsEngineeringExtraPen().Line(20.0, 40.0, 40.0, 10.0).Circle(30.0, 25.0, 3.0).Str()).Text("VAV").Label(46.0, 0.0, 54.0, 50.0).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-damper-volume", i18n.Tr("Volume Damper"), 60.0, 40.0, "balancing damper", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 60.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(14.0, 32.0, 46.0, 8.0).Str()).Solid(StencilsEngineeringExtraPen().Circle(30.0, 20.0, 3.0).Str(), "@stroke").Port(0.0, 20.0).Port(60.0, 20.0)
+    discard StencilsEngineeringExtraSym("hvac-damper-fire", i18n.Tr("Fire Damper"), 60.0, 40.0, "fire damper fd", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 60.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 0.0, 60.0, 40.0).Line(60.0, 0.0, 0.0, 40.0).Str()).Text("FD").Port(0.0, 20.0).Port(60.0, 20.0)
+    discard StencilsEngineeringExtraSym("hvac-damper-backdraft", i18n.Tr("Backdraft Damper"), 60.0, 40.0, "gravity backdraft damper", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 60.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(10.0, 4.0, 22.0, 16.0).Line(24.0, 4.0, 36.0, 16.0).Line(38.0, 4.0, 50.0, 16.0).Str()).Port(0.0, 20.0).Port(60.0, 20.0)
+    discard StencilsEngineeringExtraSym("hvac-duct", i18n.Tr("Rectangular Duct"), 200.0, 40.0, "duct straight supply", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 200.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 0.0, 200.0, 40.0).Str()).Port(0.0, 20.0).Port(200.0, 20.0)
+    discard StencilsEngineeringExtraSym("hvac-duct-round", i18n.Tr("Round Duct"), 200.0, 40.0, "spiral round duct", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 200.0, 40.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 200.0, 20.0).Str()).Port(0.0, 20.0).Port(200.0, 20.0)
+    discard StencilsEngineeringExtraSym("hvac-elbow", i18n.Tr("Duct Elbow"), 100.0, 100.0, "duct elbow bend 90", duct).Fill(StencilsEngineeringExtraPen().M(0.0, 100.0).L(0.0, 60.0).A(60.0, 60.0, false, true, 60.0, 0.0).L(100.0, 0.0).L(100.0, 40.0).L(60.0, 40.0).A(20.0, 20.0, false, false, 40.0, 60.0).L(40.0, 100.0).Z().Str()).Port(100.0, 20.0).Port(20.0, 100.0)
+    discard StencilsEngineeringExtraSym("hvac-tee", i18n.Tr("Duct Tee"), 160.0, 90.0, "duct tee branch", duct).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([0.0, 0.0, 160.0, 0.0, 160.0, 40.0, 100.0, 40.0, 100.0, 90.0, 60.0, 90.0, 60.0, 40.0, 0.0, 40.0]), true).Str()).Port(0.0, 20.0).Port(160.0, 20.0).Port(80.0, 90.0)
+    discard StencilsEngineeringExtraSym("hvac-reducer", i18n.Tr("Duct Reducer"), 100.0, 60.0, "duct transition reducer", duct).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([0.0, 0.0, 30.0, 0.0, 70.0, 15.0, 100.0, 15.0, 100.0, 45.0, 70.0, 45.0, 30.0, 60.0, 0.0, 60.0]), true).Str()).Port(0.0, 30.0).Port(100.0, 30.0)
+    discard StencilsEngineeringExtraSym("hvac-flex-duct", i18n.Tr("Flexible Duct"), 160.0, 30.0, "flex duct connector", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 160.0, 30.0).Str()).Line(StencilsEngineeringExtraPen().Line(20.0, 0.0, 20.0, 30.0).Line(40.0, 0.0, 40.0, 30.0).Line(60.0, 0.0, 60.0, 30.0).Line(80.0, 0.0, 80.0, 30.0).Line(100.0, 0.0, 100.0, 30.0).Line(120.0, 0.0, 120.0, 30.0).Line(140.0, 0.0, 140.0, 30.0).Str()).Port(0.0, 15.0).Port(160.0, 15.0)
+    discard StencilsEngineeringExtraSym("hvac-chiller", i18n.Tr("Chiller"), 140.0, 70.0, "chiller chilled water plant", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 140.0, 70.0).Str()).Line(StencilsEngineeringExtraPen().Circle(35.0, 35.0, 20.0).Circle(105.0, 35.0, 20.0).Str()).Text("CH").Label(55.0, 0.0, 30.0, 70.0).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-boiler", i18n.Tr("Boiler"), 80.0, 100.0, "boiler hot water heating", duct).Fill(StencilsEngineeringExtraPen().Round(0.0, 0.0, 80.0, 100.0, 8.0).Str()).Line(StencilsEngineeringExtraPen().M(28.0, 80.0).Q(20.0, 60.0, 34.0, 50.0).Q(30.0, 64.0, 40.0, 62.0).Q(46.0, 44.0, 40.0, 34.0).Q(60.0, 52.0, 52.0, 80.0).Z().Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-cooling-tower", i18n.Tr("Cooling Tower"), 100.0, 100.0, "cooling tower evaporative", duct).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([10.0, 100.0, 25.0, 20.0, 75.0, 20.0, 90.0, 100.0]), true).Str()).Line(StencilsEngineeringExtraPen().Ellipse(50.0, 20.0, 25.0, 6.0).Line(30.0, 60.0, 70.0, 60.0).Line(28.0, 70.0, 72.0, 70.0).Str()).Ink(StencilsEngineeringExtraPen().Arrow(50.0, 14.0, 50.0, 0.0, 4.0).Str(), "@stroke").PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-heat-pump", i18n.Tr("Heat Pump"), 100.0, 70.0, "heat pump air source", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 100.0, 70.0).Str()).Line(StencilsEngineeringExtraPen().Circle(35.0, 35.0, 22.0).Circle(35.0, 35.0, 4.0).Line(35.0, 13.0, 35.0, 57.0).Line(13.0, 35.0, 57.0, 35.0).Line(66.0, 14.0, 92.0, 14.0).Line(66.0, 24.0, 92.0, 24.0).Line(66.0, 34.0, 92.0, 34.0).Line(66.0, 44.0, 92.0, 44.0).Line(66.0, 54.0, 92.0, 54.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-split-indoor", i18n.Tr("Split Unit, Indoor"), 120.0, 40.0, "wall split air conditioner indoor", duct).Fill(StencilsEngineeringExtraPen().Round(0.0, 0.0, 120.0, 40.0, 8.0).Str()).Line(StencilsEngineeringExtraPen().Line(10.0, 30.0, 110.0, 30.0).Line(10.0, 34.0, 110.0, 34.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-split-outdoor", i18n.Tr("Split Unit, Outdoor"), 100.0, 80.0, "condensing unit outdoor", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 100.0, 80.0).Str()).Line(StencilsEngineeringExtraPen().Circle(40.0, 40.0, 28.0).Circle(40.0, 40.0, 5.0).Line(80.0, 10.0, 80.0, 70.0).Line(88.0, 10.0, 88.0, 70.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-radiator", i18n.Tr("Radiator"), 120.0, 50.0, "radiator heater panel", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 120.0, 50.0).Str()).Line(StencilsEngineeringExtraPen().Line(15.0, 5.0, 15.0, 45.0).Line(30.0, 5.0, 30.0, 45.0).Line(45.0, 5.0, 45.0, 45.0).Line(60.0, 5.0, 60.0, 45.0).Line(75.0, 5.0, 75.0, 45.0).Line(90.0, 5.0, 90.0, 45.0).Line(105.0, 5.0, 105.0, 45.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-underfloor", i18n.Tr("Underfloor Heating Loop"), 140.0, 100.0, "underfloor radiant heating pipe", duct).Line(StencilsEngineeringExtraPen().M(0.0, 10.0).L(130.0, 10.0).A(10.0, 10.0, false, true, 130.0, 30.0).L(20.0, 30.0).A(10.0, 10.0, false, false, 20.0, 50.0).L(130.0, 50.0).A(10.0, 10.0, false, true, 130.0, 70.0).L(20.0, 70.0).A(10.0, 10.0, false, false, 20.0, 90.0).L(140.0, 90.0).Str()).Port(0.0, 10.0).Port(140.0, 90.0)
+    discard StencilsEngineeringExtraSym("hvac-humidistat", i18n.Tr("Humidistat"), 40.0, 40.0, "humidity controller sensor", duct).Fill(StencilsEngineeringExtraPen().Circle(20.0, 20.0, 19.0).Str()).Text("H").Label(0.0, 0.0, 40.0, 40.0).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-co2-sensor", i18n.Tr("CO2 Sensor"), 40.0, 40.0, "carbon dioxide air quality sensor", duct).Fill(StencilsEngineeringExtraPen().Circle(20.0, 20.0, 19.0).Str()).Text("CO2").Label(0.0, 0.0, 40.0, 40.0).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-temp-sensor", i18n.Tr("Temperature Sensor"), 40.0, 40.0, "zone temperature sensor", duct).Fill(StencilsEngineeringExtraPen().Rect(1.0, 1.0, 38.0, 38.0).Str()).Text("T").Label(0.0, 0.0, 40.0, 40.0).PortsBox()
+    discard StencilsEngineeringExtraSym("hvac-erv", i18n.Tr("Energy Recovery Ventilator"), 120.0, 80.0, "erv hrv heat recovery ventilation", duct).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 120.0, 80.0).Str()).Line(StencilsEngineeringExtraPen().Poly(cells.RealsOf([60.0, 10.0, 90.0, 40.0, 60.0, 70.0, 30.0, 40.0]), true).Line(30.0, 40.0, 90.0, 40.0).Line(60.0, 10.0, 60.0, 70.0).Str()).PortsBox()
+}
+
+fn StencilsEngineeringExtraRegisterPlumbing() void {
+    StencilsCategory("plumbing", i18n.Tr("Plumbing"), "draw-shapes-symbolic", Engineering())
+    const pl = "fill:#ffffff;stroke:#1f4e79;stroke-width:1.5;font-size:9"
+    discard StencilsEngineeringExtraSym("plb-elbow-90", i18n.Tr("Elbow 90°"), 50.0, 50.0, "pipe elbow 90 fitting", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 35.0, 15.0).Line(35.0, 15.0, 35.0, 50.0).Line(30.0, 10.0, 40.0, 20.0).Str()).Port(0.0, 15.0).Port(35.0, 50.0)
+    discard StencilsEngineeringExtraSym("plb-elbow-45", i18n.Tr("Elbow 45°"), 50.0, 50.0, "pipe elbow 45 fitting", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 40.0, 22.0, 40.0).Line(22.0, 40.0, 50.0, 12.0).Line(22.0, 34.0, 22.0, 46.0).Str()).Port(0.0, 40.0).Port(50.0, 12.0)
+    discard StencilsEngineeringExtraSym("plb-tee", i18n.Tr("Pipe Tee"), 60.0, 40.0, "pipe tee fitting", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 10.0, 60.0, 10.0).Line(30.0, 10.0, 30.0, 40.0).Line(24.0, 4.0, 24.0, 16.0).Line(36.0, 4.0, 36.0, 16.0).Str()).Port(0.0, 10.0).Port(60.0, 10.0).Port(30.0, 40.0)
+    discard StencilsEngineeringExtraSym("plb-cross", i18n.Tr("Pipe Cross"), 60.0, 60.0, "pipe cross fitting", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 60.0, 30.0).Line(30.0, 0.0, 30.0, 60.0).Rect(24.0, 24.0, 12.0, 12.0).Str()).Port(0.0, 30.0).Port(60.0, 30.0).Port(30.0, 0.0).Port(30.0, 60.0)
+    discard StencilsEngineeringExtraSym("plb-union", i18n.Tr("Union"), 60.0, 30.0, "pipe union", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 60.0, 15.0).Line(24.0, 5.0, 24.0, 25.0).Line(30.0, 5.0, 30.0, 25.0).Line(36.0, 5.0, 36.0, 25.0).Str()).Port(0.0, 15.0).Port(60.0, 15.0)
+    discard StencilsEngineeringExtraSym("plb-coupling", i18n.Tr("Coupling"), 60.0, 30.0, "pipe coupling socket", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 15.0, 60.0, 15.0).Line(26.0, 7.0, 26.0, 23.0).Line(34.0, 7.0, 34.0, 23.0).Str()).Port(0.0, 15.0).Port(60.0, 15.0)
+    discard StencilsEngineeringExtraSym("plb-floor-drain", i18n.Tr("Floor Drain"), 40.0, 40.0, "floor drain gully", pl).Fill(StencilsEngineeringExtraPen().Circle(20.0, 20.0, 19.0).Str()).Line(StencilsEngineeringExtraPen().Line(8.0, 14.0, 32.0, 14.0).Line(6.0, 20.0, 34.0, 20.0).Line(8.0, 26.0, 32.0, 26.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-cleanout", i18n.Tr("Cleanout"), 40.0, 40.0, "cleanout access rodding eye", pl).Fill(StencilsEngineeringExtraPen().Circle(20.0, 20.0, 19.0).Str()).Text("CO").Label(0.0, 0.0, 40.0, 40.0).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-water-meter", i18n.Tr("Water Meter"), 60.0, 40.0, "water meter", pl).Fill(StencilsEngineeringExtraPen().Circle(30.0, 20.0, 14.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 16.0, 20.0).Line(44.0, 20.0, 60.0, 20.0).Str()).Text("WM").Label(16.0, 6.0, 28.0, 28.0).Port(0.0, 20.0).Port(60.0, 20.0)
+    discard StencilsEngineeringExtraSym("plb-gas-meter", i18n.Tr("Gas Meter"), 60.0, 40.0, "gas meter", pl).Fill(StencilsEngineeringExtraPen().Rect(16.0, 6.0, 28.0, 28.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 16.0, 20.0).Line(44.0, 20.0, 60.0, 20.0).Str()).Text("GM").Label(16.0, 6.0, 28.0, 28.0).Port(0.0, 20.0).Port(60.0, 20.0)
+    discard StencilsEngineeringExtraSym("plb-backflow", i18n.Tr("Backflow Preventer"), 80.0, 40.0, "backflow prevention double check", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 80.0, 20.0).Poly(cells.RealsOf([20.0, 8.0, 20.0, 32.0, 36.0, 20.0]), true).Poly(cells.RealsOf([44.0, 8.0, 44.0, 32.0, 60.0, 20.0]), true).Line(36.0, 8.0, 36.0, 32.0).Line(60.0, 8.0, 60.0, 32.0).Str()).Port(0.0, 20.0).Port(80.0, 20.0)
+    discard StencilsEngineeringExtraSym("plb-prv", i18n.Tr("Pressure Reducing Valve"), 80.0, 50.0, "prv pressure reducing water", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 30.0, 80.0, 30.0).Poly(cells.RealsOf([24.0, 18.0, 24.0, 42.0, 40.0, 30.0]), true).Poly(cells.RealsOf([56.0, 18.0, 56.0, 42.0, 40.0, 30.0]), true).Line(40.0, 30.0, 40.0, 10.0).Rect(32.0, 2.0, 16.0, 8.0).Str()).Port(0.0, 30.0).Port(80.0, 30.0)
+    discard StencilsEngineeringExtraSym("plb-hose-bib", i18n.Tr("Hose Bib"), 60.0, 40.0, "outdoor tap hose bib sillcock", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 30.0, 20.0).M(30.0, 14.0).L(40.0, 14.0).Q(52.0, 14.0, 52.0, 30.0).Line(36.0, 14.0, 36.0, 4.0).Line(30.0, 4.0, 42.0, 4.0).Str()).Port(0.0, 20.0)
+    discard StencilsEngineeringExtraSym("plb-shutoff", i18n.Tr("Shutoff Valve"), 80.0, 40.0, "isolation stop valve", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 24.0, 20.0).Line(56.0, 20.0, 80.0, 20.0).Poly(cells.RealsOf([24.0, 8.0, 24.0, 32.0, 56.0, 8.0, 56.0, 32.0]), true).Line(40.0, 20.0, 40.0, 4.0).Line(32.0, 4.0, 48.0, 4.0).Str()).Port(0.0, 20.0).Port(80.0, 20.0)
+    discard StencilsEngineeringExtraSym("plb-expansion-tank", i18n.Tr("Expansion Tank"), 50.0, 80.0, "expansion vessel tank", pl).Fill(StencilsEngineeringExtraPen().Round(5.0, 10.0, 40.0, 60.0, 18.0).Str()).Line(StencilsEngineeringExtraPen().Line(5.0, 40.0, 45.0, 40.0).Line(25.0, 70.0, 25.0, 80.0).Str()).Port(25.0, 80.0)
+    discard StencilsEngineeringExtraSym("plb-sump-pump", i18n.Tr("Sump Pump"), 60.0, 80.0, "sump pump pit", pl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 20.0, 60.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Circle(30.0, 56.0, 12.0).Line(30.0, 44.0, 30.0, 0.0).Str()).Port(30.0, 0.0)
+    discard StencilsEngineeringExtraSym("plb-grease-trap", i18n.Tr("Grease Trap"), 100.0, 60.0, "grease interceptor trap", pl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 100.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Line(30.0, 0.0, 30.0, 46.0).Line(70.0, 14.0, 70.0, 60.0).Str()).Text("GT").PortsBox()
+    discard StencilsEngineeringExtraSym("plb-p-trap", i18n.Tr("P-Trap"), 60.0, 60.0, "p trap u bend", pl).Line(StencilsEngineeringExtraPen().Line(10.0, 0.0, 10.0, 30.0).A(15.0, 15.0, false, false, 40.0, 30.0).Line(40.0, 30.0, 40.0, 20.0).Line(40.0, 20.0, 60.0, 20.0).Str()).Port(10.0, 0.0).Port(60.0, 20.0)
+    discard StencilsEngineeringExtraSym("plb-vent-stack", i18n.Tr("Vent Stack"), 40.0, 120.0, "vent stack soil pipe", pl).Fill(StencilsEngineeringExtraPen().Rect(12.0, 0.0, 16.0, 120.0).Str()).Line(StencilsEngineeringExtraPen().Line(8.0, 6.0, 32.0, 6.0).Str()).Port(20.0, 120.0)
+    discard StencilsEngineeringExtraSym("plb-urinal", i18n.Tr("Urinal"), 50.0, 50.0, "urinal wall", pl).Fill(StencilsEngineeringExtraPen().M(5.0, 0.0).L(45.0, 0.0).L(45.0, 20.0).Q(45.0, 50.0, 25.0, 50.0).Q(5.0, 50.0, 5.0, 20.0).Z().Str()).Line(StencilsEngineeringExtraPen().M(12.0, 10.0).L(38.0, 10.0).Q(36.0, 40.0, 25.0, 40.0).Q(14.0, 40.0, 12.0, 10.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-bidet", i18n.Tr("Bidet"), 50.0, 70.0, "bidet bathroom", pl).Fill(StencilsEngineeringExtraPen().Round(5.0, 0.0, 40.0, 16.0, 3.0).Str()).Fill(StencilsEngineeringExtraPen().M(5.0, 16.0).L(45.0, 16.0).Q(45.0, 70.0, 25.0, 70.0).Q(5.0, 70.0, 5.0, 16.0).Z().Str()).Line(StencilsEngineeringExtraPen().Circle(25.0, 30.0, 3.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-utility-sink", i18n.Tr("Utility Sink"), 70.0, 60.0, "laundry tub utility sink", pl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 70.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Round(6.0, 10.0, 58.0, 44.0, 4.0).Circle(35.0, 32.0, 3.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-drinking-fountain", i18n.Tr("Drinking Fountain"), 50.0, 40.0, "water fountain bubbler", pl).Fill(StencilsEngineeringExtraPen().M(0.0, 0.0).L(50.0, 0.0).L(50.0, 20.0).Q(50.0, 40.0, 25.0, 40.0).Q(0.0, 40.0, 0.0, 20.0).Z().Str()).Line(StencilsEngineeringExtraPen().Circle(25.0, 18.0, 6.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-shower-drain", i18n.Tr("Linear Shower Drain"), 120.0, 20.0, "linear channel drain", pl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 120.0, 20.0).Str()).Line(StencilsEngineeringExtraPen().Line(10.0, 6.0, 110.0, 6.0).Line(10.0, 14.0, 110.0, 14.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-water-softener", i18n.Tr("Water Softener"), 60.0, 100.0, "water softener treatment", pl).Fill(StencilsEngineeringExtraPen().Round(0.0, 0.0, 26.0, 100.0, 12.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(32.0, 30.0, 28.0, 70.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("plb-gas-valve", i18n.Tr("Gas Valve"), 80.0, 40.0, "gas cock valve", pl).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 24.0, 20.0).Line(56.0, 20.0, 80.0, 20.0).Poly(cells.RealsOf([24.0, 8.0, 24.0, 32.0, 56.0, 8.0, 56.0, 32.0]), true).Line(40.0, 20.0, 40.0, 4.0).Line(40.0, 4.0, 52.0, 4.0).Str()).Text("G").Label(24.0, 22.0, 32.0, 18.0).Port(0.0, 20.0).Port(80.0, 20.0)
+}
+
+fn StencilsEngineeringExtraRegisterLab() void {
+    StencilsCategory("laboratory", i18n.Tr("Laboratory Equipment"), "draw-shapes-symbolic", Engineering())
+    const gl = "fill:#eaf6fb;stroke:#1e1e1e;stroke-width:1.4;font-size:9"
+    discard StencilsEngineeringExtraSym("lab-beaker", i18n.Tr("Beaker"), 60.0, 80.0, "beaker glassware", gl).Fill(StencilsEngineeringExtraPen().M(4.0, 0.0).L(6.0, 4.0).L(8.0, 76.0).Q(8.0, 80.0, 12.0, 80.0).L(48.0, 80.0).Q(52.0, 80.0, 52.0, 76.0).L(54.0, 4.0).L(56.0, 0.0).Str()).Line(StencilsEngineeringExtraPen().Line(40.0, 24.0, 50.0, 24.0).Line(44.0, 36.0, 50.0, 36.0).Line(40.0, 48.0, 50.0, 48.0).Line(44.0, 60.0, 50.0, 60.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-erlenmeyer", i18n.Tr("Erlenmeyer Flask"), 60.0, 80.0, "conical flask erlenmeyer", gl).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([22.0, 0.0, 38.0, 0.0, 38.0, 26.0, 58.0, 76.0, 54.0, 80.0, 6.0, 80.0, 2.0, 76.0, 22.0, 26.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(14.0, 50.0, 46.0, 50.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-round-flask", i18n.Tr("Round-Bottom Flask"), 60.0, 80.0, "round bottom flask boiling", gl).Fill(StencilsEngineeringExtraPen().M(24.0, 0.0).L(24.0, 28.0).A(26.0, 26.0, true, false, 36.0, 28.0).L(36.0, 0.0).Z().Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-volumetric", i18n.Tr("Volumetric Flask"), 50.0, 100.0, "volumetric measuring flask", gl).Fill(StencilsEngineeringExtraPen().M(21.0, 0.0).L(21.0, 54.0).Q(2.0, 62.0, 2.0, 80.0).Q(2.0, 100.0, 25.0, 100.0).Q(48.0, 100.0, 48.0, 80.0).Q(48.0, 62.0, 29.0, 54.0).L(29.0, 0.0).Z().Str()).Line(StencilsEngineeringExtraPen().Line(19.0, 24.0, 31.0, 24.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-florence", i18n.Tr("Florence Flask"), 60.0, 90.0, "florence flat bottom flask", gl).Fill(StencilsEngineeringExtraPen().M(24.0, 0.0).L(24.0, 30.0).Q(0.0, 40.0, 2.0, 64.0).Q(4.0, 88.0, 20.0, 88.0).L(40.0, 88.0).Q(56.0, 88.0, 58.0, 64.0).Q(60.0, 40.0, 36.0, 30.0).L(36.0, 0.0).Z().Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-test-tube", i18n.Tr("Test Tube"), 24.0, 90.0, "test tube", gl).Fill(StencilsEngineeringExtraPen().M(2.0, 0.0).L(2.0, 78.0).A(10.0, 10.0, false, false, 22.0, 78.0).L(22.0, 0.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-tube-rack", i18n.Tr("Test Tube Rack"), 120.0, 70.0, "test tube rack holder", gl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 30.0, 120.0, 10.0).Rect(0.0, 62.0, 120.0, 8.0).Str()).Line(StencilsEngineeringExtraPen().Line(4.0, 40.0, 4.0, 62.0).Line(116.0, 40.0, 116.0, 62.0).Str()).Fill(StencilsEngineeringExtraPen().M(14.0, 4.0).L(14.0, 56.0).A(6.0, 6.0, false, false, 26.0, 56.0).L(26.0, 4.0).Str()).Fill(StencilsEngineeringExtraPen().M(44.0, 4.0).L(44.0, 56.0).A(6.0, 6.0, false, false, 56.0, 56.0).L(56.0, 4.0).Str()).Fill(StencilsEngineeringExtraPen().M(74.0, 4.0).L(74.0, 56.0).A(6.0, 6.0, false, false, 86.0, 56.0).L(86.0, 4.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-graduated-cylinder", i18n.Tr("Graduated Cylinder"), 40.0, 110.0, "measuring cylinder graduated", gl).Fill(StencilsEngineeringExtraPen().M(8.0, 0.0).L(10.0, 4.0).L(10.0, 98.0).L(30.0, 98.0).L(30.0, 4.0).L(32.0, 0.0).Str()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([2.0, 98.0, 38.0, 98.0, 38.0, 110.0, 2.0, 110.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(20.0, 20.0, 30.0, 20.0).Line(24.0, 32.0, 30.0, 32.0).Line(20.0, 44.0, 30.0, 44.0).Line(24.0, 56.0, 30.0, 56.0).Line(20.0, 68.0, 30.0, 68.0).Line(24.0, 80.0, 30.0, 80.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-burette", i18n.Tr("Burette"), 30.0, 140.0, "burette titration", gl).Fill(StencilsEngineeringExtraPen().Rect(9.0, 0.0, 12.0, 110.0).Str()).Line(StencilsEngineeringExtraPen().Line(15.0, 110.0, 15.0, 140.0).Line(6.0, 118.0, 24.0, 118.0).Line(15.0, 20.0, 21.0, 20.0).Line(17.0, 40.0, 21.0, 40.0).Line(15.0, 60.0, 21.0, 60.0).Line(17.0, 80.0, 21.0, 80.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-pipette", i18n.Tr("Pipette"), 20.0, 140.0, "pipette transfer", gl).Fill(StencilsEngineeringExtraPen().M(8.0, 0.0).L(8.0, 50.0).Q(2.0, 60.0, 2.0, 70.0).Q(2.0, 82.0, 8.0, 88.0).L(9.0, 140.0).L(11.0, 140.0).L(12.0, 88.0).Q(18.0, 82.0, 18.0, 70.0).Q(18.0, 60.0, 12.0, 50.0).L(12.0, 0.0).Z().Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-dropper", i18n.Tr("Dropper"), 24.0, 90.0, "eye dropper pasteur", gl).Fill(StencilsEngineeringExtraPen().Round(4.0, 0.0, 16.0, 26.0, 7.0).Str()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([6.0, 26.0, 18.0, 26.0, 13.0, 90.0, 11.0, 90.0]), true).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-funnel", i18n.Tr("Funnel"), 60.0, 80.0, "filter funnel", gl).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([0.0, 0.0, 60.0, 0.0, 34.0, 40.0, 34.0, 80.0, 26.0, 80.0, 26.0, 40.0]), true).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-separatory", i18n.Tr("Separatory Funnel"), 60.0, 130.0, "separating funnel", gl).Fill(StencilsEngineeringExtraPen().M(26.0, 0.0).L(26.0, 10.0).Q(2.0, 40.0, 22.0, 80.0).L(28.0, 90.0).L(28.0, 130.0).L(32.0, 130.0).L(32.0, 90.0).L(38.0, 80.0).Q(58.0, 40.0, 34.0, 10.0).L(34.0, 0.0).Z().Str()).Line(StencilsEngineeringExtraPen().Line(20.0, 96.0, 40.0, 96.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-buchner", i18n.Tr("Büchner Funnel"), 70.0, 90.0, "buchner vacuum filtration", gl).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([0.0, 0.0, 70.0, 0.0, 70.0, 34.0, 40.0, 50.0, 40.0, 90.0, 30.0, 90.0, 30.0, 50.0, 0.0, 34.0]), true).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 70.0, 20.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-condenser", i18n.Tr("Liebig Condenser"), 160.0, 40.0, "condenser liebig cooling", gl).Fill(StencilsEngineeringExtraPen().Rect(20.0, 4.0, 120.0, 32.0).Str()).Line(StencilsEngineeringExtraPen().Line(0.0, 20.0, 160.0, 20.0).Line(40.0, 4.0, 40.0, 0.0).Line(120.0, 36.0, 120.0, 40.0).Str()).Port(0.0, 20.0).Port(160.0, 20.0)
+    discard StencilsEngineeringExtraSym("lab-bunsen", i18n.Tr("Bunsen Burner"), 50.0, 110.0, "bunsen burner flame gas", gl).Fill(StencilsEngineeringExtraPen().Rect(18.0, 30.0, 14.0, 64.0).Str()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([4.0, 94.0, 46.0, 94.0, 50.0, 110.0, 0.0, 110.0]), true).Str()).Solid(StencilsEngineeringExtraPen().M(25.0, 30.0).Q(14.0, 18.0, 25.0, 0.0).Q(36.0, 18.0, 25.0, 30.0).Z().Str(), "#f08a3c").Line(StencilsEngineeringExtraPen().Line(32.0, 70.0, 46.0, 70.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-tripod", i18n.Tr("Tripod"), 80.0, 80.0, "tripod stand", gl).Line(StencilsEngineeringExtraPen().Line(4.0, 4.0, 76.0, 4.0).Line(10.0, 4.0, 2.0, 80.0).Line(40.0, 4.0, 40.0, 80.0).Line(70.0, 4.0, 78.0, 80.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-gauze", i18n.Tr("Wire Gauze"), 80.0, 20.0, "wire gauze mesh", gl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 6.0, 80.0, 8.0).Str()).Line(StencilsEngineeringExtraPen().Line(10.0, 6.0, 10.0, 14.0).Line(20.0, 6.0, 20.0, 14.0).Line(30.0, 6.0, 30.0, 14.0).Line(40.0, 6.0, 40.0, 14.0).Line(50.0, 6.0, 50.0, 14.0).Line(60.0, 6.0, 60.0, 14.0).Line(70.0, 6.0, 70.0, 14.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-crucible", i18n.Tr("Crucible"), 50.0, 50.0, "crucible porcelain", gl).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([2.0, 10.0, 48.0, 10.0, 40.0, 50.0, 10.0, 50.0]), true).Str()).Fill(StencilsEngineeringExtraPen().Round(0.0, 0.0, 50.0, 10.0, 4.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-evaporating", i18n.Tr("Evaporating Dish"), 80.0, 30.0, "evaporating basin dish", gl).Fill(StencilsEngineeringExtraPen().M(0.0, 4.0).Q(40.0, 50.0, 80.0, 4.0).Z().Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-petri", i18n.Tr("Petri Dish"), 80.0, 30.0, "petri dish culture", gl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 12.0, 80.0, 18.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(-2.0, 6.0, 84.0, 10.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-watch-glass", i18n.Tr("Watch Glass"), 80.0, 20.0, "watch glass", gl).Fill(StencilsEngineeringExtraPen().M(0.0, 2.0).Q(40.0, 30.0, 80.0, 2.0).Q(40.0, 16.0, 0.0, 2.0).Z().Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-mortar", i18n.Tr("Mortar and Pestle"), 70.0, 70.0, "mortar pestle grind", gl).Fill(StencilsEngineeringExtraPen().M(0.0, 30.0).L(70.0, 30.0).Q(66.0, 70.0, 35.0, 70.0).Q(4.0, 70.0, 0.0, 30.0).Z().Str()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([44.0, 0.0, 52.0, 4.0, 34.0, 40.0, 28.0, 36.0]), true).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-thermometer", i18n.Tr("Laboratory Thermometer"), 20.0, 120.0, "thermometer mercury", gl).Fill(StencilsEngineeringExtraPen().M(6.0, 6.0).A(4.0, 4.0, false, true, 14.0, 6.0).L(14.0, 100.0).A(8.0, 8.0, true, true, 6.0, 100.0).Z().Str()).Solid(StencilsEngineeringExtraPen().Rect(8.0, 50.0, 4.0, 52.0).Circle(10.0, 106.0, 6.0).Str(), "#c62828").PortsBox()
+    discard StencilsEngineeringExtraSym("lab-microscope", i18n.Tr("Microscope"), 80.0, 110.0, "microscope optical", gl).Fill(StencilsEngineeringExtraPen().Round(0.0, 98.0, 80.0, 12.0, 3.0).Str()).Fill(StencilsEngineeringExtraPen().M(60.0, 98.0).L(60.0, 50.0).Q(60.0, 20.0, 34.0, 18.0).L(34.0, 26.0).Q(52.0, 30.0, 52.0, 50.0).L(52.0, 98.0).Z().Str()).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([20.0, 4.0, 34.0, 0.0, 46.0, 54.0, 32.0, 58.0]), true).Str()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 70.0, 50.0, 6.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-balance", i18n.Tr("Analytical Balance"), 100.0, 80.0, "scale balance weighing", gl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 50.0, 100.0, 30.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 80.0, 50.0).Str()).Line(StencilsEngineeringExtraPen().Line(30.0, 40.0, 70.0, 40.0).Rect(64.0, 60.0, 28.0, 12.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-spatula", i18n.Tr("Spatula"), 120.0, 20.0, "spatula scoop", gl).Fill(StencilsEngineeringExtraPen().Round(0.0, 6.0, 40.0, 8.0, 4.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(40.0, 8.0, 80.0, 4.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-tongs", i18n.Tr("Crucible Tongs"), 120.0, 40.0, "tongs forceps", gl).Line(StencilsEngineeringExtraPen().M(0.0, 6.0).Q(60.0, 10.0, 120.0, 20.0).M(0.0, 34.0).Q(60.0, 30.0, 120.0, 20.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-ring-stand", i18n.Tr("Ring Stand"), 80.0, 150.0, "retort stand clamp", gl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 140.0, 80.0, 10.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(16.0, 0.0, 6.0, 140.0).Str()).Line(StencilsEngineeringExtraPen().Line(22.0, 50.0, 44.0, 50.0).Ellipse(56.0, 50.0, 12.0, 4.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-clamp", i18n.Tr("Burette Clamp"), 80.0, 30.0, "clamp holder", gl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 10.0, 50.0, 10.0).Str()).Line(StencilsEngineeringExtraPen().M(50.0, 4.0).Q(66.0, 15.0, 50.0, 26.0).M(78.0, 4.0).Q(62.0, 15.0, 78.0, 26.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-wash-bottle", i18n.Tr("Wash Bottle"), 60.0, 100.0, "squeeze wash bottle", gl).Fill(StencilsEngineeringExtraPen().Round(4.0, 30.0, 46.0, 70.0, 8.0).Str()).Line(StencilsEngineeringExtraPen().Line(27.0, 30.0, 27.0, 12.0).Line(27.0, 12.0, 56.0, 4.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(18.0, 22.0, 18.0, 8.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-desiccator", i18n.Tr("Desiccator"), 100.0, 100.0, "desiccator drying", gl).Fill(StencilsEngineeringExtraPen().M(10.0, 30.0).L(90.0, 30.0).L(82.0, 100.0).L(18.0, 100.0).Z().Str()).Fill(StencilsEngineeringExtraPen().M(6.0, 30.0).Q(50.0, -10.0, 94.0, 30.0).Z().Str()).Line(StencilsEngineeringExtraPen().Line(14.0, 60.0, 86.0, 60.0).Circle(50.0, 4.0, 5.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-centrifuge-tube", i18n.Tr("Centrifuge Tube"), 24.0, 90.0, "conical centrifuge tube falcon", gl).Fill(StencilsEngineeringExtraPen().Poly(cells.RealsOf([2.0, 10.0, 22.0, 10.0, 22.0, 70.0, 12.0, 90.0, 2.0, 70.0]), true).Str()).Fill(StencilsEngineeringExtraPen().Rect(0.0, 0.0, 24.0, 10.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-retort", i18n.Tr("Retort"), 120.0, 70.0, "retort distillation", gl).Fill(StencilsEngineeringExtraPen().M(40.0, 70.0).A(30.0, 30.0, true, true, 60.0, 12.0).L(118.0, 40.0).L(114.0, 44.0).L(64.0, 26.0).Q(70.0, 50.0, 40.0, 70.0).Z().Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-cuvette", i18n.Tr("Cuvette"), 30.0, 60.0, "cuvette spectrophotometer cell", gl).Fill(StencilsEngineeringExtraPen().Rect(2.0, 0.0, 26.0, 60.0).Str()).Line(StencilsEngineeringExtraPen().Line(2.0, 20.0, 28.0, 20.0).Str()).PortsBox()
+    discard StencilsEngineeringExtraSym("lab-hot-plate", i18n.Tr("Hot Plate Stirrer"), 100.0, 60.0, "hot plate magnetic stirrer", gl).Fill(StencilsEngineeringExtraPen().Rect(0.0, 14.0, 100.0, 46.0).Str()).Fill(StencilsEngineeringExtraPen().Rect(10.0, 0.0, 80.0, 14.0).Str()).Line(StencilsEngineeringExtraPen().Circle(26.0, 38.0, 8.0).Circle(74.0, 38.0, 8.0).Str()).PortsBox()
+}
+
+fn StencilsEngineeringExtraRegister() void {
+    StencilsEngineeringExtraRegisterElectrical()
+    StencilsEngineeringExtraRegisterFluidPower()
+    StencilsEngineeringExtraRegisterHvac()
+    StencilsEngineeringExtraRegisterPlumbing()
+    StencilsEngineeringExtraRegisterLab()
+}

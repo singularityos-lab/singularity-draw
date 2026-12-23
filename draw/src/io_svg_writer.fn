@@ -1,0 +1,783 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct textLineData {
+    text String
+    x f64
+    baseline f64
+    width f64
+    start i32
+}
+
+struct TextLine implements cells.Handle<TextLine> {
+    cell cells.Cell<textLineData>
+
+    fn Clone(self) TextLine { TextLine { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextLine) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data textLineData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data textLineData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.x = value }) }
+
+    fn Baseline(self) f64 { cells.Read(self.cell, fn(data textLineData) f64 { data.baseline }) }
+
+    fn SetBaseline(self, value f64) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.baseline = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data textLineData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.width = value }) }
+
+    fn Start(self) i32 { cells.Read(self.cell, fn(data textLineData) i32 { data.start }) }
+
+    fn SetStart(self, value i32) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.start = value }) }
+}
+
+fn NoTextLine() TextLine { TextLine { cell = cells.NullCell<textLineData>() } }
+
+fn textLineFields() textLineData {
+
+    textLineData {
+        text = ""
+        x = 0.0
+        baseline = 0.0
+        width = 0.0
+        start = 0
+    }
+}
+
+fn freshTextLine() TextLine {
+
+    TextLine { cell = cells.NewCell(textLineFields()) }
+}
+
+fn NewTextLine(text String, x f64, baseline f64, width f64) TextLine {
+    const made = freshTextLine()
+    made.SetText(strings.Copy(text))
+    made.SetX(x)
+    made.SetBaseline(baseline)
+    made.SetWidth(width)
+    made
+}
+
+struct textBlockData {
+    lines cells.List<TextLine>
+    width f64
+    height f64
+}
+
+struct TextBlock implements cells.Handle<TextBlock> {
+    cell cells.Cell<textBlockData>
+
+    fn Clone(self) TextBlock { TextBlock { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextBlock) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Lines(self) cells.List<TextLine> { cells.Read(self.cell, fn(data textBlockData) cells.List<TextLine> { data.lines.Clone() }) }
+
+    fn SetLines(self, value cells.List<TextLine>) void { self.cell.Edit(fn(&data textBlockData) void capture(value) { data.lines = value.Clone() }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data textBlockData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data textBlockData) void capture(value) { data.width = value }) }
+
+    fn Height(self) f64 { cells.Read(self.cell, fn(data textBlockData) f64 { data.height }) }
+
+    fn SetHeight(self, value f64) void { self.cell.Edit(fn(&data textBlockData) void capture(value) { data.height = value }) }
+}
+
+fn NoTextBlock() TextBlock { TextBlock { cell = cells.NullCell<textBlockData>() } }
+
+fn textBlockFields() textBlockData {
+
+    textBlockData {
+        lines = cells.Handles<TextLine>()
+        width = 0.0
+        height = 0.0
+    }
+}
+
+fn freshTextBlock() TextBlock {
+
+    TextBlock { cell = cells.NewCell(textBlockFields()) }
+}
+
+fn NewTextBlock() TextBlock {
+    const made = freshTextBlock()
+    made
+}
+
+struct svgWriterData {
+    w XmlWriter
+    defs cells.Writer
+    defId i32
+    precision i32
+    page Page
+}
+
+struct SvgWriter implements cells.Handle<SvgWriter> {
+    cell cells.Cell<svgWriterData>
+
+    fn Clone(self) SvgWriter { SvgWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn W(self) XmlWriter { cells.Read(self.cell, fn(data svgWriterData) XmlWriter { data.w.Clone() }) }
+
+    fn SetW(self, value XmlWriter) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.w = value.Clone() }) }
+
+    fn Defs(self) cells.Writer { cells.Read(self.cell, fn(data svgWriterData) cells.Writer { data.defs.Clone() }) }
+
+    fn SetDefs(self, value cells.Writer) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.defs = value.Clone() }) }
+
+    fn DefId(self) i32 { cells.Read(self.cell, fn(data svgWriterData) i32 { data.defId }) }
+
+    fn SetDefId(self, value i32) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.defId = value }) }
+
+    fn Precision(self) i32 { cells.Read(self.cell, fn(data svgWriterData) i32 { data.precision }) }
+
+    fn SetPrecision(self, value i32) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.precision = value }) }
+
+    fn Page(self) Page { cells.Read(self.cell, fn(data svgWriterData) Page { data.page.Clone() }) }
+
+    fn SetPage(self, value Page) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.page = value.Clone() }) }
+
+    fn Digits(self, fallback i32) i32 {
+        return self.Precision() if self.Precision() >= 0 else fallback
+    }
+
+    fn Build(self, page Page, area Rect, background bool, only cells.List<Item>) String {
+        self.SetPage(page.Clone())
+        self.SetW(NewXmlWriter(false, false))
+        const body = NewXmlWriter(false, false)
+        self.SetW(body.Clone())
+        if background && !IsNone(.Some(page.Background())) {
+            discard self.W().Start("rect").AttrNum("x", area.X, self.Digits(3)).AttrNum("y", area.Y, self.Digits(3)).AttrNum("width", area.W, self.Digits(3)).AttrNum("height", area.H, self.Digits(3))
+            self.PaintAttrs("fill", page.Background())
+            discard self.W().End()
+        }
+        if only.IsNull() {
+            self.WriteBackground(page, 0)
+        }
+        const found = only.Clone()
+        const list = found.Clone() if !found.IsNull() else page.Items()
+        for it in list.Items() {
+            if only.IsNull() && !page.ItemVisible(it) && !it.IsRasterItem() continue
+            self.WriteItem(it)
+        }
+        const content = body.Finish()
+        const root = NewXmlWriter(true, false)
+        discard root.Start("svg").Attr("xmlns", .Some("http://www.w3.org/2000/svg")).Attr("xmlns:xlink", .Some("http://www.w3.org/1999/xlink")).Attr("version", .Some("1.1")).AttrNum("width", area.W, self.Digits(3)).AttrNum("height", area.H, self.Digits(3)).Attr("viewBox", .Some(PathDataFmt(area.X, self.Digits(3)) + " " + PathDataFmt(area.Y, self.Digits(3)) + " " + PathDataFmt(area.W, self.Digits(3)) + " " + PathDataFmt(area.H, self.Digits(3))))
+        if self.Defs().Len() > 0 {
+            discard root.Raw("<defs>" + self.Defs().Text() + "</defs>")
+        }
+        discard root.Raw(content)
+        return root.Finish()
+    }
+
+    fn PaintAttrs(self, prop String, color String) void {
+        var c = ZeroRgba()
+        if !ColorsParse(.Some(strings.Copy(color)), &c) || c.A <= 0.0 {
+            discard self.W().Attr(prop, .Some("none"))
+            return
+        }
+        discard self.W().Attr(prop, .Some(ToHex(c, false)))
+        if c.A < 0.999 {
+            discard self.W().Attr(prop + "-opacity", .Some(PathDataFmt(c.A, 3)))
+        }
+    }
+
+    fn NextId(self, prefix String) String {
+        self.SetDefId(self.DefId() + 1)
+        return prefix + format.I32(self.DefId())
+    }
+
+    fn Gradient(self, st Style, box Rect) Option<String> {
+        if st.FillKind() != FillKind.Linear && st.FillKind() != FillKind.Radial return .None
+        var c1 = ZeroRgba()
+        var c2 = ZeroRgba()
+        if !ColorsParse(.Some(st.Fill()), &c1) {
+            c1 = NewRgba(1.0, 1.0, 1.0, 0.0)
+        }
+        if !ColorsParse(.Some(st.Fill2()), &c2) {
+            c2 = NewRgba(1.0, 1.0, 1.0, 0.0)
+        }
+        const id = self.NextId("grad")
+        const g = NewXmlWriter(false, false)
+        if st.FillKind() == FillKind.Linear {
+            const a = st.GradientAngle() * numeric.Pi() / 180.0
+            const dx = numeric.Cos(a)
+            const dy = numeric.Sin(a)
+            const half = (box.W * numeric.Abs(dx) + box.H * numeric.Abs(dy)) / 2.0
+            discard g.Start("linearGradient").Attr("id", .Some(strings.Copy(id))).Attr("gradientUnits", .Some("userSpaceOnUse")).AttrNum("x1", box.Cx() - dx * half, self.Digits(3)).AttrNum("y1", box.Cy() - dy * half, self.Digits(3)).AttrNum("x2", box.Cx() + dx * half, self.Digits(3)).AttrNum("y2", box.Cy() + dy * half, self.Digits(3))
+        } else {
+            discard g.Start("radialGradient").Attr("id", .Some(strings.Copy(id))).Attr("gradientUnits", .Some("userSpaceOnUse")).AttrNum("cx", box.Cx(), self.Digits(3)).AttrNum("cy", box.Cy(), self.Digits(3)).AttrNum("r", numeric.Hypot(box.W, box.H) / 2.0, self.Digits(3))
+        }
+        discard g.Start("stop").Attr("offset", .Some("0")).Attr("stop-color", .Some(ToHex(c1, false))).Attr("stop-opacity", .Some(PathDataFmt(c1.A, 3))).End()
+        discard g.Start("stop").Attr("offset", .Some("1")).Attr("stop-color", .Some(ToHex(c2, false))).Attr("stop-opacity", .Some(PathDataFmt(c2.A, 3))).End()
+        discard g.End()
+        self.Defs().Append(g.Finish())
+        return .Some(strings.Copy(id))
+    }
+
+    fn ShadowFilter(self, st Style) String {
+        const id = self.NextId("shadow")
+        var c = ZeroRgba()
+        if !ColorsParse(.Some(st.ShadowColor()), &c) {
+            c = NewRgba(0.0, 0.0, 0.0, 0.25)
+        }
+        const f = NewXmlWriter(false, false)
+        discard f.Start("filter").Attr("id", .Some(strings.Copy(id))).Attr("x", .Some("-20%")).Attr("y", .Some("-20%")).Attr("width", .Some("140%")).Attr("height", .Some("140%"))
+        discard f.Start("feDropShadow").AttrNum("dx", st.ShadowDx(), self.Digits(3)).AttrNum("dy", st.ShadowDy(), self.Digits(3)).AttrNum("stdDeviation", st.ShadowBlur() / 2.0, self.Digits(3)).Attr("flood-color", .Some(ToHex(c, false))).Attr("flood-opacity", .Some(PathDataFmt(c.A, 3))).End()
+        discard f.End()
+        self.Defs().Append(f.Finish())
+        return id
+    }
+
+    fn StrokeAttrs(self, st Style) void {
+        if !st.HasStroke() {
+            discard self.W().Attr("stroke", .Some("none"))
+            return
+        }
+        self.PaintAttrs("stroke", st.Stroke())
+        discard self.W().AttrNum("stroke-width", st.StrokeWidth(), self.Digits(3))
+        discard self.W().Attr("stroke-linejoin", .Some("round"))
+        const pat = st.Dash().Pattern(st.StrokeWidth())
+        if pat.Size() > 0 {
+            const sb = cells.NewWriter()
+            for d in pat.Items() {
+                if sb.Len() > 0 {
+                    sb.AppendChar(32)
+                }
+                sb.Append(PathDataFmt(d, self.Digits(2)))
+            }
+            discard self.W().Attr("stroke-dasharray", .Some(sb.Text()))
+        }
+    }
+
+    fn MatrixAttr(self, m sit.Matrix) String {
+        return "matrix(" + PathDataFmt(m.Xx, 6) + " " + PathDataFmt(m.Yx, 6) + " " + PathDataFmt(m.Xy, 6) + " " + PathDataFmt(m.Yy, 6) + " " + PathDataFmt(m.X0, self.Digits(3)) + " " + PathDataFmt(m.Y0, self.Digits(3)) + ")"
+    }
+
+    fn WriteItem(self, it Item) void {
+        const linked = it.Link() != ""
+        const alt = it.AltTitle() != "" || it.AltText() != ""
+        if linked {
+            const href = "#" + it.Link() if strings.StartsWith(it.Link(), "page:") else it.Link()
+            discard self.W().Start("a").Attr("xlink:href", .Some(strings.Copy(href))).Attr("href", .Some(strings.Copy(href)))
+            if strings.StartsWith(it.Link(), "page:") {
+                discard self.W().Attr("data-page", .Some(cells.Substring(it.Link(), 5, -1)))
+            }
+        }
+        if alt {
+            discard self.W().Start("g").Attr("role", .Some("img")).Attr("aria-label", .Some(it.AltTitle()) if it.AltTitle() != "" else .Some(it.AltText()))
+            if it.AltTitle() != "" {
+                discard self.W().Element("title", .Some(it.AltTitle()))
+            }
+            if it.AltText() != "" {
+                discard self.W().Element("desc", .Some(it.AltText()))
+            }
+        }
+        self.WriteItemBody(it)
+        if alt {
+            discard self.W().End()
+        }
+        if linked {
+            discard self.W().End()
+        }
+    }
+
+    fn WriteBackground(self, p Page, depth i32) void {
+        const bg = p.BackRef()
+        if bg.IsNull() || bg.Same(p) || depth > 6 return
+        self.WriteBackground(bg, depth + 1)
+        const saved = self.Page()
+        self.SetPage(bg.Clone())
+        for it in bg.Items().Items() {
+            if bg.ItemVisible(it) {
+                self.WriteItem(it)
+            }
+        }
+        self.SetPage(saved.Clone())
+    }
+
+    fn WriteItemBody(self, it Item) void {
+        const g = it.AsGroup()
+        if !g.IsNull() {
+            discard self.W().Start("g").Attr("id", .Some(it.IdValue()))
+            for c in g.Children().Items() {
+                self.WriteItem(c)
+            }
+            discard self.W().End()
+            return
+        }
+        const c = it.AsConnector()
+        if !c.IsNull() {
+            self.WriteConnector(c)
+            return
+        }
+        const s = it.AsShape()
+        if !s.IsNull() {
+            self.WriteShape(s)
+        }
+    }
+
+    fn RasterAttrs(self, r RasterItem) void {
+        const l = self.Page().LayerOf(r.base.base.base) if !self.Page().IsNull() else NoLayer()
+        discard self.W().Attr("data-sdraw-raster", .Some("1"))
+        if l.IsNull() || !l.Raster() return
+        discard self.W().Attr("data-sdraw-layer", .Some(l.Name()))
+        if !l.Visible() {
+            discard self.W().Attr("data-sdraw-hidden", .Some("1")).Attr("display", .Some("none"))
+        }
+        if l.Locked() {
+            discard self.W().Attr("data-sdraw-locked", .Some("1"))
+        }
+        if l.Opacity() < 0.999 {
+            discard self.W().Attr("opacity", .Some(PathDataFmt(l.Opacity(), 4)))
+        }
+        if l.Blend() != BlendMode.Normal {
+            discard self.W().Attr("style", .Some("mix-blend-mode:" + l.Blend().ToId()))
+        }
+    }
+
+    fn WriteShape(self, s Shape) void {
+        const st = s.base.Style()
+        const geo = s.Geometry()
+        discard self.W().Start("g").Attr("id", .Some(s.base.IdValue()))
+        if s.base.Name() != "" {
+            discard self.W().Attr("data-name", .Some(s.base.Name()))
+        }
+        if st.Opacity() < 0.999 {
+            discard self.W().Attr("opacity", .Some(PathDataFmt(st.Opacity(), 3)))
+        }
+        if st.Shadow() {
+            discard self.W().Attr("filter", .Some("url(#" + self.ShadowFilter(st) + ")"))
+        }
+        discard self.W().Start("g").Attr("transform", .Some(self.MatrixAttr(s.Transform())))
+        const img = s.base.AsImageShape()
+        if !img.IsNull() && img.Bytes().Size() > 0 {
+            discard self.W().Start("image").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", s.W(), self.Digits(3)).AttrNum("height", s.H(), self.Digits(3)).Attr("preserveAspectRatio", .Some("none")).Attr("xlink:href", .Some("data:" + img.Mime() + ";base64," + values.EncodeBase64(img.Bytes())))
+            const ras = img.base.base.AsRasterItem()
+            if !ras.IsNull() {
+                self.RasterAttrs(ras)
+            }
+            discard self.W().End()
+            if st.HasStroke() {
+                discard self.W().Start("rect").Attr("width", .Some(PathDataFmt(s.W(), self.Digits(3)))).Attr("height", .Some(PathDataFmt(s.H(), self.Digits(3)))).Attr("fill", .Some("none"))
+                self.StrokeAttrs(st)
+                discard self.W().End()
+            }
+        } else {
+            const grad = self.Gradient(st, NewRect(0.0, 0.0, s.W(), s.H()))
+            for part in geo.Parts().Items() {
+                discard self.W().Start("path").Attr("d", .Some(part.Path().ToSvg(self.Digits(2))))
+                const pc = part.ResolveColor(st)
+                if !pc.IsNone() {
+                    if part.Mode() == PartMode.Stroke {
+                        discard self.W().Attr("fill", .Some("none"))
+                        self.PaintAttrs("stroke", cells.OrEmpty(pc))
+                        discard self.W().AttrNum("stroke-width", st.StrokeWidth() if st.StrokeWidth() > 0.0 else 1.5, self.Digits(3))
+                        discard self.W().Attr("stroke-linejoin", .Some("round"))
+                        discard self.W().Attr("stroke-linecap", .Some("round"))
+                    } else {
+                        self.PaintAttrs("fill", cells.OrEmpty(pc))
+                        if part.Mode() == PartMode.FillStroke {
+                            self.StrokeAttrs(st)
+                        } else {
+                            discard self.W().Attr("stroke", .Some("none"))
+                        }
+                    }
+                    if part.Path().HasClosedSubpath() && part.Path().SplitSubpaths().Size() > 1 {
+                        discard self.W().Attr("fill-rule", .Some("evenodd"))
+                    }
+                    discard self.W().End()
+                    continue
+                }
+                const subject = part.Mode()
+                if subject == PartMode.FillStroke || subject == PartMode.FillOnly {
+                    if !grad.IsNone() {
+                        discard self.W().Attr("fill", .Some("url(#" + cells.OrEmpty(grad) + ")"))
+                    } else {
+                        if st.HasFill() {
+                            self.PaintAttrs("fill", st.Fill())
+                        } else {
+                            discard self.W().Attr("fill", .Some("none"))
+                        }
+                    }
+                    if part.Mode() == PartMode.FillStroke {
+                        self.StrokeAttrs(st)
+                    } else {
+                        discard self.W().Attr("stroke", .Some("none"))
+                    }
+                }
+                if subject == PartMode.FillShade {
+                    if st.HasFill() {
+                        self.PaintAttrs("fill", RendererShadeColor(st))
+                    } else {
+                        discard self.W().Attr("fill", .Some("none"))
+                    }
+                    self.StrokeAttrs(st)
+                }
+                if subject == PartMode.FillDark {
+                    self.PaintAttrs("fill", st.Fill() if IsNone(.Some(st.Stroke())) else st.Stroke())
+                    discard self.W().Attr("stroke", .Some("none"))
+                }
+                if subject == PartMode.Stroke {
+                    discard self.W().Attr("fill", .Some("none"))
+                    self.StrokeAttrs(st)
+                }
+                if part.Path().HasClosedSubpath() && part.Path().SplitSubpaths().Size() > 1 {
+                    discard self.W().Attr("fill-rule", .Some("evenodd"))
+                }
+                discard self.W().End()
+            }
+        }
+        const ps = s.base.AsPathShape()
+        if !ps.IsNull() && !ps.IsClosed() || s.Kind() == "line-shape" {
+            self.WriteArrows(ps.LocalPath() if !ps.IsNull() else geo.Parts().At(0).Path(), st)
+        }
+        const tb = s.base.AsTableShape()
+        if !tb.IsNull() {
+            self.WriteTable(tb)
+        }
+        discard self.W().End()
+        if tb.IsNull() {
+            self.WriteShapeText(s, geo)
+        }
+        discard self.W().End()
+    }
+
+    fn WriteArrows(self, p PathData, st Style) void {
+        var tip = ZeroPoint()
+        var dir = ZeroPoint()
+        if st.ArrowStart() != ArrowKind.None {
+            RendererEndTangent(p, true, &tip, &dir)
+            self.WriteArrow(tip, dir, st.ArrowStart(), st)
+        }
+        if st.ArrowEnd() != ArrowKind.None {
+            RendererEndTangent(p, false, &tip, &dir)
+            self.WriteArrow(tip, dir, st.ArrowEnd(), st)
+        }
+    }
+
+    fn WriteArrow(self, tip Point, dir Point, k ArrowKind, st Style) void {
+        var filled = false
+        var closed = false
+        const p = RendererArrowPath(tip, dir, k, st, &filled, &closed)
+        discard self.W().Start("path").Attr("d", .Some(p.ToSvg(self.Digits(2))))
+        if filled {
+            self.PaintAttrs("fill", st.Stroke())
+        } else {
+            if closed {
+                discard self.W().Attr("fill", .Some("#ffffff"))
+            } else {
+                discard self.W().Attr("fill", .Some("none"))
+            }
+        }
+        self.PaintAttrs("stroke", st.Stroke())
+        discard self.W().AttrNum("stroke-width", numeric.Max(st.StrokeWidth(), 1.0), self.Digits(3))
+        discard self.W().End()
+    }
+
+    fn WriteTable(self, t TableShape) void {
+        const st = t.base.base.Style()
+        if t.HeaderRow() && t.Rows() > 0 {
+            discard self.W().Start("rect").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", t.base.W(), self.Digits(3)).AttrNum("height", t.RowY(1), self.Digits(3))
+            self.PaintAttrs("fill", t.HeaderFill())
+            discard self.W().End()
+        }
+        const lines = NewPathData()
+        var r = 1
+        while r < t.Rows() {
+            lines.MoveTo(0.0, t.RowY(r))
+            lines.LineTo(t.base.W(), t.RowY(r))
+            r += 1
+        }
+        var c = 1
+        while c < t.Cols() {
+            lines.MoveTo(t.ColX(c), 0.0)
+            lines.LineTo(t.ColX(c), t.base.H())
+            c += 1
+        }
+        if !lines.IsEmpty() && st.HasStroke() {
+            discard self.W().Start("path").Attr("d", .Some(lines.ToSvg(self.Digits(2)))).Attr("fill", .Some("none"))
+            self.PaintAttrs("stroke", st.Stroke())
+            discard self.W().AttrNum("stroke-width", numeric.Max(st.StrokeWidth() * 0.75, 0.5), self.Digits(3))
+            discard self.W().End()
+        }
+        discard self.W().Start("rect").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", t.base.W(), self.Digits(3)).AttrNum("height", t.base.H(), self.Digits(3)).Attr("fill", .Some("none"))
+        self.StrokeAttrs(st)
+        discard self.W().End()
+        var r2 = 0
+        while r2 < t.Rows() {
+            var c2 = 0
+            while c2 < t.Cols() {
+                const v = t.GetCell(r2, c2)
+                if v == "" {
+                    c2 += 1
+                    continue
+                }
+                const cs = st.Copy()
+                if r2 == 0 && t.HeaderRow() {
+                    cs.SetBold(true)
+                }
+                const cx = t.ColX(c2)
+                const cw = t.ColX(c2 + 1) - cx
+                const ry = t.RowY(r2)
+                const rh = t.RowY(r2 + 1) - ry
+                const block = SvgWriterMeasure(cs, v, numeric.Max(cw - 10.0, 4.0), true, cells.NullList<TextRun>())
+                const yy = ry + (rh - block.Height()) / 2.0
+                self.WriteTextBlock(cs, block, cx + 5.0, yy, numeric.Max(cw - 10.0, 4.0), cells.NullList<TextRun>())
+                c2 += 1
+            }
+            r2 += 1
+        }
+    }
+
+    fn FontAttrs(self, st Style) void {
+        discard self.W().Attr("font-family", .Some(st.FontFamily()))
+        discard self.W().AttrNum("font-size", st.FontSize() * PxPerPt(), self.Digits(3))
+        if st.Bold() {
+            discard self.W().Attr("font-weight", .Some("bold"))
+        }
+        if st.Italic() {
+            discard self.W().Attr("font-style", .Some("italic"))
+        }
+        if st.Underline() || st.Strike() {
+            discard self.W().Attr("text-decoration", .Some(("underline " if st.Underline() else "") + ("line-through" if st.Strike() else "")))
+        }
+        self.PaintAttrs("fill", st.TextColor())
+    }
+
+    fn WriteTextBlock(self, st Style, block TextBlock, x f64, y f64, width f64, runs cells.List<TextRun>) void {
+        discard self.W().Start("text")
+        self.FontAttrs(st)
+        discard self.W().Attr("xml:space", .Some("preserve"))
+        for line in block.Lines().Items() {
+            if line.Text() == "" continue
+            const lx = x + line.X()
+            discard self.W().Start("tspan").AttrNum("x", lx, self.Digits(2)).AttrNum("y", y + line.Baseline(), self.Digits(2))
+            if runs.IsNull() {
+                discard self.W().Text(line.Text()).End()
+                continue
+            }
+            for r in Slice(runs, line.Start(), cells.Length(line.Text())).Items() {
+                if r.IsPlain() {
+                    discard self.W().Text(r.Text())
+                    continue
+                }
+                discard self.W().Start("tspan")
+                self.RunAttrs(st, r)
+                discard self.W().Text(r.Text()).End()
+            }
+            discard self.W().End()
+        }
+        discard self.W().End()
+    }
+
+    fn RunAttrs(self, st Style, r TextRun) void {
+        if r.Family() != "" && r.Family() != st.FontFamily() {
+            discard self.W().Attr("font-family", .Some(r.Family()))
+        }
+        if r.Size() > 0.0 || r.Big() {
+            discard self.W().AttrNum("font-size", r.EffSize(st) * PxPerPt(), self.Digits(3))
+        }
+        if r.EffBold(st) != st.Bold() {
+            discard self.W().Attr("font-weight", .Some("bold") if r.EffBold(st) else .Some("normal"))
+        }
+        if r.EffItalic(st) != st.Italic() {
+            discard self.W().Attr("font-style", .Some("italic") if r.EffItalic(st) else .Some("normal"))
+        }
+        if r.EffUnderline(st) != st.Underline() || r.EffStrike(st) != st.Strike() {
+            const deco = ("underline " if r.EffUnderline(st) else "") + ("line-through" if r.EffStrike(st) else "")
+            discard self.W().Attr("text-decoration", .Some(cells.Strip(deco)) if cells.Strip(deco) != "" else .Some("none"))
+        }
+        if r.Color() != "" {
+            self.PaintAttrs("fill", r.Color())
+        }
+    }
+
+    fn WriteShapeText(self, s Shape, geo Geometry) void {
+        const text = s.base.DisplayText()
+        if text == "" return
+        const st = s.base.Style()
+        const r = RendererTextRectFor(s, geo)
+        const m = RendererTextMatrix(s)
+        discard self.W().Start("g").Attr("transform", .Some(self.MatrixAttr(m)))
+        if s.Kind() == "uml-class" || s.Kind() == "uml-interface" {
+            var y = 4.0
+            var first = true
+            const sections = cells.Split(text, "\n--\n", 0)
+            for i in range(0, sections.Size(), 1) {
+                const ls = st.Copy()
+                if first {
+                    ls.SetBold(true)
+                    ls.SetHalign(TextHAlign.Center)
+                }
+                const block = SvgWriterMeasure(ls, sections.At(i), s.W() - 12.0, true, cells.NullList<TextRun>())
+                if !first {
+                    discard self.W().Start("path").Attr("d", .Some("M0 " + PathDataFmt(y, self.Digits(2)) + " L" + PathDataFmt(s.W(), self.Digits(2)) + " " + PathDataFmt(y, self.Digits(2))))
+                    self.StrokeAttrs(st)
+                    discard self.W().End()
+                    y = y + 4.0
+                }
+                self.WriteTextBlock(ls, block, 6.0, y, s.W() - 12.0, cells.NullList<TextRun>())
+                y += block.Height() + 4.0
+                first = false
+            }
+            discard self.W().End()
+            return
+        }
+        if s.Kind() == "swimlane-h" || s.Kind() == "pool" || s.Kind() == "bpmn-pool" {
+            const block = SvgWriterMeasure(st, text, r.H - 8.0, st.Wrap(), cells.NullList<TextRun>())
+            discard self.W().Start("g").Attr("transform", .Some("translate(" + PathDataFmt(r.X + r.W / 2.0, self.Digits(2)) + " " + PathDataFmt(r.Y + r.H / 2.0, self.Digits(2)) + ") rotate(-90)"))
+            self.WriteTextBlock(st, block, -r.H / 2.0 + 4.0, -block.Height() / 2.0, r.H - 8.0, cells.NullList<TextRun>())
+            discard self.W().End()
+            discard self.W().End()
+            return
+        }
+        const runs = s.base.RichRuns() if text == s.base.Text() else cells.NullList<TextRun>()
+        const tb = SvgWriterMeasure(st, text, r.W, st.Wrap(), runs)
+        var y = r.Y
+        if st.Valign() == TextVAlign.Middle {
+            y = r.Y + (r.H - tb.Height()) / 2.0
+        } else {
+            if st.Valign() == TextVAlign.Bottom {
+                y = r.Y + r.H - tb.Height()
+            }
+        }
+        var x = r.X
+        if !st.Wrap() {
+            if st.Halign() == TextHAlign.Center {
+                x = r.X + (r.W - tb.Width()) / 2.0
+            } else {
+                if st.Halign() == TextHAlign.Right {
+                    x = r.X + r.W - tb.Width()
+                }
+            }
+        }
+        self.WriteTextBlock(st, tb, x, y, r.W, runs)
+        discard self.W().End()
+    }
+
+    fn WriteConnector(self, c Connector) void {
+        const st = c.base.Style()
+        const path = c.Path()
+        const drawn = RendererShorten(path, RendererArrowLength(st.ArrowStart(), st) * 0.8, RendererArrowLength(st.ArrowEnd(), st) * 0.8)
+        discard self.W().Start("g").Attr("id", .Some(c.base.IdValue()))
+        if st.Opacity() < 0.999 {
+            discard self.W().Attr("opacity", .Some(PathDataFmt(st.Opacity(), 3)))
+        }
+        if st.Shadow() {
+            discard self.W().Attr("filter", .Some("url(#" + self.ShadowFilter(st) + ")"))
+        }
+        discard self.W().Start("path").Attr("d", .Some(drawn.ToSvg(self.Digits(2)))).Attr("fill", .Some("none"))
+        self.StrokeAttrs(st)
+        discard self.W().Attr("stroke-linecap", .Some("round"))
+        discard self.W().End()
+        self.WriteArrows(path, st)
+        const text = c.base.DisplayText()
+        if text != "" {
+            const p = c.LabelPoint()
+            const cruns = c.base.RichRuns() if text == c.base.Text() else cells.NullList<TextRun>()
+            const block = SvgWriterMeasure(st, text, 0.0, false, cruns)
+            const bg = "#ffffff" if IsNone(.Some(st.Fill())) || st.FillKind() == FillKind.None else st.Fill()
+            discard self.W().Start("rect").AttrNum("x", p.X - block.Width() / 2.0 - 3.0, self.Digits(2)).AttrNum("y", p.Y - block.Height() / 2.0 - 1.0, self.Digits(2)).AttrNum("width", block.Width() + 6.0, self.Digits(2)).AttrNum("height", block.Height() + 2.0, self.Digits(2))
+            self.PaintAttrs("fill", bg)
+            discard self.W().End()
+            const ls = st.Copy()
+            ls.SetHalign(TextHAlign.Left)
+            self.WriteTextBlock(ls, block, p.X - block.Width() / 2.0, p.Y - block.Height() / 2.0, block.Width(), cruns)
+        }
+        discard self.W().End()
+    }
+}
+
+fn NoSvgWriter() SvgWriter { SvgWriter { cell = cells.NullCell<svgWriterData>() } }
+
+fn svgWriterFields() svgWriterData {
+
+    svgWriterData {
+        w = NoXmlWriter()
+        defs = cells.NewWriter()
+        defId = 0
+        precision = -1
+        page = NoPage()
+    }
+}
+
+fn freshSvgWriter() SvgWriter {
+
+    SvgWriter { cell = cells.NewCell(svgWriterFields()) }
+}
+
+fn NewSvgWriter() SvgWriter {
+    const made = freshSvgWriter()
+    made
+}
+
+fn SvgWriterMeasure(st Style, text String, width f64, wrap bool, runs cells.List<TextRun>) TextBlock {
+    const scratch = drawing.NewPicture(4, 4)
+    const layout = RendererMakeLayout(scratch.Canvas(), st, text, width, wrap)
+    if !runs.IsNull() {
+        Apply(layout, runs)
+    }
+    const block = NewTextBlock()
+    const size = layout.PixelSize()
+    block.SetWidth(f64.From(size.Width))
+    block.SetHeight(f64.From(size.Height))
+    const full = layout.Text()
+    var index = 0
+    while true {
+        const line = layout.LineAt(index) else { break }
+        index += 1
+        var t = cells.Substring(full, line.Start, line.Length)
+        while strings.EndsWith(t, "\n") || strings.EndsWith(t, "\r") {
+            t = cells.Substring(t, 0, cells.Length(t) - 1)
+        }
+        const tl = NewTextLine(t, values.RealOfI64(line.X) / 1024.0, values.RealOfI64(line.Baseline) / 1024.0, values.RealOfI64(line.Width) / 1024.0)
+        tl.SetStart(line.Start)
+        block.Lines().Add(tl.Clone())
+    }
+    return block
+}
+
+fn SvgWriterWritePage(page Page, area Rect, background bool, only cells.List<Item>, precision i32) String {
+    const sw = NewSvgWriter()
+    sw.SetPrecision(precision if precision >= 0 && precision <= 6 else -1)
+    return sw.Build(page, area, background, only)
+}
+
+fn SvgWriterPageArea(page Page) Rect {
+    return NewRect(0.0, 0.0, page.Width(), page.Height())
+}
+
+fn SvgWriterContentArea(page Page, only cells.List<Item>, margin f64) Rect {
+    const r = DocumentSelectionBounds(only) if !only.IsNull() else page.ContentBounds()
+    if r.IsEmpty() return NewRect(0.0, 0.0, page.Width(), page.Height())
+    return r.Inflate(margin)
+}

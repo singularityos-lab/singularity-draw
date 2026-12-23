@@ -1,0 +1,163 @@
+package draw
+
+import sinty.cells
+import sinty.platform
+import sinty.values
+import std.text as strings
+
+struct commentData {
+    id String
+    author String
+    initials String
+    time i64
+    text String
+    itemId String
+    x f64
+    y f64
+    resolved bool
+    replies cells.List<Comment>
+}
+
+struct Comment implements cells.Handle<Comment> {
+    cell cells.Cell<commentData>
+
+    fn Clone(self) Comment { Comment { cell = self.cell.Clone() } }
+
+    fn Same(self, other Comment) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Author(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.author) }) }
+
+    fn SetAuthor(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.author = strings.Copy(value) }) }
+
+    fn Initials(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.initials) }) }
+
+    fn SetInitials(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.initials = strings.Copy(value) }) }
+
+    fn Time(self) i64 { cells.Read(self.cell, fn(data commentData) i64 { data.time }) }
+
+    fn SetTime(self, value i64) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.time = value }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn ItemId(self) String { cells.Read(self.cell, fn(data commentData) String { strings.Copy(data.itemId) }) }
+
+    fn SetItemId(self, value String) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.itemId = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data commentData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data commentData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.y = value }) }
+
+    fn Resolved(self) bool { cells.Read(self.cell, fn(data commentData) bool { data.resolved }) }
+
+    fn SetResolved(self, value bool) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.resolved = value }) }
+
+    fn Replies(self) cells.List<Comment> { cells.Read(self.cell, fn(data commentData) cells.List<Comment> { data.replies.Clone() }) }
+
+    fn SetReplies(self, value cells.List<Comment>) void { self.cell.Edit(fn(&data commentData) void capture(value) { data.replies = value.Clone() }) }
+
+    fn Copy(self) Comment {
+        const c = NewComment()
+        c.SetIdValue(self.IdValue())
+        c.SetAuthor(self.Author())
+        c.SetInitials(self.Initials())
+        c.SetTime(self.Time())
+        c.SetText(self.Text())
+        c.SetItemId(self.ItemId())
+        c.SetX(self.X())
+        c.SetY(self.Y())
+        c.SetResolved(self.Resolved())
+        for r in self.Replies().Items() {
+            c.Replies().Add(r.Copy())
+        }
+        return c
+    }
+
+    fn Find(self, cid String) Comment {
+        if self.IdValue() == cid return self.Clone()
+        for r in self.Replies().Items() {
+            const f = r.Find(cid)
+            if !f.IsNull() return f
+        }
+        return NoComment()
+    }
+}
+
+fn NoComment() Comment { Comment { cell = cells.NullCell<commentData>() } }
+
+fn commentFields() commentData {
+
+    commentData {
+        id = ""
+        author = ""
+        initials = ""
+        time = 0
+        text = ""
+        itemId = ""
+        x = 0.0
+        y = 0.0
+        resolved = false
+        replies = cells.Handles<Comment>()
+    }
+}
+
+fn freshComment() Comment {
+
+    Comment { cell = cells.NewCell(commentFields()) }
+}
+
+fn NewComment() Comment {
+    const made = freshComment()
+    made
+}
+
+@threadlocal
+var commentAuthorNameKept String = ""
+
+fn CommentAuthorName() String { commentAuthorNameKept.With(fn(value String) String { strings.Copy(value) }) }
+
+fn SetCommentAuthorName(fresh String) void {
+    commentAuthorNameKept.Edit(fn(&value String) void capture(fresh) { value = strings.Copy(fresh) })
+}
+
+fn CommentCurrentAuthor() String {
+    if !false && cells.Strip(CommentAuthorName()) != "" return cells.Strip(CommentAuthorName())
+    var n Option<String> = .Some(values.RealName())
+    if n.IsNone() || cells.IsText(n, "") || cells.IsText(n, "Unknown") {
+        n = .Some(values.UserName())
+    }
+    return cells.OrEmpty(n)
+}
+
+fn CommentInitialsOf(name String) String {
+    const sb = cells.NewWriter()
+    for part in cells.Split(name, " ", 0).Items() {
+        const p = cells.Strip(part)
+        if p == "" continue
+        sb.AppendChar(values.UpperChar(cells.CharAt(p, 0)))
+        if cells.CharCount(sb.Text()) >= 2 break
+    }
+    return sb.Text()
+}
+
+fn CommentCreate(text String) Comment {
+    const c = NewComment()
+    c.SetAuthor(CommentCurrentAuthor())
+    c.SetInitials(CommentInitialsOf(c.Author()))
+    c.SetTime(platform.DateTimeNowUtc().ToUnix())
+    c.SetText(strings.Copy(text))
+    return c
+}

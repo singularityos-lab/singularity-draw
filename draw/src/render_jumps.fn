@@ -1,0 +1,313 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+
+struct jumpPointData {
+    seg i32
+    t f64
+    p Point
+}
+
+struct JumpPoint implements cells.Handle<JumpPoint> {
+    cell cells.Cell<jumpPointData>
+
+    fn Clone(self) JumpPoint { JumpPoint { cell = self.cell.Clone() } }
+
+    fn Same(self, other JumpPoint) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Seg(self) i32 { cells.Read(self.cell, fn(data jumpPointData) i32 { data.seg }) }
+
+    fn SetSeg(self, value i32) void { self.cell.Edit(fn(&data jumpPointData) void capture(value) { data.seg = value }) }
+
+    fn T(self) f64 { cells.Read(self.cell, fn(data jumpPointData) f64 { data.t }) }
+
+    fn SetT(self, value f64) void { self.cell.Edit(fn(&data jumpPointData) void capture(value) { data.t = value }) }
+
+    fn P(self) Point { cells.Read(self.cell, fn(data jumpPointData) Point { data.p }) }
+
+    fn SetP(self, value Point) void { self.cell.Edit(fn(&data jumpPointData) void capture(value) { data.p = value }) }
+}
+
+fn NoJumpPoint() JumpPoint { JumpPoint { cell = cells.NullCell<jumpPointData>() } }
+
+fn jumpPointFields() jumpPointData {
+
+    jumpPointData {
+        seg = 0
+        t = 0.0
+        p = ZeroPoint()
+    }
+}
+
+fn freshJumpPoint() JumpPoint {
+
+    JumpPoint { cell = cells.NewCell(jumpPointFields()) }
+}
+
+fn NewJumpPoint(seg i32, t f64, p Point) JumpPoint {
+    const made = freshJumpPoint()
+    made.SetSeg(seg)
+    made.SetT(t)
+    made.SetP(p)
+    made
+}
+
+struct jumpMapData {
+    map cells.Map<Connector, cells.List<JumpPoint>>
+    style JumpStyle
+    size f64
+}
+
+struct JumpMap implements cells.Handle<JumpMap> {
+    cell cells.Cell<jumpMapData>
+
+    fn Clone(self) JumpMap { JumpMap { cell = self.cell.Clone() } }
+
+    fn Same(self, other JumpMap) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Map(self) cells.Map<Connector, cells.List<JumpPoint>> { cells.Read(self.cell, fn(data jumpMapData) cells.Map<Connector, cells.List<JumpPoint>> { data.map.Clone() }) }
+
+    fn SetMap(self, value cells.Map<Connector, cells.List<JumpPoint>>) void { self.cell.Edit(fn(&data jumpMapData) void capture(value) { data.map = value.Clone() }) }
+
+    fn Style(self) JumpStyle { cells.Read(self.cell, fn(data jumpMapData) JumpStyle { data.style }) }
+
+    fn SetStyle(self, value JumpStyle) void { self.cell.Edit(fn(&data jumpMapData) void capture(value) { data.style = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data jumpMapData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data jumpMapData) void capture(value) { data.size = value }) }
+
+    fn GetJumps(self, c Connector) cells.List<JumpPoint> {
+        return values.ValueOr<cells.List<JumpPoint>>(self.Map().Get(c), cells.NullList<JumpPoint>()) if self.Map().Has(c) else cells.NullList<JumpPoint>()
+    }
+
+    fn Total(self) i32 {
+        var n = 0
+        const table = self.Map()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            n += entry.Size()
+        }
+        return n
+    }
+}
+
+fn NoJumpMap() JumpMap { JumpMap { cell = cells.NullCell<jumpMapData>() } }
+
+fn jumpMapFields() jumpMapData {
+
+    jumpMapData {
+        map = cells.NewMap<Connector, cells.List<JumpPoint>>(fn(value Connector) Connector { value.Clone() }, fn(left Connector, right Connector) bool { left.Same(right) }, fn(value Connector) u64 { value.Id() }, fn(value cells.List<JumpPoint>) cells.List<JumpPoint> { value.Clone() })
+        style = JumpStyle.Arc
+        size = 1.0
+    }
+}
+
+fn freshJumpMap() JumpMap {
+
+    JumpMap { cell = cells.NewCell(jumpMapFields()) }
+}
+
+fn NewJumpMap() JumpMap {
+    const made = freshJumpMap()
+    made
+}
+
+struct lineJumpsData {
+    made bool
+}
+
+struct LineJumps implements cells.Handle<LineJumps> {
+    cell cells.Cell<lineJumpsData>
+
+    fn Clone(self) LineJumps { LineJumps { cell = self.cell.Clone() } }
+
+    fn Same(self, other LineJumps) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoLineJumps() LineJumps { LineJumps { cell = cells.NullCell<lineJumpsData>() } }
+
+fn lineJumpsFields() lineJumpsData {
+
+    lineJumpsData {
+        made = true
+    }
+}
+
+fn freshLineJumps() LineJumps {
+
+    LineJumps { cell = cells.NewCell(lineJumpsFields()) }
+}
+
+fn NewLineJumps() LineJumps {
+    const made = freshLineJumps()
+    made
+}
+
+fn LineJumpsHorizontal(a Point, b Point) bool {
+    return numeric.Abs(a.Y - b.Y) < 0.5 && numeric.Abs(a.X - b.X) > 0.5
+}
+
+fn LineJumpsVertical(a Point, b Point) bool {
+    return numeric.Abs(a.X - b.X) < 0.5 && numeric.Abs(a.Y - b.Y) > 0.5
+}
+
+fn LineJumpsBox(pts cells.List<Point>) Rect {
+    var r = NewRectEmpty()
+    for p in pts.Items() {
+        r = r.Include(p.X, p.Y)
+    }
+    return r
+}
+
+fn LineJumpsCompute(page Page) JumpMap {
+    const jm = NewJumpMap()
+    jm.SetStyle(page.JumpStyle())
+    jm.SetSize(page.JumpSize())
+    const conns = cells.Handles<Connector>()
+    for c in page.Connectors().Items() {
+        if c.Points().Size() < 2 || c.Route() == RouteKind.Curved || !page.ItemVisible(page.TopLevel(c.base)) continue
+        conns.Add(c.Clone())
+    }
+    const boxes = cells.NewList<Rect>(fn(value Rect) Rect { value }, fn(left Rect, right Rect) bool { false })
+    for c2 in conns.Items() {
+        boxes.Add(LineJumpsBox(c2.Points()).Inflate(1.0))
+    }
+    for i in range(0, conns.Size(), 1) {
+        const ci = conns.At(i)
+        for j in range(0, i, 1) {
+            const cj = conns.At(j)
+            if !boxes.At(i).Intersects(boxes.At(j)) continue
+            var a = 1
+            while a < ci.Points().Size() {
+                const a0 = ci.Points().At(a - 1)
+                const a1 = ci.Points().At(a)
+                var b = 1
+                while b < cj.Points().Size() {
+                    const b0 = cj.Points().At(b - 1)
+                    const b1 = cj.Points().At(b)
+                    var t = 0.0
+                    var u = 0.0
+                    if !RouterSegIntersect(a0, a1, b0, b1, &t, &u) {
+                        b += 1
+                        continue
+                    }
+                    const la = a0.Distance(a1)
+                    const lb = b0.Distance(b1)
+                    if la < 1.0 || lb < 1.0 {
+                        b += 1
+                        continue
+                    }
+                    const ea = 6.0 / la
+                    const eb = 6.0 / lb
+                    if t < ea || t > 1.0 - ea || u < eb || u > 1.0 - eb {
+                        b += 1
+                        continue
+                    }
+                    const p = NewPoint(a0.X + (a1.X - a0.X) * t, a0.Y + (a1.Y - a0.Y) * t)
+                    var iJumps = false
+                    if ci.Jumps() != cj.Jumps() {
+                        iJumps = ci.Jumps()
+                    } else {
+                        if page.JumpsVertical() {
+                            const vi = LineJumpsVertical(a0, a1)
+                            const vj = LineJumpsVertical(b0, b1)
+                            iJumps = true if vi == vj else vi
+                        } else {
+                            const hi = LineJumpsHorizontal(a0, a1)
+                            const hj = LineJumpsHorizontal(b0, b1)
+                            iJumps = true if hi == hj else hi
+                        }
+                    }
+                    const target = ci.Clone() if iJumps else cj.Clone()
+                    const seg = a - 1 if iJumps else b - 1
+                    const tt = t if iJumps else u
+                    if !jm.Map().Has(target) {
+                        jm.Map().Set(target.Clone(), cells.Handles<JumpPoint>())
+                    }
+                    values.ValueOr<cells.List<JumpPoint>>(jm.Map().Get(target), cells.NullList<JumpPoint>()).Add(NewJumpPoint(seg, tt, p))
+                    b += 1
+                }
+                a += 1
+            }
+        }
+    }
+    const table = jm.Map()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        entry.Sort(fn(x JumpPoint, y JumpPoint) i32 {
+            x.Seg() - y.Seg() if x.Seg() != y.Seg() else (-1 if x.T() < y.T() else (1 if x.T() > y.T() else 0))
+        })
+    }
+    return jm
+}
+
+fn LineJumpsJumpedPath(c Connector, jumps cells.List<JumpPoint>, style JumpStyle, radius f64) PathData {
+    const p = NewPathData()
+    const pts = c.Points().Copy()
+    p.MoveTo(pts.At(0).X, pts.At(0).Y)
+    var k = 0
+    for s in range(1, pts.Size(), 1) {
+        const a = pts.At(s - 1)
+        const b = pts.At(s)
+        const len = a.Distance(b)
+        const dx = (b.X - a.X) / len if len > 0.0 else 0.0
+        const dy = (b.Y - a.Y) / len if len > 0.0 else 0.0
+        var nx = dy
+        var ny = -dx
+        if ny > 0.0 || ny == 0.0 && nx > 0.0 {
+            nx = -nx
+            ny = -ny
+        }
+        var lastT = 0.0
+        while k < jumps.Size() && jumps.At(k).Seg() < s - 1 {
+            k += 1
+        }
+        while k < jumps.Size() && jumps.At(k).Seg() == s - 1 {
+            const j = jumps.At(k)
+            const r = numeric.Min(radius, len * 0.25)
+            const pos = j.T() * len
+            if pos - r < lastT * len + 0.5 {
+                k += 1
+                continue
+            }
+            const sx = a.X + dx * (pos - r)
+            const sy = a.Y + dy * (pos - r)
+            const ex = a.X + dx * (pos + r)
+            const ey = a.Y + dy * (pos + r)
+            p.LineTo(sx, sy)
+            match style {
+                Gap: {
+                    p.MoveTo(ex, ey)
+                }
+                Square: {
+                    p.LineTo(sx + nx * r, sy + ny * r)
+                    p.LineTo(ex + nx * r, ey + ny * r)
+                    p.LineTo(ex, ey)
+                }
+                _: {
+                    const k2 = r * 1.3333 * 0.75
+                    p.CurveTo(sx + nx * k2, sy + ny * k2, ex + nx * k2, ey + ny * k2, ex, ey)
+                }
+            }
+            lastT = (pos + r) / len
+            k += 1
+        }
+        p.LineTo(b.X, b.Y)
+    }
+    return p
+}

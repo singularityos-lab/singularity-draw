@@ -1,0 +1,300 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+import std.text as strings
+
+struct entryData {
+    name String
+    src String
+    x f64
+    y f64
+    opacity f64
+    visible bool
+    locked bool
+    blend BlendMode
+    background Option<String>
+}
+
+struct Entry implements cells.Handle<Entry> {
+    cell cells.Cell<entryData>
+
+    fn Clone(self) Entry { Entry { cell = self.cell.Clone() } }
+
+    fn Same(self, other Entry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data entryData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Src(self) String { cells.Read(self.cell, fn(data entryData) String { strings.Copy(data.src) }) }
+
+    fn SetSrc(self, value String) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.src = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data entryData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data entryData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.y = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data entryData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.opacity = value }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data entryData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.visible = value }) }
+
+    fn Locked(self) bool { cells.Read(self.cell, fn(data entryData) bool { data.locked }) }
+
+    fn SetLocked(self, value bool) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.locked = value }) }
+
+    fn Blend(self) BlendMode { cells.Read(self.cell, fn(data entryData) BlendMode { data.blend }) }
+
+    fn SetBlend(self, value BlendMode) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.blend = value }) }
+
+    fn Background(self) Option<String> { cells.Read(self.cell, fn(data entryData) Option<String> { cells.CopyOption(data.background) }) }
+
+    fn SetBackground(self, value Option<String>) void { self.cell.Edit(fn(&data entryData) void capture(value) { data.background = cells.CopyOption(value) }) }
+}
+
+fn NoEntry() Entry { Entry { cell = cells.NullCell<entryData>() } }
+
+fn entryFields() entryData {
+
+    entryData {
+        name = ""
+        src = ""
+        x = 0.0
+        y = 0.0
+        opacity = 0.0
+        visible = false
+        locked = false
+        blend = BlendMode.Normal
+        background = .None
+    }
+}
+
+fn freshEntry() Entry {
+
+    Entry { cell = cells.NewCell(entryFields()) }
+}
+
+fn NewEntry() Entry {
+    const made = freshEntry()
+    made
+}
+
+struct oraData {
+    made bool
+}
+
+struct Ora implements cells.Handle<Ora> {
+    cell cells.Cell<oraData>
+
+    fn Clone(self) Ora { Ora { cell = self.cell.Clone() } }
+
+    fn Same(self, other Ora) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoOra() Ora { Ora { cell = cells.NullCell<oraData>() } }
+
+fn oraFields() oraData {
+
+    oraData {
+        made = true
+    }
+}
+
+fn freshOra() Ora {
+
+    Ora { cell = cells.NewCell(oraFields()) }
+}
+
+fn NewOra() Ora {
+    const made = freshOra()
+    made
+}
+
+fn OraMime() String { "image/openraster" }
+
+fn OraFlattenedLayers(page Page) cells.List<String> {
+    var names = cells.Texts()
+    for l in page.Layers().Items() {
+        if l.Raster() continue
+        for it in page.Items().Items() {
+            if page.LayerOf(it).Same(l) && !it.IsRasterItem() {
+                names.Add(l.Name())
+                break
+            }
+        }
+    }
+    return names.Copy()
+}
+
+fn OraSave(doc Document, which Page) Result<values.Octets, values.Fault> {
+    const found = which.Clone()
+    const page = found.Clone() if !found.IsNull() else doc.Page()
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(page.Width())))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(page.Height())))
+    const zip = NewZipWriter()
+    const done = zip.AddText("mimetype", OraMime(), false) else fault { return .Err(fault) }
+    discard done
+    const stack = NewXmlWriter(true, false)
+    discard stack.Start("image").Attr("version", .Some("0.0.5")).Attr("w", .Some(format.I32(w))).Attr("h", .Some(format.I32(h))).Attr("xres", .Some("96")).Attr("yres", .Some("96"))
+    discard stack.Start("stack")
+    var n = 0
+    const files = cells.Texts()
+    const datas = cells.NewList<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() }, fn(left values.Octets, right values.Octets) bool { left.Same(right) })
+    for i in range(page.Layers().Size() - 1, 0 - 1, -1) {
+        const l = page.Layers().At(i)
+        var any = false
+        for it in page.Items().Items() {
+            if page.LayerOf(it).Same(l) {
+                any = true
+            }
+        }
+        if !any && !l.Raster() continue
+        n += 1
+        const src = "data/layer" + format.I32(n) + ".png"
+        const surf = RasterRenderLayer(page, l)
+        files.Add(strings.Copy(src))
+        datas.Add(PixelsPng(surf))
+        discard stack.Start("layer").Attr("name", .Some(l.Name())).Attr("src", .Some(strings.Copy(src))).Attr("x", .Some("0")).Attr("y", .Some("0")).Attr("opacity", .Some(PathDataFmt(l.Opacity() if l.Raster() else 1.0, 4))).Attr("visibility", .Some("visible") if l.Visible() else .Some("hidden")).Attr("composite-op", .Some(l.Blend().ToOra()) if l.Raster() else .Some("svg:src-over"))
+        if l.Locked() {
+            discard stack.Attr("edit-locked", .Some("true"))
+        }
+        discard stack.End()
+    }
+    if !IsNone(.Some(page.Background())) {
+        n += 1
+        const src = "data/layer" + format.I32(n) + ".png"
+        const bg = PixelsBlank(w, h)
+        const cr = bg.Canvas()
+        var c = ZeroRgba()
+        if ColorsParse(.Some(page.Background()), &c) {
+            c.Apply(cr, 1.0)
+        }
+        cr.Paint()
+        files.Add(strings.Copy(src))
+        datas.Add(PixelsPng(bg))
+        discard stack.Start("layer").Attr("name", .Some(i18n.Tr("Background"))).Attr("src", .Some(strings.Copy(src))).Attr("x", .Some("0")).Attr("y", .Some("0")).Attr("opacity", .Some("1")).Attr("visibility", .Some("visible")).Attr("composite-op", .Some("svg:src-over")).Attr("sdraw-background", .Some(page.Background())).End()
+    }
+    discard stack.End()
+    discard stack.End()
+    const done2 = zip.AddText("stack.xml", stack.Finish(), true) else fault { return .Err(fault) }
+    discard done2
+    for i in range(0, files.Size(), 1) {
+        const done3 = zip.Add(files.At(i), datas.At(i), false) else fault { return .Err(fault) }
+        discard done3
+    }
+    const merged = ExportRenderArea(page, NewRect(0.0, 0.0, f64.From(w), f64.From(h)), 1.0, IsNone(.Some(page.Background())), cells.NullList<Item>())
+    const done3 = zip.Add("mergedimage.png", PixelsPng(merged), false) else fault { return .Err(fault) }
+    discard done3
+    const done4 = zip.Add("Thumbnails/thumbnail.png", PixelsPng(OraThumbnail(merged, 256)), false) else fault { return .Err(fault) }
+    discard done4
+    return .Ok(zip.Finish())
+}
+
+fn OraThumbnail(src drawing.Picture, max i32) drawing.Picture {
+    const w = src.Width()
+    const h = src.Height()
+    const sc = numeric.Min(1.0, f64.From(max) / f64.From(numeric.MaxInt(w, h)))
+    const tw = numeric.MaxInt(1, values.IntOfF64(numeric.Round(f64.From(w) * sc)))
+    const th = numeric.MaxInt(1, values.IntOfF64(numeric.Round(f64.From(h) * sc)))
+    const t = PixelsBlank(tw, th)
+    const cr = t.Canvas()
+    cr.Scale(f64.From(tw) / f64.From(w), f64.From(th) / f64.From(h))
+    cr.SetSourceSurface(src.Surface(), 0.0, 0.0)
+    drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Good)
+    cr.Paint()
+    return t
+}
+
+fn OraCollect(stack xmldoc.Node, into cells.List<Entry>) void {
+    for n in Children(stack, .None, .None).Items() {
+        if n.Name() == "stack" {
+            OraCollect(n, into)
+            continue
+        }
+        if n.Name() != "layer" continue
+        const e = NewEntry()
+        e.SetName(AttrOr(n, "name", "", .None))
+        e.SetSrc(AttrOr(n, "src", "", .None))
+        e.SetX(AttrDouble(n, "x", 0.0, .None))
+        e.SetY(AttrDouble(n, "y", 0.0, .None))
+        e.SetOpacity(numeric.Clamp(AttrDouble(n, "opacity", 1.0, .None), 0.0, 1.0))
+        e.SetVisible(AttrOr(n, "visibility", "visible", .None) != "hidden")
+        e.SetLocked(AttrOr(n, "edit-locked", "false", .None) == "true")
+        e.SetBlend(BlendModeFromId(Attr(n, "composite-op", .None)))
+        e.SetBackground(Attr(n, "sdraw-background", .None))
+        into.Add(e.Clone())
+    }
+}
+
+fn OraLoad(data values.Octets) Result<Document, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("stack.xml") else fault { return .Err(fault) }
+    const stack = cells.CopyOption(got2)
+    if stack.IsNone() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The image has no layers.")))
+    }
+    const got3 = XmlUtilParse(cells.OrEmpty(stack)) else fault { return .Err(fault) }
+    const xdoc = got3
+    const root = xdoc.Root()
+    const doc = NewDocument()
+    const page = doc.Page()
+    const entries = cells.Handles<Entry>()
+    if root.IsNull() || root.Name() != "image" {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The image has no layers.")))
+    }
+    page.SetWidth(numeric.Max(1.0, AttrDouble(root, "w", 1.0, .None)))
+    page.SetHeight(numeric.Max(1.0, AttrDouble(root, "h", 1.0, .None)))
+    const top = Child(root, "stack", .None)
+    if !top.IsNull() {
+        OraCollect(top, entries)
+    }
+    page.Layers().Clear()
+    page.SetBackground("none")
+    for i in range(entries.Size() - 1, 0 - 1, -1) {
+        const e = entries.At(i)
+        if i == entries.Size() - 1 && !e.Background().IsNone() {
+            page.SetBackground(cells.OrEmpty(e.Background()))
+            continue
+        }
+        const got4 = zip.Read(e.Src()) else fault { return .Err(fault) }
+        const bytes = got4.Clone()
+        var surf = PixelsDecode(bytes) if !bytes.IsNull() else drawing.NoPicture()
+        if surf.IsNull() {
+            surf = PixelsBlank(values.IntOfF64(page.Width()), values.IntOfF64(page.Height()))
+        }
+        const item = NewRasterItemFromSurface(surf, e.X(), e.Y())
+        const l = RasterAddLayer(doc, page, .Some(e.Name()) if e.Name() != "" else .None, item, -1)
+        l.SetOpacity(e.Opacity())
+        l.SetVisible(e.Visible())
+        l.SetLocked(e.Locked())
+        l.SetBlend(e.Blend())
+    }
+    if page.Layers().Size() == 0 {
+        discard RasterAddLayer(doc, page, .None, NoRasterItem(), -1)
+    }
+    doc.SetModified(false)
+    return .Ok(doc)
+}

@@ -1,0 +1,483 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+
+enum SelectOp {
+    Replace
+    Add
+    Subtract
+}
+
+methods SelectOp {
+    fn Value(self) i32 {
+        match self {
+            Replace: 0
+            Add: 1
+            Subtract: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn SelectOpOf(value i32) SelectOp {
+    if value == 1 return SelectOp.Add
+    if value == 2 return SelectOp.Subtract
+    SelectOp.Replace
+}
+
+struct rasterSelectionData {
+    w i32
+    h i32
+    mask drawing.Picture
+    outlines cells.List<PathData>
+}
+
+struct RasterSelection implements cells.Handle<RasterSelection> {
+    cell cells.Cell<rasterSelectionData>
+
+    fn Clone(self) RasterSelection { RasterSelection { cell = self.cell.Clone() } }
+
+    fn Same(self, other RasterSelection) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn W(self) i32 { cells.Read(self.cell, fn(data rasterSelectionData) i32 { data.w }) }
+
+    fn SetW(self, value i32) void { self.cell.Edit(fn(&data rasterSelectionData) void capture(value) { data.w = value }) }
+
+    fn H(self) i32 { cells.Read(self.cell, fn(data rasterSelectionData) i32 { data.h }) }
+
+    fn SetH(self, value i32) void { self.cell.Edit(fn(&data rasterSelectionData) void capture(value) { data.h = value }) }
+
+    fn Mask(self) drawing.Picture { cells.Read(self.cell, fn(data rasterSelectionData) drawing.Picture { data.mask.Clone() }) }
+
+    fn SetMask(self, value drawing.Picture) void { self.cell.Edit(fn(&data rasterSelectionData) void capture(value) { data.mask = value.Clone() }) }
+
+    fn Outlines(self) cells.List<PathData> { cells.Read(self.cell, fn(data rasterSelectionData) cells.List<PathData> { data.outlines.Clone() }) }
+
+    fn SetOutlines(self, value cells.List<PathData>) void { self.cell.Edit(fn(&data rasterSelectionData) void capture(value) { data.outlines = value.Clone() }) }
+
+    fn Copy(self) RasterSelection {
+        const s = NewRasterSelection(self.W(), self.H())
+        const cr = s.Mask().Canvas()
+        cr.SetOperator(sit.CanvasOperator.Source)
+        cr.SetSourceSurface(self.Mask().Surface(), 0.0, 0.0)
+        cr.Paint()
+        for p in self.Outlines().Items() {
+            s.Outlines().Add(p.Copy())
+        }
+        return s
+    }
+
+    fn Combine(self, path PathData, op SelectOp) void {
+        const cr = self.Mask().Canvas()
+        if op == SelectOp.Replace {
+            cr.SetOperator(sit.CanvasOperator.Clear)
+            cr.Paint()
+            self.Outlines().Clear()
+        }
+        cr.SetOperator(sit.CanvasOperator.DestOut if op == SelectOp.Subtract else sit.CanvasOperator.Over)
+        cr.SetFillRule(sit.FillRule.Winding)
+        cr.NewPath()
+        path.ToCairo(cr)
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 1.0)
+        cr.Fill()
+        self.Outlines().Add(path.Copy())
+    }
+
+    fn SelectAll(self) void {
+        self.Combine(NewPathDataRect(0.0, 0.0, f64.From(self.W()), f64.From(self.H())), SelectOp.Replace)
+    }
+
+    fn Invert(self) void {
+        const inv = drawing.NewPictureOf(sit.SurfaceFormat.A8, self.W(), self.H())
+        const cr = inv.Canvas()
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 1.0)
+        cr.Paint()
+        cr.SetOperator(sit.CanvasOperator.DestOut)
+        cr.SetSourceSurface(self.Mask().Surface(), 0.0, 0.0)
+        cr.Paint()
+        self.SetMask(inv.Clone())
+        self.Outlines().Add(NewPathDataRect(0.0, 0.0, f64.From(self.W()), f64.From(self.H())))
+    }
+
+    fn At(self, x i32, y i32) u8 {
+        if x < 0 || y < 0 || x >= self.W() || y >= self.H() return 0
+        return values.ByteOfU32(self.Mask().At(x, y) >> 24)
+    }
+
+    fn Bytes(self) values.Octets {
+        const b = values.NewOctets(self.W() * self.H())
+        const d = self.Mask().Load()
+        var y = 0
+        while y < self.H() {
+            var x = 0
+            while x < self.W() {
+                b.Set(y * self.W() + x, values.ByteOfU32(d.At(x, y) >> 24))
+                x += 1
+            }
+            y += 1
+        }
+        return b.Copy()
+    }
+
+    fn Bounds(self, &bx i32, &by i32, &bw i32, &bh i32) bool {
+        const d = self.Mask().Load()
+        var x0 = self.W()
+        var y0 = self.H()
+        var x1 = -1
+        var y1 = -1
+        var y = 0
+        while y < self.H() {
+            var x = 0
+            while x < self.W() {
+                if d.At(x, y) >> 24 == 0 {
+                    x += 1
+                    continue
+                }
+                if x < x0 {
+                    x0 = x
+                }
+                if x > x1 {
+                    x1 = x
+                }
+                if y < y0 {
+                    y0 = y
+                }
+                if y > y1 {
+                    y1 = y
+                }
+                x += 1
+            }
+            y += 1
+        }
+        bx = x0
+        by = y0
+        bw = x1 - x0 + 1
+        bh = y1 - y0 + 1
+        return x1 >= x0 && y1 >= y0
+    }
+
+    fn IsEmpty(self) bool {
+        var a = 0
+        var b = 0
+        var c = 0
+        var d = 0
+        return !self.Bounds(&a, &b, &c, &d)
+    }
+
+    fn Extract(self, layer drawing.Picture, &bx i32, &by i32) drawing.Picture {
+        var bw = 0
+        var bh = 0
+        if !self.Bounds(&bx, &by, &bw, &bh) return drawing.NoPicture()
+        const outSurf = PixelsBlank(bw, bh)
+        const cr = outSurf.Canvas()
+        cr.Translate(f64.From(-bx), f64.From(-by))
+        cr.SetSourceSurface(layer.Surface(), 0.0, 0.0)
+        cr.MaskSurface(self.Mask().Surface(), 0.0, 0.0)
+        return outSurf
+    }
+
+    fn ClearPixels(self, layer drawing.Picture) void {
+        const cr = layer.Canvas()
+        cr.SetOperator(sit.CanvasOperator.DestOut)
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 1.0)
+        cr.MaskSurface(self.Mask().Surface(), 0.0, 0.0)
+    }
+}
+
+fn NoRasterSelection() RasterSelection { RasterSelection { cell = cells.NullCell<rasterSelectionData>() } }
+
+fn rasterSelectionFields() rasterSelectionData {
+
+    rasterSelectionData {
+        w = 0
+        h = 0
+        mask = drawing.NoPicture()
+        outlines = cells.Handles<PathData>()
+    }
+}
+
+fn freshRasterSelection() RasterSelection {
+
+    RasterSelection { cell = cells.NewCell(rasterSelectionFields()) }
+}
+
+fn NewRasterSelection(w i32, h i32) RasterSelection {
+    const made = freshRasterSelection()
+    made.SetW(numeric.MaxInt(1, w))
+    made.SetH(numeric.MaxInt(1, h))
+    made.SetMask(drawing.NewPictureOf(sit.SurfaceFormat.A8, made.W(), made.H()))
+    made
+}
+
+fn RasterSelectionRectPath(x0 f64, y0 f64, x1 f64, y1 f64) PathData {
+    const r = RectFromPoints(x0, y0, x1, y1)
+    return NewPathDataRect(r.X, r.Y, r.W, r.H)
+}
+
+fn RasterSelectionEllipsePath(x0 f64, y0 f64, x1 f64, y1 f64) PathData {
+    const r = RectFromPoints(x0, y0, x1, y1)
+    return NewPathDataEllipse(r.Cx(), r.Cy(), r.W / 2.0, r.H / 2.0)
+}
+
+fn RasterSelectionLassoPath(pts cells.List<Point>) PathData {
+    const p = NewPathData()
+    var arr = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    for q in pts.Items() {
+        arr.Add(q)
+    }
+    if arr.Size() >= 3 {
+        p.AddPolygon(arr, true)
+    }
+    return p
+}
+
+struct floatingSelectionData {
+    pixels drawing.Picture
+    region drawing.Picture
+    ox i32
+    oy i32
+    bw i32
+    bh i32
+    tx f64
+    ty f64
+    sx f64
+    sy f64
+    angle f64
+    outlines cells.List<PathData>
+}
+
+struct FloatingSelection implements cells.Handle<FloatingSelection> {
+    cell cells.Cell<floatingSelectionData>
+
+    fn Clone(self) FloatingSelection { FloatingSelection { cell = self.cell.Clone() } }
+
+    fn Same(self, other FloatingSelection) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pixels(self) drawing.Picture { cells.Read(self.cell, fn(data floatingSelectionData) drawing.Picture { data.pixels.Clone() }) }
+
+    fn SetPixels(self, value drawing.Picture) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.pixels = value.Clone() }) }
+
+    fn Region(self) drawing.Picture { cells.Read(self.cell, fn(data floatingSelectionData) drawing.Picture { data.region.Clone() }) }
+
+    fn SetRegion(self, value drawing.Picture) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.region = value.Clone() }) }
+
+    fn Ox(self) i32 { cells.Read(self.cell, fn(data floatingSelectionData) i32 { data.ox }) }
+
+    fn SetOx(self, value i32) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) i32 { cells.Read(self.cell, fn(data floatingSelectionData) i32 { data.oy }) }
+
+    fn SetOy(self, value i32) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.oy = value }) }
+
+    fn Bw(self) i32 { cells.Read(self.cell, fn(data floatingSelectionData) i32 { data.bw }) }
+
+    fn SetBw(self, value i32) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.bw = value }) }
+
+    fn Bh(self) i32 { cells.Read(self.cell, fn(data floatingSelectionData) i32 { data.bh }) }
+
+    fn SetBh(self, value i32) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.bh = value }) }
+
+    fn Tx(self) f64 { cells.Read(self.cell, fn(data floatingSelectionData) f64 { data.tx }) }
+
+    fn SetTx(self, value f64) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.tx = value }) }
+
+    fn Ty(self) f64 { cells.Read(self.cell, fn(data floatingSelectionData) f64 { data.ty }) }
+
+    fn SetTy(self, value f64) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.ty = value }) }
+
+    fn Sx(self) f64 { cells.Read(self.cell, fn(data floatingSelectionData) f64 { data.sx }) }
+
+    fn SetSx(self, value f64) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.sx = value }) }
+
+    fn Sy(self) f64 { cells.Read(self.cell, fn(data floatingSelectionData) f64 { data.sy }) }
+
+    fn SetSy(self, value f64) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.sy = value }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data floatingSelectionData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.angle = value }) }
+
+    fn Outlines(self) cells.List<PathData> { cells.Read(self.cell, fn(data floatingSelectionData) cells.List<PathData> { data.outlines.Clone() }) }
+
+    fn SetOutlines(self, value cells.List<PathData>) void { self.cell.Edit(fn(&data floatingSelectionData) void capture(value) { data.outlines = value.Clone() }) }
+
+    fn Rendered(self, &x i32, &y i32) drawing.Picture {
+        const c = self.Corners()
+        var x0 = c.At(0).X
+        var y0 = c.At(0).Y
+        var x1 = c.At(0).X
+        var y1 = c.At(0).Y
+        for p in c.Items() {
+            x0 = numeric.Min(x0, p.X)
+            y0 = numeric.Min(y0, p.Y)
+            x1 = numeric.Max(x1, p.X)
+            y1 = numeric.Max(y1, p.Y)
+        }
+        x = values.IntOfF64(numeric.Floor(x0))
+        y = values.IntOfF64(numeric.Floor(y0))
+        const s = PixelsBlank(values.IntOfF64(numeric.Ceil(x1)) - x, values.IntOfF64(numeric.Ceil(y1)) - y)
+        const cr = s.Canvas()
+        cr.Translate(f64.From(-x), f64.From(-y))
+        self.Paint(cr, 1.0)
+        return s
+    }
+
+    fn Matrix(self) sit.Matrix {
+        var m = sit.IdentityMatrix()
+        m.Translate(f64.From(self.Ox()) + f64.From(self.Bw()) / 2.0 + self.Tx(), f64.From(self.Oy()) + f64.From(self.Bh()) / 2.0 + self.Ty())
+        if self.Angle() != 0.0 {
+            m.Rotate(self.Angle())
+        }
+        m.Scale(self.Sx(), self.Sy())
+        m.Translate(f64.From(-self.Bw()) / 2.0, f64.From(-self.Bh()) / 2.0)
+        return m
+    }
+
+    fn Map(self, lx f64, ly f64) Point {
+        var lx2 = lx
+        var ly2 = ly
+        const m = self.Matrix()
+        const moved = m.TransformPoint(lx2, ly2)
+        lx2 = moved[0]
+        ly2 = moved[1]
+        return NewPoint(lx2, ly2)
+    }
+
+    fn Corners(self) cells.List<Point> {
+        const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        items.Add(self.Map(0.0, 0.0))
+        items.Add(self.Map(f64.From(self.Bw()), 0.0))
+        items.Add(self.Map(f64.From(self.Bw()), f64.From(self.Bh())))
+        items.Add(self.Map(0.0, f64.From(self.Bh())))
+        return items.Clone()
+    }
+
+    fn Center(self) Point {
+        return self.Map(f64.From(self.Bw()) / 2.0, f64.From(self.Bh()) / 2.0)
+    }
+
+    fn Contains(self, px f64, py f64) bool {
+        var px2 = px
+        var py2 = py
+        var m = self.Matrix()
+        if drawing.StatusOf(m.Invert()) != 0 return false
+        const moved = m.TransformPoint(px2, py2)
+        px2 = moved[0]
+        py2 = moved[1]
+        return px2 >= 0.0 && py2 >= 0.0 && px2 <= f64.From(self.Bw()) && py2 <= f64.From(self.Bh())
+    }
+
+    fn Paint(self, cr sit.Canvas, opacity f64) void {
+        cr.Save()
+        cr.Transform(self.Matrix())
+        cr.SetSourceSurface(self.Pixels().Surface(), 0.0, 0.0)
+        drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Bilinear)
+        cr.PaintWithAlpha(opacity)
+        cr.Restore()
+    }
+
+    fn Stamp(self, layer drawing.Picture) void {
+        const cr = layer.Canvas()
+        self.Paint(cr, 1.0)
+    }
+
+    fn Selection(self, w i32, h i32) RasterSelection {
+        const s = NewRasterSelection(w, h)
+        const cr = s.Mask().Canvas()
+        cr.Transform(self.Matrix())
+        cr.SetSourceSurface(self.Region().Surface(), 0.0, 0.0)
+        drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Bilinear)
+        cr.Paint()
+        const m = self.Matrix()
+        for p in self.Outlines().Items() {
+            s.Outlines().Add(p.Transformed(m))
+        }
+        return s
+    }
+}
+
+fn NoFloatingSelection() FloatingSelection { FloatingSelection { cell = cells.NullCell<floatingSelectionData>() } }
+
+fn floatingSelectionFields() floatingSelectionData {
+
+    floatingSelectionData {
+        pixels = drawing.NoPicture()
+        region = drawing.NoPicture()
+        ox = 0
+        oy = 0
+        bw = 0
+        bh = 0
+        tx = 0.0
+        ty = 0.0
+        sx = 1.0
+        sy = 1.0
+        angle = 0.0
+        outlines = cells.Handles<PathData>()
+    }
+}
+
+fn freshFloatingSelection() FloatingSelection {
+
+    FloatingSelection { cell = cells.NewCell(floatingSelectionFields()) }
+}
+
+fn NewFloatingSelection() FloatingSelection {
+    const made = freshFloatingSelection()
+    made
+}
+
+fn FloatingSelectionLift(layer drawing.Picture, sel RasterSelection) FloatingSelection {
+    var bx = 0
+    var by = 0
+    var bw = 0
+    var bh = 0
+    if !sel.Bounds(&bx, &by, &bw, &bh) return NoFloatingSelection()
+    const f = NewFloatingSelection()
+    f.SetOx(bx)
+    f.SetOy(by)
+    f.SetBw(bw)
+    f.SetBh(bh)
+    f.SetPixels(PixelsBlank(bw, bh))
+    const cr = f.Pixels().Canvas()
+    cr.Translate(f64.From(-bx), f64.From(-by))
+    cr.SetSourceSurface(layer.Surface(), 0.0, 0.0)
+    cr.MaskSurface(sel.Mask().Surface(), 0.0, 0.0)
+    f.SetRegion(drawing.NewPictureOf(sit.SurfaceFormat.A8, bw, bh))
+    const rc = f.Region().Canvas()
+    rc.SetSourceSurface(sel.Mask().Surface(), f64.From(-bx), f64.From(-by))
+    rc.Paint()
+    for p in sel.Outlines().Items() {
+        const q = p.Copy()
+        q.Translate(f64.From(-bx), f64.From(-by))
+        f.Outlines().Add(q.Clone())
+    }
+    sel.ClearPixels(layer)
+    return f
+}
+
+fn FloatingSelectionFromPixels(src drawing.Picture, ox i32, oy i32) FloatingSelection {
+    const f = NewFloatingSelection()
+    f.SetOx(ox)
+    f.SetOy(oy)
+    f.SetBw(src.Width())
+    f.SetBh(src.Height())
+    f.SetPixels(PixelsCopy(src))
+    f.SetRegion(drawing.NewPictureOf(sit.SurfaceFormat.A8, f.Bw(), f.Bh()))
+    const rc = f.Region().Canvas()
+    rc.SetSourceRgba(0.0, 0.0, 0.0, 1.0)
+    rc.Paint()
+    f.Outlines().Add(NewPathDataRect(0.0, 0.0, f64.From(f.Bw()), f64.From(f.Bh())))
+    return f
+}

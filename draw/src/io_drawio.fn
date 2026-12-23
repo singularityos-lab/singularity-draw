@@ -1,0 +1,1975 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.streams
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+struct cellData {
+    id String
+    parent String
+    value String
+    style cells.Map<String, String>
+    flags cells.Set<String>
+    baseName String
+    vertex bool
+    edge bool
+    visible bool
+    connectable bool
+    source String
+    target String
+    x f64
+    y f64
+    w f64
+    h f64
+    hasX bool
+    relative bool
+    points cells.List<Point>
+    hasSp bool
+    sp Point
+    hasTp bool
+    tp Point
+    fields cells.List<DataField>
+    link String
+    consumed bool
+    children cells.List<Cell>
+}
+
+struct Cell implements cells.Handle<Cell> {
+    cell cells.Cell<cellData>
+
+    fn Clone(self) Cell { Cell { cell = self.cell.Clone() } }
+
+    fn Same(self, other Cell) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data cellData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Parent(self) String { cells.Read(self.cell, fn(data cellData) String { strings.Copy(data.parent) }) }
+
+    fn SetParent(self, value String) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.parent = strings.Copy(value) }) }
+
+    fn Value(self) String { cells.Read(self.cell, fn(data cellData) String { strings.Copy(data.value) }) }
+
+    fn SetValue(self, value String) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.value = strings.Copy(value) }) }
+
+    fn Style(self) cells.Map<String, String> { cells.Read(self.cell, fn(data cellData) cells.Map<String, String> { data.style.Clone() }) }
+
+    fn SetStyle(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.style = value.Clone() }) }
+
+    fn Flags(self) cells.Set<String> { cells.Read(self.cell, fn(data cellData) cells.Set<String> { data.flags.Clone() }) }
+
+    fn SetFlags(self, value cells.Set<String>) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.flags = value.Clone() }) }
+
+    fn BaseName(self) String { cells.Read(self.cell, fn(data cellData) String { strings.Copy(data.baseName) }) }
+
+    fn SetBaseName(self, value String) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.baseName = strings.Copy(value) }) }
+
+    fn Vertex(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.vertex }) }
+
+    fn SetVertex(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.vertex = value }) }
+
+    fn Edge(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.edge }) }
+
+    fn SetEdge(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.edge = value }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.visible = value }) }
+
+    fn Connectable(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.connectable }) }
+
+    fn SetConnectable(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.connectable = value }) }
+
+    fn Source(self) String { cells.Read(self.cell, fn(data cellData) String { strings.Copy(data.source) }) }
+
+    fn SetSource(self, value String) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.source = strings.Copy(value) }) }
+
+    fn Target(self) String { cells.Read(self.cell, fn(data cellData) String { strings.Copy(data.target) }) }
+
+    fn SetTarget(self, value String) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.target = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data cellData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data cellData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.y = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data cellData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data cellData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.h = value }) }
+
+    fn HasX(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.hasX }) }
+
+    fn SetHasX(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.hasX = value }) }
+
+    fn Relative(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.relative }) }
+
+    fn SetRelative(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.relative = value }) }
+
+    fn Points(self) cells.List<Point> { cells.Read(self.cell, fn(data cellData) cells.List<Point> { data.points.Clone() }) }
+
+    fn SetPoints(self, value cells.List<Point>) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.points = value.Clone() }) }
+
+    fn HasSp(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.hasSp }) }
+
+    fn SetHasSp(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.hasSp = value }) }
+
+    fn Sp(self) Point { cells.Read(self.cell, fn(data cellData) Point { data.sp }) }
+
+    fn SetSp(self, value Point) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.sp = value }) }
+
+    fn HasTp(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.hasTp }) }
+
+    fn SetHasTp(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.hasTp = value }) }
+
+    fn Tp(self) Point { cells.Read(self.cell, fn(data cellData) Point { data.tp }) }
+
+    fn SetTp(self, value Point) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.tp = value }) }
+
+    fn Fields(self) cells.List<DataField> { cells.Read(self.cell, fn(data cellData) cells.List<DataField> { data.fields.Clone() }) }
+
+    fn SetFields(self, value cells.List<DataField>) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.fields = value.Clone() }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data cellData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn Consumed(self) bool { cells.Read(self.cell, fn(data cellData) bool { data.consumed }) }
+
+    fn SetConsumed(self, value bool) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.consumed = value }) }
+
+    fn Children(self) cells.List<Cell> { cells.Read(self.cell, fn(data cellData) cells.List<Cell> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<Cell>) void { self.cell.Edit(fn(&data cellData) void capture(value) { data.children = value.Clone() }) }
+
+    fn Get(self, key String) Option<String> {
+        return self.Style().Get(key) if self.Style().Has(key) else .None
+    }
+
+    fn Num(self, key String, fallback f64) f64 {
+        const v = self.Get(key)
+        if v.IsNone() || cells.Strip(cells.OrEmpty(v)) == "" return fallback
+        return values.ParseReal(cells.OrEmpty(v))
+    }
+
+    fn On(self, key String) bool {
+        const v = self.Get(key)
+        return !v.IsNone() && !cells.IsText(v, "0") && !cells.IsText(v, "false")
+    }
+
+    fn ShapeName(self) String {
+        const s = self.Get("shape")
+        return cells.OrEmpty(cells.CopyOption(s) if !s.IsNone() else .Some(self.BaseName()))
+    }
+}
+
+fn NoCell() Cell { Cell { cell = cells.NullCell<cellData>() } }
+
+fn cellFields() cellData {
+
+    cellData {
+        id = ""
+        parent = ""
+        value = ""
+        style = cells.TextTable()
+        flags = cells.TextSet()
+        baseName = ""
+        vertex = false
+        edge = false
+        visible = true
+        connectable = true
+        source = ""
+        target = ""
+        x = 0.0
+        y = 0.0
+        w = 0.0
+        h = 0.0
+        hasX = false
+        relative = false
+        points = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        hasSp = false
+        sp = ZeroPoint()
+        hasTp = false
+        tp = ZeroPoint()
+        fields = cells.Handles<DataField>()
+        link = ""
+        consumed = false
+        children = cells.Handles<Cell>()
+    }
+}
+
+fn freshCell() Cell {
+
+    Cell { cell = cells.NewCell(cellFields()) }
+}
+
+fn NewCell() Cell {
+    const made = freshCell()
+    made
+}
+
+struct styleOutData {
+    sb cells.Writer
+    keys cells.Set<String>
+}
+
+struct StyleOut implements cells.Handle<StyleOut> {
+    cell cells.Cell<styleOutData>
+
+    fn Clone(self) StyleOut { StyleOut { cell = self.cell.Clone() } }
+
+    fn Same(self, other StyleOut) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sb(self) cells.Writer { cells.Read(self.cell, fn(data styleOutData) cells.Writer { data.sb.Clone() }) }
+
+    fn SetSb(self, value cells.Writer) void { self.cell.Edit(fn(&data styleOutData) void capture(value) { data.sb = value.Clone() }) }
+
+    fn Keys(self) cells.Set<String> { cells.Read(self.cell, fn(data styleOutData) cells.Set<String> { data.keys.Clone() }) }
+
+    fn SetKeys(self, value cells.Set<String>) void { self.cell.Edit(fn(&data styleOutData) void capture(value) { data.keys = value.Clone() }) }
+
+    fn Raw(self, fragment String) void {
+        for part in cells.Split(fragment, ";", 0).Items() {
+            if part == "" continue
+            const eq = cells.IndexOf(part, "=", 0)
+            if eq < 0 {
+                self.Sb().Append(part)
+                self.Sb().AppendChar(59)
+            } else {
+                self.Add(cells.Substring(part, 0, eq), cells.Substring(part, eq + 1, -1))
+            }
+        }
+    }
+
+    fn Add(self, key String, valueValue String) void {
+        if self.Keys().Has(key) return
+        discard self.Keys().Add(strings.Copy(key))
+        self.Sb().Append(key)
+        self.Sb().AppendChar(61)
+        self.Sb().Append(valueValue)
+        self.Sb().AppendChar(59)
+    }
+
+    fn Str(self) String {
+        return self.Sb().Text()
+    }
+}
+
+fn NoStyleOut() StyleOut { StyleOut { cell = cells.NullCell<styleOutData>() } }
+
+fn styleOutFields() styleOutData {
+
+    styleOutData {
+        sb = cells.NewWriter()
+        keys = cells.TextSet()
+    }
+}
+
+fn freshStyleOut() StyleOut {
+
+    StyleOut { cell = cells.NewCell(styleOutFields()) }
+}
+
+fn NewStyleOut() StyleOut {
+    const made = freshStyleOut()
+    made
+}
+
+struct drawioData {
+    made bool
+}
+
+struct Drawio implements cells.Handle<Drawio> {
+    cell cells.Cell<drawioData>
+
+    fn Clone(self) Drawio { Drawio { cell = self.cell.Clone() } }
+
+    fn Same(self, other Drawio) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDrawio() Drawio { Drawio { cell = cells.NullCell<drawioData>() } }
+
+fn drawioFields() drawioData {
+
+    drawioData {
+        made = true
+    }
+}
+
+fn freshDrawio() Drawio {
+
+    Drawio { cell = cells.NewCell(drawioFields()) }
+}
+
+fn NewDrawio() Drawio {
+    const made = freshDrawio()
+    made
+}
+
+fn DrawioLoad(text String) Result<Document, values.Fault> {
+    const got = XmlUtilParse(text) else fault { return .Err(fault) }
+    const xdoc = got
+    const root = xdoc.Root()
+    const doc = NewDocument()
+    doc.Pages().Clear()
+    if root.Name() == "mxGraphModel" {
+        DrawioLoadModel(doc, root, i18n.Tr("Page 1"), "")
+    } else {
+        if root.Name() == "mxfile" {
+            var n = 0
+            for dn in Children(root, .Some("diagram"), .None).Items() {
+                n += 1
+                const name = AttrOr(dn, "name", i18n.Fill1(i18n.Tr("Page %d"), format.I32(n)), .None)
+                const id = AttrOr(dn, "id", "", .None)
+                const model = Child(dn, "mxGraphModel", .None)
+                if !model.IsNull() {
+                    DrawioLoadModel(doc, model, name, id)
+                    continue
+                }
+                const content = cells.Strip(XmlUtilText(dn))
+                if content == "" continue
+                const got2 = DrawioInflate(content) else fault { return .Err(fault) }
+                const xml = strings.Copy(got2)
+                const got3 = XmlUtilParse(xml) else fault { return .Err(fault) }
+                const inner = got3
+                const ir = inner.Root()
+                if ir.Name() == "mxGraphModel" {
+                    DrawioLoadModel(doc, ir, name, id)
+                }
+            }
+        } else {
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a draw.io diagram.")))
+        }
+    }
+    if doc.Pages().Size() == 0 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The diagram has no pages.")))
+    }
+    doc.SetPageIndex(0)
+    doc.SyncIds()
+    return .Ok(doc)
+}
+
+fn DrawioInflate(b64 String) Result<String, values.Fault> {
+    const raw = values.DecodeBase64(cells.Strip(b64))
+    if raw.Size() == 0 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The diagram data is empty.")))
+    }
+    const conv = streams.ZipSettings { Format = streams.ZipFormat.Raw Level = -1 }
+    const input = streams.InputFromOctets(raw.Copy())
+    const stream = streams.InflateInput(input, conv.Format)
+    const buf = values.NewOctets(0)
+    const chunk = values.NewOctets(65536)
+    var n i64 = 0
+    while true {
+        const got = stream.Read(chunk, streams.NoCancellable()) else fault { return .Err(fault) }
+        n = got
+        if !(n > 0) break
+        buf.AddAll(chunk.Slice(0, values.IntOfI64(n)))
+    }
+    const s = FormatsAsText(buf)
+    if strings.StartsWith(cells.Strip(s), "<") return .Ok(s)
+    const u = platform.UriUnescape(s, "")
+    return .Ok(cells.OrEmpty(values.EitherText($u, .Some(strings.Copy(s)))))
+}
+
+fn DrawioDeflate(xml String) Result<String, values.Fault> {
+    const escaped = platform.UriEscape(xml, "!*'()", false)
+    const conv = streams.ZipSettings { Format = streams.ZipFormat.Raw Level = 9 }
+    const mem = streams.NewMemoryOutput()
+    const stream = streams.DeflateOutput(mem, conv.Format, conv.Level)
+    var written u64 = 0
+    var count i64 = 0
+    const got = stream.WriteAll(values.OctetsOfText(escaped), &count, streams.NoCancellable()) else fault { return .Err(fault) }
+    written = values.UlongOfI64(count)
+    const got2 = stream.Close(streams.NoCancellable()) else fault { return .Err(fault) }
+    const payload = mem.StealData()
+    return .Ok(values.EncodeBase64(payload))
+}
+
+fn DrawioParseStyle(c Cell, s String) void {
+    var lastKey = ""
+    for raw in cells.Split(s, ";", 0).Items() {
+        const p = cells.Strip(raw)
+        if p == "" continue
+        const eq = cells.IndexOf(p, "=", 0)
+        if eq < 0 {
+            if lastKey == "image" && strings.StartsWith(p, "base64,") {
+                c.Style().Set("image", cells.OrEmpty(c.Style().Get("image")) + ";" + p)
+                continue
+            }
+            if c.BaseName() == "" {
+                c.SetBaseName(strings.Copy(p))
+            }
+            discard c.Flags().Add(strings.Copy(p))
+            continue
+        }
+        lastKey = cells.Strip(cells.Substring(p, 0, eq))
+        c.Style().Set(strings.Copy(lastKey), cells.Strip(cells.Substring(p, eq + 1, -1)))
+    }
+}
+
+fn DrawioReadCell(n xmldoc.Node, wrapper xmldoc.Node) Cell {
+    const c = NewCell()
+    if !wrapper.IsNull() {
+        c.SetIdValue(AttrOr(wrapper, "id", "", .None))
+        c.SetValue(AttrOr(wrapper, "label", "", .None))
+        var a = wrapper.Properties()
+        while !a.IsNull() {
+            const key = a.Name()
+            const val = a.Children().Content() if !a.Children().IsNull() else ""
+            if key == "id" || key == "label" || key == "placeholders" || key == "tooltip" {
+            }
+            if key == "link" {
+                c.SetLink(strings.Copy(val))
+            }
+            if key != "id" && key != "label" && key != "placeholders" && key != "tooltip" && key != "link" {
+                c.Fields().Add(NewDataField(key, val))
+            }
+            a = a.Next()
+        }
+    } else {
+        c.SetIdValue(AttrOr(n, "id", "", .None))
+        c.SetValue(AttrOr(n, "value", "", .None))
+    }
+    c.SetParent(AttrOr(n, "parent", "", .None))
+    DrawioParseStyle(c, AttrOr(n, "style", "", .None))
+    c.SetVertex(AttrOr(n, "vertex", "0", .None) == "1")
+    c.SetEdge(AttrOr(n, "edge", "0", .None) == "1")
+    c.SetVisible(AttrOr(n, "visible", "1", .None) != "0")
+    c.SetConnectable(AttrOr(n, "connectable", "1", .None) != "0")
+    c.SetSource(AttrOr(n, "source", "", .None))
+    c.SetTarget(AttrOr(n, "target", "", .None))
+    const g = Child(n, "mxGeometry", .None)
+    if !g.IsNull() {
+        c.SetHasX(!Attr(g, "x", .None).IsNone())
+        c.SetX(AttrDouble(g, "x", 0.0, .None))
+        c.SetY(AttrDouble(g, "y", 0.0, .None))
+        c.SetW(AttrDouble(g, "width", 0.0, .None))
+        c.SetH(AttrDouble(g, "height", 0.0, .None))
+        c.SetRelative(AttrOr(g, "relative", "0", .None) == "1")
+        for pn in Children(g, .Some("mxPoint"), .None).Items() {
+            const p = NewPoint(AttrDouble(pn, "x", 0.0, .None), AttrDouble(pn, "y", 0.0, .None))
+            const role = AttrOr(pn, "as", "", .None)
+            if role == "sourcePoint" {
+                c.SetHasSp(true)
+                c.SetSp(p)
+            } else {
+                if role == "targetPoint" {
+                    c.SetHasTp(true)
+                    c.SetTp(p)
+                }
+            }
+        }
+        for an in Children(g, .Some("Array"), .None).Items() {
+            if AttrOr(an, "as", "", .None) != "points" continue
+            var pts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+            for pn2 in Children(an, .Some("mxPoint"), .None).Items() {
+                pts.Add(NewPoint(AttrDouble(pn2, "x", 0.0, .None), AttrDouble(pn2, "y", 0.0, .None)))
+            }
+            c.SetPoints(pts.Copy())
+        }
+    }
+    return c
+}
+
+fn DrawioLoadModel(doc Document, model xmldoc.Node, name String, id String) void {
+    const page = NewPage(name)
+    page.SetIdValue(strings.Copy(id))
+    var used = id == ""
+    for p in doc.Pages().Items() {
+        if p.IdValue() == id {
+            used = true
+        }
+    }
+    if used {
+        page.SetIdValue(doc.NewPageId())
+    }
+    page.SetWidth(AttrDouble(model, "pageWidth", 850.0, .None))
+    page.SetHeight(AttrDouble(model, "pageHeight", 1100.0, .None))
+    const bg = Attr(model, "background", .None)
+    if !bg.IsNone() && !cells.IsText(bg, "none") && !cells.IsText(bg, "") {
+        page.SetBackground(DrawioColor(bg, "#ffffff"))
+    }
+    doc.SetGridSize(AttrDouble(model, "gridSize", doc.GridSize(), .None))
+    const rootn = Child(model, "root", .None)
+    const cellsValue = cells.Handles<Cell>()
+    const map = cells.TextMap<Cell>(fn(value Cell) Cell { value.Clone() })
+    if !rootn.IsNull() {
+        for n in Children(rootn, .None, .None).Items() {
+            var c = NoCell()
+            if n.Name() == "mxCell" {
+                c = DrawioReadCell(n, xmldoc.NoNode())
+            } else {
+                if n.Name() == "object" || n.Name() == "UserObject" {
+                    const inner = Child(n, "mxCell", .None)
+                    if inner.IsNull() continue
+                    c = DrawioReadCell(inner, n)
+                } else {
+                    continue
+                }
+            }
+            if c.IdValue() == "" || map.Has(c.IdValue()) continue
+            cellsValue.Add(c.Clone())
+            map.Set(c.IdValue(), c.Clone())
+        }
+    }
+    for c in cellsValue.Items() {
+        if c.Parent() != "" && map.Has(c.Parent()) {
+            values.ValueOr<Cell>(map.Get(c.Parent()), NoCell()).Children().Add(c.Clone())
+        }
+    }
+    const layers = cells.Handles<Cell>()
+    for c2 in cellsValue.Items() {
+        if c2.Parent() == "" || !map.Has(c2.Parent()) {
+            for l in c2.Children().Items() {
+                if !l.Vertex() && !l.Edge() {
+                    layers.Add(l.Clone())
+                }
+            }
+        }
+    }
+    if layers.Size() > 0 {
+        page.Layers().Clear()
+        var ln = 0
+        for l in layers.Items() {
+            ln += 1
+            const layer = NewLayer(l.IdValue(), l.Value() if l.Value() != "" else i18n.Fill1(i18n.Tr("Layer %d"), format.I32(ln)))
+            layer.SetVisible(l.Visible())
+            layer.SetLocked(l.On("locked"))
+            page.Layers().Add(layer.Clone())
+        }
+        page.SetActiveLayer(page.Layers().At(0).IdValue())
+    }
+    const items = cells.TextMap<Item>(fn(value Item) Item { value.Clone() })
+    for l in layers.Items() {
+        for c3 in l.Children().Items() {
+            DrawioHandle(page, c3, page.Items(), 0.0, 0.0, l.IdValue(), "", map, items)
+        }
+    }
+    for c3 in cellsValue.Items() {
+        if c3.Parent() == "" || !map.Has(c3.Parent()) {
+            for ch in c3.Children().Items() {
+                if ch.Vertex() || ch.Edge() {
+                    DrawioHandle(page, ch, page.Items(), 0.0, 0.0, page.Layers().At(0).IdValue(), "", map, items)
+                }
+            }
+        }
+    }
+    for con in page.Connectors().Items() {
+        const items2 = cells.Handles<Endpoint>()
+        items2.Add(con.Src())
+        items2.Add(con.Dst())
+        for e in items2.Items() {
+            if e.ItemId() == "" continue
+            const target = page.Find(e.ItemId())
+            if target.IsNull() || target.IsConnector() {
+                e.SetItemId("")
+                e.SetPort(-1)
+            }
+        }
+    }
+    if doc.Pages().Size() > 0 {
+        const taken = cells.TextSet()
+        for p2 in doc.Pages().Items() {
+            for it in p2.AllItems().Items() {
+                discard taken.Add(it.IdValue())
+            }
+        }
+        const remap = cells.TextTable()
+        var clash = false
+        const all = page.AllItems()
+        for it in all.Items() {
+            var nid = it.IdValue()
+            if taken.Has(nid) {
+                clash = true
+                var k = doc.Pages().Size() + 1
+                while true {
+                    const before = k
+                    k += 1
+                    nid = "p" + format.I32(before) + "_" + it.IdValue()
+                    if !taken.Has(nid) break
+                }
+            }
+            discard taken.Add(strings.Copy(nid))
+            remap.Set(it.IdValue(), strings.Copy(nid))
+        }
+        if clash {
+            DocumentRemapIds(all, remap)
+        }
+    }
+    doc.Pages().Add(page.Clone())
+}
+
+fn DrawioHandle(page Page, c Cell, into cells.List<Item>, ox f64, oy f64, layer String, container String, map cells.Map<String, Cell>, items cells.Map<String, Item>) void {
+    if c.Consumed() return
+    c.SetConsumed(true)
+    if c.Edge() {
+        const con = DrawioMakeConnector(c, ox, oy, map)
+        con.base.SetLayerId(strings.Copy(layer))
+        into.Add(con.base.Clone())
+        items.Set(con.base.IdValue(), con.base.Clone())
+        return
+    }
+    if !c.Vertex() {
+        for ch in c.Children().Items() {
+            DrawioHandle(page, ch, into, ox, oy, layer, container, map, items)
+        }
+        return
+    }
+    const kind = DrawioResolveKind(c)
+    if kind == "group" {
+        const g = NewGroup()
+        g.base.SetIdValue(c.IdValue())
+        g.base.SetLayerId(strings.Copy(layer))
+        g.base.SetText(DrawioHtmlValue(c))
+        DrawioCopyFields(c, g.base)
+        into.Add(g.base.Clone())
+        items.Set(g.base.IdValue(), g.base.Clone())
+        for ch in c.Children().Items() {
+            DrawioHandle(page, ch, g.Children(), ox + c.X(), oy + c.Y(), layer, container, map, items)
+        }
+        return
+    }
+    var s = NoShape()
+    if kind == "table" {
+        s = DrawioMakeTable(c, ox, oy)
+    } else {
+        if (kind == "uml-class" || kind == "uml-interface" || cells.IsText(c.Get("childLayout"), "stackLayout")) && c.Children().Size() > 0 && kind != "pool" {
+            s = DrawioMakeShape(c, strings.Copy(kind) if kind == "uml-interface" else "uml-class", ox, oy)
+            const sb = cells.NewWriterWith(DrawioHtmlValue(c))
+            for ch in c.Children().Items() {
+                ch.SetConsumed(true)
+                if !ch.Vertex() continue
+                const sn = ch.ShapeName()
+                if sn == "line" continue
+                sb.Append("\n--\n")
+                sb.Append(DrawioHtmlValue(ch))
+            }
+            s.base.SetText(sb.Text())
+            if c.Get("sdrawKind").IsNone() {
+                s.base.Style().SetHalign(TextHAlign.Left)
+                s.base.Style().SetValign(TextVAlign.Top)
+            }
+        } else {
+            s = DrawioMakeShape(c, kind, ox, oy)
+        }
+    }
+    s.base.SetLayerId(strings.Copy(layer))
+    if container != "" {
+        s.base.SetContainerId(strings.Copy(container))
+    }
+    const sc = c.Get("sdrawContainer")
+    if !sc.IsNone() {
+        s.base.SetContainerId(cells.OrEmpty(sc))
+    }
+    into.Add(s.base.Clone())
+    items.Set(s.base.IdValue(), s.base.Clone())
+    const holds = s.IsContainer() || c.On("container") || c.Flags().Has("swimlane")
+    const childContainer = s.base.IdValue() if holds else strings.Copy(container)
+    for ch in c.Children().Items() {
+        DrawioHandle(page, ch, into, ox + c.X(), oy + c.Y(), layer, childContainer, map, items)
+    }
+}
+
+fn DrawioCopyFields(c Cell, it Item) void {
+    for f in c.Fields().Items() {
+        it.Fields().Add(NewDataField(f.Key(), f.Value()))
+    }
+    it.SetLink(c.Link())
+}
+
+fn DrawioStripHtml(s String) String {
+    if !strings.Contains(s, "<") && !strings.Contains(s, "&") return strings.Copy(s)
+    var t = strings.Copy(s)
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = platform.NewRegex("<br\\s*/?>", 1) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got2 = got.Replace(t, 0, "\n") else fault {
+            failure = .Some(fault)
+            break
+        }
+        t = strings.Copy(got2)
+        const got3 = platform.NewRegex("<(div|p|li|h[1-6])(\\s[^>]*)?>", 1) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got4 = got3.Replace(t, 0, "\n") else fault {
+            failure = .Some(fault)
+            break
+        }
+        t = strings.Copy(got4)
+        const got5 = platform.NewRegex("<[^>]*>", 0) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got6 = got5.Replace(t, 0, "") else fault {
+            failure = .Some(fault)
+            break
+        }
+        t = strings.Copy(got6)
+        break
+    }
+    match failure {
+        Some(raised): {
+            if raised.Matches("GLib.RegexError") {
+            } else {
+            }
+        }
+        None: {}
+    }
+    t = DrawioDecodeEntities(t)
+    while strings.StartsWith(t, "\n") {
+        t = cells.Substring(t, 1, -1)
+    }
+    while strings.EndsWith(t, "\n") {
+        t = cells.Substring(t, 0, cells.Length(t) - 1)
+    }
+    return t
+}
+
+fn DrawioDecodeEntities(s String) String {
+    if !strings.Contains(s, "&") return strings.Copy(s)
+    const sb = cells.NewWriter()
+    var i = 0
+    while i < cells.Length(s) {
+        if cells.ByteAt(s, i) == 38 {
+            const semi = cells.IndexOf(s, ";", i)
+            if semi > i && semi - i < 12 {
+                const ent = cells.Substring(s, i + 1, semi - i - 1)
+                var rep Option<String> = .None
+                if ent == "amp" {
+                    rep = .Some("&")
+                }
+                if ent == "lt" {
+                    rep = .Some("<")
+                }
+                if ent == "gt" {
+                    rep = .Some(">")
+                }
+                if ent == "quot" {
+                    rep = .Some("\"")
+                }
+                if ent == "apos" {
+                    rep = .Some("'")
+                }
+                if ent == "nbsp" {
+                    rep = .Some(" ")
+                }
+                if ent != "amp" && ent != "lt" && ent != "gt" && ent != "quot" && ent != "apos" && ent != "nbsp" {
+                    if strings.StartsWith(ent, "#x") || strings.StartsWith(ent, "#X") {
+                        const u = values.UintOfI64(values.ParseLong("0x" + cells.Substring(ent, 2, -1), 16))
+                        if u > 0 {
+                            rep = .Some(cells.CharText(u))
+                        }
+                    } else {
+                        if strings.StartsWith(ent, "#") {
+                            const u = values.UintOfI32(numeric.ParseInt(cells.Substring(ent, 1, -1)))
+                            if u > 0 {
+                                rep = .Some(cells.CharText(u))
+                            }
+                        }
+                    }
+                }
+                if !rep.IsNone() {
+                    sb.Append(cells.OrEmpty(rep))
+                    i = semi + 1
+                    continue
+                }
+            }
+        }
+        sb.Append(values.ByteText(cells.ByteAt(s, i)))
+        i += 1
+    }
+    return sb.Text()
+}
+
+fn DrawioHtmlValue(c Cell) String {
+    if c.On("html") return DrawioStripHtml(c.Value())
+    return c.Value()
+}
+
+fn DrawioColor(v Option<String>, fallback String) String {
+    if v.IsNone() return strings.Copy(fallback)
+    var t = cells.Strip(cells.OrEmpty(v))
+    if strings.StartsWith(t, "light-dark(") {
+        const comma = cells.IndexOf(t, ",", 0)
+        t = cells.Strip(cells.Substring(t, 11, comma - 11)) if comma > 0 else strings.Copy(t)
+    }
+    if t == "none" || t == "" return "none"
+    if t == "default" || t == "inherit" return strings.Copy(fallback)
+    var c = ZeroRgba()
+    if !ColorsParse(.Some(strings.Copy(t)), &c) return strings.Copy(fallback)
+    return ToHex(c, true)
+}
+
+fn DrawioWithOpacity(colValue String, pct f64) String {
+    if pct >= 100.0 return strings.Copy(colValue)
+    var c = ZeroRgba()
+    if !ColorsParse(.Some(strings.Copy(colValue)), &c) return strings.Copy(colValue)
+    c.A = c.A * numeric.Clamp(pct / 100.0, 0.0, 1.0)
+    return ToHex(c, true)
+}
+
+fn DrawioResolveKind(c Cell) String {
+    const sk = c.Get("sdrawKind")
+    if !sk.IsNone() && !cells.IsText(sk, "") return cells.OrEmpty(sk)
+    if c.Flags().Has("group") return "group"
+    const shape = c.ShapeName()
+    if strings.StartsWith(shape, "mxgraph.flowchart.") {
+        const subject = cells.Substring(shape, 18, -1)
+        if subject == "decision" return "decision"
+        if subject == "terminator" return "terminator"
+        if subject == "start_1" || subject == "start_2" return "ellipse"
+        if subject == "data" return "data"
+        if subject == "document" return "document"
+        if subject == "multi-document" return "multi-document"
+        if subject == "manual_input" return "manual-input"
+        if subject == "manual_operation" return "manual-operation"
+        if subject == "predefined_process" return "predefined-process"
+        if subject == "preparation" return "preparation"
+        if subject == "delay" return "delay"
+        if subject == "display" return "display"
+        if subject == "database" return "database"
+        if subject == "stored_data" return "stored-data"
+        if subject == "internal_storage" return "internal-storage"
+        if subject == "punched_tape" || subject == "paper_tape" return "punched-tape"
+        if subject == "off-page_reference" return "off-page"
+        if subject == "on-page_reference" return "on-page"
+        if subject == "summing_function" return "summing-junction"
+        if subject == "or" return "or"
+        if subject == "collate" return "collate"
+        if subject == "sort" return "sort"
+        if subject == "merge_or_storage" return "merge"
+        if subject == "extract_or_measurement" return "extract"
+        if subject == "loop_limit" return "loop-limit"
+        if subject == "annotation_1" || subject == "annotation_2" return "annotation"
+        if subject == "direct_data" return "direct-access"
+        if subject == "card" return "card"
+        if subject == "process" return "process"
+        return "rectangle"
+    }
+    if strings.StartsWith(shape, "mxgraph.bpmn.") {
+        const sym = cells.Or(c.Get("symbol"), "")
+        const outline = cells.Or(c.Get("outline"), "")
+        const bgv = cells.Or(c.Get("background"), "")
+        if strings.StartsWith(shape, "mxgraph.bpmn.gateway") || bgv == "gateway" || strings.EndsWith(sym, "Gw") {
+            const subject = cells.Or(c.Get("gwType"), "")
+            if subject == "parallel" return "bpmn-gateway-parallel"
+            if subject == "inclusive" return "bpmn-gateway-inclusive"
+            if subject == "eventBased" || subject == "event" return "bpmn-gateway-event"
+            if sym == "parallelGw" return "bpmn-gateway-parallel"
+            if sym == "inclusiveGw" return "bpmn-gateway-inclusive"
+            if sym == "eventGw" || sym == "exclusiveEventGw" || sym == "parallelEventGw" {
+                return "bpmn-gateway-event"
+            }
+            return "bpmn-gateway"
+        }
+        if shape == "mxgraph.bpmn.data" || shape == "mxgraph.bpmn.data2" return "bpmn-data-object"
+        if shape == "mxgraph.bpmn.task" || shape == "mxgraph.bpmn.task2" return "bpmn-task"
+        if shape == "mxgraph.bpmn.shape" || strings.StartsWith(shape, "mxgraph.bpmn.event") {
+            if sym == "timer" return "bpmn-timer"
+            if sym == "message" return "bpmn-message"
+            if outline == "end" return "bpmn-end"
+            if outline == "standard" || outline == "eventNonint" || outline == "" return "bpmn-start"
+            return "bpmn-intermediate"
+        }
+        return "bpmn-task"
+    }
+    if strings.StartsWith(shape, "mxgraph.basic.") {
+        const subject = cells.Substring(shape, 14, -1)
+        if subject == "star" return "star"
+        if subject == "4_point_star_2" return "star4"
+        if subject == "heart" return "heart"
+        if subject == "cross2" || subject == "x" return "cross"
+        if subject == "octagon2" return "octagon"
+        if subject == "pentagon" return "pentagon"
+        if subject == "donut" return "donut"
+        if subject == "frame" || subject == "rounded_frame" return "frame"
+        if subject == "cloud_callout" || subject == "rectCallout" || subject == "roundRectCallout" {
+            return "callout"
+        }
+        if subject == "cone" || subject == "cone2" return "triangle"
+        return "rectangle"
+    }
+    if strings.StartsWith(shape, "mxgraph.arrows2.") {
+        const subject = cells.Substring(shape, 16, -1)
+        if subject == "twoWayArrow" return "arrow-left-right"
+        if subject == "quadArrow" return "arrow-quad"
+        if subject == "uTurnArrow" return "arrow-uturn"
+        if subject == "notchedSignalIn" return "arrow-notched"
+        return "arrow-right"
+    }
+    if strings.StartsWith(shape, "mxgraph.networks.") {
+        const subject = cells.Substring(shape, 17, -1)
+        if subject == "server" || subject == "web_server" || subject == "mail_server" || subject == "proxy_server" || subject == "server_storage" {
+            return "net-server"
+        }
+        if subject == "pc" || subject == "desktop_pc" || subject == "monitor" return "net-desktop"
+        if subject == "laptop" return "net-laptop"
+        if subject == "mobile" || subject == "tablet" return "net-phone"
+        if subject == "router" return "net-router"
+        if subject == "switch" || subject == "hub" return "net-switch"
+        if subject == "firewall" return "net-firewall"
+        if subject == "cloud" return "net-cloud"
+        if subject == "printer" return "net-printer"
+        if subject == "storage" || subject == "nas_filer" return "net-storage"
+        if subject == "wireless_hub" || subject == "wireless_modem" || subject == "radio_tower" {
+            return "net-wireless"
+        }
+        if subject == "user_male" || subject == "user_female" || subject == "users" return "net-user"
+        if subject == "database" return "net-database"
+        return "net-server"
+    }
+    if shape == "ellipse" {
+        return "circle" if cells.IsText(c.Get("aspect"), "fixed") && numeric.Abs(c.W() - c.H()) < 0.5 else "ellipse"
+    }
+    if shape == "doubleEllipse" return "ellipse"
+    if shape == "rhombus" return "diamond"
+    if shape == "triangle" return "triangle"
+    if shape == "hexagon" return "hexagon"
+    if shape == "cylinder" || shape == "cylinder2" || shape == "cylinder3" return "cylinder"
+    if shape == "cloud" return "cloud"
+    if shape == "process" return "predefined-process"
+    if shape == "document" return "document"
+    if shape == "parallelogram" return "parallelogram"
+    if shape == "trapezoid" return "trapezoid"
+    if shape == "step" return "chevron"
+    if shape == "card" return "card"
+    if shape == "note" || shape == "note2" return "note"
+    if shape == "actor" return "net-user"
+    if shape == "umlActor" return "uml-actor"
+    if shape == "umlLifeline" return "uml-lifeline"
+    if shape == "folder" return "uml-package"
+    if shape == "component" return "uml-component"
+    if shape == "cube" return "cube"
+    if shape == "internalStorage" return "internal-storage"
+    if shape == "delay" return "delay"
+    if shape == "display" return "display"
+    if shape == "datastore" return "bpmn-data-store"
+    if shape == "tape" return "punched-tape"
+    if shape == "manualInput" return "manual-input"
+    if shape == "dataStorage" return "stored-data"
+    if shape == "offPageConnector" return "off-page"
+    if shape == "callout" return "callout"
+    if shape == "singleArrow" return "arrow-right"
+    if shape == "doubleArrow" return "arrow-left-right"
+    if shape == "cross" return "cross"
+    if shape == "star" return "star"
+    if shape == "orEllipse" return "or"
+    if shape == "sumEllipse" return "summing-junction"
+    if shape == "sortShape" return "sort"
+    if shape == "collate" return "collate"
+    if shape == "loopLimit" return "loop-limit"
+    if shape == "endState" return "uml-final"
+    if shape == "text" return "text"
+    if shape == "line" return "line-shape"
+    if shape == "image" return "image"
+    if shape == "table" return "table"
+    if shape == "pool" return "pool"
+    if shape == "swimlane" {
+        if cells.IsText(c.Get("childLayout"), "stackLayout") return "uml-class"
+        return "swimlane-h" if cells.IsText(c.Get("horizontal"), "0") else "swimlane-v"
+    }
+    if c.On("container") return "container"
+    if c.On("rounded") return "rounded-rectangle"
+    return "rectangle"
+}
+
+fn DrawioMakeShape(c Cell, kind String, ox f64, oy f64) Shape {
+    var s = NoShape()
+    if kind == "image" {
+        const img = NewImageShape()
+        const src = cells.Or(c.Get("image"), "")
+        if strings.StartsWith(src, "data:") {
+            const comma = cells.IndexOf(src, ",", 0)
+            if comma > 0 {
+                const head = cells.Substring(src, 5, comma - 5)
+                const payload = cells.Substring(src, comma + 1, -1)
+                const mime = cells.Split(head, ";", 0).At(0)
+                if mime != "" {
+                    img.SetMime(strings.Copy(mime))
+                }
+                if strings.Contains(head, "base64") || !strings.StartsWith(payload, "<") {
+                    img.SetBytes(values.DecodeBase64(payload))
+                } else {
+                    const dec = platform.UriUnescape(payload, "")
+                    img.SetBytes(values.OctetsOfText(cells.OrEmpty(values.EitherText($dec, .Some(strings.Copy(payload))))))
+                }
+            }
+        } else {
+            if src != "" {
+                img.base.base.SetLink(strings.Copy(src))
+            }
+        }
+        s = img.base.Clone()
+    } else {
+        if kind == "path" {
+            const ps = NewPathShape()
+            ps.SetPath(PathDataParseSvg(cells.Or(c.Get("sdrawPath"), "")))
+            ps.SetNaturalW(c.Num("sdrawNW", c.W()))
+            ps.SetNaturalH(c.Num("sdrawNH", c.H()))
+            s = ps.base.Clone()
+        } else {
+            s = NewShape(kind, 0.0, 0.0, 120.0, 60.0)
+        }
+    }
+    s.base.SetIdValue(c.IdValue())
+    s.SetX(ox + c.X())
+    s.SetY(oy + c.Y())
+    s.SetW(c.W())
+    s.SetH(c.H())
+    s.base.SetText(DrawioHtmlValue(c))
+    DrawioCopyFields(c, s.base)
+    DrawioApplyVertexStyle(s, c)
+    const dir = cells.Or(c.Get("direction"), "")
+    if c.Get("sdrawKind").IsNone() {
+        var extra = 0.0
+        if kind == "triangle" {
+            var d = strings.Copy(dir) if dir != "" else "east"
+            if c.ShapeName() == "mxgraph.basic.cone" || c.ShapeName() == "mxgraph.basic.cone2" {
+                d = strings.Copy(dir) if dir != "" else "north"
+            }
+            extra = 90.0 if d == "east" else f64.From(180 if d == "south" else (270 if d == "west" else 0))
+        } else {
+            if kind == "arrow-right" && dir != "" {
+                s.SetKind("arrow-left" if dir == "west" else ("arrow-up" if dir == "north" else ("arrow-down" if dir == "south" else "arrow-right")))
+                if s.Kind() == "arrow-up" || s.Kind() == "arrow-down" {
+                    DrawioSwapBox(s)
+                }
+            } else {
+                if kind == "arrow-left-right" && (dir == "north" || dir == "south") {
+                    s.SetKind("arrow-up-down")
+                    DrawioSwapBox(s)
+                } else {
+                    if dir == "south" || dir == "north" || dir == "west" {
+                        extra = 90.0 if dir == "south" else f64.From(180 if dir == "west" else 270)
+                        if kind == "chevron" || kind == "hexagon" || kind == "document" || kind == "delay" || kind == "display" || kind == "card" {
+                        } else {
+                            extra = 0.0
+                        }
+                    }
+                }
+            }
+        }
+        if extra != 0.0 {
+            if extra == 90.0 || extra == 270.0 {
+                DrawioSwapBox(s)
+            }
+            s.SetRotation(DocumentNormalizeAngle(s.Rotation() + extra))
+        }
+    }
+    return s
+}
+
+fn DrawioSwapBox(s Shape) void {
+    const cx = s.Cx()
+    const cy = s.Cy()
+    const w = s.W()
+    s.SetW(s.H())
+    s.SetH(w)
+    s.SetX(cx - s.W() / 2.0)
+    s.SetY(cy - s.H() / 2.0)
+}
+
+fn DrawioMakeTable(c Cell, ox f64, oy f64) Shape {
+    const rows = cells.Handles<Cell>()
+    for ch in c.Children().Items() {
+        ch.SetConsumed(true)
+        if ch.Vertex() {
+            rows.Add(ch.Clone())
+        }
+    }
+    var ncols = 1
+    for r in rows.Items() {
+        var n = 0
+        for cc in r.Children().Items() {
+            if cc.Vertex() {
+                n += 1
+            }
+        }
+        ncols = numeric.MaxInt(ncols, n)
+    }
+    const t = NewTableShape(numeric.MaxInt(rows.Size(), 1), ncols)
+    t.base.base.SetIdValue(c.IdValue())
+    t.base.SetX(ox + c.X())
+    t.base.SetY(oy + c.Y())
+    t.base.SetW(c.W())
+    t.base.SetH(c.H())
+    DrawioCopyFields(c, t.base.base)
+    DrawioApplyVertexStyle(t.base, c)
+    t.SetHeaderRow(false)
+    var totalH = 0.0
+    for r2 in rows.Items() {
+        totalH += r2.H()
+    }
+    if totalH <= 0.0 {
+        totalH = numeric.Max(c.H(), 1.0)
+    }
+    for ri in range(0, rows.Size(), 1) {
+        const r3 = rows.At(ri)
+        t.RowFracs().Set(ri, r3.H() / totalH if r3.H() > 0.0 else 1.0 / f64.From(rows.Size()))
+        var ci = 0
+        var totalW = 0.0
+        for cc in r3.Children().Items() {
+            if cc.Vertex() {
+                totalW += cc.W()
+            }
+        }
+        for cc2 in r3.Children().Items() {
+            cc2.SetConsumed(true)
+            if !cc2.Vertex() || ci >= ncols continue
+            t.SetCell(ri, ci, DrawioHtmlValue(cc2))
+            if ri == 0 && totalW > 0.0 {
+                t.ColFracs().Set(ci, cc2.W() / totalW)
+            }
+            if ri == 0 {
+                const fc = DrawioColor(cc2.Get("fillColor"), "none")
+                if fc != "none" {
+                    t.SetHeaderRow(true)
+                    t.SetHeaderFill(strings.Copy(fc))
+                }
+            }
+            ci += 1
+        }
+    }
+    if !c.Get("sdrawHeader").IsNone() {
+        t.SetHeaderRow(cells.IsText(c.Get("sdrawHeader"), "1"))
+    }
+    if !c.Get("sdrawHeaderFill").IsNone() {
+        t.SetHeaderFill(DrawioColor(c.Get("sdrawHeaderFill"), t.HeaderFill()))
+    }
+    return t.base.Clone()
+}
+
+fn DrawioDashFrom(c Cell) DashKind {
+    if !c.On("dashed") return DashKind.Solid
+    const sd = c.Get("sdrawDash")
+    if !sd.IsNone() return DashKindFromId(cells.OrEmpty(sd))
+    const pat = c.Get("dashPattern")
+    if pat.IsNone() return DashKind.Dash
+    var v = cells.Reals()
+    for part in cells.Split(cells.OrEmpty(pat), " ", 0).Items() {
+        if cells.Strip(part) != "" {
+            v.Add(values.ParseReal(part))
+        }
+    }
+    if v.Size() == 0 return DashKind.Dash
+    if v.Size() >= 6 return DashKind.DashDotDot
+    if v.Size() >= 4 return DashKind.DashDot
+    if v.At(0) <= 1.5 return DashKind.Dot
+    if v.At(0) >= 8.0 return DashKind.LongDash
+    return DashKind.Dash
+}
+
+fn DrawioApplyTextStyle(st Style, c Cell) void {
+    st.SetTextColor(DrawioColor(c.Get("fontColor"), "#000000"))
+    if st.TextColor() == "none" {
+        st.SetTextColor("#000000")
+    }
+    st.SetFontSize(c.Num("fontSize", 11.0) * 0.75)
+    st.SetFontFamily(cells.Or(c.Get("fontFamily"), "Helvetica"))
+    const fs = values.IntOfF64(c.Num("fontStyle", 0.0))
+    st.SetBold((fs & 1) != 0)
+    st.SetItalic((fs & 2) != 0)
+    st.SetUnderline((fs & 4) != 0)
+    st.SetStrike((fs & 8) != 0)
+    st.SetHalign(TextHAlignFromId(cells.Or(c.Get("align"), "center")))
+    st.SetValign(TextVAlignFromId(cells.Or(c.Get("verticalAlign"), "middle")))
+    st.SetWrap(cells.IsText(c.Get("whiteSpace"), "wrap"))
+    st.SetOpacity(c.Num("opacity", 100.0) / 100.0)
+    st.SetShadow(c.On("shadow"))
+    const ts = c.Get("sdrawTextOpacity")
+    if !ts.IsNone() {
+        st.SetOpacity(values.ParseReal(cells.OrEmpty(ts)))
+    }
+}
+
+fn DrawioApplyVertexStyle(s Shape, c Cell) void {
+    const st = s.base.Style()
+    const texty = s.Kind() == "text" || c.Flags().Has("text")
+    const fill = DrawioColor(c.Get("fillColor"), "none" if texty || s.base.IsImageShape() else "#ffffff")
+    if fill == "none" {
+        st.SetFillKind(FillKind.None)
+    } else {
+        st.SetFillKind(FillKind.Solid)
+        st.SetFill(DrawioWithOpacity(fill, c.Num("fillOpacity", 100.0)))
+    }
+    const grad = DrawioColor(c.Get("gradientColor"), "none")
+    if grad != "none" && st.FillKind() != FillKind.None {
+        st.SetFill2(DrawioWithOpacity(grad, c.Num("fillOpacity", 100.0)))
+        const gd = cells.Or(c.Get("gradientDirection"), "south")
+        if gd == "radial" {
+            st.SetFillKind(FillKind.Radial)
+        } else {
+            st.SetFillKind(FillKind.Linear)
+            st.SetGradientAngle(270.0 if gd == "north" else f64.From(0 if gd == "east" else (180 if gd == "west" else 90)))
+        }
+        const ga = c.Get("sdrawGradientAngle")
+        if !ga.IsNone() {
+            st.SetGradientAngle(values.ParseReal(cells.OrEmpty(ga)))
+        }
+    }
+    const stroke = DrawioColor(c.Get("strokeColor"), "none" if texty || s.base.IsImageShape() else "#000000")
+    st.SetStroke("none" if stroke == "none" else DrawioWithOpacity(stroke, c.Num("strokeOpacity", 100.0)))
+    st.SetStrokeWidth(c.Num("strokeWidth", 1.0))
+    st.SetDash(DrawioDashFrom(c))
+    DrawioApplyTextStyle(st, c)
+    s.SetRotation(DocumentNormalizeAngle(c.Num("rotation", 0.0)))
+    s.SetFlipH(c.On("flipH"))
+    s.SetFlipV(c.On("flipV"))
+    const sr = c.Get("sdrawRadius")
+    if !sr.IsNone() {
+        st.SetCornerRadius(values.ParseReal(cells.OrEmpty(sr)))
+    } else {
+        if c.On("rounded") {
+            const arc = c.Num("arcSize", -1.0)
+            if c.On("absoluteArcSize") {
+                st.SetCornerRadius(arc / 2.0 if arc > 0.0 else 0.0)
+            } else {
+                if arc > 0.0 {
+                    st.SetCornerRadius(numeric.Min(s.W(), s.H()) * arc / 100.0)
+                }
+            }
+        }
+    }
+    if s.Kind() == "line-shape" {
+        st.SetArrowStart(DrawioArrowFrom(cells.Or(c.Get("startArrow"), "none"), !cells.IsText(c.Get("startFill"), "0")))
+        st.SetArrowEnd(DrawioArrowFrom(cells.Or(c.Get("endArrow"), "none"), !cells.IsText(c.Get("endFill"), "0")))
+    }
+    const sa = c.Get("sdrawArrowStart")
+    if !sa.IsNone() {
+        st.SetArrowStart(ArrowKindFromId(cells.OrEmpty(sa)))
+    }
+    const ea = c.Get("sdrawArrowEnd")
+    if !ea.IsNone() {
+        st.SetArrowEnd(ArrowKindFromId(cells.OrEmpty(ea)))
+    }
+    const sz = c.Get("sdrawArrowSize")
+    if !sz.IsNone() {
+        st.SetArrowSize(values.ParseReal(cells.OrEmpty(sz)))
+    }
+}
+
+fn DrawioArrowFrom(name String, fill bool) ArrowKind {
+    if name == "none" || name == "" return ArrowKind.None
+    if name == "classic" || name == "classicThin" {
+        return ArrowKind.Stealth if fill else ArrowKind.TriangleOpen
+    }
+    if name == "block" || name == "blockThin" {
+        return ArrowKind.Triangle if fill else ArrowKind.TriangleOpen
+    }
+    if name == "open" || name == "openThin" || name == "openAsync" return ArrowKind.Open
+    if name == "oval" {
+        return ArrowKind.Circle if fill else ArrowKind.CircleOpen
+    }
+    if name == "diamond" || name == "diamondThin" {
+        return ArrowKind.Diamond if fill else ArrowKind.DiamondOpen
+    }
+    if name == "dash" return ArrowKind.Bar
+    if name == "ERmany" || name == "ERzeroToMany" || name == "ERoneToMany" return ArrowKind.CrowsFoot
+    if name == "ERone" || name == "ERmandOne" || name == "ERzeroToOne" return ArrowKind.One
+    return ArrowKind.Triangle if fill else ArrowKind.TriangleOpen
+}
+
+fn DrawioArrowTo(k ArrowKind, &name String, &fill bool) void {
+    fill = true
+    match k {
+        Triangle: {
+            name = "block"
+        }
+        TriangleOpen: {
+            name = "block"
+            fill = false
+        }
+        Stealth: {
+            name = "classic"
+        }
+        Open: {
+            name = "open"
+        }
+        Diamond: {
+            name = "diamond"
+        }
+        DiamondOpen: {
+            name = "diamond"
+            fill = false
+        }
+        Circle: {
+            name = "oval"
+        }
+        CircleOpen: {
+            name = "oval"
+            fill = false
+        }
+        Bar: {
+            name = "dash"
+        }
+        CrowsFoot: {
+            name = "ERmany"
+        }
+        One: {
+            name = "ERmandOne"
+        }
+        _: {
+            name = "none"
+        }
+    }
+}
+
+fn DrawioNearestPort(target Cell, px f64, py f64) i32 {
+    const kind = DrawioResolveKind(target)
+    const ports = ShapeLibraryPorts(kind, target.W(), target.H())
+    var best = -1
+    var bd = numeric.Infinity()
+    for i in range(0, ports.Size(), 1) {
+        const d = numeric.Hypot(ports.At(i).X - px, ports.At(i).Y - py)
+        if d < bd {
+            bd = d
+            best = i
+        }
+    }
+    return best
+}
+
+fn DrawioMakeConnector(c Cell, ox f64, oy f64, map cells.Map<String, Cell>) Connector {
+    const con = NewConnector()
+    con.base.SetIdValue(c.IdValue())
+    const st = con.base.Style()
+    const es = cells.Or(c.Get("edgeStyle"), "")
+    if c.On("curved") {
+        con.SetRoute(RouteKind.Curved)
+    } else {
+        if es == "" || es == "none" {
+            con.SetRoute(RouteKind.Straight)
+        } else {
+            con.SetRoute(RouteKind.Orthogonal)
+        }
+    }
+    const sr = c.Get("sdrawRoute")
+    if !sr.IsNone() {
+        con.SetRoute(RouteKindFromId(cells.OrEmpty(sr)))
+    }
+    const stroke = DrawioColor(c.Get("strokeColor"), "#000000")
+    st.SetStroke("none" if stroke == "none" else DrawioWithOpacity(stroke, c.Num("strokeOpacity", 100.0)))
+    st.SetStrokeWidth(c.Num("strokeWidth", 1.0))
+    st.SetDash(DrawioDashFrom(c))
+    DrawioApplyTextStyle(st, c)
+    st.SetWrap(false)
+    st.SetArrowStart(DrawioArrowFrom(cells.Or(c.Get("startArrow"), "none"), !cells.IsText(c.Get("startFill"), "0")))
+    st.SetArrowEnd(DrawioArrowFrom(cells.Or(c.Get("endArrow"), "classic"), !cells.IsText(c.Get("endFill"), "0")))
+    const sa = c.Get("sdrawArrowStart")
+    if !sa.IsNone() {
+        st.SetArrowStart(ArrowKindFromId(cells.OrEmpty(sa)))
+    }
+    const ea = c.Get("sdrawArrowEnd")
+    if !ea.IsNone() {
+        st.SetArrowEnd(ArrowKindFromId(cells.OrEmpty(ea)))
+    }
+    const sz = c.Get("sdrawArrowSize")
+    if !sz.IsNone() {
+        st.SetArrowSize(values.ParseReal(cells.OrEmpty(sz)))
+    }
+    const lbg = DrawioColor(c.Get("labelBackgroundColor"), "none")
+    if lbg != "none" {
+        st.SetFillKind(FillKind.Solid)
+        st.SetFill(strings.Copy(lbg))
+    } else {
+        st.SetFillKind(FillKind.None)
+    }
+    const sb = cells.NewWriterWith(DrawioHtmlValue(c))
+    if c.HasX() && c.Relative() {
+        con.SetLabelPos(numeric.Clamp((c.X() + 1.0) / 2.0, 0.0, 1.0))
+    }
+    for ch in c.Children().Items() {
+        ch.SetConsumed(true)
+        const t = DrawioHtmlValue(ch)
+        if t == "" continue
+        if sb.Len() > 0 {
+            sb.AppendChar(10)
+        }
+        sb.Append(t)
+        if ch.Relative() && ch.HasX() {
+            con.SetLabelPos(numeric.Clamp((ch.X() + 1.0) / 2.0, 0.0, 1.0))
+        }
+    }
+    con.base.SetText(sb.Text())
+    const lp = c.Get("sdrawLabelPos")
+    if !lp.IsNone() {
+        con.SetLabelPos(values.ParseReal(cells.OrEmpty(lp)))
+    }
+    DrawioCopyFields(c, con.base)
+    var wps = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    for p in c.Points().Items() {
+        wps.Add(NewPoint(p.X + ox, p.Y + oy))
+    }
+    con.SetWaypoints(wps.Copy())
+    con.Src().SetX(c.Sp().X + ox if c.HasSp() else (wps.At(0).X if wps.Size() > 0 else ox))
+    con.Src().SetY(c.Sp().Y + oy if c.HasSp() else (wps.At(0).Y if wps.Size() > 0 else oy))
+    con.Dst().SetX(c.Tp().X + ox if c.HasTp() else (wps.At(wps.Size() - 1).X if wps.Size() > 0 else ox))
+    con.Dst().SetY(c.Tp().Y + oy if c.HasTp() else (wps.At(wps.Size() - 1).Y if wps.Size() > 0 else oy))
+    if c.Source() != "" && map.Has(c.Source()) && !values.ValueOr<Cell>(map.Get(c.Source()), NoCell()).Edge() {
+        con.Src().SetItemId(c.Source())
+        if !c.Get("exitX").IsNone() && !c.Get("exitY").IsNone() {
+            con.Src().SetPort(DrawioNearestPort(values.ValueOr<Cell>(map.Get(c.Source()), NoCell()), c.Num("exitX", 0.5), c.Num("exitY", 0.5)))
+        }
+    }
+    if c.Target() != "" && map.Has(c.Target()) && !values.ValueOr<Cell>(map.Get(c.Target()), NoCell()).Edge() {
+        con.Dst().SetItemId(c.Target())
+        if !c.Get("entryX").IsNone() && !c.Get("entryY").IsNone() {
+            con.Dst().SetPort(DrawioNearestPort(values.ValueOr<Cell>(map.Get(c.Target()), NoCell()), c.Num("entryX", 0.5), c.Num("entryY", 0.5)))
+        }
+    }
+    return con
+}
+
+fn DrawioShapeStyle(kind String) String {
+    if kind == "rectangle" return "rounded=0"
+    if kind == "rounded-rectangle" return "rounded=1"
+    if kind == "ellipse" || kind == "uml-usecase" || kind == "on-page" || kind == "uml-initial" {
+        return "ellipse"
+    }
+    if kind == "circle" return "ellipse;aspect=fixed"
+    if kind == "triangle" || kind == "extract" return "triangle;direction=north"
+    if kind == "merge" return "triangle;direction=south"
+    if kind == "diamond" || kind == "uml-decision" return "rhombus"
+    if kind == "decision" return "shape=mxgraph.flowchart.decision"
+    if kind == "process" return "shape=mxgraph.flowchart.process"
+    if kind == "parallelogram" return "shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1"
+    if kind == "data" return "shape=mxgraph.flowchart.data"
+    if kind == "trapezoid" return "shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=1"
+    if kind == "hexagon" return "shape=hexagon;perimeter=hexagonPerimeter2;fixedSize=1"
+    if kind == "preparation" return "shape=mxgraph.flowchart.preparation"
+    if kind == "pentagon" return "shape=mxgraph.basic.pentagon"
+    if kind == "octagon" return "shape=mxgraph.basic.octagon2;dx=15"
+    if kind == "star" return "shape=mxgraph.basic.star"
+    if kind == "star4" return "shape=mxgraph.basic.4_point_star_2;dx=0.8"
+    if kind == "cross" return "shape=cross"
+    if kind == "heart" return "shape=mxgraph.basic.heart"
+    if kind == "cloud" return "ellipse;shape=cloud"
+    if kind == "cube" || kind == "uml-node" return "shape=cube"
+    if kind == "cylinder" || kind == "database" {
+        return "shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=15"
+    }
+    if kind == "donut" return "shape=mxgraph.basic.donut;dx=25"
+    if kind == "frame" return "shape=mxgraph.basic.frame;dx=10"
+    if kind == "note" || kind == "uml-note" return "shape=note"
+    if kind == "callout" return "shape=callout"
+    if kind == "text" return "text"
+    if kind == "line-shape" return "line"
+    if kind == "arrow-right" return "shape=singleArrow"
+    if kind == "arrow-left" return "shape=singleArrow;direction=west"
+    if kind == "arrow-up" return "shape=singleArrow;direction=north"
+    if kind == "arrow-down" return "shape=singleArrow;direction=south"
+    if kind == "arrow-left-right" return "shape=doubleArrow"
+    if kind == "arrow-up-down" return "shape=doubleArrow;direction=north"
+    if kind == "arrow-quad" return "shape=mxgraph.arrows2.quadArrow"
+    if kind == "arrow-notched" return "shape=mxgraph.arrows2.notchedSignalIn"
+    if kind == "chevron" return "shape=step;perimeter=stepPerimeter;fixedSize=1"
+    if kind == "arrow-pentagon" return "shape=mxgraph.arrows2.arrow;dy=0;dx=20;notch=0"
+    if kind == "arrow-uturn" return "shape=mxgraph.arrows2.uTurnArrow"
+    if kind == "terminator" return "shape=mxgraph.flowchart.terminator"
+    if kind == "predefined-process" return "shape=process"
+    if kind == "document" return "shape=document"
+    if kind == "multi-document" return "shape=mxgraph.flowchart.multi-document"
+    if kind == "manual-input" return "shape=manualInput"
+    if kind == "manual-operation" return "shape=mxgraph.flowchart.manual_operation"
+    if kind == "delay" return "shape=delay"
+    if kind == "display" return "shape=display"
+    if kind == "direct-access" return "shape=mxgraph.flowchart.direct_data"
+    if kind == "stored-data" return "shape=dataStorage"
+    if kind == "internal-storage" return "shape=internalStorage"
+    if kind == "card" return "shape=card"
+    if kind == "punched-tape" return "shape=tape"
+    if kind == "off-page" return "shape=offPageConnector"
+    if kind == "summing-junction" return "shape=sumEllipse;perimeter=ellipsePerimeter"
+    if kind == "or" return "shape=orEllipse;perimeter=ellipsePerimeter"
+    if kind == "collate" return "shape=collate"
+    if kind == "sort" return "shape=sortShape;perimeter=rhombusPerimeter"
+    if kind == "loop-limit" return "shape=loopLimit"
+    if kind == "annotation" || kind == "bpmn-annotation" return "shape=mxgraph.flowchart.annotation_1"
+    if kind == "container" return "container=1"
+    if kind == "swimlane-h" return "swimlane;horizontal=0;startSize=30"
+    if kind == "swimlane-v" return "swimlane;startSize=30"
+    if kind == "group-box" return "swimlane;startSize=28"
+    if kind == "pool" || kind == "bpmn-pool" return "shape=pool;horizontal=0;startSize=30"
+    if kind == "uml-actor" return "shape=umlActor"
+    if kind == "uml-package" return "shape=folder;tabWidth=60;tabHeight=18;tabPosition=left"
+    if kind == "uml-component" return "shape=component"
+    if kind == "uml-final" return "ellipse;shape=endState"
+    if kind == "uml-lifeline" return "shape=umlLifeline;perimeter=lifelinePerimeter"
+    if kind == "bpmn-start" {
+        return "shape=mxgraph.bpmn.shape;outline=standard;symbol=general;perimeter=ellipsePerimeter"
+    }
+    if kind == "bpmn-intermediate" {
+        return "shape=mxgraph.bpmn.shape;outline=catching;symbol=general;perimeter=ellipsePerimeter"
+    }
+    if kind == "bpmn-end" {
+        return "shape=mxgraph.bpmn.shape;outline=end;symbol=terminate2;perimeter=ellipsePerimeter"
+    }
+    if kind == "bpmn-timer" {
+        return "shape=mxgraph.bpmn.shape;outline=catching;symbol=timer;perimeter=ellipsePerimeter"
+    }
+    if kind == "bpmn-message" {
+        return "shape=mxgraph.bpmn.shape;outline=catching;symbol=message;perimeter=ellipsePerimeter"
+    }
+    if kind == "bpmn-gateway" {
+        return "shape=mxgraph.bpmn.shape;perimeter=rhombusPerimeter;background=gateway;outline=none;symbol=exclusiveGw"
+    }
+    if kind == "bpmn-gateway-parallel" {
+        return "shape=mxgraph.bpmn.shape;perimeter=rhombusPerimeter;background=gateway;outline=none;symbol=parallelGw"
+    }
+    if kind == "bpmn-gateway-inclusive" {
+        return "shape=mxgraph.bpmn.shape;perimeter=rhombusPerimeter;background=gateway;outline=none;symbol=inclusiveGw"
+    }
+    if kind == "bpmn-gateway-event" {
+        return "shape=mxgraph.bpmn.shape;perimeter=rhombusPerimeter;background=gateway;outline=none;symbol=eventGw"
+    }
+    if kind == "bpmn-data-object" return "shape=mxgraph.bpmn.data"
+    if kind == "bpmn-data-store" return "shape=datastore"
+    if kind == "net-server" return "shape=mxgraph.networks.server"
+    if kind == "net-desktop" return "shape=mxgraph.networks.pc"
+    if kind == "net-laptop" return "shape=mxgraph.networks.laptop"
+    if kind == "net-phone" return "shape=mxgraph.networks.mobile"
+    if kind == "net-router" return "shape=mxgraph.networks.router"
+    if kind == "net-switch" return "shape=mxgraph.networks.switch"
+    if kind == "net-firewall" return "shape=mxgraph.networks.firewall"
+    if kind == "net-wireless" return "shape=mxgraph.networks.wireless_hub"
+    if kind == "net-cloud" return "shape=mxgraph.networks.cloud"
+    if kind == "net-database" return "shape=mxgraph.networks.database"
+    if kind == "net-storage" return "shape=mxgraph.networks.storage"
+    if kind == "net-printer" return "shape=mxgraph.networks.printer"
+    if kind == "net-user" return "shape=mxgraph.networks.user_male"
+    if kind == "bpmn-task" || kind == "bpmn-subprocess" || kind == "uml-state" || kind == "bpmn-group" || kind == "org-person" || kind == "org-manager" || kind == "org-assistant" || kind == "org-team" || kind == "org-position" {
+        return "rounded=1"
+    }
+    return "rounded=0"
+}
+
+fn DrawioHex(c String) String {
+    return "none" if IsNone(.Some(strings.Copy(c))) else RgbHex(c)
+}
+
+fn DrawioPct(c String) String {
+    return PathDataFmt(Alpha(c) * 100.0, 1)
+}
+
+fn DrawioTextStyle(so StyleOut, st Style) void {
+    so.Add("fontColor", DrawioHex(st.TextColor()))
+    so.Add("fontSize", PathDataFmt(st.FontSize() / 0.75, 3))
+    so.Add("fontFamily", st.FontFamily())
+    const fs = (((1 if st.Bold() else 0) | (2 if st.Italic() else 0)) | (4 if st.Underline() else 0)) | (8 if st.Strike() else 0)
+    so.Add("fontStyle", format.I32(fs))
+    so.Add("align", st.Halign().ToId())
+    so.Add("verticalAlign", st.Valign().ToId())
+    if st.Wrap() {
+        so.Add("whiteSpace", "wrap")
+    }
+    if st.Opacity() < 0.999 {
+        so.Add("opacity", PathDataFmt(st.Opacity() * 100.0, 2))
+        so.Add("sdrawTextOpacity", PathDataFmt(st.Opacity(), 4))
+    }
+    if st.Shadow() {
+        so.Add("shadow", "1")
+    }
+}
+
+fn DrawioStrokeStyle(so StyleOut, st Style) void {
+    so.Add("strokeColor", DrawioHex(st.Stroke()))
+    if !IsNone(.Some(st.Stroke())) && Alpha(st.Stroke()) < 0.999 {
+        so.Add("strokeOpacity", DrawioPct(st.Stroke()))
+    }
+    so.Add("strokeWidth", PathDataFmt(st.StrokeWidth(), 3))
+    if st.Dash() != DashKind.Solid {
+        so.Add("dashed", "1")
+        const pat = st.Dash().Pattern(1.0)
+        const sb = cells.NewWriter()
+        for d in pat.Items() {
+            if sb.Len() > 0 {
+                sb.AppendChar(32)
+            }
+            sb.Append(PathDataFmt(d, 2))
+        }
+        so.Add("dashPattern", sb.Text())
+        so.Add("sdrawDash", st.Dash().ToId())
+    }
+}
+
+fn DrawioArrowStyle(so StyleOut, st Style) void {
+    var name Option<String> = .None
+    var fill = false
+    var result String = ""
+    DrawioArrowTo(st.ArrowStart(), &result, &fill)
+    name = .Some(strings.Copy(result))
+    so.Add("startArrow", cells.OrEmpty(name))
+    so.Add("startFill", "1" if fill else "0")
+    var result2 String = ""
+    DrawioArrowTo(st.ArrowEnd(), &result2, &fill)
+    name = .Some(strings.Copy(result2))
+    so.Add("endArrow", cells.OrEmpty(name))
+    so.Add("endFill", "1" if fill else "0")
+    so.Add("sdrawArrowStart", st.ArrowStart().ToId())
+    so.Add("sdrawArrowEnd", st.ArrowEnd().ToId())
+    if st.ArrowSize() != 1.0 {
+        so.Add("sdrawArrowSize", PathDataFmt(st.ArrowSize(), 3))
+    }
+}
+
+fn DrawioVertexStyle(s Shape) String {
+    const st = s.base.Style()
+    const so = NewStyleOut()
+    if s.base.IsImageShape() {
+        const img = s.base.AsImageShape()
+        so.Raw("shape=image;imageAspect=0")
+        if img.Bytes().Size() > 0 {
+            so.Add("image", "data:" + img.Mime() + "," + values.EncodeBase64(img.Bytes()))
+        } else {
+            if img.base.base.Link() != "" {
+                so.Add("image", img.base.base.Link())
+            }
+        }
+    } else {
+        if s.base.IsPathShape() {
+            const ps = s.base.AsPathShape()
+            so.Raw("shape=image;imageAspect=0")
+            so.Add("image", "data:image/svg+xml," + values.EncodeBase64(values.OctetsOfText(DrawioPathSvg(ps))))
+            so.Add("sdrawPath", ps.Path().ToSvg(3))
+            so.Add("sdrawNW", PathDataFmt(ps.NaturalW(), 3))
+            so.Add("sdrawNH", PathDataFmt(ps.NaturalH(), 3))
+        } else {
+            so.Raw(DrawioShapeStyle(s.Kind()))
+        }
+    }
+    so.Add("sdrawKind", s.Kind())
+    so.Add("html", "0")
+    if s.base.Style().CornerRadius() > 0.0 {
+        so.Add("rounded", "1")
+        so.Add("absoluteArcSize", "1")
+        so.Add("arcSize", PathDataFmt(st.CornerRadius() * 2.0, 3))
+        so.Add("sdrawRadius", PathDataFmt(st.CornerRadius(), 3))
+    } else {
+        if s.Kind() != "rounded-rectangle" {
+            so.Add("sdrawRadius", "0")
+        }
+    }
+    if !st.HasFill() {
+        so.Add("fillColor", "none")
+    } else {
+        so.Add("fillColor", DrawioHex(st.Fill()))
+        if Alpha(st.Fill()) < 0.999 {
+            so.Add("fillOpacity", DrawioPct(st.Fill()))
+        }
+        if st.FillKind() == FillKind.Linear || st.FillKind() == FillKind.Radial {
+            so.Add("gradientColor", DrawioHex(st.Fill2()))
+            var gd = "south"
+            if st.FillKind() == FillKind.Radial {
+                gd = "radial"
+            } else {
+                const a = DocumentNormalizeAngle(st.GradientAngle())
+                if a >= 225.0 && a < 315.0 {
+                    gd = "north"
+                } else {
+                    if a >= 315.0 || a < 45.0 {
+                        gd = "east"
+                    } else {
+                        if a >= 135.0 && a < 225.0 {
+                            gd = "west"
+                        }
+                    }
+                }
+            }
+            so.Add("gradientDirection", gd)
+            so.Add("sdrawGradientAngle", PathDataFmt(st.GradientAngle(), 3))
+        }
+    }
+    DrawioStrokeStyle(so, st)
+    DrawioTextStyle(so, st)
+    if s.Kind() == "line-shape" || s.base.IsPathShape() {
+        DrawioArrowStyle(so, st)
+    }
+    if s.Rotation() != 0.0 {
+        so.Add("rotation", PathDataFmt(s.Rotation(), 4))
+    }
+    if s.FlipH() {
+        so.Add("flipH", "1")
+    }
+    if s.FlipV() {
+        so.Add("flipV", "1")
+    }
+    if s.base.ContainerId() != "" {
+        so.Add("sdrawContainer", s.base.ContainerId())
+    }
+    return so.Str()
+}
+
+fn DrawioPathSvg(ps PathShape) String {
+    const w = NewXmlWriter(false, false)
+    discard w.Start("svg").Attr("xmlns", .Some("http://www.w3.org/2000/svg")).Attr("viewBox", .Some("0 0 " + PathDataFmt(numeric.Max(ps.base.W(), 1.0), 3) + " " + PathDataFmt(numeric.Max(ps.base.H(), 1.0), 3)))
+    discard w.Start("path").Attr("d", .Some(ps.LocalPath().ToSvg(2)))
+    discard w.Attr("fill", .Some(DrawioHex(ps.base.base.Style().Fill())) if ps.IsClosed() && ps.base.base.Style().HasFill() else .Some("none"))
+    discard w.Attr("stroke", .Some(DrawioHex(ps.base.base.Style().Stroke())) if ps.base.base.Style().HasStroke() else .Some("none"))
+    discard w.AttrNum("stroke-width", ps.base.base.Style().StrokeWidth(), 3)
+    discard w.End()
+    return w.Finish()
+}
+
+fn DrawioSafeKey(k String) String {
+    const sb = cells.NewWriter()
+    for i in range(0, cells.Length(k), 1) {
+        const ch = cells.ByteAt(k, i)
+        if cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(ch))) || ch == 95 || ch == 45 || ch == 46 || i32.From(values.SmallOfU8(ch)) >= 0x80 {
+            sb.Append(values.ByteText(ch))
+        } else {
+            sb.AppendChar(95)
+        }
+    }
+    var r = sb.Text()
+    if r == "" || cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(r, 0)))) || cells.ByteAt(r, 0) == 45 || cells.ByteAt(r, 0) == 46 {
+        r = "_" + r
+    }
+    const subject = strings.Copy(r)
+    if subject == "id" || subject == "label" || subject == "link" || subject == "placeholders" || subject == "tooltip" {
+        r = "_" + r
+    }
+    return r
+}
+
+fn DrawioOpenCell(w XmlWriter, it Item, valueValue String, style String, parent String, vertex bool) void {
+    const wrap = it.Fields().Size() > 0 || it.Link() != ""
+    if wrap {
+        discard w.Start("object").Attr("label", .Some(strings.Copy(valueValue))).Attr("id", .Some(it.IdValue()))
+        if it.Link() != "" {
+            discard w.Attr("link", .Some(it.Link()))
+        }
+        for f in it.Fields().Items() {
+            discard w.Attr(DrawioSafeKey(f.Key()), .Some(f.Value()))
+        }
+        discard w.Start("mxCell")
+    } else {
+        discard w.Start("mxCell").Attr("id", .Some(it.IdValue())).Attr("value", .Some(strings.Copy(valueValue)))
+    }
+    discard w.Attr("style", .Some(strings.Copy(style)))
+    if vertex {
+        discard w.Attr("vertex", .Some("1"))
+    } else {
+        discard w.Attr("edge", .Some("1"))
+    }
+    discard w.Attr("parent", .Some(strings.Copy(parent)))
+}
+
+fn DrawioCloseCell(w XmlWriter, it Item) void {
+    discard w.End()
+    if it.Fields().Size() > 0 || it.Link() != "" {
+        discard w.End()
+    }
+}
+
+fn DrawioGeometry(w XmlWriter, x f64, y f64, wd f64, ht f64) void {
+    discard w.Start("mxGeometry").AttrNum("x", x, 3).AttrNum("y", y, 3).AttrNum("width", wd, 3).AttrNum("height", ht, 3).Attr("as", .Some("geometry")).End()
+}
+
+fn DrawioWriteItem(w XmlWriter, page Page, it Item, parent String, ox f64, oy f64) void {
+    const g = it.AsGroup()
+    if !g.IsNull() {
+        var b = g.Bounds()
+        if b.IsEmpty() {
+            b = NewRect(0.0, 0.0, 0.0, 0.0)
+        }
+        DrawioOpenCell(w, g.base, g.base.Text(), "group;sdrawKind=group", parent, true)
+        DrawioGeometry(w, b.X - ox, b.Y - oy, b.W, b.H)
+        DrawioCloseCell(w, g.base)
+        for c in g.Children().Items() {
+            DrawioWriteItem(w, page, c, g.base.IdValue(), b.X, b.Y)
+        }
+        return
+    }
+    const con = it.AsConnector()
+    if !con.IsNull() {
+        DrawioWriteConnector(w, page, con, parent, ox, oy)
+        return
+    }
+    const tb = it.AsTableShape()
+    if !tb.IsNull() {
+        DrawioWriteTable(w, tb, parent, ox, oy)
+        return
+    }
+    const s = it.AsShape()
+    if s.IsNull() return
+    const stack = s.Kind() == "uml-class" || s.Kind() == "uml-interface"
+    const sections = cells.Split(s.base.Text(), "\n--\n", 0) if stack else cells.TextsOf([s.base.Text()])
+    var style = DrawioVertexStyle(s)
+    if stack {
+        style = "swimlane;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;" + style
+    }
+    DrawioOpenCell(w, s.base, sections.At(0), style, parent, true)
+    DrawioGeometry(w, s.X() - ox, s.Y() - oy, s.W(), s.H())
+    DrawioCloseCell(w, s.base)
+    if stack && sections.Size() > 1 {
+        var y = 26.0
+        const each = numeric.Max((s.H() - 26.0) / f64.From(sections.Size() - 1) - 8.0, 10.0)
+        for i in range(1, sections.Size(), 1) {
+            if i > 1 {
+                discard w.Start("mxCell").Attr("id", .Some(s.base.IdValue() + "-line" + format.I32(i))).Attr("value", .Some("")).Attr("style", .Some("line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;")).Attr("vertex", .Some("1")).Attr("parent", .Some(s.base.IdValue()))
+                DrawioGeometry(w, 0.0, y, s.W(), 8.0)
+                discard w.End()
+                y = y + 8.0
+            }
+            discard w.Start("mxCell").Attr("id", .Some(s.base.IdValue() + "-sec" + format.I32(i))).Attr("value", .Some(sections.At(i))).Attr("style", .Some("text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;")).Attr("vertex", .Some("1")).Attr("parent", .Some(s.base.IdValue()))
+            DrawioGeometry(w, 0.0, y, s.W(), each)
+            discard w.End()
+            y += each
+        }
+    }
+}
+
+fn DrawioWriteTable(w XmlWriter, t TableShape, parent String, ox f64, oy f64) void {
+    const style = "shape=table;startSize=0;container=1;collapsible=0;childLayout=tableLayout;" + DrawioVertexStyle(t.base) + ("sdrawHeader=" + ("1" if t.HeaderRow() else "0") + ";sdrawHeaderFill=" + DrawioHex(t.HeaderFill()) + ";")
+    DrawioOpenCell(w, t.base.base, "", style, parent, true)
+    DrawioGeometry(w, t.base.X() - ox, t.base.Y() - oy, t.base.W(), t.base.H())
+    DrawioCloseCell(w, t.base.base)
+    var r = 0
+    while r < t.Rows() {
+        const rid = t.base.base.IdValue() + "-r" + format.I32(r)
+        const ry = t.RowY(r)
+        const rh = t.RowY(r + 1) - ry
+        discard w.Start("mxCell").Attr("id", .Some(strings.Copy(rid))).Attr("value", .Some("")).Attr("style", .Some("shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;")).Attr("vertex", .Some("1")).Attr("parent", .Some(t.base.base.IdValue()))
+        DrawioGeometry(w, 0.0, ry, t.base.W(), rh)
+        discard w.End()
+        var c = 0
+        while c < t.Cols() {
+            const cx = t.ColX(c)
+            const cw = t.ColX(c + 1) - cx
+            const fill = DrawioHex(t.HeaderFill()) if r == 0 && t.HeaderRow() else "none"
+            const cs = "shape=partialRectangle;html=0;whiteSpace=wrap;connectable=0;overflow=hidden;top=0;left=0;bottom=0;right=0;pointerEvents=1;fillColor=" + fill + ";strokeColor=" + DrawioHex(t.base.base.Style().Stroke()) + ";fontColor=" + DrawioHex(t.base.base.Style().TextColor()) + ";align=" + t.base.base.Style().Halign().ToId() + ";" + ("fontStyle=1;" if r == 0 && t.HeaderRow() else "")
+            discard w.Start("mxCell").Attr("id", .Some(rid + "-c" + format.I32(c))).Attr("value", .Some(t.GetCell(r, c))).Attr("style", .Some(strings.Copy(cs))).Attr("vertex", .Some("1")).Attr("parent", .Some(strings.Copy(rid)))
+            DrawioGeometry(w, cx, 0.0, cw, rh)
+            discard w.End()
+            c += 1
+        }
+        r += 1
+    }
+}
+
+fn DrawioWriteConnector(w XmlWriter, page Page, c Connector, parent String, ox f64, oy f64) void {
+    const st = c.base.Style()
+    const so = NewStyleOut()
+    const subject = c.Route()
+    match subject {
+        Straight: {
+            so.Add("edgeStyle", "none")
+        }
+        Curved: {
+            so.Add("edgeStyle", "orthogonalEdgeStyle")
+            so.Add("curved", "1")
+        }
+        _: {
+            so.Add("edgeStyle", "orthogonalEdgeStyle")
+            so.Add("rounded", "0")
+        }
+    }
+    so.Add("sdrawRoute", c.Route().ToId())
+    so.Add("html", "0")
+    DrawioArrowStyle(so, st)
+    DrawioStrokeStyle(so, st)
+    DrawioTextStyle(so, st)
+    if st.FillKind() != FillKind.None && !IsNone(.Some(st.Fill())) {
+        so.Add("labelBackgroundColor", DrawioHex(st.Fill()))
+    }
+    if c.LabelPos() != 0.5 {
+        so.Add("sdrawLabelPos", PathDataFmt(c.LabelPos(), 4))
+    }
+    DrawioAddPort(so, page, c.Src(), "exit")
+    DrawioAddPort(so, page, c.Dst(), "entry")
+    DrawioOpenCell(w, c.base, c.base.Text(), so.Str(), parent, false)
+    if c.Src().Attached() {
+        discard w.Attr("source", .Some(c.Src().ItemId()))
+    }
+    if c.Dst().Attached() {
+        discard w.Attr("target", .Some(c.Dst().ItemId()))
+    }
+    discard w.Start("mxGeometry").Attr("relative", .Some("1")).Attr("as", .Some("geometry"))
+    if c.LabelPos() != 0.5 {
+        discard w.AttrNum("x", c.LabelPos() * 2.0 - 1.0, 4)
+    }
+    discard w.Start("mxPoint").AttrNum("x", c.Src().X() - ox, 3).AttrNum("y", c.Src().Y() - oy, 3).Attr("as", .Some("sourcePoint")).End()
+    discard w.Start("mxPoint").AttrNum("x", c.Dst().X() - ox, 3).AttrNum("y", c.Dst().Y() - oy, 3).Attr("as", .Some("targetPoint")).End()
+    if c.Waypoints().Size() > 0 {
+        discard w.Start("Array").Attr("as", .Some("points"))
+        for p in c.Waypoints().Items() {
+            discard w.Start("mxPoint").AttrNum("x", p.X - ox, 3).AttrNum("y", p.Y - oy, 3).End()
+        }
+        discard w.End()
+    }
+    discard w.End()
+    DrawioCloseCell(w, c.base)
+}
+
+fn DrawioAddPort(so StyleOut, page Page, e Endpoint, prefix String) void {
+    if !e.Attached() || e.Port() < 0 return
+    const s = page.Find(e.ItemId()).AsShape()
+    if s.IsNull() return
+    const ports = s.Ports()
+    if e.Port() >= ports.Size() return
+    so.Add(prefix + "X", PathDataFmt(ports.At(e.Port()).X, 4))
+    so.Add(prefix + "Y", PathDataFmt(ports.At(e.Port()).Y, 4))
+    so.Add(prefix + "Dx", "0")
+    so.Add(prefix + "Dy", "0")
+}
+
+fn DrawioSave(doc Document) Result<String, values.Fault> {
+    const w = NewXmlWriter(true, true)
+    discard w.Start("mxfile").Attr("host", .Some("Singularity")).Attr("type", .Some("device"))
+    for page in doc.Pages().Items() {
+        discard w.Start("diagram").Attr("id", .Some(page.IdValue())).Attr("name", .Some(page.Name()))
+        discard w.Start("mxGraphModel").Attr("dx", .Some("0")).Attr("dy", .Some("0")).Attr("grid", .Some("1")).AttrNum("gridSize", doc.GridSize(), 2).Attr("guides", .Some("1")).Attr("tooltips", .Some("1")).Attr("connect", .Some("1")).Attr("arrows", .Some("1")).Attr("fold", .Some("1")).Attr("page", .Some("1")).Attr("pageScale", .Some("1")).AttrNum("pageWidth", page.Width(), 3).AttrNum("pageHeight", page.Height(), 3).Attr("background", .Some("none") if IsNone(.Some(page.Background())) else .Some(DrawioHex(page.Background()))).Attr("math", .Some("0")).Attr("shadow", .Some("0"))
+        discard w.Start("root")
+        discard w.Start("mxCell").Attr("id", .Some("0")).End()
+        for l in page.Layers().Items() {
+            discard w.Start("mxCell").Attr("id", .Some(l.IdValue())).Attr("value", .Some(l.Name())).Attr("style", .Some("locked=1;") if l.Locked() else .Some("")).Attr("parent", .Some("0"))
+            if !l.Visible() {
+                discard w.Attr("visible", .Some("0"))
+            }
+            discard w.End()
+        }
+        const fallback = page.Layers().At(0).IdValue() if page.Layers().Size() > 0 else "1"
+        if page.Layers().Size() == 0 {
+            discard w.Start("mxCell").Attr("id", .Some("1")).Attr("parent", .Some("0")).End()
+        }
+        for it in page.Items().Items() {
+            const layer = it.LayerId() if !page.FindLayer(it.LayerId()).IsNull() else strings.Copy(fallback)
+            DrawioWriteItem(w, page, it, layer, 0.0, 0.0)
+        }
+        discard w.End()
+        discard w.End()
+        discard w.End()
+    }
+    discard w.End()
+    return .Ok(w.Finish())
+}

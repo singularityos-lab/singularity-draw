@@ -1,0 +1,166 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct exportData {
+    made bool
+}
+
+struct Export implements cells.Handle<Export> {
+    cell cells.Cell<exportData>
+
+    fn Clone(self) Export { Export { cell = self.cell.Clone() } }
+
+    fn Same(self, other Export) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoExport() Export { Export { cell = cells.NullCell<exportData>() } }
+
+fn exportFields() exportData {
+
+    exportData {
+        made = true
+    }
+}
+
+fn freshExport() Export {
+
+    Export { cell = cells.NewCell(exportFields()) }
+}
+
+fn NewExport() Export {
+    const made = freshExport()
+    made
+}
+
+fn ExportRenderArea(page Page, area Rect, scale f64, transparent bool, only cells.List<Item>) drawing.Picture {
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.W * scale)))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.H * scale)))
+    const surf = drawing.NewPicture(w, h)
+    const cr = surf.Canvas()
+    if !transparent {
+        var bg = ZeroRgba()
+        if !ColorsParse(.Some(page.Background()), &bg) {
+            bg = NewRgba(1.0, 1.0, 1.0, 1.0)
+        }
+        bg.Apply(cr, 1.0)
+        cr.Paint()
+    }
+    cr.Scale(scale, scale)
+    cr.Translate(-area.X, -area.Y)
+    const opts = NewRenderOptions()
+    opts.SetBackground(false)
+    opts.SetPrint(true)
+    if !only.IsNull() {
+        RendererDrawItems(cr, only, opts)
+    } else {
+        RendererDrawPage(cr, page, opts)
+    }
+    return surf
+}
+
+fn ExportPngBytes(surf drawing.Picture) values.Octets {
+    return surf.Png()
+}
+
+fn ExportPng(page Page, path String, area Rect, scale f64, transparent bool, only cells.List<Item>) Result<bool, values.Fault> {
+    const surf = ExportRenderArea(page, area, scale, transparent, only)
+    const status = drawing.StatusOf(surf.WritePng(path))
+    if status != 0 {
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Couldn't write the image.")))
+    }
+    .Ok(true)
+}
+
+fn ExportPageTarget(doc Document, pages cells.List<Page>, link String) Option<String> {
+    if !strings.StartsWith(link, "page:") return .None
+    const name = cells.Substring(link, 5, -1)
+    for i in range(0, pages.Size(), 1) {
+        if pages.At(i).Name() == name || pages.At(i).IdValue() == name return .Some(format.I32(i + 1))
+    }
+    return .None
+}
+
+fn ExportAddLinks(cr sit.Canvas, doc Document, pages cells.List<Page>, p Page) void {
+    for it in p.AllItems().Items() {
+        if it.Link() == "" || !p.ItemVisible(p.TopLevel(it)) continue
+        const b = it.Bounds()
+        const rect = "rect=[" + PathDataFmt(b.X, 2) + " " + PathDataFmt(b.Y, 2) + " " + PathDataFmt(b.W, 2) + " " + PathDataFmt(b.H, 2) + "]"
+        const pg = ExportPageTarget(doc, pages, it.Link())
+        var attrs Option<String> = .None
+        if !pg.IsNone() {
+            attrs = .Some("page=" + cells.OrEmpty(pg) + " " + rect)
+        } else {
+            attrs = .Some("uri='" + values.Replaced(it.Link(), "'", "%27") + "' " + rect)
+        }
+        cr.TagBegin("Link", cells.OrEmpty(attrs))
+        cr.TagEnd("Link")
+    }
+}
+
+fn ExportPdf(doc Document, path String, allPages bool, fitContent bool) Result<bool, values.Fault> {
+    doc.LinkBackgrounds()
+    var chosen cells.List<Page> = cells.NullList<Page>()
+    if allPages {
+        chosen = doc.ForegroundPages()
+    } else {
+        const items = cells.Handles<Page>()
+        items.Add(doc.Page())
+        chosen = items.Clone()
+    }
+    var pages = chosen.Clone()
+    if pages.Size() == 0 {
+        pages = doc.Pages()
+    }
+    var surf = drawing.NoPicture()
+    for p in pages.Items() {
+        const area = SvgWriterContentArea(p, cells.NullList<Item>(), 20.0) if fitContent else NewRect(0.0, 0.0, p.Width(), p.Height())
+        const pw = area.W * 72.0 / PxPerIn()
+        const ph = area.H * 72.0 / PxPerIn()
+        if surf.IsNull() {
+            surf = drawing.NewPdfPicture(path, pw, ph)
+            surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Draw")
+            if doc.Title() != "" {
+                surf.Surface().SetMetadata(sit.PdfMetadata.Title, doc.Title())
+            }
+        } else {
+            surf.Surface().SetSize(pw, ph)
+        }
+        const cr = surf.Canvas()
+        cr.Save()
+        cr.Scale(72.0 / PxPerIn(), 72.0 / PxPerIn())
+        cr.Translate(-area.X, -area.Y)
+        if !IsNone(.Some(p.Background())) {
+            var bg = ZeroRgba()
+            discard ColorsParse(.Some(p.Background()), &bg)
+            bg.Apply(cr, 1.0)
+            cr.Rectangle(area.X, area.Y, area.W, area.H)
+            cr.Fill()
+        }
+        const opts = NewRenderOptions()
+        opts.SetBackground(false)
+        opts.SetPrint(true)
+        RendererDrawPage(cr, p, opts)
+        ExportAddLinks(cr, doc, pages, p)
+        cr.Restore()
+        cr.ShowPage()
+    }
+    if !surf.IsNull() {
+        surf.Surface().Finish()
+        if surf.Surface().Status() != 0 {
+            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Couldn't write the PDF.")))
+        }
+    }
+    .Ok(true)
+}

@@ -1,0 +1,313 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct keyFuncData {
+    run fn(Item) String
+}
+
+struct KeyFunc implements cells.Handle<KeyFunc> {
+    cell cells.Cell<keyFuncData>
+
+    fn Clone(self) KeyFunc { KeyFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other KeyFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, it Item) String { cells.Read(self.cell, fn(data keyFuncData) String capture(it) { runKeyFunc(data.run, it) }) }
+}
+
+fn NoKeyFunc() KeyFunc { KeyFunc { cell = cells.NullCell<keyFuncData>() } }
+
+fn NewKeyFunc($run fn(Item) String) KeyFunc { KeyFunc { cell = cells.NewCell<keyFuncData>(keyFuncData { run = run }) } }
+
+fn runKeyFunc(call fn(Item) String, it Item) String { call(it) }
+
+struct flushData {
+    run fn() void
+}
+
+struct Flush implements cells.Handle<Flush> {
+    cell cells.Cell<flushData>
+
+    fn Clone(self) Flush { Flush { cell = self.cell.Clone() } }
+
+    fn Same(self, other Flush) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data flushData) void { runFlush(data.run) }) }
+}
+
+fn NoFlush() Flush { Flush { cell = cells.NullCell<flushData>() } }
+
+fn NewFlush($run fn() void) Flush { Flush { cell = cells.NewCell<flushData>(flushData { run = run }) } }
+
+fn runFlush(call fn() void) void { call() }
+
+struct shapeReportData {
+    title String
+    header cells.List<String>
+    rows cells.List<cells.List<String>>
+    summaryRows cells.Set<i32>
+}
+
+struct ShapeReport implements cells.Handle<ShapeReport> {
+    cell cells.Cell<shapeReportData>
+
+    fn Clone(self) ShapeReport { ShapeReport { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeReport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data shapeReportData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data shapeReportData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Header(self) cells.List<String> { cells.Read(self.cell, fn(data shapeReportData) cells.List<String> { data.header.Clone() }) }
+
+    fn SetHeader(self, value cells.List<String>) void { self.cell.Edit(fn(&data shapeReportData) void capture(value) { data.header = value.Clone() }) }
+
+    fn Rows(self) cells.List<cells.List<String>> { cells.Read(self.cell, fn(data shapeReportData) cells.List<cells.List<String>> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.List<cells.List<String>>) void { self.cell.Edit(fn(&data shapeReportData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn SummaryRows(self) cells.Set<i32> { cells.Read(self.cell, fn(data shapeReportData) cells.Set<i32> { data.summaryRows.Clone() }) }
+
+    fn SetSummaryRows(self, value cells.Set<i32>) void { self.cell.Edit(fn(&data shapeReportData) void capture(value) { data.summaryRows = value.Clone() }) }
+
+    fn ToCsv(self) String {
+        const t = NewCsvTable()
+        t.Header().AddAll(self.Header())
+        t.Rows().AddAll(self.Rows())
+        return DataImportToCsvTable(t)
+    }
+
+    fn ToHtml(self) String {
+        const sb = cells.NewWriter()
+        sb.Append("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" + XmlWriterEscape(self.Title(), true) + "</title>")
+        sb.Append("<style>body{font-family:sans-serif;margin:24px}table{border-collapse:collapse}th,td{border:1px solid #ccd;padding:4px 8px;text-align:left}th{background:#dde9f1}tr.sum td{font-weight:bold;background:#f4f6f8}</style></head><body>\n")
+        sb.Append("<h1>" + XmlWriterEscape(self.Title(), true) + "</h1>\n<table>\n<tr>")
+        for h in self.Header().Items() {
+            sb.Append("<th>" + XmlWriterEscape(h, true) + "</th>")
+        }
+        sb.Append("</tr>\n")
+        var i = 0
+        while i < self.Rows().Size() {
+            sb.Append("<tr class=\"sum\">" if self.SummaryRows().Has(i) else "<tr>")
+            for c in self.Rows().At(i).Items() {
+                sb.Append("<td>" + XmlWriterEscape(c, true) + "</td>")
+            }
+            sb.Append("</tr>\n")
+            i += 1
+        }
+        sb.Append("</table>\n</body></html>\n")
+        return sb.Text()
+    }
+
+    fn ToTable(self) TableShape {
+        const nrows = self.Rows().Size() + 1
+        const ncols = numeric.MaxInt(self.Header().Size(), 1)
+        const t = NewTableShape(nrows, ncols)
+        var c = 0
+        while c < self.Header().Size() {
+            t.SetCell(0, c, self.Header().At(c))
+            c += 1
+        }
+        var r = 0
+        while r < self.Rows().Size() {
+            var c2 = 0
+            while c2 < ncols && c2 < self.Rows().At(r).Size() {
+                t.SetCell(r + 1, c2, self.Rows().At(r).At(c2))
+                c2 += 1
+            }
+            r += 1
+        }
+        t.base.SetW(numeric.Min(f64.From(140 * ncols), 900.0))
+        t.base.SetH(f64.From(26 * nrows))
+        return t
+    }
+}
+
+fn NoShapeReport() ShapeReport { ShapeReport { cell = cells.NullCell<shapeReportData>() } }
+
+fn shapeReportFields() shapeReportData {
+
+    shapeReportData {
+        title = ""
+        header = cells.Texts()
+        rows = cells.Handles<cells.List<String>>()
+        summaryRows = cells.IntSet()
+    }
+}
+
+fn freshShapeReport() ShapeReport {
+
+    ShapeReport { cell = cells.NewCell(shapeReportFields()) }
+}
+
+fn NewShapeReport() ShapeReport {
+    const made = freshShapeReport()
+    made
+}
+
+fn ShapeReportNumber(s String, &v f64) bool {
+    v = 0.0
+    const t = values.Replaced(cells.Strip(s), ",", ".")
+    if t == "" return false
+    return values.TryReal(t, &v)
+}
+
+fn ShapeReportFmt(v f64) String {
+    return PathDataFmt(v, 2)
+}
+
+fn ShapeReportBuild(items cells.List<Item>, withText bool, withType bool, fields cells.List<String>, group String, totals bool) ShapeReport {
+    const r = NewShapeReport()
+    r.SetTitle(i18n.Tr("Shape Report"))
+    if group != "" {
+        r.Header().Add(i18n.Tr("Shape Type") if group == "@type" else strings.Copy(group))
+    }
+    if withText {
+        r.Header().Add(i18n.Tr("Text"))
+    }
+    if withType {
+        r.Header().Add(i18n.Tr("Shape Type"))
+    }
+    r.Header().AddAll(fields)
+    const entries = cells.Handles<Item>()
+    for it in items.Items() {
+        if it.IsGroup() || it.IsConnector() || it.IsRasterItem() continue
+        var any = withText && cells.Strip(it.DisplayText()) != ""
+        for f in fields.Items() {
+            if !it.GetField(f).IsNone() {
+                any = true
+            }
+        }
+        if any {
+            entries.Add(it.Clone())
+        }
+    }
+    const group2 = strings.Copy(group)
+    const keyOf = NewKeyFunc(fn(it2 Item) String capture($group2) {
+        if group2 == "" return ""
+        if group2 == "@type" {
+            const s = it2.AsShape()
+            return ShapeLibraryDisplayName(s.Kind()) if !s.IsNull() else ""
+        }
+        return cells.Or(it2.GetField(group2), "")
+    })
+    entries.Sort(fn(a Item, b Item) i32 capture(keyOf) {
+        strings.Compare(keyOf.Call(a), keyOf.Call(b))
+    })
+    const current = values.NewVar<Option<String>>(.None, fn(value Option<String>) Option<String> { cells.CopyOption(value) })
+    const count = values.NewIntVar(0)
+    const sums = values.RealsFilled(fields.Size(), 0.0)
+    const nums = values.IntsFilled(fields.Size(), 0)
+    const gsums = values.RealsFilled(fields.Size(), 0.0)
+    const gnums = values.IntsFilled(fields.Size(), 0)
+    const current2 = current.Clone()
+    const group3 = strings.Copy(group)
+    const count2 = count.Clone()
+    const fields2 = fields.Clone()
+    const gnums2 = gnums.Clone()
+    const gsums2 = gsums.Clone()
+    const r2 = r.Clone()
+    const flushGroup = NewFlush(fn() void capture($current2, $group3, totals, withText, $count2, withType, $fields2, $gnums2, $gsums2, $r2) {
+        if current2.Get().IsNone() || group3 == "" || !totals return
+        const row = cells.Texts()
+        row.Add(i18n.Fill1(i18n.Tr("%s total"), cells.OrEmpty(current2.Get() if !cells.IsText(current2.Get(), "") else .Some(i18n.Tr("(empty)")))))
+        if withText {
+            row.Add(i18n.Fill1(i18n.TrN("%d shape", "%d shapes", count2.Get()), format.I32(count2.Get())))
+        }
+        if withType {
+            row.Add("")
+        }
+        for i in range(0, fields2.Size(), 1) {
+            row.Add(ShapeReportFmt(gsums2.At(i)) if gnums2.At(i) > 0 else "")
+        }
+        discard r2.SummaryRows().Add(r2.Rows().Size())
+        r2.Rows().Add(row.Clone())
+    })
+    for it2 in entries.Items() {
+        const k = keyOf.Call(it2)
+        if current.Get().IsNone() || !cells.IsText(current.Get(), k) {
+            flushGroup.Call()
+            current.Set(.Some(strings.Copy(k)))
+            count.Set(0)
+            for i in range(0, fields.Size(), 1) {
+                gsums.Set(i, 0.0)
+                gnums.Set(i, 0)
+            }
+        }
+        const row = cells.Texts()
+        if group != "" {
+            row.Add(strings.Copy(k))
+        }
+        if withText {
+            row.Add(values.Replaced(it2.DisplayText(), "\n", " "))
+        }
+        if withType {
+            const s = it2.AsShape()
+            row.Add(ShapeLibraryDisplayName(s.Kind()) if !s.IsNull() else "")
+        }
+        for i in range(0, fields.Size(), 1) {
+            const v = cells.Or(it2.GetField(fields.At(i)), "")
+            row.Add(strings.Copy(v))
+            var d = 0.0
+            if ShapeReportNumber(v, &d) {
+                sums.Set(i, sums.At(i) + d)
+                nums.Set(i, nums.At(i) + 1)
+                gsums.Set(i, gsums.At(i) + d)
+                gnums.Set(i, gnums.At(i) + 1)
+            }
+        }
+        r.Rows().Add(row.Clone())
+        count.Set(count.Get() + 1)
+    }
+    flushGroup.Call()
+    if totals {
+        const total = cells.Texts()
+        const avg = cells.Texts()
+        if group != "" {
+            total.Add(i18n.Tr("Total"))
+            avg.Add(i18n.Tr("Average"))
+        }
+        if withText {
+            total.Add(i18n.Fill1(i18n.Tr("Total, %d shapes"), format.I32(entries.Size())) if group == "" else i18n.Fill1(i18n.TrN("%d shape", "%d shapes", entries.Size()), format.I32(entries.Size())))
+            avg.Add(i18n.Tr("Average") if group == "" else "")
+        }
+        if withType {
+            total.Add("")
+            avg.Add("")
+        }
+        var any = false
+        for i in range(0, fields.Size(), 1) {
+            total.Add(ShapeReportFmt(sums.At(i)) if nums.At(i) > 0 else "")
+            avg.Add(ShapeReportFmt(sums.At(i) / f64.From(nums.At(i))) if nums.At(i) > 0 else "")
+            if nums.At(i) > 0 {
+                any = true
+            }
+        }
+        discard r.SummaryRows().Add(r.Rows().Size())
+        r.Rows().Add(total.Clone())
+        if any {
+            discard r.SummaryRows().Add(r.Rows().Size())
+            r.Rows().Add(avg.Clone())
+        }
+    }
+    return r
+}

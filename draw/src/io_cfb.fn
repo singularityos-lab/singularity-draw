@@ -1,0 +1,356 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct cfbEntryData {
+    name String
+    kind i32
+    left u32
+    right u32
+    child u32
+    start u32
+    size u64
+}
+
+struct CfbEntry implements cells.Handle<CfbEntry> {
+    cell cells.Cell<cfbEntryData>
+
+    fn Clone(self) CfbEntry { CfbEntry { cell = self.cell.Clone() } }
+
+    fn Same(self, other CfbEntry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data cfbEntryData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data cfbEntryData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) i32 { cells.Read(self.cell, fn(data cfbEntryData) i32 { data.kind }) }
+
+    fn SetKind(self, value i32) void { self.cell.Edit(fn(&data cfbEntryData) void capture(value) { data.kind = value }) }
+
+    fn Left(self) u32 { cells.Read(self.cell, fn(data cfbEntryData) u32 { data.left }) }
+
+    fn SetLeft(self, value u32) void { self.cell.Edit(fn(&data cfbEntryData) void capture(value) { data.left = value }) }
+
+    fn Right(self) u32 { cells.Read(self.cell, fn(data cfbEntryData) u32 { data.right }) }
+
+    fn SetRight(self, value u32) void { self.cell.Edit(fn(&data cfbEntryData) void capture(value) { data.right = value }) }
+
+    fn Child(self) u32 { cells.Read(self.cell, fn(data cfbEntryData) u32 { data.child }) }
+
+    fn SetChild(self, value u32) void { self.cell.Edit(fn(&data cfbEntryData) void capture(value) { data.child = value }) }
+
+    fn Start(self) u32 { cells.Read(self.cell, fn(data cfbEntryData) u32 { data.start }) }
+
+    fn SetStart(self, value u32) void { self.cell.Edit(fn(&data cfbEntryData) void capture(value) { data.start = value }) }
+
+    fn Size(self) u64 { cells.Read(self.cell, fn(data cfbEntryData) u64 { data.size }) }
+
+    fn SetSize(self, value u64) void { self.cell.Edit(fn(&data cfbEntryData) void capture(value) { data.size = value }) }
+}
+
+fn NoCfbEntry() CfbEntry { CfbEntry { cell = cells.NullCell<cfbEntryData>() } }
+
+fn cfbEntryFields() cfbEntryData {
+
+    cfbEntryData {
+        name = ""
+        kind = 0
+        left = 4294967295
+        right = 4294967295
+        child = 4294967295
+        start = 0
+        size = 0
+    }
+}
+
+fn freshCfbEntry() CfbEntry {
+
+    CfbEntry { cell = cells.NewCell(cfbEntryFields()) }
+}
+
+fn NewCfbEntry() CfbEntry {
+    const made = freshCfbEntry()
+    made
+}
+
+struct compoundFileData {
+    data values.Octets
+    sectorSize i32
+    miniSize i32
+    cutoff u32
+    fat cells.List<u32>
+    minifat cells.List<u32>
+    ministream values.Octets
+    entries cells.List<CfbEntry>
+}
+
+struct CompoundFile implements cells.Handle<CompoundFile> {
+    cell cells.Cell<compoundFileData>
+
+    fn Clone(self) CompoundFile { CompoundFile { cell = self.cell.Clone() } }
+
+    fn Same(self, other CompoundFile) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Data(self) values.Octets { cells.Read(self.cell, fn(data compoundFileData) values.Octets { data.data.Clone() }) }
+
+    fn SetData(self, value values.Octets) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.data = value.Clone() }) }
+
+    fn SectorSize(self) i32 { cells.Read(self.cell, fn(data compoundFileData) i32 { data.sectorSize }) }
+
+    fn SetSectorSize(self, value i32) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.sectorSize = value }) }
+
+    fn MiniSize(self) i32 { cells.Read(self.cell, fn(data compoundFileData) i32 { data.miniSize }) }
+
+    fn SetMiniSize(self, value i32) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.miniSize = value }) }
+
+    fn Cutoff(self) u32 { cells.Read(self.cell, fn(data compoundFileData) u32 { data.cutoff }) }
+
+    fn SetCutoff(self, value u32) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.cutoff = value }) }
+
+    fn Fat(self) cells.List<u32> { cells.Read(self.cell, fn(data compoundFileData) cells.List<u32> { data.fat.Clone() }) }
+
+    fn SetFat(self, value cells.List<u32>) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.fat = value.Clone() }) }
+
+    fn Minifat(self) cells.List<u32> { cells.Read(self.cell, fn(data compoundFileData) cells.List<u32> { data.minifat.Clone() }) }
+
+    fn SetMinifat(self, value cells.List<u32>) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.minifat = value.Clone() }) }
+
+    fn Ministream(self) values.Octets { cells.Read(self.cell, fn(data compoundFileData) values.Octets { data.ministream.Clone() }) }
+
+    fn SetMinistream(self, value values.Octets) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.ministream = value.Clone() }) }
+
+    fn Entries(self) cells.List<CfbEntry> { cells.Read(self.cell, fn(data compoundFileData) cells.List<CfbEntry> { data.entries.Clone() }) }
+
+    fn SetEntries(self, value cells.List<CfbEntry>) void { self.cell.Edit(fn(&data compoundFileData) void capture(value) { data.entries = value.Clone() }) }
+
+    fn U16(self, o i64) i32 {
+        if o < 0 || o + 2 > i64.From(self.Data().Size()) return 0
+        return i32.From(self.Data().At(values.IntOfI64(o))) | (i32.From(self.Data().At(values.IntOfI64(o + 1))) << 8)
+    }
+
+    fn U32(self, o i64) u32 {
+        if o < 0 || o + 4 > i64.From(self.Data().Size()) return 0
+        return values.UintOfI32((i32.From(self.Data().At(values.IntOfI64(o))) | (i32.From(self.Data().At(values.IntOfI64(o + 1))) << 8)) | (i32.From(self.Data().At(values.IntOfI64(o + 2))) << 16)) | (u32.From(self.Data().At(values.IntOfI64(o + 3))) << 24)
+    }
+
+    fn SectorOffset(self, s u32) i64 {
+        const off = (i64.From(s) + 1) * i64.From(self.SectorSize())
+        if off < 0 || off + i64.From(self.SectorSize()) > i64.From(self.Data().Size()) return -1
+        return off
+    }
+
+    fn Chain(self, start u32, size u64) values.Octets {
+        const buf = values.NewOctets(0)
+        var s = start
+        var guard = 0
+        while true {
+            var holds = s != CompoundFileEnd() && s != CompoundFileFree()
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before <= self.Fat().Size() + 1
+            }
+            if !holds break
+            const off = self.SectorOffset(s)
+            if off < 0 break
+            buf.AddAll(self.Data().Slice(values.IntOfI64(off), values.IntOfI64(off + i64.From(self.SectorSize()))))
+            if values.UlongOfI32(buf.Size()) >= size break
+            if s >= values.UintOfI32(self.Fat().Size()) break
+            s = self.Fat().At(values.IntOfU32(s))
+        }
+        if size != 18446744073709551615 && values.UlongOfI32(buf.Size()) > size {
+            buf.Resize(values.IntOfU32(values.UintOfU64(size)))
+        }
+        return buf.Clone()
+    }
+
+    fn MiniChain(self, start u32, size u64) values.Octets {
+        const buf = values.NewOctets(0)
+        var s = start
+        var guard = 0
+        while true {
+            var holds = s != CompoundFileEnd() && s != CompoundFileFree()
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before <= self.Minifat().Size() + 1
+            }
+            if !holds break
+            const off = i64.From(s) * i64.From(self.MiniSize())
+            if off < 0 || off + i64.From(self.MiniSize()) > i64.From(self.Ministream().Size()) break
+            buf.AddAll(self.Ministream().Slice(values.IntOfI64(off), values.IntOfI64(off + i64.From(self.MiniSize()))))
+            if values.UlongOfI32(buf.Size()) >= size break
+            if s >= values.UintOfI32(self.Minifat().Size()) break
+            s = self.Minifat().At(values.IntOfU32(s))
+        }
+        if values.UlongOfI32(buf.Size()) > size {
+            buf.Resize(values.IntOfU32(values.UintOfU64(size)))
+        }
+        return buf.Clone()
+    }
+
+    fn Find(self, name String) CfbEntry {
+        for e in self.Entries().Items() {
+            if e.Kind() == 2 && values.Down(e.Name()) == values.Down(name) return e
+        }
+        return NoCfbEntry()
+    }
+
+    fn Has(self, name String) bool {
+        return !self.Find(name).IsNull()
+    }
+
+    fn Read(self, name String) values.Octets {
+        const e = self.Find(name)
+        if e.IsNull() return values.NoOctets()
+        return self.ReadEntry(e)
+    }
+
+    fn ReadEntry(self, e CfbEntry) values.Octets {
+        if e.Size() < u64.From(self.Cutoff()) return self.MiniChain(e.Start(), e.Size())
+        return self.Chain(e.Start(), e.Size())
+    }
+}
+
+fn NoCompoundFile() CompoundFile { CompoundFile { cell = cells.NullCell<compoundFileData>() } }
+
+fn compoundFileFields() compoundFileData {
+
+    compoundFileData {
+        data = values.NoOctets()
+        sectorSize = 512
+        miniSize = 64
+        cutoff = 4096
+        fat = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        minifat = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+        ministream = values.NewOctets(0)
+        entries = cells.Handles<CfbEntry>()
+    }
+}
+
+fn freshCompoundFile() CompoundFile {
+
+    CompoundFile { cell = cells.NewCell(compoundFileFields()) }
+}
+
+fn NewCompoundFile(data values.Octets) Result<CompoundFile, values.Fault> {
+    const made = freshCompoundFile()
+    made.SetData(data.Copy())
+    if data.Size() < 512 || i32.From(data.At(0)) != 0xd0 || i32.From(data.At(1)) != 0xcf || i32.From(data.At(2)) != 0x11 || i32.From(data.At(3)) != 0xe0 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a compound document.")))
+    }
+    const shift = made.U16(0x1e)
+    if shift < 7 || shift > 16 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a compound document.")))
+    }
+    made.SetSectorSize(values.ShlI32(1, shift))
+    const mshift = made.U16(0x20)
+    made.SetMiniSize(values.ShlI32(1, mshift) if mshift >= 2 && mshift <= 12 else 64)
+    const fatSectors = made.U32(0x2c)
+    const firstDir = made.U32(0x30)
+    made.SetCutoff(made.U32(0x38))
+    if made.Cutoff() == 0 {
+        made.SetCutoff(4096)
+    }
+    const firstMinifat = made.U32(0x3c)
+    const firstDifat = made.U32(0x44)
+    const difatCount = made.U32(0x48)
+    var difat = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    for i in range(0, 109, 1) {
+        const s = made.U32(i64.From(0x4c + i * 4))
+        if s != CompoundFileFree() && s != CompoundFileEnd() {
+            difat.Add(s)
+        }
+    }
+    var next = firstDifat
+    const per = made.SectorSize() / 4 - 1
+    var k u32 = 0
+    while k < difatCount && next != CompoundFileEnd() && next != CompoundFileFree() && k < 100000 {
+        const off = made.SectorOffset(next)
+        if off < 0 break
+        for i in range(0, per, 1) {
+            const s = made.U32(off + i64.From(i * 4))
+            if s != CompoundFileFree() && s != CompoundFileEnd() {
+                difat.Add(s)
+            }
+        }
+        next = made.U32(off + i64.From(per * 4))
+        k = values.AddU32(k, 1)
+    }
+    var table = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    var count = 0
+    for s in difat.Items() {
+        const before = count
+        count += 1
+        if values.UintOfI32(before) >= fatSectors && fatSectors > 0 break
+        const off = made.SectorOffset(s)
+        if off < 0 continue
+        var i = 0
+        while i < made.SectorSize() / 4 {
+            table.Add(made.U32(off + i64.From(i * 4)))
+            i += 1
+        }
+    }
+    made.SetFat(table.Copy())
+    const dir = made.Chain(firstDir, 18446744073709551615)
+    var i = 0
+    while i + 128 <= dir.Size() {
+        const e = NewCfbEntry()
+        var len = i32.From(dir.At(i + 0x40)) | (i32.From(dir.At(i + 0x41)) << 8)
+        len = numeric.MinInt(len, 64)
+        const sb = cells.NewWriter()
+        var k2 = 0
+        while k2 + 1 < len {
+            const c = values.UintOfI32(i32.From(dir.At(i + k2)) | (i32.From(dir.At(i + k2 + 1)) << 8))
+            if c == 0 break
+            sb.AppendChar(c)
+            k2 += 2
+        }
+        e.SetName(sb.Text())
+        e.SetKind(i32.From(dir.At(i + 0x42)))
+        e.SetLeft(CompoundFileLe32(dir, i + 0x44))
+        e.SetRight(CompoundFileLe32(dir, i + 0x48))
+        e.SetChild(CompoundFileLe32(dir, i + 0x4c))
+        e.SetStart(CompoundFileLe32(dir, i + 0x74))
+        e.SetSize(u64.From(CompoundFileLe32(dir, i + 0x78)))
+        if made.SectorSize() == 4096 {
+            e.SetSize(e.Size() | values.ShlU64(u64.From(CompoundFileLe32(dir, i + 0x7c)), 32))
+        }
+        made.Entries().Add(e.Clone())
+        i += 128
+    }
+    if made.Entries().Size() == 0 || made.Entries().At(0).Kind() != 5 {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a compound document.")))
+    }
+    const mf = made.Chain(firstMinifat, 18446744073709551615)
+    var mtable = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })
+    var i2 = 0
+    while i2 + 4 <= mf.Size() {
+        mtable.Add(CompoundFileLe32(mf, i2))
+        i2 += 4
+    }
+    made.SetMinifat(mtable.Copy())
+    made.SetMinistream(made.Chain(made.Entries().At(0).Start(), made.Entries().At(0).Size()))
+    .Ok(made)
+}
+
+fn CompoundFileEnd() u32 { values.SubU32(4294967295, 1) }
+
+fn CompoundFileFree() u32 { 4294967295 }
+
+fn CompoundFileLe32(d values.Octets, o i32) u32 {
+    if o < 0 || o + 4 > d.Size() return 0
+    return values.UintOfI32((i32.From(d.At(o)) | (i32.From(d.At(o + 1)) << 8)) | (i32.From(d.At(o + 2)) << 16)) | (u32.From(d.At(o + 3)) << 24)
+}

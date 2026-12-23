@@ -1,0 +1,193 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+
+struct stencilsUmlData {
+    made bool
+}
+
+struct StencilsUml implements cells.Handle<StencilsUml> {
+    cell cells.Cell<stencilsUmlData>
+
+    fn Clone(self) StencilsUml { StencilsUml { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilsUml) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilsUml() StencilsUml { StencilsUml { cell = cells.NullCell<stencilsUmlData>() } }
+
+fn stencilsUmlFields() stencilsUmlData {
+
+    stencilsUmlData {
+        made = true
+    }
+}
+
+fn freshStencilsUml() StencilsUml {
+
+    StencilsUml { cell = cells.NewCell(stencilsUmlFields()) }
+}
+
+fn NewStencilsUml() StencilsUml {
+    const made = freshStencilsUml()
+    made
+}
+
+fn StencilsUmlRegister() void {
+    StencilsUmlClassDiagram()
+    StencilsUmlComponentDiagram()
+    StencilsUmlUsecaseDiagram()
+    StencilsUmlActivityDiagram()
+    StencilsUmlStateDiagram()
+    StencilsUmlSequenceDiagram()
+    StencilsUmlCompositeDiagram()
+}
+
+fn StencilsUmlClassifier(kind String, name String, keywords String, textDefault String, three bool) StencilDef {
+    const d = StencilsShape(kind, name, 170.0, 120.0, keywords).Box(170.0, 120.0).Fill(StencilKitRect(0.0, 0.0, 170.0, 120.0)).Line("M0 36 H170 M0 78 H170" if three else "M0 36 H170").Defaults("bold:1").Text(textDefault).Label(4.0, 2.0, 162.0, 32.0).PortsEight()
+    return d
+}
+
+fn StencilsUmlClassDiagram() void {
+    StencilsCategory("uml-class", i18n.Tr("UML Class and Object"), "draw-uml-symbolic", Software())
+    discard StencilsUmlClassifier("uml2-abstract-class", i18n.Tr("Abstract Class"), "abstract class italic", i18n.Tr("AbstractClass"), true).Defaults("italic:1")
+    discard StencilsUmlClassifier("uml2-enumeration", i18n.Tr("Enumeration"), "enum enumeration literals", i18n.Tr("«enumeration»\nName"), false)
+    discard StencilsUmlClassifier("uml2-datatype", i18n.Tr("Data Type"), "datatype value type", i18n.Tr("«dataType»\nName"), true)
+    discard StencilsUmlClassifier("uml2-primitive", i18n.Tr("Primitive Type"), "primitive type", i18n.Tr("«primitive»\nName"), false)
+    discard StencilsUmlClassifier("uml2-stereotype", i18n.Tr("Stereotype"), "stereotype profile", i18n.Tr("«stereotype»\nName"), false)
+    discard StencilsUmlClassifier("uml2-metaclass", i18n.Tr("Metaclass"), "metaclass profile", i18n.Tr("«metaclass»\nName"), false)
+    discard StencilsShape("uml2-class-template", i18n.Tr("Template Class"), 180.0, 130.0, "template generic parameter class").Box(180.0, 130.0).Fill(StencilKitRect(0.0, 12.0, 164.0, 118.0)).Line("M0 46 H164 M0 88 H164").Solid(StencilKitRect(120.0, 0.0, 60.0, 24.0), "@fill").Line(StencilKitDashedRect(120.0, 0.0, 60.0, 24.0, 4.0, 3.0)).Defaults("bold:1").Text(i18n.Tr("TemplateClass")).Label(4.0, 14.0, 116.0, 30.0).PortsEight()
+    discard StencilsShape("uml2-compartment", i18n.Tr("Compartment"), 170.0, 50.0, "attributes operations list members").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("halign:left;valign:top").Text(i18n.Tr("+ member: Type")).Label(3.0, 4.0, 94.0, 92.0).PortsBox()
+    discard StencilsShape("uml2-class-simple", i18n.Tr("Class (Name Only)"), 140.0, 44.0, "class collapsed name").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("bold:1").Text(i18n.Tr("ClassName")).PortsBox()
+    discard StencilsShape("uml2-interface-ball", i18n.Tr("Interface (Ball)"), 30.0, 30.0, "interface lollipop provided").Fill(StencilKitCircle(50.0, 50.0, 50.0)).LabelBelow().PortsBox()
+    discard StencilsShape("uml2-object", i18n.Tr("Object Instance"), 150.0, 44.0, "object instance underline").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("underline:1").Text(i18n.Tr("object : Class")).PortsBox()
+    discard StencilsShape("uml2-object-slots", i18n.Tr("Object with Slots"), 160.0, 90.0, "object instance slots values").Box(160.0, 90.0).Fill(StencilKitRect(0.0, 0.0, 160.0, 90.0)).Line("M0 30 H160").Defaults("underline:1").Text(i18n.Tr("object : Class")).Label(4.0, 2.0, 152.0, 26.0).PortsEight()
+    discard StencilsShape("uml2-package-tab", i18n.Tr("Package (Name in Tab)"), 180.0, 120.0, "package namespace folder").Box(180.0, 120.0).Fill(StencilKitRect(0.0, 0.0, 72.0, 22.0)).Fill(StencilKitRect(0.0, 22.0, 180.0, 98.0)).Defaults("font-size:10;bold:1").Text(i18n.Tr("package")).Label(4.0, 1.0, 64.0, 20.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-model", i18n.Tr("Model"), 180.0, 120.0, "model package triangle").Box(180.0, 120.0).Fill(StencilKitRect(0.0, 0.0, 72.0, 22.0)).Fill(StencilKitRect(0.0, 22.0, 180.0, 98.0)).Line(StencilKitPoly(cells.RealsOf([160.0, 30.0, 170.0, 44.0, 150.0, 44.0]), true)).Defaults("valign:top;bold:1").Text(i18n.Tr("Model")).Label(4.0, 26.0, 140.0, 22.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-constraint", i18n.Tr("Constraint"), 140.0, 30.0, "constraint ocl rule braces").Solid(StencilKitRect(0.0, 0.0, 100.0, 100.0), "#ffffff00").Defaults("italic:1").Text("{constraint}").Label(0.0, 0.0, 100.0, 100.0).PortsBox()
+    discard StencilsShape("uml2-note-anchor", i18n.Tr("Note with Anchor"), 150.0, 90.0, "comment note anchored").Box(150.0, 90.0).Fill("M40 0 H134 L150 16 V64 H40 Z").Shade("M134 0 V16 H150 Z").Line(StencilKitDashedLine(40.0, 64.0, 0.0, 90.0, 4.0, 3.0)).Defaults("fill:#fff6c9;stroke:#b59a2b;halign:left").Label(44.0, 4.0, 100.0, 58.0).Port(0.0, 90.0).Port(95.0, 0.0).Port(150.0, 40.0)
+}
+
+fn StencilsUmlComponentIcon(x f64, y f64) String {
+    return StencilKitRect(x + 4.0, y, 16.0, 20.0) + " " + StencilKitRect(x, y + 4.0, 8.0, 4.0) + " " + StencilKitRect(x, y + 12.0, 8.0, 4.0)
+}
+
+fn StencilsUmlComponentDiagram() void {
+    StencilsCategory("uml-component", i18n.Tr("UML Component and Deployment"), "draw-uml-symbolic", Software())
+    discard StencilsShape("uml2-component", i18n.Tr("Component"), 170.0, 90.0, "component module service").Box(170.0, 90.0).Fill(StencilKitRect(0.0, 0.0, 170.0, 90.0)).Fill(StencilsUmlComponentIcon(138.0, 8.0)).Defaults("bold:1").Text(i18n.Tr("«component»\nName")).Label(6.0, 6.0, 128.0, 78.0).PortsEight()
+    discard StencilsShape("uml2-component-classic", i18n.Tr("Component (UML 1)"), 170.0, 90.0, "component classic tabs").Box(170.0, 90.0).Fill(StencilKitRect(12.0, 0.0, 158.0, 90.0)).Fill(StencilKitRect(0.0, 20.0, 24.0, 14.0)).Fill(StencilKitRect(0.0, 56.0, 24.0, 14.0)).Text(i18n.Tr("Component")).Label(28.0, 4.0, 138.0, 82.0).PortsBox()
+    discard StencilsShape("uml2-subsystem", i18n.Tr("Subsystem"), 200.0, 130.0, "subsystem component container").Box(200.0, 130.0).Fill(StencilKitRect(0.0, 0.0, 200.0, 130.0)).Fill(StencilsUmlComponentIcon(168.0, 8.0)).Defaults("valign:top;bold:1").Text(i18n.Tr("«subsystem»\nName")).Label(6.0, 4.0, 156.0, 36.0).AsContainer().PortsEight()
+    discard StencilsShape("uml2-provided-interface", i18n.Tr("Provided Interface"), 90.0, 30.0, "lollipop provided interface ball").Box(90.0, 30.0).Line("M0 15 H60").Fill(StencilKitCircle(75.0, 15.0, 14.0)).Label(40.0, 30.0, 70.0, 18.0).Port(0.0, 15.0).Port(89.0, 15.0)
+    discard StencilsShape("uml2-required-interface", i18n.Tr("Required Interface"), 90.0, 34.0, "socket required interface").Box(90.0, 34.0).Line("M0 17 H70 M86 2 A15 15 0 0 0 86 32").Defaults("fill-kind:none").Label(40.0, 34.0, 70.0, 18.0).Port(0.0, 17.0).Port(71.0, 17.0)
+    discard StencilsShape("uml2-assembly", i18n.Tr("Assembly Connector"), 120.0, 34.0, "ball socket assembly").Box(120.0, 34.0).Line("M0 17 H48 M72 17 H120 M68 2 A15 15 0 0 0 68 32").Fill(StencilKitCircle(60.0, 17.0, 11.0)).Label(30.0, 34.0, 60.0, 18.0).Port(0.0, 17.0).Port(120.0, 17.0)
+    discard StencilsShape("uml2-port", i18n.Tr("Port"), 18.0, 18.0, "port interaction point").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).LabelBelow().PortsBox()
+    discard StencilsShape("uml2-artifact", i18n.Tr("Artifact"), 160.0, 80.0, "artifact file executable jar").Box(160.0, 80.0).Fill(StencilKitRect(0.0, 0.0, 160.0, 80.0)).Fill("M134 8 H146 L152 14 V30 H134 Z").Line("M146 8 V14 H152").Text(i18n.Tr("«artifact»\nfile.jar")).Label(6.0, 6.0, 124.0, 68.0).PortsEight()
+    discard StencilsShape("uml2-device", i18n.Tr("Device"), 170.0, 110.0, "device node hardware 3d").Box(170.0, 110.0).Fill("M0 16 H154 V110 H0 Z").Shade("M0 16 L16 0 H170 L154 16 Z").Shade("M154 16 L170 0 V94 L154 110 Z").Defaults("bold:1").Text(i18n.Tr("«device»\nName")).Label(6.0, 20.0, 142.0, 86.0).PortsEight()
+    discard StencilsShape("uml2-exec-env", i18n.Tr("Execution Environment"), 170.0, 110.0, "execution environment runtime container node").Box(170.0, 110.0).Fill("M0 16 H154 V110 H0 Z").Shade("M0 16 L16 0 H170 L154 16 Z").Shade("M154 16 L170 0 V94 L154 110 Z").Defaults("valign:top").Text(i18n.Tr("«executionEnvironment»\nName")).Label(6.0, 20.0, 142.0, 40.0).AsContainer().PortsEight()
+    discard StencilsShape("uml2-node-instance", i18n.Tr("Node Instance"), 170.0, 110.0, "node instance underline").Box(170.0, 110.0).Fill("M0 16 H154 V110 H0 Z").Shade("M0 16 L16 0 H170 L154 16 Z").Shade("M154 16 L170 0 V94 L154 110 Z").Defaults("underline:1").Text(i18n.Tr("server : Node")).Label(6.0, 20.0, 142.0, 86.0).PortsEight()
+    discard StencilsShape("uml2-deployment-spec", i18n.Tr("Deployment Specification"), 150.0, 80.0, "deployment spec descriptor").Box(150.0, 80.0).Fill("M0 0 H130 L150 20 V80 H0 Z").Line("M130 0 V20 H150").Text(i18n.Tr("«deployment spec»\nName")).Label(6.0, 6.0, 120.0, 68.0).PortsBox()
+}
+
+fn StencilsUmlStickFigure(cx f64, top f64, h f64) String {
+    const hr = h * 0.13
+    return StencilKitCircle(cx, top + hr, hr) + " M" + StencilKitN(cx) + " " + StencilKitN(top + 2.0 * hr) + " V" + StencilKitN(top + h * 0.64) + " M" + StencilKitN(cx - h * 0.25) + " " + StencilKitN(top + h * 0.38) + " H" + StencilKitN(cx + h * 0.25) + " M" + StencilKitN(cx - h * 0.25) + " " + StencilKitN(top + h) + " L" + StencilKitN(cx) + " " + StencilKitN(top + h * 0.64) + " L" + StencilKitN(cx + h * 0.25) + " " + StencilKitN(top + h)
+}
+
+fn StencilsUmlUsecaseDiagram() void {
+    StencilsCategory("uml-usecase", i18n.Tr("UML Use Case"), "draw-uml-symbolic", Software())
+    discard StencilsShape("uml2-actor-box", i18n.Tr("Actor (Classifier)"), 150.0, 70.0, "actor classifier box").Box(150.0, 70.0).Fill(StencilKitRect(0.0, 0.0, 150.0, 70.0)).Line(StencilsUmlStickFigure(134.0, 6.0, 30.0)).Text(i18n.Tr("«actor»\nName")).Label(6.0, 4.0, 112.0, 62.0).PortsBox()
+    discard StencilsShape("uml2-actor-system", i18n.Tr("System Actor"), 50.0, 50.0, "system actor external computer").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M20 30 H80 V64 H20 Z M50 64 V78 M34 80 H66").LabelBelow().PortsBox()
+    discard StencilsShape("uml2-usecase-ext", i18n.Tr("Use Case with Extension Points"), 170.0, 100.0, "use case extension points").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Line("M4 40 H96").Text(i18n.Tr("Use Case")).Label(15.0, 10.0, 70.0, 28.0).PortsEight()
+    discard StencilsShape("uml2-usecase-rect", i18n.Tr("Use Case (Classifier)"), 160.0, 70.0, "use case classifier rectangle").Box(160.0, 70.0).Fill(StencilKitRect(0.0, 0.0, 160.0, 70.0)).Line(StencilKitEllipse(140.0, 16.0, 14.0, 8.0)).Text(i18n.Tr("Use Case")).Label(6.0, 4.0, 118.0, 62.0).PortsBox()
+    discard StencilsShape("uml2-system-boundary", i18n.Tr("System Boundary"), 320.0, 400.0, "system boundary subject container").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("valign:top;bold:1").Text(i18n.Tr("System")).Label(2.0, 1.0, 96.0, 8.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-actor-hidden", i18n.Tr("Actor (Filled Head)"), 40.0, 80.0, "actor person user").Box(40.0, 80.0).Dark(StencilKitCircle(20.0, 11.0, 10.0)).Line("M20 21 V52 M0 32 H40 M0 80 L20 52 L40 80").Defaults("fill-kind:none").LabelBelow().PortsBox()
+}
+
+fn StencilsUmlActivityDiagram() void {
+    StencilsCategory("uml-activity", i18n.Tr("UML Activity"), "draw-uml-symbolic", Software())
+    discard StencilsShape("uml2-action", i18n.Tr("Action"), 130.0, 60.0, "action activity step").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 20.0)).PortsBox()
+    discard StencilsShape("uml2-call-behavior", i18n.Tr("Call Behavior Action"), 130.0, 60.0, "call behavior rake").Box(130.0, 60.0).Fill(StencilKitRrect(0.0, 0.0, 130.0, 60.0, 12.0)).Line("M112 38 V54 M104 46 H120 M104 46 V54 M120 46 V54").Label(6.0, 4.0, 100.0, 52.0).PortsBox()
+    discard StencilsShape("uml2-object-node", i18n.Tr("Object Node"), 120.0, 50.0, "object node data flow").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).PortsBox()
+    discard StencilsShape("uml2-datastore-node", i18n.Tr("Data Store Node"), 130.0, 60.0, "datastore object node").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Text(i18n.Tr("«datastore»\nName")).PortsBox()
+    discard StencilsShape("uml2-central-buffer", i18n.Tr("Central Buffer Node"), 130.0, 60.0, "central buffer node").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Text(i18n.Tr("«centralBuffer»\nName")).PortsBox()
+    discard StencilsShape("uml2-pin", i18n.Tr("Pin"), 14.0, 14.0, "pin input output action").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).LabelBelow().PortsBox()
+    discard StencilsShape("uml2-activity-param", i18n.Tr("Activity Parameter Node"), 90.0, 34.0, "parameter activity input output").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).PortsBox()
+    discard StencilsShape("uml2-send-signal", i18n.Tr("Send Signal Action"), 130.0, 60.0, "send signal event pentagon").Fill(StencilKitPoly(cells.RealsOf([0.0, 0.0, 80.0, 0.0, 100.0, 50.0, 80.0, 100.0, 0.0, 100.0]), true)).Label(4.0, 4.0, 76.0, 92.0).PortsBox()
+    discard StencilsShape("uml2-accept-event", i18n.Tr("Accept Event Action"), 130.0, 60.0, "accept event receive signal").Fill(StencilKitPoly(cells.RealsOf([0.0, 0.0, 100.0, 0.0, 100.0, 100.0, 0.0, 100.0, 20.0, 50.0]), true)).Label(22.0, 4.0, 74.0, 92.0).PortsBox()
+    discard StencilsShape("uml2-accept-time", i18n.Tr("Accept Time Event"), 34.0, 44.0, "time event hourglass wait").Fill(StencilKitPoly(cells.RealsOf([0.0, 0.0, 100.0, 0.0, 0.0, 100.0, 100.0, 100.0]), true)).LabelBelow().Port(50.0, 0.0).Port(50.0, 100.0)
+    discard StencilsShape("uml2-flow-final", i18n.Tr("Flow Final"), 30.0, 30.0, "flow final end x").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Line("M15 15 L85 85 M85 15 L15 85").LabelBelow().PortsBox()
+    discard StencilsShape("uml2-join-v", i18n.Tr("Fork or Join (Vertical)"), 8.0, 140.0, "fork join synchronization bar").Dark(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Label(0.0, -20.0, 100.0, 18.0).Port(50.0, 0.0).Port(100.0, 25.0).Port(100.0, 50.0).Port(100.0, 75.0).Port(50.0, 100.0).Port(0.0, 25.0).Port(0.0, 50.0).Port(0.0, 75.0)
+    discard StencilsShape("uml2-partition-v", i18n.Tr("Activity Partition (Vertical)"), 200.0, 480.0, "partition swimlane column").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M0 7 H100").Defaults("bold:1").Text(i18n.Tr("Partition")).Label(2.0, 0.0, 96.0, 7.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-partition-h", i18n.Tr("Activity Partition (Horizontal)"), 560.0, 150.0, "partition swimlane row").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M5 0 V100").Defaults("valign:top;halign:left;bold:1").Text(i18n.Tr("Partition")).Label(6.0, 3.0, 60.0, 20.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-interruptible", i18n.Tr("Interruptible Region"), 300.0, 180.0, "interruptible activity region dashed").Solid(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 8.0), "@fill").Line(StencilKitDashedRect(1.0, 1.0, 98.0, 98.0, 3.0, 2.0)).Defaults("fill:#f7f9fb;valign:top;halign:left").Label(3.0, 3.0, 94.0, 14.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-expansion-region", i18n.Tr("Expansion Region"), 300.0, 180.0, "expansion region iterative parallel").Box(300.0, 180.0).Solid(StencilKitRrect(0.0, 10.0, 300.0, 170.0, 12.0), "@fill").Line(StencilKitDashedRect(2.0, 12.0, 296.0, 166.0, 6.0, 4.0)).Fill("M20 0 H80 V20 H20 Z M35 0 V20 M50 0 V20 M65 0 V20").Defaults("valign:top;halign:left").Text("«iterative»").Label(8.0, 22.0, 284.0, 18.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-expansion-node", i18n.Tr("Expansion Node"), 60.0, 18.0, "expansion node collection").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M25 0 V100 M50 0 V100 M75 0 V100").LabelBelow().PortsBox()
+    discard StencilsShape("uml2-activity-frame", i18n.Tr("Activity Frame"), 480.0, 320.0, "activity frame diagram border").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 3.0)).Defaults("valign:top;halign:left;bold:1").Text(i18n.Tr("Activity Name")).Label(2.0, 1.0, 96.0, 8.0).AsContainer().PortsBox()
+}
+
+fn StencilsUmlStateDiagram() void {
+    StencilsCategory("uml-state", i18n.Tr("UML State Machine"), "draw-uml-symbolic", Software())
+    discard StencilsShape("uml2-state-detail", i18n.Tr("State with Activities"), 160.0, 90.0, "state entry do exit").Box(160.0, 90.0).Fill(StencilKitRrect(0.0, 0.0, 160.0, 90.0, 14.0)).Line("M0 30 H160").Defaults("bold:1").Text(i18n.Tr("State")).Label(6.0, 2.0, 148.0, 26.0).PortsEight()
+    discard StencilsShape("uml2-state-composite", i18n.Tr("Composite State"), 320.0, 200.0, "composite state region container").Box(320.0, 200.0).Fill(StencilKitRrect(0.0, 0.0, 320.0, 200.0, 14.0)).Line("M0 30 H320").Defaults("bold:1").Text(i18n.Tr("Composite State")).Label(6.0, 2.0, 308.0, 26.0).AsContainer().PortsEight()
+    discard StencilsShape("uml2-submachine", i18n.Tr("Submachine State"), 160.0, 70.0, "submachine reference").Box(160.0, 70.0).Fill(StencilKitRrect(0.0, 0.0, 160.0, 70.0, 14.0)).Line(StencilKitEllipse(130.0, 56.0, 6.0, 4.0) + " " + StencilKitEllipse(148.0, 56.0, 6.0, 4.0) + " M136 56 H142").Text(i18n.Tr("sub : Machine")).Label(6.0, 4.0, 148.0, 44.0).PortsEight()
+    discard StencilsShape("uml2-choice", i18n.Tr("Choice"), 30.0, 30.0, "choice pseudostate decision").Fill(StencilKitPoly(cells.RealsOf([50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0]), true)).LabelBelow().PortsBox()
+    discard StencilsShape("uml2-junction", i18n.Tr("Junction"), 16.0, 16.0, "junction pseudostate dot").Dark(StencilKitCircle(50.0, 50.0, 50.0)).LabelBelow().PortsBox()
+    discard StencilsShape("uml2-history-shallow", i18n.Tr("Shallow History"), 30.0, 30.0, "history pseudostate h").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Line("M34 26 V74 M66 26 V74 M34 50 H66").LabelBelow().PortsBox()
+    discard StencilsShape("uml2-history-deep", i18n.Tr("Deep History"), 30.0, 30.0, "deep history pseudostate h star").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Line("M26 28 V72 M52 28 V72 M26 50 H52 M70 24 V46 M60 30 L80 40 M80 30 L60 40").LabelBelow().PortsBox()
+    discard StencilsShape("uml2-entry-point", i18n.Tr("Entry Point"), 20.0, 20.0, "entry point pseudostate").Fill(StencilKitCircle(50.0, 50.0, 50.0)).LabelBelow().PortsBox()
+    discard StencilsShape("uml2-exit-point", i18n.Tr("Exit Point"), 20.0, 20.0, "exit point pseudostate x").Fill(StencilKitCircle(50.0, 50.0, 50.0)).Line("M18 18 L82 82 M82 18 L18 82").LabelBelow().PortsBox()
+    discard StencilsShape("uml2-terminate", i18n.Tr("Terminate"), 26.0, 26.0, "terminate pseudostate x").Line("M0 0 L100 100 M100 0 L0 100").Defaults("fill-kind:none;stroke-width:2").LabelBelow().PortsBox()
+    discard StencilsShape("uml2-state-final-region", i18n.Tr("Region Separator"), 300.0, 10.0, "orthogonal region divider dashed").Line(StencilKitDashedLine(0.0, 50.0, 100.0, 50.0, 3.0, 2.0)).Defaults("fill-kind:none").Label(0.0, 100.0, 100.0, 200.0).Port(0.0, 50.0).Port(100.0, 50.0)
+}
+
+fn StencilsUmlLifelineIcon(kind String, name String, keywords String) StencilDef {
+    const d = StencilsShape(kind, name, 90.0, 300.0, keywords).Box(90.0, 300.0).Line(StencilKitDashedLine(45.0, 60.0, 45.0, 300.0, 6.0, 5.0)).Label(0.0, 60.0, 90.0, 20.0).Port(45.0, 0.0).Port(45.0, 300.0)
+    return d
+}
+
+fn StencilsUmlFragmentTab(w f64) String {
+    return "M0 0 H" + StencilKitN(w) + " V14 L" + StencilKitN(w - 8.0) + " 22 H0"
+}
+
+fn StencilsUmlSequenceDiagram() void {
+    StencilsCategory("uml-sequence", i18n.Tr("UML Sequence and Interaction"), "draw-uml-symbolic", Software())
+    discard StencilsUmlLifelineIcon("uml2-lifeline-actor", i18n.Tr("Actor Lifeline"), "actor lifeline sequence").Line(StencilsUmlStickFigure(45.0, 0.0, 50.0))
+    discard StencilsUmlLifelineIcon("uml2-lifeline-boundary", i18n.Tr("Boundary Lifeline"), "boundary interface lifeline").Fill(StencilKitCircle(52.0, 26.0, 20.0)).Line("M18 10 V42 M18 26 H32")
+    discard StencilsUmlLifelineIcon("uml2-lifeline-control", i18n.Tr("Control Lifeline"), "control controller lifeline").Fill(StencilKitCircle(45.0, 30.0, 22.0)).Line("M40 2 L48 8 L40 14")
+    discard StencilsUmlLifelineIcon("uml2-lifeline-entity", i18n.Tr("Entity Lifeline"), "entity data lifeline").Fill(StencilKitCircle(45.0, 26.0, 22.0)).Line("M20 52 H70")
+    discard StencilsShape("uml2-destruction", i18n.Tr("Destruction"), 24.0, 24.0, "destroy delete x lifeline").Line("M0 0 L100 100 M100 0 L0 100").Defaults("fill-kind:none;stroke-width:2.5").LabelBelow().PortsBox()
+    const ops = cells.TextsOf(["alt", "opt", "loop", "par", "break", "critical", "neg", "strict", "seq", "ignore", "consider", "assert"])
+    for op in ops.Items() {
+        const d = StencilsShape("uml2-fragment-" + op, i18n.Fill1(i18n.Tr("Combined Fragment (%s)"), op), 360.0, 200.0, "combined fragment interaction operator " + op).Box(360.0, 200.0).Solid(StencilKitRect(0.0, 0.0, 360.0, 200.0), "@fill").Line(StencilKitRect(0.0, 0.0, 360.0, 200.0)).Line(StencilsUmlFragmentTab(64.0)).Defaults("fill:#ffffff00;bold:1;font-size:10;halign:left").Text(op).Label(4.0, 1.0, 52.0, 18.0).AsContainer().PortsBox()
+        if op == "alt" || op == "par" {
+            discard d.Line(StencilKitDashedLine(0.0, 100.0, 360.0, 100.0, 6.0, 4.0))
+        }
+    }
+    discard StencilsShape("uml2-interaction-use", i18n.Tr("Interaction Use"), 300.0, 70.0, "interaction use ref reference").Box(300.0, 70.0).Fill(StencilKitRect(0.0, 0.0, 300.0, 70.0)).Line(StencilsUmlFragmentTab(44.0)).Text(i18n.Tr("ref  Interaction")).Label(48.0, 14.0, 248.0, 52.0).PortsBox()
+    discard StencilsShape("uml2-sequence-frame", i18n.Tr("Sequence Diagram Frame"), 520.0, 400.0, "sd frame interaction diagram").Box(520.0, 400.0).Solid(StencilKitRect(0.0, 0.0, 520.0, 400.0), "@fill").Line(StencilKitRect(0.0, 0.0, 520.0, 400.0)).Line(StencilsUmlFragmentTab(140.0)).Defaults("fill:#ffffff00;halign:left;font-size:10;bold:1").Text(i18n.Tr("sd Interaction")).Label(4.0, 1.0, 128.0, 18.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-interaction-overview", i18n.Tr("Interaction Overview Frame"), 520.0, 400.0, "interaction overview frame").Box(520.0, 400.0).Solid(StencilKitRect(0.0, 0.0, 520.0, 400.0), "@fill").Line(StencilKitRect(0.0, 0.0, 520.0, 400.0)).Line(StencilsUmlFragmentTab(140.0)).Defaults("fill:#ffffff00;halign:left;font-size:10;bold:1").Text(i18n.Tr("interaction Overview")).Label(4.0, 1.0, 128.0, 18.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-gate", i18n.Tr("Gate"), 12.0, 12.0, "gate message point").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).LabelBelow().PortsBox()
+    discard StencilsShape("uml2-state-invariant", i18n.Tr("State Invariant"), 110.0, 34.0, "state invariant condition lifeline").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 30.0)).Text("{condition}").PortsBox()
+    discard StencilsShape("uml2-continuation", i18n.Tr("Continuation"), 130.0, 34.0, "continuation label").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 50.0)).PortsBox()
+    discard StencilsShape("uml2-duration-constraint", i18n.Tr("Duration Constraint"), 40.0, 120.0, "duration time constraint interval").Line("M0 0 H40 M0 100 H40 M20 0 V100 M12 12 L20 0 L28 12 M12 88 L20 100 L28 88").Defaults("fill-kind:none;halign:left").Text("{d..3d}").Label(46.0, 40.0, 200.0, 20.0).Port(0.0, 0.0).Port(0.0, 100.0)
+    discard StencilsShape("uml2-message-marker", i18n.Tr("Message Direction Marker"), 50.0, 16.0, "communication message arrow").Line("M0 50 H90").Dark(StencilKitPoly(cells.RealsOf([100.0, 50.0, 80.0, 10.0, 80.0, 90.0]), true)).Defaults("fill-kind:none").Label(-20.0, -130.0, 140.0, 110.0).Port(0.0, 50.0).Port(100.0, 50.0)
+    discard StencilsShape("uml2-timing-frame", i18n.Tr("Timing Diagram Frame"), 520.0, 260.0, "timing diagram frame lifeline states").Box(520.0, 260.0).Solid(StencilKitRect(0.0, 0.0, 520.0, 260.0), "@fill").Line(StencilKitRect(0.0, 0.0, 520.0, 260.0)).Line(StencilsUmlFragmentTab(100.0)).Line("M30 22 V260 M30 140 H520").Defaults("fill:#ffffff00;halign:left;font-size:10;bold:1").Text(i18n.Tr("timing Name")).Label(4.0, 1.0, 90.0, 18.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-timing-state", i18n.Tr("State Timeline"), 300.0, 60.0, "timing state lifeline step").Box(300.0, 100.0).Line("M0 20 H80 V80 H180 V20 H240 V50 H300").Defaults("fill-kind:none;stroke-width:2").Label(0.0, 100.0, 300.0, 30.0).Port(0.0, 20.0).Port(300.0, 50.0)
+    discard StencilsShape("uml2-timing-value", i18n.Tr("Value Lifeline"), 300.0, 40.0, "timing value hexagon band").Fill("M0 50 L8 0 H92 L100 50 L92 100 H8 Z").Label(8.0, 4.0, 84.0, 92.0).Port(0.0, 50.0).Port(100.0, 50.0)
+}
+
+fn StencilsUmlCompositeDiagram() void {
+    StencilsCategory("uml-composite", i18n.Tr("UML Composite Structure and Profile"), "draw-uml-symbolic", Software())
+    discard StencilsShape("uml2-structured-class", i18n.Tr("Structured Class"), 320.0, 200.0, "structured classifier parts container").Box(320.0, 200.0).Fill(StencilKitRect(0.0, 0.0, 320.0, 200.0)).Line("M0 32 H320").Defaults("bold:1").Text(i18n.Tr("StructuredClass")).Label(4.0, 2.0, 312.0, 28.0).AsContainer().PortsEight()
+    discard StencilsShape("uml2-part", i18n.Tr("Part"), 140.0, 50.0, "part property role").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Text(i18n.Tr("part : Type")).PortsBox()
+    discard StencilsShape("uml2-part-reference", i18n.Tr("Part Reference"), 140.0, 50.0, "reference property dashed").Solid(StencilKitRect(0.0, 0.0, 100.0, 100.0), "@fill").Line(StencilKitDashedRect(0.0, 0.0, 100.0, 100.0, 5.0, 3.0)).Text(i18n.Tr("ref : Type")).PortsBox()
+    discard StencilsShape("uml2-collaboration", i18n.Tr("Collaboration"), 260.0, 160.0, "collaboration dashed ellipse").Solid(StencilKitEllipse(50.0, 50.0, 50.0, 50.0), "@fill").Line(StencilKitDashedEllipse(50.0, 50.0, 50.0, 50.0, 28)).Line(StencilKitDashedLine(6.0, 30.0, 94.0, 30.0, 3.0, 2.0)).Defaults("valign:top").Text(i18n.Tr("Collaboration")).Label(20.0, 8.0, 60.0, 20.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-collaboration-use", i18n.Tr("Collaboration Use"), 150.0, 70.0, "collaboration use dashed ellipse").Solid(StencilKitEllipse(50.0, 50.0, 50.0, 50.0), "@fill").Line(StencilKitDashedEllipse(50.0, 50.0, 50.0, 50.0, 20)).Text(i18n.Tr("use : Collaboration")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
+    discard StencilsShape("uml2-profile", i18n.Tr("Profile"), 180.0, 120.0, "profile package stereotype").Box(180.0, 120.0).Fill(StencilKitRect(0.0, 0.0, 72.0, 22.0)).Fill(StencilKitRect(0.0, 22.0, 180.0, 98.0)).Defaults("valign:top").Text(i18n.Tr("«profile»\nName")).Label(4.0, 26.0, 172.0, 36.0).AsContainer().PortsBox()
+    discard StencilsShape("uml2-extension", i18n.Tr("Extension Arrow"), 120.0, 20.0, "extension metaclass arrow filled").Line("M0 50 H84").Dark(StencilKitPoly(cells.RealsOf([100.0, 50.0, 84.0, 5.0, 84.0, 95.0]), true)).Defaults("fill-kind:none").Label(0.0, 100.0, 100.0, 100.0).Port(0.0, 50.0).Port(100.0, 50.0)
+}

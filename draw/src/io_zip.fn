@@ -1,0 +1,105 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import sinty.zip
+
+fn zipFault(error zip.ZipError) values.Fault {
+    const code = "ZipError.UNSUPPORTED" if error.Kind == zip.ErrorKind.Unsupported else "ZipError.FORMAT"
+    values.NewFault("Singularity.Apps.Draw." + code, error.Message)
+}
+
+fn packedOf(data values.Octets) numeric.Octets {
+    const packed = numeric.OctetsOf(data.ToBytes()) else { return numeric.NewOctets(0) }
+    packed
+}
+
+fn unpacked(data numeric.Octets) values.Octets {
+    const plain = data.ToBytes() else { return values.NewOctets(0) }
+    values.OctetsOfBytes(plain)
+}
+
+/// Reads the files of a ZIP archive.
+struct ZipReader {
+    cell cells.Cell<zip.Reader>
+
+    fn Clone(self) ZipReader { ZipReader { cell = self.cell.Clone() } }
+
+    fn Same(self, other ZipReader) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Has(self, name String) bool {
+        cells.Read<zip.Reader, bool>(self.cell, fn(reader zip.Reader) bool capture(name) { reader.Has(name) })
+    }
+
+    fn Names(self) cells.Set<String> {
+        const names = cells.TextSet()
+        self.cell.With(fn(reader zip.Reader) void capture(names) {
+            const found = reader.Names()
+            var at = 0
+            while at < found.Len() {
+                discard names.Add(found.At(at))
+                at += 1
+            }
+        })
+        names
+    }
+
+    fn Read(self, name String) Result<values.Octets, values.Fault> {
+        cells.Read<zip.Reader, Result<values.Octets, values.Fault>>(self.cell, fn(reader zip.Reader) Result<values.Octets, values.Fault> capture(name) {
+            const read = reader.Read(name) else error { return .Err(zipFault(error)) }
+            const found = read else { return .Ok(values.NoOctets()) }
+            .Ok(unpacked(found))
+        })
+    }
+
+    fn ReadText(self, name String) Result<Option<String>, values.Fault> {
+        cells.Read<zip.Reader, Result<Option<String>, values.Fault>>(self.cell, fn(reader zip.Reader) Result<Option<String>, values.Fault> capture(name) {
+            const read = reader.ReadText(name) else error { return .Err(zipFault(error)) }
+            .Ok(cells.CopyOption(read))
+        })
+    }
+}
+
+fn NoZipReader() ZipReader { ZipReader { cell = cells.NullCell<zip.Reader>() } }
+
+fn NewZipReader(data values.Octets) Result<ZipReader, values.Fault> {
+    const packed = packedOf(data)
+    const reader = zip.NewReader($packed) else error { return .Err(zipFault(error)) }
+    .Ok(ZipReader { cell = cells.NewCell<zip.Reader>($reader) })
+}
+
+/// Builds a ZIP archive.
+struct ZipWriter {
+    cell cells.Cell<zip.Writer>
+
+    fn Clone(self) ZipWriter { ZipWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other ZipWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn AddText(self, name String, text String, compress bool) Result<bool, values.Fault> {
+        return self.Add(name, values.OctetsOfText(text), compress)
+    }
+
+    fn Add(self, name String, content values.Octets, compress bool) Result<bool, values.Fault> {
+        const packed = packedOf(content)
+        cells.Change<zip.Writer, Result<bool, values.Fault>>(self.cell, fn(&writer zip.Writer) Result<bool, values.Fault> capture(name, packed, compress) {
+            match writer.Add(name, packed, compress) {
+                Ok: .Ok(true)
+                Err(error): .Err(zipFault(error))
+            }
+        })
+    }
+
+    fn Finish(self) values.Octets {
+        cells.Change<zip.Writer, values.Octets>(self.cell, fn(&writer zip.Writer) values.Octets { unpacked(writer.Finish()) })
+    }
+}
+
+fn NoZipWriter() ZipWriter { ZipWriter { cell = cells.NullCell<zip.Writer>() } }
+
+fn NewZipWriter() ZipWriter { ZipWriter { cell = cells.NewCell<zip.Writer>(zip.NewWriter()) } }

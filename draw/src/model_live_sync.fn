@@ -1,0 +1,623 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct liveStampData {
+    clock i64
+    peer String
+}
+
+struct LiveStamp implements cells.Handle<LiveStamp> {
+    cell cells.Cell<liveStampData>
+
+    fn Clone(self) LiveStamp { LiveStamp { cell = self.cell.Clone() } }
+
+    fn Same(self, other LiveStamp) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Clock(self) i64 { cells.Read(self.cell, fn(data liveStampData) i64 { data.clock }) }
+
+    fn SetClock(self, value i64) void { self.cell.Edit(fn(&data liveStampData) void capture(value) { data.clock = value }) }
+
+    fn Peer(self) String { cells.Read(self.cell, fn(data liveStampData) String { strings.Copy(data.peer) }) }
+
+    fn SetPeer(self, value String) void { self.cell.Edit(fn(&data liveStampData) void capture(value) { data.peer = strings.Copy(value) }) }
+
+    fn NewerThan(self, c i64, p String) bool {
+        return self.Clock() > c || self.Clock() == c && strings.Compare(self.Peer(), strings.Copy(p)) > 0
+    }
+}
+
+fn NoLiveStamp() LiveStamp { LiveStamp { cell = cells.NullCell<liveStampData>() } }
+
+fn liveStampFields() liveStampData {
+
+    liveStampData {
+        clock = 0
+        peer = ""
+    }
+}
+
+fn freshLiveStamp() LiveStamp {
+
+    LiveStamp { cell = cells.NewCell(liveStampFields()) }
+}
+
+fn NewLiveStamp(clock i64, peer String) LiveStamp {
+    const made = freshLiveStamp()
+    made.SetClock(clock)
+    made.SetPeer(strings.Copy(peer))
+    made
+}
+
+struct drawLiveSyncData {
+    doc Document
+    peer String
+    clock i64
+    conflictsLost i32
+    stateValue cells.Map<String, String>
+    stamps cells.Map<String, LiveStamp>
+    queued cells.List<jsondoc.Object>
+    applying bool
+    handler u64
+    outgoingEvent cells.Signal<jsondoc.Object>
+    appliedEvent cells.Signal<bool>
+}
+
+struct DrawLiveSync implements cells.Handle<DrawLiveSync> {
+    cell cells.Cell<drawLiveSyncData>
+
+    fn Clone(self) DrawLiveSync { DrawLiveSync { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawLiveSync) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) Document { cells.Read(self.cell, fn(data drawLiveSyncData) Document { data.doc.Clone() }) }
+
+    fn SetDoc(self, value Document) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Peer(self) String { cells.Read(self.cell, fn(data drawLiveSyncData) String { strings.Copy(data.peer) }) }
+
+    fn SetPeer(self, value String) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.peer = strings.Copy(value) }) }
+
+    fn Clock(self) i64 { cells.Read(self.cell, fn(data drawLiveSyncData) i64 { data.clock }) }
+
+    fn SetClock(self, value i64) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.clock = value }) }
+
+    fn ConflictsLost(self) i32 { cells.Read(self.cell, fn(data drawLiveSyncData) i32 { data.conflictsLost }) }
+
+    fn SetConflictsLost(self, value i32) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.conflictsLost = value }) }
+
+    fn State(self) cells.Map<String, String> { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Map<String, String> { data.stateValue.Clone() }) }
+
+    fn SetState(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.stateValue = value.Clone() }) }
+
+    fn Stamps(self) cells.Map<String, LiveStamp> { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Map<String, LiveStamp> { data.stamps.Clone() }) }
+
+    fn SetStamps(self, value cells.Map<String, LiveStamp>) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.stamps = value.Clone() }) }
+
+    fn Queued(self) cells.List<jsondoc.Object> { cells.Read(self.cell, fn(data drawLiveSyncData) cells.List<jsondoc.Object> { data.queued.Clone() }) }
+
+    fn SetQueued(self, value cells.List<jsondoc.Object>) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.queued = value.Clone() }) }
+
+    fn Applying(self) bool { cells.Read(self.cell, fn(data drawLiveSyncData) bool { data.applying }) }
+
+    fn SetApplying(self, value bool) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.applying = value }) }
+
+    fn Handler(self) u64 { cells.Read(self.cell, fn(data drawLiveSyncData) u64 { data.handler }) }
+
+    fn SetHandler(self, value u64) void { self.cell.Edit(fn(&data drawLiveSyncData) void capture(value) { data.handler = value }) }
+
+    fn OnOutgoing(self, $handler fn(jsondoc.Object) void) u64 { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<jsondoc.Object> { data.outgoingEvent.Clone() }).Connect($handler) }
+
+    fn EmitOutgoing(self, message jsondoc.Object) void { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<jsondoc.Object> { data.outgoingEvent.Clone() }).Emit(message) }
+
+    fn ForgetOutgoing(self, id u64) void { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<jsondoc.Object> { data.outgoingEvent.Clone() }).Disconnect(id) }
+
+    fn OnApplied(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<bool> { data.appliedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitApplied(self) void { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<bool> { data.appliedEvent.Clone() }).Emit(true) }
+
+    fn ForgetApplied(self, id u64) void { cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<bool> { data.appliedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<jsondoc.Object> { data.outgoingEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data drawLiveSyncData) cells.Signal<bool> { data.appliedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Detach(self) void {
+        if self.Handler() != 0 {
+            self.Doc().ForgetChanged(self.Handler())
+        }
+        self.SetHandler(0)
+    }
+
+    fn Snapshot(self) jsondoc.Object {
+        const o = jsondoc.NewObject()
+        o.SetIntMember("clock", self.Clock())
+        const st = jsondoc.NewObject()
+        const table = self.State()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            st.SetStringMember(key, entry)
+        }
+        o.SetObjectMember("state", st)
+        const sp = jsondoc.NewObject()
+        const table2 = self.Stamps()
+        for key2 in table2.Keys().Items() {
+            const entry2 = table2.At(key2)
+            const a = jsondoc.NewArray()
+            a.AddIntElement(entry2.Clock())
+            a.AddStringElement(entry2.Peer())
+            sp.SetArrayMember(key2, a)
+        }
+        o.SetObjectMember("stamps", sp)
+        o.SetStringMember("format", "sdraw-live-1")
+        return o
+    }
+
+    fn LoadStamps(self, st jsondoc.Object) void {
+        if st.HasMember("clock") {
+            self.SetClock(values.MaxLong(self.Clock(), st.GetIntMember("clock")))
+        }
+        if !st.HasMember("stamps") return
+        const sp = st.GetObjectMember("stamps")
+        for k in sp.GetMembers().Items() {
+            const a = sp.GetArrayMember(k)
+            if a.GetLength() == 2 {
+                self.Stamps().Set(strings.Copy(k), NewLiveStamp(a.GetIntElement(0), a.GetStringElement(1)))
+            }
+        }
+    }
+
+    fn OnChanged(self) void {
+        if self.Applying() return
+        const now = DrawLiveSyncKeysOf(self.Doc())
+        const changes = jsondoc.NewArray()
+        self.SetClock(self.Clock() + 1)
+        for key in now.Keys().Items() {
+            const entry = now.At(key)
+            const old = self.State().Get(key)
+            if cells.IsText(old, entry) continue
+            changes.AddObjectElement(self.ChangeJson(key, .Some(strings.Copy(entry))))
+        }
+        for k in self.State().Keys().Items() {
+            if now.Has(k) continue
+            changes.AddObjectElement(self.ChangeJson(k, .None))
+        }
+        self.SetState(now.Clone())
+        if changes.GetLength() > 0 {
+            const m = jsondoc.NewObject()
+            m.SetStringMember("t", "draw")
+            m.SetArrayMember("changes", changes)
+            self.EmitOutgoing(m)
+        }
+        if self.Queued().Size() > 0 && !self.Doc().InEdit() {
+            const list = cells.NewList<jsondoc.Object>(fn(value jsondoc.Object) jsondoc.Object { value.Clone() }, fn(left jsondoc.Object, right jsondoc.Object) bool { false })
+            list.AddAll(self.Queued())
+            self.Queued().Clear()
+            for q in list.Items() {
+                self.Receive(q)
+            }
+        }
+    }
+
+    fn ChangeJson(self, key String, valueValue Option<String>) jsondoc.Object {
+        self.Stamps().Set(strings.Copy(key), NewLiveStamp(self.Clock(), self.Peer()))
+        const c = jsondoc.NewObject()
+        c.SetStringMember("k", key)
+        if !valueValue.IsNone() {
+            c.SetStringMember("v", cells.OrEmpty(valueValue))
+        } else {
+            c.SetNullMember("v")
+        }
+        c.SetIntMember("c", self.Clock())
+        c.SetStringMember("p", self.Peer())
+        return c
+    }
+
+    fn Receive(self, m jsondoc.Object) void {
+        if !m.HasMember("changes") return
+        if self.Doc().InEdit() {
+            self.Queued().Add(m.Clone())
+            return
+        }
+        const accepted = cells.TextMap<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) })
+        for n in m.GetArrayMember("changes").GetElements().Items() {
+            const c = n.GetObject()
+            const k = c.GetStringMember("k")
+            const cl = c.GetIntMember("c")
+            const p = c.GetStringMember("p")
+            if p == self.Peer() continue
+            self.SetClock(values.MaxLong(self.Clock(), cl))
+            const mine = values.ValueOr<LiveStamp>(self.Stamps().Get(k), NoLiveStamp())
+            if !mine.IsNull() && mine.NewerThan(cl, p) {
+                self.SetConflictsLost(self.ConflictsLost() + 1)
+                continue
+            }
+            self.Stamps().Set(strings.Copy(k), NewLiveStamp(cl, p))
+            const vn = c.GetMember("v")
+            accepted.Set(strings.Copy(k), .Some(c.GetStringMember("v")) if !vn.IsNull() && vn.GetNodeType() == jsondoc.NodeType.Value else .None)
+        }
+        if accepted.Size() == 0 return
+        self.Apply(accepted)
+    }
+
+    fn Apply(self, accepted cells.Map<String, Option<String>>) void {
+        const changed = cells.TextSet()
+        values.AddKeys(changed, accepted.Keys())
+        const map = cells.TextTable()
+        values.SetAll(map, self.State())
+        for key in accepted.Keys().Items() {
+            const entry = accepted.At(key)
+            if !entry.IsNone() {
+                map.Set(strings.Copy(key), cells.OrEmpty(entry))
+            } else {
+                discard map.Unset(key)
+            }
+        }
+        const currentPage = self.Doc().Page().IdValue()
+        self.SetApplying(true)
+        DrawLiveSyncMaterialize(self.Doc(), self.Doc().Pages(), map, changed, false)
+        for s in self.Doc().History().Items() {
+            DrawLiveSyncPatchSnapshot(s, accepted)
+        }
+        var idx = 0
+        for i in range(0, self.Doc().Pages().Size(), 1) {
+            if self.Doc().Pages().At(i).IdValue() == currentPage {
+                idx = i
+            }
+        }
+        self.Doc().SetPageIndex(idx)
+        self.Doc().EnsureIds()
+        self.Doc().SyncIds()
+        self.Doc().LinkBackgrounds()
+        self.Doc().SetModified(true)
+        self.Doc().EmitPagesChanged()
+        self.Doc().EmitChanged()
+        self.SetApplying(false)
+        self.SetState(DrawLiveSyncKeysOf(self.Doc()))
+        self.EmitApplied()
+    }
+}
+
+fn NoDrawLiveSync() DrawLiveSync { DrawLiveSync { cell = cells.NullCell<drawLiveSyncData>() } }
+
+fn drawLiveSyncFields() drawLiveSyncData {
+
+    drawLiveSyncData {
+        doc = NoDocument()
+        peer = ""
+        clock = 0
+        conflictsLost = 0
+        stateValue = cells.NullMap<String, String>()
+        stamps = cells.TextMap<LiveStamp>(fn(value LiveStamp) LiveStamp { value.Clone() })
+        queued = cells.NewList<jsondoc.Object>(fn(value jsondoc.Object) jsondoc.Object { value.Clone() }, fn(left jsondoc.Object, right jsondoc.Object) bool { false })
+        applying = false
+        handler = 0
+        outgoingEvent = cells.NewSignal<jsondoc.Object>()
+        appliedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshDrawLiveSync() DrawLiveSync {
+
+    DrawLiveSync { cell = cells.NewCell(drawLiveSyncFields()) }
+}
+
+fn NewDrawLiveSync(doc Document, peer String) DrawLiveSync {
+    const made = freshDrawLiveSync()
+    made.SetDoc(doc.Clone())
+    made.SetPeer(strings.Copy(peer))
+    made.SetState(DrawLiveSyncKeysOf(doc))
+    const owner = made.Clone()
+    made.SetHandler(doc.OnChanged(fn() void capture($owner) { discard owner.OnChanged() }))
+    made
+}
+
+fn DrawLiveSyncItemKey(page String, item String) String {
+    return "item/" + page + "/" + item
+}
+
+fn DrawLiveSyncJoinIds(ids cells.List<String>) String {
+    const sb = cells.NewWriter()
+    for id in ids.Items() {
+        if sb.Len() > 0 {
+            sb.AppendChar(10)
+        }
+        sb.Append(id)
+    }
+    return sb.Text()
+}
+
+fn DrawLiveSyncHeaderOf(d Document) String {
+    const t = NewDocument()
+    t.Pages().Clear()
+    t.SetGridSize(d.GridSize())
+    t.SetUnits(d.Units())
+    t.SetTitle(d.Title())
+    t.SetThemeId(d.ThemeId())
+    t.SetThemeVariant(d.ThemeVariant())
+    t.SetValidationRules(d.ValidationRules())
+    t.SetCustomTheme(d.CustomTheme())
+    values.AddKeys(t.IgnoredIssues(), d.IgnoredIssues().Keys())
+    t.DataSources().AddAll(d.DataSources())
+    t.DataGraphics().AddAll(d.DataGraphics())
+    t.SetPageIndex(0)
+    return NativeFormatSerializeDocument(t)
+}
+
+fn DrawLiveSyncPageHeaderOf(p Page) String {
+    const keep = p.Items()
+    p.SetItems(cells.Handles<Item>())
+    const w = NewXmlWriter(true, false)
+    discard w.Start("sdraw").Attr("xmlns", .Some(NativeFormatNs())).Attr("version", .Some("1"))
+    NativeFormatWritePage(w, p)
+    const s = w.Finish()
+    p.SetItems(keep.Clone())
+    return s
+}
+
+fn DrawLiveSyncAddPageKeys(map cells.Map<String, String>, p Page) void {
+    map.Set("page/" + p.IdValue(), DrawLiveSyncPageHeaderOf(p))
+    const ids = cells.Texts()
+    for it in p.Items().Items() {
+        ids.Add(it.IdValue())
+        const one = cells.Handles<Item>()
+        one.Add(it.Clone())
+        map.Set(DrawLiveSyncItemKey(p.IdValue(), it.IdValue()), NativeFormatSerializeItems(one))
+    }
+    map.Set("order/" + p.IdValue(), DrawLiveSyncJoinIds(ids))
+}
+
+fn DrawLiveSyncKeysOf(d Document) cells.Map<String, String> {
+    const map = cells.TextTable()
+    map.Set("doc", DrawLiveSyncHeaderOf(d))
+    const ids = cells.Texts()
+    for p in d.Pages().Items() {
+        ids.Add(p.IdValue())
+        DrawLiveSyncAddPageKeys(map, p)
+    }
+    map.Set("pages", DrawLiveSyncJoinIds(ids))
+    return map
+}
+
+fn DrawLiveSyncMapFrom(st jsondoc.Object) cells.Map<String, String> {
+    const map = cells.TextTable()
+    if !st.HasMember("state") return map
+    const o = st.GetObjectMember("state")
+    for k in o.GetMembers().Items() {
+        map.Set(strings.Copy(k), o.GetStringMember(k))
+    }
+    return map
+}
+
+fn DrawLiveSyncDocumentFrom(st jsondoc.Object) Result<Document, values.Fault> {
+    const map = DrawLiveSyncMapFrom(st)
+    if !map.Has("doc") || !map.Has("pages") {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The live drawing is not complete.")))
+    }
+    const got = NativeFormatParseDocument(cells.OrEmpty(map.Get("doc"))) else fault { return .Err(fault) }
+    const d = got.Clone()
+    d.Pages().Clear()
+    const changed = cells.TextSet()
+    values.AddKeys(changed, map.Keys())
+    DrawLiveSyncMaterialize(d, d.Pages(), map, changed, true)
+    d.SetPageIndex(0)
+    d.EnsureIds()
+    d.SyncIds()
+    d.ClearHistory()
+    d.SetModified(false)
+    return .Ok(d)
+}
+
+fn DrawLiveSyncParsePageHeader(xml String) Page {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NativeFormatParseDocument(xml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const hd = got.Clone()
+        return hd.Pages().At(0) if hd.Pages().Size() > 0 else NoPage()
+    }
+    match failure {
+        Some(e): {
+            return NoPage()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn DrawLiveSyncParseItem(xml String) Item {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NativeFormatParseItems(xml) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const list = got.Clone()
+        return list.At(0) if list.Size() > 0 else NoItem()
+    }
+    match failure {
+        Some(e): {
+            return NoItem()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn DrawLiveSyncSplitIds(s Option<String>) cells.List<String> {
+    var outIds = cells.Texts()
+    if s.IsNone() return outIds.Copy()
+    for id in cells.Split(cells.OrEmpty(s), "\n", 0).Items() {
+        if id != "" {
+            outIds.Add(strings.Copy(id))
+        }
+    }
+    return outIds.Copy()
+}
+
+fn DrawLiveSyncMaterialize(headerTarget Document, pages cells.List<Page>, map cells.Map<String, String>, changed cells.Set<String>, all bool) void {
+    if !headerTarget.IsNull() && changed.Has("doc") && map.Has("doc") {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = NativeFormatParseDocument(cells.OrEmpty(map.Get("doc"))) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const hd = got.Clone()
+            headerTarget.SetGridSize(hd.GridSize())
+            headerTarget.SetUnits(hd.Units())
+            headerTarget.SetTitle(hd.Title())
+            headerTarget.SetThemeId(hd.ThemeId())
+            headerTarget.SetThemeVariant(hd.ThemeVariant())
+            headerTarget.SetValidationRules(hd.ValidationRules())
+            headerTarget.SetCustomTheme(hd.CustomTheme())
+            headerTarget.IgnoredIssues().Clear()
+            values.AddKeys(headerTarget.IgnoredIssues(), hd.IgnoredIssues().Keys())
+            headerTarget.DataSources().Clear()
+            headerTarget.DataSources().AddAll(hd.DataSources())
+            headerTarget.DataGraphics().Clear()
+            headerTarget.DataGraphics().AddAll(hd.DataGraphics())
+            break
+        }
+        match failure {
+            Some(e): {
+                values.Warn("draw live: " + e.Message)
+            }
+            None: {}
+        }
+    }
+    const existing = cells.TextMap<Page>(fn(value Page) Page { value.Clone() })
+    for p in pages.Items() {
+        existing.Set(p.IdValue(), p.Clone())
+    }
+    var order = DrawLiveSyncSplitIds(map.Get("pages")) if map.Has("pages") else cells.Texts()
+    if order.Size() == 0 {
+        for p2 in pages.Items() {
+            order.Add(p2.IdValue())
+        }
+    }
+    const result = cells.Handles<Page>()
+    for pid in order.Items() {
+        if !map.Has("page/" + pid) && !existing.Has(pid) continue
+        var page = values.ValueOr<Page>(existing.Get(pid), NoPage())
+        if page.IsNull() || changed.Has("page/" + pid) && map.Has("page/" + pid) {
+            const parsed = DrawLiveSyncParsePageHeader(cells.OrEmpty(map.Get("page/" + pid))) if map.Has("page/" + pid) else NoPage()
+            if !parsed.IsNull() {
+                parsed.SetIdValue(strings.Copy(pid))
+                if !page.IsNull() {
+                    parsed.SetItems(page.Items())
+                }
+                page = parsed.Clone()
+            }
+        }
+        if page.IsNull() continue
+        const prefix = "item/" + pid + "/"
+        var touched = all || changed.Has("order/" + pid)
+        if !touched {
+            for k in changed.Keys().Items() {
+                if strings.StartsWith(k, prefix) {
+                    touched = true
+                    break
+                }
+            }
+        }
+        if touched {
+            const current = cells.TextMap<Item>(fn(value Item) Item { value.Clone() })
+            for it in page.Items().Items() {
+                current.Set(it.IdValue(), it.Clone())
+            }
+            const items = cells.Handles<Item>()
+            const placed = cells.TextSet()
+            const ids = DrawLiveSyncSplitIds(map.Get("order/" + pid)) if map.Has("order/" + pid) else cells.Texts()
+            for iid in ids.Items() {
+                if placed.Has(iid) continue
+                const key = prefix + iid
+                var it2 = NoItem()
+                if map.Has(key) {
+                    if all || changed.Has(key) || !current.Has(iid) {
+                        it2 = DrawLiveSyncParseItem(cells.OrEmpty(map.Get(key)))
+                    } else {
+                        it2 = values.ValueOr<Item>(current.Get(iid), NoItem())
+                    }
+                } else {
+                    if !changed.Has(key) {
+                        it2 = values.ValueOr<Item>(current.Get(iid), NoItem())
+                    }
+                }
+                if it2.IsNull() continue
+                it2.SetIdValue(strings.Copy(iid))
+                items.Add(it2.Clone())
+                discard placed.Add(strings.Copy(iid))
+            }
+            for it2 in page.Items().Items() {
+                if placed.Has(it2.IdValue()) continue
+                const key = prefix + it2.IdValue()
+                if changed.Has(key) && !map.Has(key) continue
+                var keep = it2.Clone()
+                if changed.Has(key) && map.Has(key) {
+                    keep = DrawLiveSyncParseItem(cells.OrEmpty(map.Get(key)))
+                }
+                if keep.IsNull() continue
+                items.Add(keep.Clone())
+                discard placed.Add(it2.IdValue())
+            }
+            for k in changed.Keys().Items() {
+                if !strings.StartsWith(k, prefix) || !map.Has(k) continue
+                const iid2 = cells.Substring(k, cells.Length(prefix), -1)
+                if placed.Has(iid2) continue
+                const it3 = DrawLiveSyncParseItem(cells.OrEmpty(map.Get(k)))
+                if it3.IsNull() continue
+                it3.SetIdValue(strings.Copy(iid2))
+                items.Add(it3.Clone())
+                discard placed.Add(strings.Copy(iid2))
+            }
+            page.SetItems(items.Clone())
+        }
+        result.Add(page.Clone())
+    }
+    pages.Clear()
+    pages.AddAll(result)
+    for p2 in pages.Items() {
+        RouterRouteAll(p2)
+    }
+}
+
+fn DrawLiveSyncPatchSnapshot(s Snapshot, accepted cells.Map<String, Option<String>>) void {
+    const map = cells.TextTable()
+    const ids = cells.Texts()
+    for p in s.Pages().Items() {
+        ids.Add(p.IdValue())
+        DrawLiveSyncAddPageKeys(map, p)
+    }
+    map.Set("pages", DrawLiveSyncJoinIds(ids))
+    const changed = cells.TextSet()
+    for key in accepted.Keys().Items() {
+        const entry = accepted.At(key)
+        if key == "doc" continue
+        discard changed.Add(strings.Copy(key))
+        if !entry.IsNone() {
+            map.Set(strings.Copy(key), cells.OrEmpty(entry))
+        } else {
+            discard map.Unset(key)
+        }
+    }
+    if changed.Size() == 0 return
+    DrawLiveSyncMaterialize(NoDocument(), s.Pages(), map, changed, false)
+    s.SetPageIndex(numeric.ClampInt(s.PageIndex(), 0, numeric.MaxInt(0, s.Pages().Size() - 1)))
+}

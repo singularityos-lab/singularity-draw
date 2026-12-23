@@ -1,0 +1,370 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.text as strings
+
+enum FileKind {
+    Odg
+    Fodg
+    Vsdx
+    Drawio
+    Svg
+    Native
+    Image
+    Ora
+    Vsd
+    Unknown
+}
+
+methods FileKind {
+    fn Value(self) i32 {
+        match self {
+            Odg: 0
+            Fodg: 1
+            Vsdx: 2
+            Drawio: 3
+            Svg: 4
+            Native: 5
+            Image: 6
+            Ora: 7
+            Vsd: 8
+            Unknown: 9
+        }
+    }
+
+    fn CanSave(self) bool {
+        match self {
+            Odg: true
+            Fodg: true
+            Vsdx: true
+            Drawio: true
+            Svg: true
+            Native: true
+            Ora: true
+            _: false
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn FileKindOf(value i32) FileKind {
+    if value == 1 return FileKind.Fodg
+    if value == 2 return FileKind.Vsdx
+    if value == 3 return FileKind.Drawio
+    if value == 4 return FileKind.Svg
+    if value == 5 return FileKind.Native
+    if value == 6 return FileKind.Image
+    if value == 7 return FileKind.Ora
+    if value == 8 return FileKind.Vsd
+    if value == 9 return FileKind.Unknown
+    FileKind.Odg
+}
+
+struct svgLoaderData {
+    run fn(String) Result<Document, values.Fault>
+}
+
+struct SvgLoader implements cells.Handle<SvgLoader> {
+    cell cells.Cell<svgLoaderData>
+
+    fn Clone(self) SvgLoader { SvgLoader { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgLoader) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, text String) Result<Document, values.Fault> { cells.Read(self.cell, fn(data svgLoaderData) Result<Document, values.Fault> capture(text) { runSvgLoader(data.run, text) }) }
+}
+
+fn NoSvgLoader() SvgLoader { SvgLoader { cell = cells.NullCell<svgLoaderData>() } }
+
+fn NewSvgLoader($run fn(String) Result<Document, values.Fault>) SvgLoader { SvgLoader { cell = cells.NewCell<svgLoaderData>(svgLoaderData { run = run }) } }
+
+fn runSvgLoader(call fn(String) Result<Document, values.Fault>, text String) Result<Document, values.Fault> { call(text) }
+
+struct svgDocumentWriterData {
+    run fn(Document) Result<String, values.Fault>
+}
+
+struct SvgDocumentWriter implements cells.Handle<SvgDocumentWriter> {
+    cell cells.Cell<svgDocumentWriterData>
+
+    fn Clone(self) SvgDocumentWriter { SvgDocumentWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgDocumentWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, document Document) Result<String, values.Fault> { cells.Read(self.cell, fn(data svgDocumentWriterData) Result<String, values.Fault> capture(document) { runSvgDocumentWriter(data.run, document) }) }
+}
+
+fn NoSvgDocumentWriter() SvgDocumentWriter { SvgDocumentWriter { cell = cells.NullCell<svgDocumentWriterData>() } }
+
+fn NewSvgDocumentWriter($run fn(Document) Result<String, values.Fault>) SvgDocumentWriter { SvgDocumentWriter { cell = cells.NewCell<svgDocumentWriterData>(svgDocumentWriterData { run = run }) } }
+
+fn runSvgDocumentWriter(call fn(Document) Result<String, values.Fault>, document Document) Result<String, values.Fault> { call(document) }
+
+struct formatsData {
+    made bool
+}
+
+struct Formats implements cells.Handle<Formats> {
+    cell cells.Cell<formatsData>
+
+    fn Clone(self) Formats { Formats { cell = self.cell.Clone() } }
+
+    fn Same(self, other Formats) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFormats() Formats { Formats { cell = cells.NullCell<formatsData>() } }
+
+fn formatsFields() formatsData {
+
+    formatsData {
+        made = true
+    }
+}
+
+fn freshFormats() Formats {
+
+    Formats { cell = cells.NewCell(formatsFields()) }
+}
+
+fn NewFormats() Formats {
+    const made = freshFormats()
+    made
+}
+
+@threadlocal
+var formatsSvgLoaderKept SvgLoader = NoSvgLoader()
+
+fn FormatsSvgLoader() SvgLoader { formatsSvgLoaderKept.With(fn(value SvgLoader) SvgLoader { value.Clone() }) }
+
+fn SetFormatsSvgLoader(fresh SvgLoader) void {
+    formatsSvgLoaderKept.Edit(fn(&value SvgLoader) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var formatsSvgWriterKept SvgDocumentWriter = NoSvgDocumentWriter()
+
+fn FormatsSvgWriter() SvgDocumentWriter { formatsSvgWriterKept.With(fn(value SvgDocumentWriter) SvgDocumentWriter { value.Clone() }) }
+
+fn SetFormatsSvgWriter(fresh SvgDocumentWriter) void {
+    formatsSvgWriterKept.Edit(fn(&value SvgDocumentWriter) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn FormatsOpenSuffixes() cells.List<String> {
+    return cells.TextsOf(["odg", "otg", "fodg", "vsdx", "vstx", "vsdm", "vssx", "vsd", "vss", "vst", "vdx", "drawio", "dio", "xml", "svg", "sdraw", "ora", "png", "jpg", "jpeg", "gif", "webp", "bmp"])
+}
+
+fn FormatsKindForPath(path String) FileKind {
+    const low = values.Down(path)
+    if strings.EndsWith(low, ".odg") || strings.EndsWith(low, ".otg") return FileKind.Odg
+    if strings.EndsWith(low, ".fodg") return FileKind.Fodg
+    if strings.EndsWith(low, ".vsdx") || strings.EndsWith(low, ".vstx") || strings.EndsWith(low, ".vsdm") || strings.EndsWith(low, ".vssx") || strings.EndsWith(low, ".vssm") || strings.EndsWith(low, ".vstm") return FileKind.Vsdx
+    if strings.EndsWith(low, ".vsd") || strings.EndsWith(low, ".vss") || strings.EndsWith(low, ".vst") || strings.EndsWith(low, ".vdx") || strings.EndsWith(low, ".vsx") || strings.EndsWith(low, ".vtx") return FileKind.Vsd
+    if strings.EndsWith(low, ".drawio") || strings.EndsWith(low, ".dio") || strings.EndsWith(low, ".drawio.xml") return FileKind.Drawio
+    if strings.EndsWith(low, ".svg") return FileKind.Svg
+    if strings.EndsWith(low, ".sdraw") return FileKind.Native
+    if strings.EndsWith(low, ".ora") return FileKind.Ora
+    if strings.EndsWith(low, ".png") || strings.EndsWith(low, ".jpg") || strings.EndsWith(low, ".jpeg") || strings.EndsWith(low, ".gif") || strings.EndsWith(low, ".webp") || strings.EndsWith(low, ".bmp") return FileKind.Image
+    if strings.EndsWith(low, ".xml") return FileKind.Drawio
+    return FileKind.Unknown
+}
+
+fn FormatsSniff(data values.Octets, path String) FileKind {
+    const k = FormatsKindForPath(path)
+    if data.Size() >= 4 && i32.From(data.At(0)) == 80 && i32.From(data.At(1)) == 75 {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = NewZipReader(data) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const zip = got.Clone()
+            if zip.Has("visio/document.xml") return FileKind.Vsdx
+            if zip.Has("stack.xml") return FileKind.Ora
+            if zip.Has("content.xml") return FileKind.Odg
+            break
+        }
+        return k
+    }
+    if data.Size() >= 8 && i32.From(data.At(0)) == 0xd0 && i32.From(data.At(1)) == 0xcf && i32.From(data.At(2)) == 0x11 && i32.From(data.At(3)) == 0xe0 return FileKind.Vsd
+    const head = cells.NewWriter()
+    var i = 0
+    while i < numeric.MinInt(data.Size(), 2048) {
+        head.Append(values.ByteText(data.At(i)))
+        i += 1
+    }
+    const h = head.Text()
+    if strings.Contains(h, "<mxfile") || strings.Contains(h, "<mxGraphModel") return FileKind.Drawio
+    if strings.Contains(h, "<VisioDocument") return FileKind.Vsd
+    if strings.Contains(h, "<sdraw") return FileKind.Native
+    if strings.Contains(h, "<office:document") return FileKind.Fodg
+    if strings.Contains(h, "<svg") return FileKind.Svg
+    return k
+}
+
+fn FormatsLoad(path String) Result<Document, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    const got2 = FormatsLoadData(data, path) else fault { return .Err(fault) }
+    const doc = got2.Clone()
+    const k = FormatsSniff(data, path)
+    doc.SetPath(.Some(strings.Copy(path)) if k.CanSave() && k != FileKind.Fodg else .None)
+    if doc.Path().IsNone() {
+        doc.SetTitle(values.BaseName(path))
+    }
+    doc.SetModified(false)
+    doc.ClearHistory()
+    return .Ok(doc)
+}
+
+fn FormatsAsText(data values.Octets) String {
+    const sb = cells.NewWriter()
+    sb.Append(cells.Substring(data.Text(), 0, data.Size()))
+    return sb.Text()
+}
+
+fn FormatsLoadData(data values.Octets, path String) Result<Document, values.Fault> {
+    var doc = NoDocument()
+    const subject = FormatsSniff(data, path)
+    match subject {
+        Odg: {
+            const got = OdgLoad(data) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        Fodg: {
+            const got = OdgLoadFlat(FormatsAsText(data)) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        Vsdx: {
+            const got = VsdxLoad(data) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        Drawio: {
+            const got = DrawioLoad(FormatsAsText(data)) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        Svg: {
+            var chosen Document = NoDocument()
+            if !FormatsSvgLoader().IsNull() {
+                const loaded = FormatsSvgLoader().Call(FormatsAsText(data)) else fault { return .Err(fault) }
+                chosen = loaded.Clone()
+            } else {
+                const got = SvgReaderLoad(FormatsAsText(data)) else fault { return .Err(fault) }
+                chosen = got.Clone()
+            }
+            doc = chosen.Clone()
+        }
+        Native: {
+            const got = NativeFormatParseDocument(FormatsAsText(data)) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        Image: {
+            const got = RasterFromImage(data) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        Ora: {
+            const got = OraLoad(data) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        Vsd: {
+            const got = VsdLoad(data) else fault { return .Err(fault) }
+            doc = got.Clone()
+        }
+        _: {
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.Tr("This file type is not supported.")))
+        }
+    }
+    doc.SyncIds()
+    doc.EnsureIds()
+    for p in doc.Pages().Items() {
+        RouterRouteAll(p)
+    }
+    return .Ok(doc)
+}
+
+fn FormatsImageItem(data values.Octets, x f64, y f64) ImageShape {
+    const img = NewImageShape()
+    img.SetBytes(data.Copy())
+    img.SetMime(ImageShapeSniffMime(data))
+    const pix = RendererPixbufFor(img)
+    var w = 200.0
+    var h = 150.0
+    if !pix.IsNull() {
+        w = f64.From(pix.Width())
+        h = f64.From(pix.Height())
+        const max = 800.0
+        if w > max || h > max {
+            const sc = max / numeric.Max(w, h)
+            w *= sc
+            h *= sc
+        }
+    }
+    img.base.SetX(x)
+    img.base.SetY(y)
+    img.base.SetW(w)
+    img.base.SetH(h)
+    return img
+}
+
+fn FormatsSave(doc Document, path String) Result<bool, values.Fault> {
+    var data = values.NoOctets()
+    const subject = FormatsKindForPath(path)
+    match subject {
+        Vsdx: {
+            const got = VsdxSave(doc) else fault { return .Err(fault) }
+            data = got.Clone()
+        }
+        Drawio: {
+            const got = DrawioSave(doc) else fault { return .Err(fault) }
+            data = values.OctetsOfText(got)
+        }
+        Native: {
+            data = values.OctetsOfText(NativeFormatSerializeDocument(doc))
+        }
+        Fodg: {
+            const got = OdgSaveFlat(doc) else fault { return .Err(fault) }
+            data = values.OctetsOfText(got)
+        }
+        Svg: {
+            if FormatsSvgWriter().IsNull() {
+                data = values.OctetsOfText(SvgWriterWritePage(doc.Page(), SvgWriterPageArea(doc.Page()), true, cells.NullList<Item>(), -1))
+            } else {
+                const written = FormatsSvgWriter().Call(doc) else fault { return .Err(fault) }
+                data = values.OctetsOfText(written)
+            }
+        }
+        Ora: {
+            const got = OraSave(doc, NoPage()) else fault { return .Err(fault) }
+            data = got.Clone()
+        }
+        _: {
+            const got = OdgSave(doc) else fault { return .Err(fault) }
+            data = got.Clone()
+        }
+    }
+    const done = FormatsWriteAtomic(path, data) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn FormatsWriteAtomic(path String, data values.Octets) Result<bool, values.Fault> {
+    const file = platform.FileForPath(path)
+    const got = file.ReplaceContents(data) else fault { return .Err(fault) }
+    .Ok(true)
+}

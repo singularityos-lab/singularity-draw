@@ -1,0 +1,639 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum BlendMode {
+    Normal
+    Multiply
+    Screen
+    Overlay
+    Darken
+    Lighten
+    ColorDodge
+    ColorBurn
+    HardLight
+    SoftLight
+    Difference
+}
+
+methods BlendMode {
+    fn Value(self) i32 {
+        match self {
+            Normal: 0
+            Multiply: 1
+            Screen: 2
+            Overlay: 3
+            Darken: 4
+            Lighten: 5
+            ColorDodge: 6
+            ColorBurn: 7
+            HardLight: 8
+            SoftLight: 9
+            Difference: 10
+        }
+    }
+
+    fn ToOperator(self) sit.CanvasOperator {
+        match self {
+            Multiply: {
+                return sit.CanvasOperator.Multiply
+            }
+            Screen: {
+                return sit.CanvasOperator.Screen
+            }
+            Overlay: {
+                return sit.CanvasOperator.Overlay
+            }
+            Darken: {
+                return sit.CanvasOperator.Darken
+            }
+            Lighten: {
+                return sit.CanvasOperator.Lighten
+            }
+            ColorDodge: {
+                return sit.CanvasOperator.ColorDodge
+            }
+            ColorBurn: {
+                return sit.CanvasOperator.ColorBurn
+            }
+            HardLight: {
+                return sit.CanvasOperator.HardLight
+            }
+            SoftLight: {
+                return sit.CanvasOperator.SoftLight
+            }
+            Difference: {
+                return sit.CanvasOperator.Difference
+            }
+            _: {
+                return sit.CanvasOperator.Over
+            }
+        }
+    }
+
+    fn ToId(self) String {
+        match self {
+            Multiply: {
+                return "multiply"
+            }
+            Screen: {
+                return "screen"
+            }
+            Overlay: {
+                return "overlay"
+            }
+            Darken: {
+                return "darken"
+            }
+            Lighten: {
+                return "lighten"
+            }
+            ColorDodge: {
+                return "color-dodge"
+            }
+            ColorBurn: {
+                return "color-burn"
+            }
+            HardLight: {
+                return "hard-light"
+            }
+            SoftLight: {
+                return "soft-light"
+            }
+            Difference: {
+                return "difference"
+            }
+            _: {
+                return "normal"
+            }
+        }
+    }
+
+    fn ToOra(self) String {
+        return "svg:src-over" if self == BlendMode.Normal else "svg:" + self.ToId()
+    }
+
+    fn Label(self) String {
+        match self {
+            Multiply: {
+                return i18n.Tr("Multiply")
+            }
+            Screen: {
+                return i18n.Tr("Screen")
+            }
+            Overlay: {
+                return i18n.Tr("Overlay")
+            }
+            Darken: {
+                return i18n.Tr("Darken")
+            }
+            Lighten: {
+                return i18n.Tr("Lighten")
+            }
+            ColorDodge: {
+                return i18n.Tr("Color Dodge")
+            }
+            ColorBurn: {
+                return i18n.Tr("Color Burn")
+            }
+            HardLight: {
+                return i18n.Tr("Hard Light")
+            }
+            SoftLight: {
+                return i18n.Tr("Soft Light")
+            }
+            Difference: {
+                return i18n.Tr("Difference")
+            }
+            _: {
+                return i18n.Tr("Normal")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn BlendModeOf(value i32) BlendMode {
+    if value == 1 return BlendMode.Multiply
+    if value == 2 return BlendMode.Screen
+    if value == 3 return BlendMode.Overlay
+    if value == 4 return BlendMode.Darken
+    if value == 5 return BlendMode.Lighten
+    if value == 6 return BlendMode.ColorDodge
+    if value == 7 return BlendMode.ColorBurn
+    if value == 8 return BlendMode.HardLight
+    if value == 9 return BlendMode.SoftLight
+    if value == 10 return BlendMode.Difference
+    BlendMode.Normal
+}
+
+fn BlendModeAll() cells.List<BlendMode> {
+    const items = cells.NewList<BlendMode>(fn(value BlendMode) BlendMode { value }, fn(left BlendMode, right BlendMode) bool { left == right })
+    items.Add(BlendMode.Normal)
+    items.Add(BlendMode.Multiply)
+    items.Add(BlendMode.Screen)
+    items.Add(BlendMode.Overlay)
+    items.Add(BlendMode.Darken)
+    items.Add(BlendMode.Lighten)
+    items.Add(BlendMode.ColorDodge)
+    items.Add(BlendMode.ColorBurn)
+    items.Add(BlendMode.HardLight)
+    items.Add(BlendMode.SoftLight)
+    items.Add(BlendMode.Difference)
+    return items.Clone()
+}
+
+fn BlendModeFromId(id Option<String>) BlendMode {
+    if id.IsNone() return BlendMode.Normal
+    var s = values.Down(cells.Strip(cells.OrEmpty(id)))
+    if strings.StartsWith(s, "svg:") {
+        s = cells.Substring(s, 4, -1)
+    }
+    if s == "src-over" return BlendMode.Normal
+    for m in BlendModeAll().Items() {
+        if m.ToId() == s return m
+    }
+    return BlendMode.Normal
+}
+
+struct pixelsData {
+    made bool
+}
+
+struct Pixels implements cells.Handle<Pixels> {
+    cell cells.Cell<pixelsData>
+
+    fn Clone(self) Pixels { Pixels { cell = self.cell.Clone() } }
+
+    fn Same(self, other Pixels) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPixels() Pixels { Pixels { cell = cells.NullCell<pixelsData>() } }
+
+fn pixelsFields() pixelsData {
+
+    pixelsData {
+        made = true
+    }
+}
+
+fn freshPixels() Pixels {
+
+    Pixels { cell = cells.NewCell(pixelsFields()) }
+}
+
+fn NewPixels() Pixels {
+    const made = freshPixels()
+    made
+}
+
+fn PixelsBlank(w i32, h i32) drawing.Picture {
+    return drawing.NewPicture(numeric.MaxInt(1, w), numeric.MaxInt(1, h))
+}
+
+fn PixelsCopy(src drawing.Picture) drawing.Picture {
+    const dst = PixelsBlank(src.Width(), src.Height())
+    const cr = dst.Canvas()
+    cr.SetOperator(sit.CanvasOperator.Source)
+    cr.SetSourceSurface(src.Surface(), 0.0, 0.0)
+    cr.Paint()
+    return dst
+}
+
+fn PixelsDecode(data values.Octets) drawing.Picture {
+    if data.Size() == 0 return drawing.NoPicture()
+    const pix = drawing.DecodeUpright(data)
+    if pix.IsNull() return drawing.NoPicture()
+    return PixelsFromPixbuf(pix)
+}
+
+fn PixelsFromPixbuf(pix drawing.Picture) drawing.Picture {
+    return PixelsCopy(pix)
+}
+
+fn PixelsToPixbuf(surf drawing.Picture, keepAlpha bool) drawing.Picture {
+    const pix = PixelsBlank(surf.Width(), surf.Height())
+    const cr = pix.Canvas()
+    if !keepAlpha {
+        cr.SetSourceRgba(1.0, 1.0, 1.0, 1.0)
+        cr.Paint()
+    }
+    cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
+    cr.Paint()
+    return pix
+}
+
+fn PixelsPng(surf drawing.Picture) values.Octets {
+    return ExportPngBytes(surf)
+}
+
+fn PixelsJpeg(surf drawing.Picture, quality i32) Result<values.Octets, values.Fault> {
+    const buf = surf.Jpeg(numeric.ClampInt(quality, 1, 100))
+    if buf.IsNull() return .Err(values.NewFault("Gdk.PixbufError.FAILED", i18n.Tr("The image could not be written.")))
+    return .Ok(buf)
+}
+
+fn PixelsGet(surf drawing.Picture, x i32, y i32) u32 {
+    return surf.At(x, y)
+}
+
+fn PixelsSet(surf drawing.Picture, x i32, y i32, v u32) void {
+    surf.Set(x, y, v)
+}
+
+fn PixelsPack(c Rgba) u32 {
+    const a = numeric.Clamp(c.A, 0.0, 1.0)
+    const ai = values.UintOfF64(numeric.Round(a * 255.0))
+    const r = values.UintOfF64(numeric.Round(numeric.Clamp(c.R, 0.0, 1.0) * a * 255.0))
+    const g = values.UintOfF64(numeric.Round(numeric.Clamp(c.G, 0.0, 1.0) * a * 255.0))
+    const b = values.UintOfF64(numeric.Round(numeric.Clamp(c.B, 0.0, 1.0) * a * 255.0))
+    return ((values.ShlU32(ai, 24) | values.ShlU32(r, 16)) | values.ShlU32(g, 8)) | b
+}
+
+fn PixelsUnpack(v u32) Rgba {
+    const a = f64.From((v >> 24) & 0xff) / 255.0
+    if a <= 0.0 return NewRgba(0.0, 0.0, 0.0, 0.0)
+    return NewRgba(f64.From((v >> 16) & 0xff) / 255.0 / a, f64.From((v >> 8) & 0xff) / 255.0 / a, f64.From(v & 0xff) / 255.0 / a, a)
+}
+
+struct rasterItemData {
+    surface drawing.Picture
+    dirty bool
+}
+
+struct RasterItem implements cells.Handle<RasterItem> {
+    base ImageShape
+    cell cells.Cell<rasterItemData>
+
+    fn Clone(self) RasterItem { RasterItem { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other RasterItem) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Surface(self) drawing.Picture { cells.Read(self.cell, fn(data rasterItemData) drawing.Picture { data.surface.Clone() }) }
+
+    fn SetSurface(self, value drawing.Picture) void { self.cell.Edit(fn(&data rasterItemData) void capture(value) { data.surface = value.Clone() }) }
+
+    fn Dirty(self) bool { cells.Read(self.cell, fn(data rasterItemData) bool { data.dirty }) }
+
+    fn SetDirty(self, value bool) void { self.cell.Edit(fn(&data rasterItemData) void capture(value) { data.dirty = value }) }
+
+    fn PixelW(self) i32 {
+        return self.Pixels().Width()
+    }
+
+    fn PixelH(self) i32 {
+        return self.Pixels().Height()
+    }
+
+    fn Duplicate(self) Item {
+        const r = NewRasterItem()
+        self.base.base.CopyShape(r.base.base)
+        r.base.SetBytes(self.base.Bytes().Copy())
+        r.base.SetMime(self.base.Mime())
+        r.SetSurface(self.Surface() if self.Dirty() || self.base.Bytes().Size() == 0 else drawing.NoPicture())
+        r.SetDirty(self.Dirty())
+        r.base.SetPixelWidth(self.base.PixelWidth())
+        r.base.SetPixelHeight(self.base.PixelHeight())
+        return r.base.base.base.Clone()
+    }
+
+    fn Hit(self, px f64, py f64, tolerance f64) bool {
+        return false
+    }
+
+    fn Pixels(self) drawing.Picture {
+        if self.Surface().IsNull() {
+            self.SetSurface(PixelsDecode(self.base.Bytes()))
+            if self.Surface().IsNull() {
+                self.SetSurface(PixelsBlank(values.IntOfF64(numeric.Ceil(self.base.base.W())), values.IntOfF64(numeric.Ceil(self.base.base.H()))))
+            }
+            self.base.SetPixelWidth(self.Surface().Width())
+            self.base.SetPixelHeight(self.Surface().Height())
+        }
+        return self.Surface()
+    }
+
+    fn Detach(self) void {
+        self.SetSurface(PixelsCopy(self.Pixels()))
+        self.SetDirty(true)
+    }
+
+    fn Sync(self) void {
+        const s = self.Pixels()
+        self.base.SetBytes(PixelsPng(s))
+        self.base.SetMime("image/png")
+        self.base.SetCache(drawing.NoPicture())
+        self.SetDirty(false)
+        self.base.SetPixelWidth(s.Width())
+        self.base.SetPixelHeight(s.Height())
+    }
+
+    fn ToPixel(self, px f64, py f64) Point {
+        const l = self.base.base.ToLocal(px, py)
+        const sx = f64.From(self.PixelW()) / self.base.base.W() if self.base.base.W() > 1e-6 else 1.0
+        const sy = f64.From(self.PixelH()) / self.base.base.H() if self.base.base.H() > 1e-6 else 1.0
+        return NewPoint(l.X * sx, l.Y * sy)
+    }
+
+    fn FromPixel(self, qx f64, qy f64) Point {
+        const sx = self.base.base.W() / f64.From(self.PixelW()) if self.PixelW() > 0 else 1.0
+        const sy = self.base.base.H() / f64.From(self.PixelH()) if self.PixelH() > 0 else 1.0
+        return self.base.base.ToPage(qx * sx, qy * sy)
+    }
+
+    fn PixelScale(self) f64 {
+        return f64.From(self.PixelW()) / self.base.base.W() if self.base.base.W() > 1e-6 else 1.0
+    }
+}
+
+fn NoRasterItem() RasterItem { RasterItem { base = NoImageShape() cell = cells.NullCell<rasterItemData>() } }
+
+fn rasterItemFields() rasterItemData {
+
+    rasterItemData {
+        surface = drawing.NoPicture()
+        dirty = false
+    }
+}
+
+fn freshRasterItem() RasterItem {
+    const cell0 = cells.NewCell(shapeFields())
+    const cell1 = cells.NewCell(imageShapeFields())
+    const cell2 = cells.NewCell(rasterItemFields())
+    RasterItem { base = ImageShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .RasterItem(rasterItemCells { cell0 = cell0.Clone() cell1 = cell1.Clone() cell2 = cell2.Clone() }) } cell = cell0 } cell = cell1 } cell = cell2 }
+}
+
+fn NewRasterItem() RasterItem {
+    const made = freshRasterItem()
+    made.base.base.base.Style().SetFillKind(FillKind.None)
+    made.base.base.base.Style().SetStroke("none")
+    made.base.base.base.Style().SetStrokeWidth(0.0)
+    made.base.base.SetKind("raster")
+    made
+}
+
+fn NewRasterItemBlank(pw i32, ph i32, x f64, y f64) RasterItem {
+    const made = freshRasterItem()
+    made.base.base.base.Style().SetFillKind(FillKind.None)
+    made.base.base.base.Style().SetStroke("none")
+    made.base.base.base.Style().SetStrokeWidth(0.0)
+    made.base.base.SetKind("raster")
+    made.SetSurface(PixelsBlank(pw, ph))
+    made.base.base.SetX(x)
+    made.base.base.SetY(y)
+    made.base.base.SetW(f64.From(numeric.MaxInt(1, pw)))
+    made.base.base.SetH(f64.From(numeric.MaxInt(1, ph)))
+    made.Sync()
+    made
+}
+
+fn NewRasterItemFromSurface(s drawing.Picture, x f64, y f64) RasterItem {
+    const made = freshRasterItem()
+    made.base.base.base.Style().SetFillKind(FillKind.None)
+    made.base.base.base.Style().SetStroke("none")
+    made.base.base.base.Style().SetStrokeWidth(0.0)
+    made.base.base.SetKind("raster")
+    made.SetSurface(s.Clone())
+    made.base.base.SetX(x)
+    made.base.base.SetY(y)
+    made.base.base.SetW(f64.From(s.Width()))
+    made.base.base.SetH(f64.From(s.Height()))
+    made.Sync()
+    made
+}
+
+struct rasterData {
+    made bool
+}
+
+struct Raster implements cells.Handle<Raster> {
+    cell cells.Cell<rasterData>
+
+    fn Clone(self) Raster { Raster { cell = self.cell.Clone() } }
+
+    fn Same(self, other Raster) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoRaster() Raster { Raster { cell = cells.NullCell<rasterData>() } }
+
+fn rasterFields() rasterData {
+
+    rasterData {
+        made = true
+    }
+}
+
+fn freshRaster() Raster {
+
+    Raster { cell = cells.NewCell(rasterFields()) }
+}
+
+fn NewRaster() Raster {
+    const made = freshRaster()
+    made
+}
+
+fn RasterItemFor(page Page, layerId String) RasterItem {
+    for it in page.Items().Items() {
+        const r = it.AsRasterItem()
+        if !r.IsNull() && r.base.base.base.LayerId() == layerId return r
+    }
+    return NoRasterItem()
+}
+
+fn RasterHasRaster(page Page) bool {
+    for l in page.Layers().Items() {
+        if l.Raster() return true
+    }
+    return false
+}
+
+fn RasterIsPainting(doc Document) bool {
+    for p in doc.Pages().Items() {
+        if !RasterHasRaster(p) return false
+        for it in p.Items().Items() {
+            if !it.IsRasterItem() return false
+        }
+    }
+    return true
+}
+
+fn RasterNewLayerId(page Page) String {
+    var n = 1
+    while !page.FindLayer("paint" + format.I32(n)).IsNull() {
+        n += 1
+    }
+    return "paint" + format.I32(n)
+}
+
+fn RasterNextLayerName(page Page) String {
+    var n = 1
+    for l in page.Layers().Items() {
+        if l.Raster() {
+            n += 1
+        }
+    }
+    return i18n.Fill1(i18n.Tr("Paint Layer %d"), format.I32(n))
+}
+
+fn RasterAddLayer(doc Document, page Page, name Option<String>, content RasterItem, index i32) Layer {
+    var index2 = index
+    const l = NewLayer(RasterNewLayerId(page), cells.Or(name, RasterNextLayerName(page)))
+    l.SetRaster(true)
+    if index2 < 0 || index2 > page.Layers().Size() {
+        index2 = page.Layers().Size()
+    }
+    page.Layers().Insert(index2, l.Clone())
+    const found = content.Clone()
+    const r = found.Clone() if !found.IsNull() else NewRasterItemBlank(values.IntOfF64(numeric.Ceil(page.Width())), values.IntOfF64(numeric.Ceil(page.Height())), 0.0, 0.0)
+    r.base.base.base.SetIdValue(doc.NewId("r"))
+    r.base.base.base.SetLayerId(l.IdValue())
+    page.Items().Add(r.base.base.base.Clone())
+    RasterSortItems(page)
+    page.SetActiveLayer(l.IdValue())
+    return l
+}
+
+fn RasterRemoveLayer(page Page, layer Layer) void {
+    for i in range(page.Items().Size() - 1, 0 - 1, -1) {
+        const r = page.Items().At(i).AsRasterItem()
+        if !r.IsNull() && r.base.base.base.LayerId() == layer.IdValue() {
+            discard page.Items().RemoveAt(i)
+        }
+    }
+    discard page.Layers().Remove(layer)
+}
+
+fn RasterSortItems(page Page) void {
+    const slots = cells.Ints()
+    const rasters = cells.Handles<RasterItem>()
+    for i in range(0, page.Items().Size(), 1) {
+        const r = page.Items().At(i).AsRasterItem()
+        if !r.IsNull() {
+            slots.Add(i)
+            rasters.Add(r.Clone())
+        }
+    }
+    const ordered = cells.Handles<RasterItem>()
+    for l in page.Layers().Items() {
+        for r in rasters.Items() {
+            if r.base.base.base.LayerId() == l.IdValue() && !ordered.Contains(r) {
+                ordered.Add(r.Clone())
+            }
+        }
+    }
+    for r in rasters.Items() {
+        if !ordered.Contains(r) {
+            ordered.Add(r.Clone())
+        }
+    }
+    for i in range(0, slots.Size(), 1) {
+        page.Items().Set(slots.At(i), ordered.At(i).base.base.base.Clone())
+    }
+}
+
+fn RasterNewPainting(w i32, h i32, background String) Document {
+    const doc = NewDocument()
+    const p = doc.Page()
+    p.SetWidth(f64.From(numeric.MaxInt(1, w)))
+    p.SetHeight(f64.From(numeric.MaxInt(1, h)))
+    p.SetBackground(strings.Copy(background))
+    p.Layers().Clear()
+    discard RasterAddLayer(doc, p, .None, NoRasterItem(), -1)
+    doc.SetModified(false)
+    return doc
+}
+
+fn RasterFromImage(data values.Octets) Result<Document, values.Fault> {
+    const surf = PixelsDecode(data)
+    if surf.IsNull() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't read the image.")))
+    }
+    const doc = NewDocument()
+    const p = doc.Page()
+    p.SetWidth(f64.From(surf.Width()))
+    p.SetHeight(f64.From(surf.Height()))
+    p.SetBackground("none")
+    p.Layers().Clear()
+    discard RasterAddLayer(doc, p, .Some(i18n.Tr("Background")), NewRasterItemFromSurface(surf, 0.0, 0.0), -1)
+    return .Ok(doc)
+}
+
+fn RasterRenderLayer(page Page, layer Layer) drawing.Picture {
+    const w = values.IntOfF64(numeric.Ceil(page.Width()))
+    const h = values.IntOfF64(numeric.Ceil(page.Height()))
+    const surf = PixelsBlank(w, h)
+    const cr = surf.Canvas()
+    const opts = NewRenderOptions()
+    opts.SetBackground(false)
+    opts.SetPrint(false)
+    for it in page.Items().Items() {
+        if !page.LayerOf(it).Same(layer) continue
+        const r = it.AsRasterItem()
+        if !r.IsNull() {
+            RendererDrawRaster(cr, r, 1.0, BlendMode.Normal)
+        } else {
+            RendererDrawItem(cr, it, opts)
+        }
+    }
+    return surf
+}

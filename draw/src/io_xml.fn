@@ -1,0 +1,336 @@
+package draw
+
+import sinty.cells
+import sinty.values
+import sinty.xmldoc
+import std.text as strings
+
+struct xmlWriterData {
+    sb cells.Writer
+    stack cells.List<String>
+    tagOpen bool
+    pretty bool
+    hadChildren bool
+    textInside cells.List<bool>
+}
+
+struct XmlWriter implements cells.Handle<XmlWriter> {
+    cell cells.Cell<xmlWriterData>
+
+    fn Clone(self) XmlWriter { XmlWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other XmlWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sb(self) cells.Writer { cells.Read(self.cell, fn(data xmlWriterData) cells.Writer { data.sb.Clone() }) }
+
+    fn SetSb(self, value cells.Writer) void { self.cell.Edit(fn(&data xmlWriterData) void capture(value) { data.sb = value.Clone() }) }
+
+    fn Stack(self) cells.List<String> { cells.Read(self.cell, fn(data xmlWriterData) cells.List<String> { data.stack.Clone() }) }
+
+    fn SetStack(self, value cells.List<String>) void { self.cell.Edit(fn(&data xmlWriterData) void capture(value) { data.stack = value.Clone() }) }
+
+    fn TagOpen(self) bool { cells.Read(self.cell, fn(data xmlWriterData) bool { data.tagOpen }) }
+
+    fn SetTagOpen(self, value bool) void { self.cell.Edit(fn(&data xmlWriterData) void capture(value) { data.tagOpen = value }) }
+
+    fn Pretty(self) bool { cells.Read(self.cell, fn(data xmlWriterData) bool { data.pretty }) }
+
+    fn SetPretty(self, value bool) void { self.cell.Edit(fn(&data xmlWriterData) void capture(value) { data.pretty = value }) }
+
+    fn HadChildren(self) bool { cells.Read(self.cell, fn(data xmlWriterData) bool { data.hadChildren }) }
+
+    fn SetHadChildren(self, value bool) void { self.cell.Edit(fn(&data xmlWriterData) void capture(value) { data.hadChildren = value }) }
+
+    fn TextInside(self) cells.List<bool> { cells.Read(self.cell, fn(data xmlWriterData) cells.List<bool> { data.textInside.Clone() }) }
+
+    fn SetTextInside(self, value cells.List<bool>) void { self.cell.Edit(fn(&data xmlWriterData) void capture(value) { data.textInside = value.Clone() }) }
+
+    fn CloseOpen(self) void {
+        if self.TagOpen() {
+            self.Sb().AppendChar(62)
+            self.SetTagOpen(false)
+        }
+    }
+
+    fn Indent(self) void {
+        if !self.Pretty() return
+        if self.TextInside().Size() > 0 && self.TextInside().At(self.TextInside().Size() - 1) return
+        if self.Sb().Len() > 0 && cells.ByteAt(self.Sb().Text(), self.Sb().Len() - 1) != 10 {
+            self.Sb().AppendChar(10)
+        }
+        for i in range(0, self.Stack().Size(), 1) {
+            self.Sb().Append("  ")
+        }
+    }
+
+    fn Start(self, name String) XmlWriter {
+        self.CloseOpen()
+        self.Indent()
+        self.Sb().AppendChar(60)
+        self.Sb().Append(name)
+        self.Stack().Add(strings.Copy(name))
+        self.TextInside().Add(false)
+        self.SetTagOpen(true)
+        self.SetHadChildren(false)
+        return self.Clone()
+    }
+
+    fn Attr(self, name String, valueValue Option<String>) XmlWriter {
+        if valueValue.IsNone() return self.Clone()
+        self.Sb().AppendChar(32)
+        self.Sb().Append(name)
+        self.Sb().Append("=\"")
+        self.Sb().Append(XmlWriterEscape(cells.OrEmpty(valueValue), true))
+        self.Sb().AppendChar(34)
+        return self.Clone()
+    }
+
+    fn AttrNum(self, name String, valueValue f64, decimals i32) XmlWriter {
+        return self.Attr(name, .Some(PathDataFmt(valueValue, decimals)))
+    }
+
+    fn Text(self, t String) XmlWriter {
+        self.CloseOpen()
+        self.Sb().Append(XmlWriterEscape(t, false))
+        if self.TextInside().Size() > 0 {
+            self.TextInside().Set(self.TextInside().Size() - 1, true)
+        }
+        return self.Clone()
+    }
+
+    fn Raw(self, t String) XmlWriter {
+        self.CloseOpen()
+        self.Sb().Append(t)
+        return self.Clone()
+    }
+
+    fn End(self) XmlWriter {
+        const name = self.Stack().RemoveAt(self.Stack().Size() - 1)
+        const hadText = self.TextInside().RemoveAt(self.TextInside().Size() - 1)
+        if self.TagOpen() {
+            self.Sb().Append("/>")
+            self.SetTagOpen(false)
+            return self.Clone()
+        }
+        if self.Pretty() && !hadText {
+            self.Sb().AppendChar(10)
+            for i in range(0, self.Stack().Size(), 1) {
+                self.Sb().Append("  ")
+            }
+        }
+        self.Sb().Append("</")
+        self.Sb().Append(name)
+        self.Sb().AppendChar(62)
+        return self.Clone()
+    }
+
+    fn Element(self, name String, textValue Option<String>) XmlWriter {
+        discard self.Start(name)
+        if !textValue.IsNone() && !cells.IsText(textValue, "") {
+            discard self.Text(cells.OrEmpty(textValue))
+        }
+        return self.End()
+    }
+
+    fn Finish(self) String {
+        while self.Stack().Size() > 0 {
+            discard self.End()
+        }
+        return self.Sb().Text()
+    }
+}
+
+fn NoXmlWriter() XmlWriter { XmlWriter { cell = cells.NullCell<xmlWriterData>() } }
+
+fn xmlWriterFields() xmlWriterData {
+
+    xmlWriterData {
+        sb = cells.NewWriter()
+        stack = cells.Texts()
+        tagOpen = false
+        pretty = false
+        hadChildren = false
+        textInside = cells.Flags()
+    }
+}
+
+fn freshXmlWriter() XmlWriter {
+
+    XmlWriter { cell = cells.NewCell(xmlWriterFields()) }
+}
+
+fn NewXmlWriter(declaration bool, pretty bool) XmlWriter {
+    const made = freshXmlWriter()
+    made.SetPretty(pretty)
+    if declaration {
+        made.Sb().Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    }
+    made
+}
+
+fn XmlWriterEscape(s String, attributeValue bool) String {
+    const b = cells.NewWriter()
+    var c u32 = 0
+    var i = 0
+    while cells.NextChar(s, &i, &c) {
+        if c == 38 {
+            b.Append("&amp;")
+        }
+        if c == 60 {
+            b.Append("&lt;")
+        }
+        if c == 62 {
+            b.Append("&gt;")
+        }
+        if c == 34 {
+            if attributeValue {
+                b.Append("&quot;")
+            } else {
+                b.AppendChar(34)
+            }
+        }
+        if c == 10 {
+            if attributeValue {
+                b.Append("&#10;")
+            } else {
+                b.AppendChar(10)
+            }
+        }
+        if c == 13 {
+            b.Append("&#13;")
+        }
+        if c == 9 {
+            if attributeValue {
+                b.Append("&#9;")
+            } else {
+                b.AppendChar(9)
+            }
+        }
+        if c != 38 && c != 60 && c != 62 && c != 34 && c != 10 && c != 13 && c != 9 {
+            while true {
+                if c < 0x20 break
+                b.AppendChar(c)
+                break
+            }
+        }
+    }
+    return b.Text()
+}
+
+fn XmlUtilParse(text String) Result<xmldoc.Document, values.Fault> {
+    const doc = xmldoc.Parse(text, ((((xmldoc.NoNet() | xmldoc.NoBlanks()) | xmldoc.Huge()) | xmldoc.Recover()) | xmldoc.NoError()) | xmldoc.NoWarning())
+    if doc.IsNull() || doc.Root().IsNull() {
+        if !doc.IsNull() {
+        }
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", "The file is not valid XML."))
+    }
+    return .Ok(doc)
+}
+
+fn Local(n xmldoc.Node) String {
+    return n.Name()
+}
+
+fn Ns(n xmldoc.Node) Option<String> {
+    return n.Ns().Href() if !n.Ns().IsNull() else .None
+}
+
+fn Is(n xmldoc.Node, name String, nsHref Option<String>) bool {
+    if n.IsNull() || n.Kind() != xmldoc.ElementNode() return false
+    if n.Name() != name return false
+    if nsHref.IsNone() return true
+    return !n.Ns().IsNull() && cells.SameOption(n.Ns().Href(), nsHref)
+}
+
+fn Attr(n xmldoc.Node, name String, nsHref Option<String>) Option<String> {
+    var a = n.Properties()
+    while !a.IsNull() {
+        if a.Name() != name {
+            a = a.Next()
+            continue
+        }
+        if !nsHref.IsNone() && (a.Ns().IsNull() || !cells.SameOption(a.Ns().Href(), nsHref)) {
+            a = a.Next()
+            continue
+        }
+        return .Some(a.Children().Content()) if !a.Children().IsNull() else .Some("")
+    }
+    return .None
+}
+
+fn AttrOr(n xmldoc.Node, name String, fallback String, nsHref Option<String>) String {
+    return cells.Or(Attr(n, name, nsHref), fallback)
+}
+
+fn AttrDouble(n xmldoc.Node, name String, fallback f64, nsHref Option<String>) f64 {
+    const v = Attr(n, name, nsHref)
+    if v.IsNone() || cells.Strip(cells.OrEmpty(v)) == "" return fallback
+    return values.ParseReal(cells.OrEmpty(v))
+}
+
+fn Children(n xmldoc.Node, name Option<String>, nsHref Option<String>) cells.List<xmldoc.Node> {
+    const list = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+    if n.IsNull() return list
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if !name.IsNone() && !cells.IsText(name, c.Name()) {
+            c = c.Next()
+            continue
+        }
+        if !nsHref.IsNone() && (c.Ns().IsNull() || !cells.SameOption(c.Ns().Href(), nsHref)) {
+            c = c.Next()
+            continue
+        }
+        list.Add(c)
+        c = c.Next()
+    }
+    return list
+}
+
+fn Child(n xmldoc.Node, name String, nsHref Option<String>) xmldoc.Node {
+    if n.IsNull() return xmldoc.NoNode()
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() || c.Name() != name {
+            c = c.Next()
+            continue
+        }
+        if !nsHref.IsNone() && (c.Ns().IsNull() || !cells.SameOption(c.Ns().Href(), nsHref)) {
+            c = c.Next()
+            continue
+        }
+        return c
+    }
+    return xmldoc.NoNode()
+}
+
+fn Find(n xmldoc.Node, name String, nsHref Option<String>) xmldoc.Node {
+    if n.IsNull() return xmldoc.NoNode()
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == name && (nsHref.IsNone() || !c.Ns().IsNull() && cells.SameOption(c.Ns().Href(), nsHref)) return c
+        const r = Find(c, name, nsHref)
+        if !r.IsNull() return r
+        c = c.Next()
+    }
+    return xmldoc.NoNode()
+}
+
+fn XmlUtilText(n xmldoc.Node) String {
+    if n.IsNull() return ""
+    const t = n.Content()
+    const found = strings.Copy(t)
+    return strings.Copy(found) if !false else ""
+}

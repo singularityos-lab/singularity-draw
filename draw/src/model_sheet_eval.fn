@@ -1,0 +1,1861 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+enum SheetNodeKind {
+    Num
+    Str
+    Ref
+    Call
+    Bin
+    Neg
+    Pct
+}
+
+methods SheetNodeKind {
+    fn Value(self) i32 {
+        match self {
+            Num: 0
+            Str: 1
+            Ref: 2
+            Call: 3
+            Bin: 4
+            Neg: 5
+            Pct: 6
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn SheetNodeKindOf(value i32) SheetNodeKind {
+    if value == 1 return SheetNodeKind.Str
+    if value == 2 return SheetNodeKind.Ref
+    if value == 3 return SheetNodeKind.Call
+    if value == 4 return SheetNodeKind.Bin
+    if value == 5 return SheetNodeKind.Neg
+    if value == 6 return SheetNodeKind.Pct
+    SheetNodeKind.Num
+}
+
+struct sheetValueData {
+    isText bool
+    num f64
+    str String
+}
+
+struct SheetValue implements cells.Handle<SheetValue> {
+    cell cells.Cell<sheetValueData>
+
+    fn Clone(self) SheetValue { SheetValue { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetValue) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IsText(self) bool { cells.Read(self.cell, fn(data sheetValueData) bool { data.isText }) }
+
+    fn SetIsText(self, value bool) void { self.cell.Edit(fn(&data sheetValueData) void capture(value) { data.isText = value }) }
+
+    fn Num(self) f64 { cells.Read(self.cell, fn(data sheetValueData) f64 { data.num }) }
+
+    fn SetNum(self, value f64) void { self.cell.Edit(fn(&data sheetValueData) void capture(value) { data.num = value }) }
+
+    fn Str(self) String { cells.Read(self.cell, fn(data sheetValueData) String { strings.Copy(data.str) }) }
+
+    fn SetStr(self, value String) void { self.cell.Edit(fn(&data sheetValueData) void capture(value) { data.str = strings.Copy(value) }) }
+
+    fn AsNumber(self) f64 {
+        if !self.IsText() return self.Num()
+        var d = 0.0
+        if values.TryReal(cells.Strip(self.Str()), &d) return d
+        return 0.0
+    }
+
+    fn AsBool(self) bool {
+        if !self.IsText() return self.Num() != 0.0
+        const t = values.Down(cells.Strip(self.Str()))
+        return t != "" && t != "0" && t != "false"
+    }
+
+    fn AsString(self) String {
+        if self.IsText() return self.Str()
+        return PathDataFmt(self.Num(), 10)
+    }
+}
+
+fn NoSheetValue() SheetValue { SheetValue { cell = cells.NullCell<sheetValueData>() } }
+
+fn sheetValueFields() sheetValueData {
+
+    sheetValueData {
+        isText = false
+        num = 0.0
+        str = ""
+    }
+}
+
+fn freshSheetValue() SheetValue {
+
+    SheetValue { cell = cells.NewCell(sheetValueFields()) }
+}
+
+fn NewSheetValueNumber(v f64) SheetValue {
+    const made = freshSheetValue()
+    made.SetNum(v)
+    made
+}
+
+fn NewSheetValueText(s String) SheetValue {
+    const made = freshSheetValue()
+    made.SetIsText(true)
+    made.SetStr(strings.Copy(s))
+    made
+}
+
+fn NewSheetValue() SheetValue {
+    const made = freshSheetValue()
+    made
+}
+
+fn SheetValueFromCell(v String) SheetValue {
+    var d = 0.0
+    const t = cells.Strip(v)
+    if t != "" && values.TryReal(t, &d) return NewSheetValueNumber(d)
+    if values.Down(t) == "true" return NewSheetValueNumber(1.0)
+    if values.Down(t) == "false" return NewSheetValueNumber(0.0)
+    return NewSheetValueText(v)
+}
+
+struct sheetNodeData {
+    kind SheetNodeKind
+    num f64
+    text String
+    args cells.List<SheetNode>
+}
+
+struct SheetNode implements cells.Handle<SheetNode> {
+    cell cells.Cell<sheetNodeData>
+
+    fn Clone(self) SheetNode { SheetNode { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) SheetNodeKind { cells.Read(self.cell, fn(data sheetNodeData) SheetNodeKind { data.kind }) }
+
+    fn SetKind(self, value SheetNodeKind) void { self.cell.Edit(fn(&data sheetNodeData) void capture(value) { data.kind = value }) }
+
+    fn Num(self) f64 { cells.Read(self.cell, fn(data sheetNodeData) f64 { data.num }) }
+
+    fn SetNum(self, value f64) void { self.cell.Edit(fn(&data sheetNodeData) void capture(value) { data.num = value }) }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data sheetNodeData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data sheetNodeData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Args(self) cells.List<SheetNode> { cells.Read(self.cell, fn(data sheetNodeData) cells.List<SheetNode> { data.args.Clone() }) }
+
+    fn SetArgs(self, value cells.List<SheetNode>) void { self.cell.Edit(fn(&data sheetNodeData) void capture(value) { data.args = value.Clone() }) }
+}
+
+fn NoSheetNode() SheetNode { SheetNode { cell = cells.NullCell<sheetNodeData>() } }
+
+fn sheetNodeFields() sheetNodeData {
+
+    sheetNodeData {
+        kind = SheetNodeKind.Num
+        num = 0.0
+        text = ""
+        args = cells.Handles<SheetNode>()
+    }
+}
+
+fn freshSheetNode() SheetNode {
+
+    SheetNode { cell = cells.NewCell(sheetNodeFields()) }
+}
+
+fn NewSheetNode(kind SheetNodeKind) SheetNode {
+    const made = freshSheetNode()
+    made.SetKind(kind)
+    made
+}
+
+struct sheetFormulaParserData {
+    s String
+    pos i32
+    failed bool
+}
+
+struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
+    cell cells.Cell<sheetFormulaParserData>
+
+    fn Clone(self) SheetFormulaParser { SheetFormulaParser { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetFormulaParser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn S(self) String { cells.Read(self.cell, fn(data sheetFormulaParserData) String { strings.Copy(data.s) }) }
+
+    fn SetS(self, value String) void { self.cell.Edit(fn(&data sheetFormulaParserData) void capture(value) { data.s = strings.Copy(value) }) }
+
+    fn Pos(self) i32 { cells.Read(self.cell, fn(data sheetFormulaParserData) i32 { data.pos }) }
+
+    fn SetPos(self, value i32) void { self.cell.Edit(fn(&data sheetFormulaParserData) void capture(value) { data.pos = value }) }
+
+    fn Failed(self) bool { cells.Read(self.cell, fn(data sheetFormulaParserData) bool { data.failed }) }
+
+    fn SetFailed(self, value bool) void { self.cell.Edit(fn(&data sheetFormulaParserData) void capture(value) { data.failed = value }) }
+
+    fn Ws(self) void {
+        while self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 32 || cells.ByteAt(self.S(), self.Pos()) == 9 || cells.ByteAt(self.S(), self.Pos()) == 10 || cells.ByteAt(self.S(), self.Pos()) == 13) {
+            self.SetPos(self.Pos() + 1)
+        }
+    }
+
+    fn Accept(self, tok String) bool {
+        self.Ws()
+        if strings.StartsWith(cells.Substring(self.S(), self.Pos(), -1), tok) {
+            self.SetPos(self.Pos() + cells.Length(tok))
+            return true
+        }
+        return false
+    }
+
+    fn Bin(self, op String, a SheetNode, b SheetNode) SheetNode {
+        const n = NewSheetNode(SheetNodeKind.Bin)
+        n.SetText(strings.Copy(op))
+        n.Args().Add(a.Clone())
+        n.Args().Add(b.Clone())
+        return n
+    }
+
+    fn Expr(self) SheetNode {
+        var a = self.Concat()
+        while !a.IsNull() && !self.Failed() {
+            self.Ws()
+            var op Option<String> = .None
+            for o in cells.TextsOf(["<>", "<=", ">=", "=", "<", ">"]).Items() {
+                if strings.StartsWith(cells.Substring(self.S(), self.Pos(), -1), o) {
+                    op = .Some(strings.Copy(o))
+                    break
+                }
+            }
+            if op.IsNone() break
+            self.SetPos(self.Pos() + cells.Length(cells.OrEmpty(op)))
+            const b = self.Concat()
+            if b.IsNull() {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            a = self.Bin(cells.OrEmpty(op), a, b)
+        }
+        return a
+    }
+
+    fn Concat(self) SheetNode {
+        var a = self.Add()
+        while !a.IsNull() && !self.Failed() && self.Accept("&") {
+            const b = self.Add()
+            if b.IsNull() {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            a = self.Bin("&", a, b)
+        }
+        return a
+    }
+
+    fn Add(self) SheetNode {
+        var a = self.Mul()
+        while !a.IsNull() && !self.Failed() {
+            self.Ws()
+            if self.Pos() >= cells.Length(self.S()) || cells.ByteAt(self.S(), self.Pos()) != 43 && cells.ByteAt(self.S(), self.Pos()) != 45 break
+            const op = values.ByteText(cells.ByteAt(self.S(), self.Pos()))
+            self.SetPos(self.Pos() + 1)
+            const b = self.Mul()
+            if b.IsNull() {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            a = self.Bin(op, a, b)
+        }
+        return a
+    }
+
+    fn Mul(self) SheetNode {
+        var a = self.Power()
+        while !a.IsNull() && !self.Failed() {
+            self.Ws()
+            if self.Pos() >= cells.Length(self.S()) || cells.ByteAt(self.S(), self.Pos()) != 42 && cells.ByteAt(self.S(), self.Pos()) != 47 break
+            const op = values.ByteText(cells.ByteAt(self.S(), self.Pos()))
+            self.SetPos(self.Pos() + 1)
+            const b = self.Power()
+            if b.IsNull() {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            a = self.Bin(op, a, b)
+        }
+        return a
+    }
+
+    fn Power(self) SheetNode {
+        var a = self.Unary()
+        while !a.IsNull() && !self.Failed() && self.Accept("^") {
+            const b = self.Unary()
+            if b.IsNull() {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            a = self.Bin("^", a, b)
+        }
+        return a
+    }
+
+    fn Unary(self) SheetNode {
+        self.Ws()
+        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 45 {
+            self.SetPos(self.Pos() + 1)
+            const a = self.Unary()
+            if a.IsNull() return NoSheetNode()
+            const n = NewSheetNode(SheetNodeKind.Neg)
+            n.Args().Add(a.Clone())
+            return n
+        }
+        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 43 {
+            self.SetPos(self.Pos() + 1)
+            return self.Unary()
+        }
+        const p = self.Primary()
+        if !p.IsNull() && self.Accept("%") {
+            const n = NewSheetNode(SheetNodeKind.Pct)
+            n.Args().Add(p.Clone())
+            return n
+        }
+        return p
+    }
+
+    fn Primary(self) SheetNode {
+        self.Ws()
+        if self.Pos() >= cells.Length(self.S()) {
+            self.SetFailed(true)
+            return NoSheetNode()
+        }
+        const c = cells.ByteAt(self.S(), self.Pos())
+        if c == 40 {
+            self.SetPos(self.Pos() + 1)
+            const e = self.Expr()
+            if !self.Accept(")") {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            return e
+        }
+        if c == 34 {
+            self.SetPos(self.Pos() + 1)
+            const sb = cells.NewWriter()
+            while self.Pos() < cells.Length(self.S()) {
+                if cells.ByteAt(self.S(), self.Pos()) == 34 {
+                    if self.Pos() + 1 < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos() + 1) == 34 {
+                        sb.AppendChar(34)
+                        self.SetPos(self.Pos() + 2)
+                        continue
+                    }
+                    break
+                }
+                sb.Append(values.ByteText(cells.ByteAt(self.S(), self.Pos())))
+                self.SetPos(self.Pos() + 1)
+            }
+            if self.Pos() >= cells.Length(self.S()) {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            self.SetPos(self.Pos() + 1)
+            const n = NewSheetNode(SheetNodeKind.Str)
+            n.SetText(sb.Text())
+            return n
+        }
+        if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) || c == 46 {
+            const start = self.Pos()
+            while self.Pos() < cells.Length(self.S()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 46) {
+                self.SetPos(self.Pos() + 1)
+            }
+            if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 101 || cells.ByteAt(self.S(), self.Pos()) == 69) && self.Pos() + 1 < cells.Length(self.S()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos() + 1)))) || (cells.ByteAt(self.S(), self.Pos() + 1) == 45 || cells.ByteAt(self.S(), self.Pos() + 1) == 43) && self.Pos() + 2 < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos() + 2))))) {
+                self.SetPos(self.Pos() + 2)
+                while self.Pos() < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+                    self.SetPos(self.Pos() + 1)
+                }
+            }
+            var v = 0.0
+            if !values.TryReal(cells.Substring(self.S(), start, self.Pos() - start), &v) {
+                self.SetFailed(true)
+                return NoSheetNode()
+            }
+            const save = self.Pos()
+            while self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 32 {
+                self.SetPos(self.Pos() + 1)
+            }
+            const us = self.Pos()
+            if strings.StartsWith(cells.Substring(self.S(), self.Pos(), -1), "°") {
+                self.SetPos(self.Pos() + cells.Length("°"))
+                v *= numeric.Pi() / 180.0
+            } else {
+                while self.Pos() < cells.Length(self.S()) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+                    self.SetPos(self.Pos() + 1)
+                }
+                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 46 && self.Pos() > us {
+                    self.SetPos(self.Pos() + 1)
+                }
+                const unit = cells.Substring(self.S(), us, self.Pos() - us)
+                var ok = false
+                const f = SheetFormulaParserUnitFactor(unit, &ok) if unit != "" else 1.0
+                if unit != "" && ok && (self.Pos() >= cells.Length(self.S()) || !SheetFormulaParserIdentChar(cells.ByteAt(self.S(), self.Pos())) || cells.ByteAt(self.S(), self.Pos()) == 46) {
+                    v *= f
+                } else {
+                    self.SetPos(save)
+                }
+            }
+            const n = NewSheetNode(SheetNodeKind.Num)
+            n.SetNum(v)
+            return n
+        }
+        if cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || i32.From(values.SmallOfU8(c)) >= 0x80 || c == 39 {
+            const sb = cells.NewWriter()
+            if c == 39 {
+                self.SetPos(self.Pos() + 1)
+                while self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) != 39 {
+                    const before = self.Pos()
+                    self.SetPos(self.Pos() + 1)
+                    sb.Append(values.ByteText(cells.ByteAt(self.S(), before)))
+                }
+                if self.Pos() >= cells.Length(self.S()) {
+                    self.SetFailed(true)
+                    return NoSheetNode()
+                }
+                self.SetPos(self.Pos() + 1)
+            }
+            while self.Pos() < cells.Length(self.S()) && SheetFormulaParserIdentChar(cells.ByteAt(self.S(), self.Pos())) {
+                const before = self.Pos()
+                self.SetPos(self.Pos() + 1)
+                sb.Append(values.ByteText(cells.ByteAt(self.S(), before)))
+            }
+            const name = sb.Text()
+            self.Ws()
+            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 40 {
+                self.SetPos(self.Pos() + 1)
+                const n = NewSheetNode(SheetNodeKind.Call)
+                n.SetText(values.Up(name))
+                self.Ws()
+                if self.Accept(")") return n
+                while true {
+                    self.Ws()
+                    if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 44 || cells.ByteAt(self.S(), self.Pos()) == 41) {
+                        n.Args().Add(NewSheetNode(SheetNodeKind.Str))
+                    } else {
+                        const a = self.Expr()
+                        if a.IsNull() {
+                            self.SetFailed(true)
+                            return NoSheetNode()
+                        }
+                        n.Args().Add(a.Clone())
+                    }
+                    if self.Accept(",") continue
+                    if self.Accept(")") break
+                    self.SetFailed(true)
+                    return NoSheetNode()
+                }
+                return n
+            }
+            const r = NewSheetNode(SheetNodeKind.Ref)
+            r.SetText(strings.Copy(name))
+            return r
+        }
+        self.SetFailed(true)
+        return NoSheetNode()
+    }
+}
+
+fn NoSheetFormulaParser() SheetFormulaParser { SheetFormulaParser { cell = cells.NullCell<sheetFormulaParserData>() } }
+
+fn sheetFormulaParserFields() sheetFormulaParserData {
+
+    sheetFormulaParserData {
+        s = ""
+        pos = 0
+        failed = false
+    }
+}
+
+fn freshSheetFormulaParser() SheetFormulaParser {
+
+    SheetFormulaParser { cell = cells.NewCell(sheetFormulaParserFields()) }
+}
+
+fn NewSheetFormulaParser(s String) SheetFormulaParser {
+    const made = freshSheetFormulaParser()
+    made.SetS(strings.Copy(s))
+    made
+}
+
+fn SheetFormulaParserParse(formula String) SheetNode {
+    var f = cells.Strip(formula)
+    if strings.StartsWith(f, "=") {
+        f = cells.Substring(f, 1, -1)
+    }
+    const p = NewSheetFormulaParser(f)
+    const n = p.Expr()
+    p.Ws()
+    if p.Failed() || n.IsNull() || p.Pos() < cells.Length(p.S()) return NoSheetNode()
+    return n
+}
+
+fn SheetFormulaParserIdentChar(c u8) bool {
+    return cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 46 || c == 33 || i32.From(values.SmallOfU8(c)) >= 0x80
+}
+
+fn SheetFormulaParserUnitFactor(u String, &ok bool) f64 {
+    ok = true
+    const subject = values.Down(u)
+    if subject == "in" || subject == "in." || subject == "inch" || subject == "inches" || subject == "dl" || subject == "dp" {
+        return 1.0
+    }
+    if subject == "ft" || subject == "ft." || subject == "feet" return 12.0
+    if subject == "yd" return 36.0
+    if subject == "mi" return 63360.0
+    if subject == "mm" return 1.0 / 25.4
+    if subject == "cm" return 1.0 / 2.54
+    if subject == "m" return 39.37007874
+    if subject == "km" return 39370.07874
+    if subject == "pt" || subject == "dt" return 1.0 / 72.0
+    if subject == "p" || subject == "pc" return 1.0 / 6.0
+    if subject == "da" || subject == "deg" || subject == "ad" || subject == "°" return numeric.Pi() / 180.0
+    if subject == "rad" return 1.0
+    if subject == "min" return numeric.Pi() / 10800.0
+    if subject == "sec" return numeric.Pi() / 648000.0
+    if subject == "ed" || subject == "em" return 1.0
+    if subject == "d" || subject == "c" return 1.0 / 72.0
+    if subject == "u" return 1.0
+    ok = false
+    return 1.0
+}
+
+struct sheetContextData {
+    sheet ShapeSheet
+    item Item
+    page Page
+    wOverride f64
+    hOverride f64
+    evaluateAll bool
+    depth i32
+    memo cells.Map<String, SheetValue>
+    visiting cells.Set<String>
+}
+
+struct SheetContext implements cells.Handle<SheetContext> {
+    cell cells.Cell<sheetContextData>
+
+    fn Clone(self) SheetContext { SheetContext { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetContext) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sheet(self) ShapeSheet { cells.Read(self.cell, fn(data sheetContextData) ShapeSheet { data.sheet.Clone() }) }
+
+    fn SetSheet(self, value ShapeSheet) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.sheet = value.Clone() }) }
+
+    fn Item(self) Item { cells.Read(self.cell, fn(data sheetContextData) Item { data.item.Clone() }) }
+
+    fn SetItem(self, value Item) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.item = value.Clone() }) }
+
+    fn Page(self) Page { cells.Read(self.cell, fn(data sheetContextData) Page { data.page.Clone() }) }
+
+    fn SetPage(self, value Page) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.page = value.Clone() }) }
+
+    fn WOverride(self) f64 { cells.Read(self.cell, fn(data sheetContextData) f64 { data.wOverride }) }
+
+    fn SetWOverride(self, value f64) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.wOverride = value }) }
+
+    fn HOverride(self) f64 { cells.Read(self.cell, fn(data sheetContextData) f64 { data.hOverride }) }
+
+    fn SetHOverride(self, value f64) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.hOverride = value }) }
+
+    fn EvaluateAll(self) bool { cells.Read(self.cell, fn(data sheetContextData) bool { data.evaluateAll }) }
+
+    fn SetEvaluateAll(self, value bool) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.evaluateAll = value }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data sheetContextData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.depth = value }) }
+
+    fn Memo(self) cells.Map<String, SheetValue> { cells.Read(self.cell, fn(data sheetContextData) cells.Map<String, SheetValue> { data.memo.Clone() }) }
+
+    fn SetMemo(self, value cells.Map<String, SheetValue>) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.memo = value.Clone() }) }
+
+    fn Visiting(self) cells.Set<String> { cells.Read(self.cell, fn(data sheetContextData) cells.Set<String> { data.visiting.Clone() }) }
+
+    fn SetVisiting(self, value cells.Set<String>) void { self.cell.Edit(fn(&data sheetContextData) void capture(value) { data.visiting = value.Clone() }) }
+
+    fn Ppi(self) f64 {
+        return self.Sheet().Ppi() if self.Sheet().Ppi() > 0.0 else PxPerIn()
+    }
+}
+
+fn NoSheetContext() SheetContext { SheetContext { cell = cells.NullCell<sheetContextData>() } }
+
+fn sheetContextFields() sheetContextData {
+
+    sheetContextData {
+        sheet = NoShapeSheet()
+        item = NoItem()
+        page = NoPage()
+        wOverride = values.Gap()
+        hOverride = values.Gap()
+        evaluateAll = true
+        depth = 0
+        memo = cells.TextMap<SheetValue>(fn(value SheetValue) SheetValue { value.Clone() })
+        visiting = cells.TextSet()
+    }
+}
+
+fn freshSheetContext() SheetContext {
+
+    SheetContext { cell = cells.NewCell(sheetContextFields()) }
+}
+
+fn NewSheetContext(sheet ShapeSheet, item Item, page Page) SheetContext {
+    const made = freshSheetContext()
+    made.SetSheet(sheet.Clone())
+    made.SetItem(item.Clone())
+    made.SetPage(page.Clone())
+    made
+}
+
+struct sheetEvalData {
+    made bool
+}
+
+struct SheetEval implements cells.Handle<SheetEval> {
+    cell cells.Cell<sheetEvalData>
+
+    fn Clone(self) SheetEval { SheetEval { cell = self.cell.Clone() } }
+
+    fn Same(self, other SheetEval) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoSheetEval() SheetEval { SheetEval { cell = cells.NullCell<sheetEvalData>() } }
+
+fn sheetEvalFields() sheetEvalData {
+
+    sheetEvalData {
+        made = true
+    }
+}
+
+fn freshSheetEval() SheetEval {
+
+    SheetEval { cell = cells.NewCell(sheetEvalFields()) }
+}
+
+fn NewSheetEval() SheetEval {
+    const made = freshSheetEval()
+    made
+}
+
+@threadlocal
+var sheetEvalCacheKept cells.Map<String, SheetNode> = cells.NullMap<String, SheetNode>()
+
+fn SheetEvalCache() cells.Map<String, SheetNode> { sheetEvalCacheKept.With(fn(value cells.Map<String, SheetNode>) cells.Map<String, SheetNode> { value.Clone() }) }
+
+fn SetSheetEvalCache(fresh cells.Map<String, SheetNode>) void {
+    sheetEvalCacheKept.Edit(fn(&value cells.Map<String, SheetNode>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var sheetEvalFailedMarkerKept SheetNode = NoSheetNode()
+
+fn SheetEvalFailedMarker() SheetNode { sheetEvalFailedMarkerKept.With(fn(value SheetNode) SheetNode { value.Clone() }) }
+
+fn SetSheetEvalFailedMarker(fresh SheetNode) void {
+    sheetEvalFailedMarkerKept.Edit(fn(&value SheetNode) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn SheetEvalParsed(formula String) SheetNode {
+    if SheetEvalCache().IsNull() {
+        SetSheetEvalCache(cells.TextMap<SheetNode>(fn(value SheetNode) SheetNode { value.Clone() }))
+        SetSheetEvalFailedMarker(NewSheetNode(SheetNodeKind.Str))
+    }
+    if SheetEvalCache().Has(formula) {
+        const n = values.ValueOr<SheetNode>(SheetEvalCache().Get(formula), NoSheetNode())
+        return NoSheetNode() if n.Same(SheetEvalFailedMarker()) else n.Clone()
+    }
+    const node = SheetFormulaParserParse(formula)
+    if SheetEvalCache().Size() > 20000 {
+        SheetEvalCache().Clear()
+    }
+    const found = node.Clone()
+    SheetEvalCache().Set(strings.Copy(formula), found.Clone() if !found.IsNull() else SheetEvalFailedMarker())
+    return node
+}
+
+fn SheetEvalParses(formula String) bool {
+    return !SheetEvalParsed(formula).IsNull()
+}
+
+fn SheetEvalEvaluate(formula String, ctx SheetContext) SheetValue {
+    const n = SheetEvalParsed(formula)
+    if n.IsNull() return NoSheetValue()
+    return SheetEvalEval(n, ctx)
+}
+
+fn SheetEvalEvalCell(ctx SheetContext, cell SheetCell, key String) SheetValue {
+    if ctx.Memo().Has(key) return values.ValueOr<SheetValue>(ctx.Memo().Get(key), NoSheetValue())
+    var v = NoSheetValue()
+    if cell.HasFormula() && (ctx.EvaluateAll() || cell.Inherited()) && !ctx.Visiting().Has(key) && ctx.Depth() < 64 {
+        discard ctx.Visiting().Add(strings.Copy(key))
+        ctx.SetDepth(ctx.Depth() + 1)
+        v = SheetEvalEvaluate(cells.OrEmpty(cell.Formula()), ctx)
+        ctx.SetDepth(ctx.Depth() - 1)
+        discard ctx.Visiting().Remove(key)
+    }
+    if v.IsNull() {
+        v = SheetValueFromCell(cell.Value())
+    }
+    ctx.Memo().Set(strings.Copy(key), v.Clone())
+    return v
+}
+
+fn SheetEvalShapeOf(ctx SheetContext) Shape {
+    return ctx.Item().AsShape()
+}
+
+fn SheetEvalCore(ctx SheetContext, name String) SheetValue {
+    const s = SheetEvalShapeOf(ctx)
+    const ppi = ctx.Ppi()
+    if name == "Width" {
+        if !numeric.IsNaN(ctx.WOverride()) return NewSheetValueNumber(ctx.WOverride())
+    }
+    if name == "Height" {
+        if !numeric.IsNaN(ctx.HOverride()) return NewSheetValueNumber(ctx.HOverride())
+    }
+    const c = ctx.Sheet().GetCell(name)
+    if !c.IsNull() return SheetEvalEvalCell(ctx, c, "@" + name)
+    if s.IsNull() return NoSheetValue()
+    if name == "Width" return NewSheetValueNumber(s.W() / ppi)
+    if name == "Height" return NewSheetValueNumber(s.H() / ppi)
+    if name == "PinX" return NewSheetValueNumber(s.Cx() / ppi)
+    if name == "PinY" {
+        return NewSheetValueNumber((ctx.Page().Height() - s.Cy()) / ppi if !ctx.Page().IsNull() else 0.0)
+    }
+    if name == "LocPinX" return NewSheetValueNumber(SheetEvalNum(SheetEvalCore(ctx, "Width"), 0.0) / 2.0)
+    if name == "LocPinY" return NewSheetValueNumber(SheetEvalNum(SheetEvalCore(ctx, "Height"), 0.0) / 2.0)
+    if name == "Angle" return NewSheetValueNumber(-s.Rotation() * numeric.Pi() / 180.0)
+    if name == "FlipX" {
+        return NewSheetValueNumber(1.0 if s.FlipH() else 0.0)
+    }
+    if name == "FlipY" {
+        return NewSheetValueNumber(1.0 if s.FlipV() else 0.0)
+    }
+    return NoSheetValue()
+}
+
+fn SheetEvalNum(v SheetValue, fallback f64) f64 {
+    return v.AsNumber() if !v.IsNull() else fallback
+}
+
+fn SheetEvalSplitIndex(token String, &letters String, &number i32) bool {
+    letters = ""
+    number = 0
+    var i = 0
+    while i < cells.Length(token) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(token, i)))) {
+        i += 1
+    }
+    if i == 0 || i >= cells.Length(token) return false
+    for k in range(i, cells.Length(token), 1) {
+        if !cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(token, k)))) return false
+    }
+    letters = cells.Substring(token, 0, i)
+    number = numeric.ParseInt(cells.Substring(token, i, -1))
+    return true
+}
+
+fn SheetEvalRowCell(ctx SheetContext, sec SheetSection, row SheetRow, cell String) SheetValue {
+    if sec.IsNull() || row.IsNull() || row.Deleted() return NoSheetValue()
+    const c = row.GetCell(cell)
+    if c.IsNull() return NoSheetValue()
+    return SheetEvalEvalCell(ctx, c, sec.Name() + "#" + format.I32(sec.Ix()) + "/" + format.I32(row.Ix()) + "/" + cells.Or(row.Name(), "") + "/" + cell)
+}
+
+fn SheetEvalResolve(ctx SheetContext, name String) SheetValue {
+    const bang = values.LastIndexOf(name, "!", 0)
+    if bang > 0 {
+        const prefix = cells.Substring(name, 0, bang)
+        const cell = cells.Substring(name, bang + 1, -1)
+        if prefix == "ThePage" return SheetEvalPageCell(ctx, cell)
+        if prefix == "TheDoc" return NoSheetValue()
+        if strings.StartsWith(prefix, "Sheet.") && !ctx.Page().IsNull() {
+            const id = numeric.ParseInt(cells.Substring(prefix, 6, -1))
+            for it in ctx.Page().AllItems().Items() {
+                if it.Sheet().IsNull() || it.Sheet().SheetId() != id continue
+                const sub = NewSheetContext(it.Sheet(), it, ctx.Page())
+                sub.SetEvaluateAll(ctx.EvaluateAll())
+                sub.SetDepth(ctx.Depth() + 1)
+                if sub.Depth() > 8 return NoSheetValue()
+                return SheetEvalResolve(sub, cell)
+            }
+        }
+        return NoSheetValue()
+    }
+    const subject = values.Up(name)
+    if subject == "TRUE" return NewSheetValueNumber(1.0)
+    if subject == "FALSE" return NewSheetValueNumber(0.0)
+    if subject == "THETEXT" {
+        return NewSheetValueText(ctx.Item().DisplayText() if !ctx.Item().IsNull() else "")
+    }
+    if name == "Width" || name == "Height" || name == "PinX" || name == "PinY" || name == "LocPinX" || name == "LocPinY" || name == "Angle" || name == "FlipX" || name == "FlipY" {
+        return SheetEvalCore(ctx, name)
+    }
+    const parts = cells.Split(name, ".", 0)
+    if parts.Size() >= 2 {
+        const sh = ctx.Sheet()
+        const head = parts.At(0)
+        const rest = parts.At(1)
+        const subCell Option<String> = .Some(parts.At(2)) if parts.Size() > 2 else .None
+        if head == "User" || head == "Prop" || head == "Actions" || head == "Hyperlink" {
+            const sname = "Property" if head == "Prop" else strings.Copy(head)
+            const sec = sh.Section(sname, -1)
+            const defCell = "Action" if head == "Actions" else ("Address" if head == "Hyperlink" else "Value")
+            return SheetEvalRowCell(ctx, sec, sec.RowNamed(rest) if !sec.IsNull() else NoSheetRow(), cells.OrEmpty(values.EitherText(subCell, .Some(strings.Copy(defCell)))))
+        }
+        if head == "Controls" || head == "Connections" || head == "Scratch" {
+            const sname2 = "Connection" if head == "Connections" else strings.Copy(head)
+            const sec2 = sh.Section(sname2, -1)
+            if sec2.IsNull() return NoSheetValue()
+            var letters Option<String> = .None
+            var n = 0
+            var result String = ""
+            const outcome = SheetEvalSplitIndex(rest, &result, &n)
+            letters = .Some(strings.Copy(result))
+            if outcome && subCell.IsNone() return SheetEvalRowCell(ctx, sec2, sec2.RowAt(n - 1), cells.OrEmpty(letters))
+            return SheetEvalRowCell(ctx, sec2, sec2.RowNamed(rest), cells.Or(subCell, "X"))
+        }
+        if head == "Char" || head == "Para" {
+            const sec3 = sh.Section("Character" if head == "Char" else "Paragraph", -1)
+            return SheetEvalRowCell(ctx, sec3, sec3.RowAt(0) if !sec3.IsNull() else NoSheetRow(), rest)
+        }
+        if strings.StartsWith(head, "Geometry") {
+            const gi = numeric.ParseInt(cells.Substring(head, 8, -1))
+            if gi <= 0 return NoSheetValue()
+            const gs = sh.Section("Geometry", gi - 1)
+            if gs.IsNull() return NoSheetValue()
+            var letters Option<String> = .None
+            var n = 0
+            var result String = ""
+            const outcome = SheetEvalSplitIndex(rest, &result, &n)
+            letters = .Some(strings.Copy(result))
+            if outcome return SheetEvalRowCell(ctx, gs, gs.RowAt(n), cells.OrEmpty(letters))
+            const sc = gs.GetCell(rest)
+            if !sc.IsNull() return SheetEvalEvalCell(ctx, sc, gs.Name() + "#" + format.I32(gs.Ix()) + "/" + rest)
+            return NoSheetValue()
+        }
+    }
+    const top = ctx.Sheet().GetCell(name)
+    if !top.IsNull() return SheetEvalEvalCell(ctx, top, "@" + name)
+    return NoSheetValue()
+}
+
+fn SheetEvalPageCell(ctx SheetContext, cell String) SheetValue {
+    if ctx.Page().IsNull() return NoSheetValue()
+    const ppi = ctx.Ppi()
+    if cell == "PageWidth" return NewSheetValueNumber(ctx.Page().Width() / ppi)
+    if cell == "PageHeight" return NewSheetValueNumber(ctx.Page().Height() / ppi)
+    if cell == "PageScale" {
+        return NewSheetValueNumber(ctx.Page().ScalePaper() * MmPer(ctx.Page().ScalePaperUnits()) / 25.4 if ctx.Page().HasScale() else 1.0)
+    }
+    if cell == "DrawingScale" {
+        return NewSheetValueNumber(ctx.Page().ScaleWorld() * MmPer(ctx.Page().ScaleUnits()) / 25.4 if ctx.Page().HasScale() else 1.0)
+    }
+    return NoSheetValue()
+}
+
+fn SheetEvalEval(n SheetNode, ctx SheetContext) SheetValue {
+    const subject = n.Kind()
+    match subject {
+        Num: {
+            return NewSheetValueNumber(n.Num())
+        }
+        Str: {
+            return NewSheetValueText(n.Text())
+        }
+        Ref: {
+            return SheetEvalResolve(ctx, n.Text())
+        }
+        Neg: {
+            const a = SheetEvalEval(n.Args().At(0), ctx)
+            return NewSheetValueNumber(-a.AsNumber()) if !a.IsNull() else NoSheetValue()
+        }
+        Pct: {
+            const p = SheetEvalEval(n.Args().At(0), ctx)
+            return NewSheetValueNumber(p.AsNumber() / 100.0) if !p.IsNull() else NoSheetValue()
+        }
+        Bin: {
+            return SheetEvalBinary(n.Text(), SheetEvalEval(n.Args().At(0), ctx), SheetEvalEval(n.Args().At(1), ctx))
+        }
+        Call: {
+            return SheetEvalCall(n, ctx)
+        }
+    }
+    return NoSheetValue()
+}
+
+fn SheetEvalBinary(op String, a SheetValue, b SheetValue) SheetValue {
+    if a.IsNull() || b.IsNull() return NoSheetValue()
+    if op == "&" return NewSheetValueText(a.AsString() + b.AsString())
+    const x = a.AsNumber()
+    const y = b.AsNumber()
+    const textCmp = a.IsText() && b.IsText()
+    if op == "+" return NewSheetValueNumber(x + y)
+    if op == "-" return NewSheetValueNumber(x - y)
+    if op == "*" return NewSheetValueNumber(x * y)
+    if op == "/" {
+        return NewSheetValueNumber(x / y) if y != 0.0 else NoSheetValue()
+    }
+    if op == "^" return NewSheetValueNumber(numeric.Pow(x, y))
+    if op == "=" {
+        return NewSheetValueNumber(f64.From((1 if platform.CaseFold(a.Str()) == platform.CaseFold(b.Str()) else 0) if textCmp else (1 if numeric.Abs(x - y) < 1e-12 else 0)))
+    }
+    if op == "<>" {
+        return NewSheetValueNumber(f64.From((1 if platform.CaseFold(a.Str()) != platform.CaseFold(b.Str()) else 0) if textCmp else (1 if numeric.Abs(x - y) >= 1e-12 else 0)))
+    }
+    if op == "<" {
+        return NewSheetValueNumber(1.0 if x < y else 0.0)
+    }
+    if op == ">" {
+        return NewSheetValueNumber(1.0 if x > y else 0.0)
+    }
+    if op == "<=" {
+        return NewSheetValueNumber(1.0 if x <= y else 0.0)
+    }
+    if op == ">=" {
+        return NewSheetValueNumber(1.0 if x >= y else 0.0)
+    }
+    return NoSheetValue()
+}
+
+fn SheetEvalArg(n SheetNode, i i32, ctx SheetContext) SheetValue {
+    if i >= n.Args().Size() return NoSheetValue()
+    return SheetEvalEval(n.Args().At(i), ctx)
+}
+
+fn SheetEvalNarg(n SheetNode, i i32, ctx SheetContext, fallback f64) f64 {
+    const v = SheetEvalArg(n, i, ctx)
+    return v.AsNumber() if !v.IsNull() else fallback
+}
+
+fn SheetEvalNumber(v f64) SheetValue {
+    return NewSheetValueNumber(v)
+}
+
+fn SheetEvalParseColor(v SheetValue, &c Rgba) bool {
+    c = NewRgba(0.0, 0.0, 0.0, 1.0)
+    if v.IsNull() return false
+    return ColorsParse(.Some(v.AsString()), &c)
+}
+
+fn SheetEvalHslHex(h f64, s f64, l f64) String {
+    var h2 = h
+    var s2 = s
+    var l2 = l
+    h2 = h2 / 240.0 * 360.0
+    s2 /= 240.0
+    l2 /= 240.0
+    const c = (1.0 - numeric.Abs(2.0 * l2 - 1.0)) * s2
+    const hp = h2 / 60.0
+    const x = c * (1.0 - numeric.Abs(numeric.Mod(hp, 2.0) - 1.0))
+    var r = 0.0
+    var g = 0.0
+    var b = 0.0
+    if hp < 1.0 {
+        r = c
+        g = x
+    } else {
+        if hp < 2.0 {
+            r = x
+            g = c
+        } else {
+            if hp < 3.0 {
+                g = c
+                b = x
+            } else {
+                if hp < 4.0 {
+                    g = x
+                    b = c
+                } else {
+                    if hp < 5.0 {
+                        r = x
+                        b = c
+                    } else {
+                        r = c
+                        b = x
+                    }
+                }
+            }
+        }
+    }
+    const m = l2 - c / 2.0
+    return ToHex(NewRgba(r + m, g + m, b + m, 1.0), false)
+}
+
+fn SheetEvalCall(n SheetNode, ctx SheetContext) SheetValue {
+    const subject = n.Text()
+    if subject == "IF" {
+        const c = SheetEvalArg(n, 0, ctx)
+        if c.IsNull() return NoSheetValue()
+        return SheetEvalArg(n, 1, ctx) if c.AsBool() else (SheetEvalArg(n, 2, ctx) if n.Args().Size() > 2 else SheetEvalNumber(0.0))
+    }
+    if subject == "AND" {
+        for a in n.Args().Items() {
+            const v = SheetEvalEval(a, ctx)
+            if v.IsNull() return NoSheetValue()
+            if !v.AsBool() return SheetEvalNumber(0.0)
+        }
+        return SheetEvalNumber(1.0)
+    }
+    if subject == "OR" {
+        for a in n.Args().Items() {
+            const v = SheetEvalEval(a, ctx)
+            if v.IsNull() return NoSheetValue()
+            if v.AsBool() return SheetEvalNumber(1.0)
+        }
+        return SheetEvalNumber(0.0)
+    }
+    if subject == "NOT" {
+        const nv = SheetEvalArg(n, 0, ctx)
+        return SheetEvalNumber(0.0 if nv.AsBool() else 1.0) if !nv.IsNull() else NoSheetValue()
+    }
+    if subject == "GUARD" || subject == "THEMEGUARD" || subject == "SETATREF" || subject == "SETATREFEXPR" || subject == "SETATREFEVAL" || subject == "EVALTEXT" {
+        return SheetEvalArg(n, 0, ctx) if n.Args().Size() > 0 else NoSheetValue()
+    }
+    if subject == "MIN" || subject == "MAX" || subject == "SUM" {
+        if n.Args().Size() == 0 return NoSheetValue()
+        var acc = 0.0 if n.Text() == "SUM" else (numeric.MaxReal() if n.Text() == "MIN" else -numeric.MaxReal())
+        for a in n.Args().Items() {
+            const v = SheetEvalEval(a, ctx)
+            if v.IsNull() return NoSheetValue()
+            const d = v.AsNumber()
+            if n.Text() == "SUM" {
+                acc += d
+            } else {
+                if n.Text() == "MIN" {
+                    acc = numeric.Min(acc, d)
+                } else {
+                    acc = numeric.Max(acc, d)
+                }
+            }
+        }
+        return SheetEvalNumber(acc)
+    }
+    if subject == "ABS" {
+        return SheetEvalNumber(numeric.Abs(SheetEvalNarg(n, 0, ctx, 0.0))) if n.Args().Size() > 0 else NoSheetValue()
+    }
+    if subject == "SQRT" return SheetEvalNumber(numeric.Sqrt(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "SIN" return SheetEvalNumber(numeric.Sin(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "COS" return SheetEvalNumber(numeric.Cos(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "TAN" return SheetEvalNumber(numeric.Tan(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "ASIN" return SheetEvalNumber(numeric.Asin(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "ACOS" return SheetEvalNumber(numeric.Acos(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "ATAN" return SheetEvalNumber(numeric.Atan(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "ATAN2" {
+        return SheetEvalNumber(numeric.Atan2(SheetEvalNarg(n, 0, ctx, 0.0), SheetEvalNarg(n, 1, ctx, 0.0)))
+    }
+    if subject == "PI" return SheetEvalNumber(numeric.Pi())
+    if subject == "INT" return SheetEvalNumber(numeric.Floor(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "TRUNC" {
+        const tp = numeric.Pow(10.0, SheetEvalNarg(n, 1, ctx, 0.0))
+        const tv = SheetEvalNarg(n, 0, ctx, 0.0) * tp
+        return SheetEvalNumber((numeric.Ceil(tv) if tv < 0.0 else numeric.Floor(tv)) / tp)
+    }
+    if subject == "ROUND" {
+        const rp = numeric.Pow(10.0, SheetEvalNarg(n, 1, ctx, 0.0))
+        return SheetEvalNumber(numeric.Round(SheetEvalNarg(n, 0, ctx, 0.0) * rp) / rp)
+    }
+    if subject == "CEILING" {
+        const cm = SheetEvalNarg(n, 1, ctx, 0.0) if n.Args().Size() > 1 else 1.0
+        return SheetEvalNumber(numeric.Ceil(SheetEvalNarg(n, 0, ctx, 0.0) / cm) * cm if cm != 0.0 else 0.0)
+    }
+    if subject == "FLOOR" {
+        const fm = SheetEvalNarg(n, 1, ctx, 0.0) if n.Args().Size() > 1 else 1.0
+        return SheetEvalNumber(numeric.Floor(SheetEvalNarg(n, 0, ctx, 0.0) / fm) * fm if fm != 0.0 else 0.0)
+    }
+    if subject == "MODULUS" {
+        const mb = SheetEvalNarg(n, 1, ctx, 0.0)
+        const ma = SheetEvalNarg(n, 0, ctx, 0.0)
+        return SheetEvalNumber(ma - mb * numeric.Floor(ma / mb)) if mb != 0.0 else NoSheetValue()
+    }
+    if subject == "SIGN" {
+        const sv = SheetEvalNarg(n, 0, ctx, 0.0)
+        return SheetEvalNumber(1.0 if sv > 0.0 else f64.From(-1 if sv < 0.0 else 0))
+    }
+    if subject == "LN" return SheetEvalNumber(numeric.Log(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "LOG10" return SheetEvalNumber(numeric.Log10(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "EXP" return SheetEvalNumber(numeric.Exp(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "POW" {
+        return SheetEvalNumber(numeric.Pow(SheetEvalNarg(n, 0, ctx, 0.0), SheetEvalNarg(n, 1, ctx, 0.0)))
+    }
+    if subject == "DEG" return SheetEvalNumber(SheetEvalNarg(n, 0, ctx, 0.0) * 180.0 / numeric.Pi())
+    if subject == "RAD" return SheetEvalNumber(SheetEvalNarg(n, 0, ctx, 0.0) * numeric.Pi() / 180.0)
+    if subject == "ANG360" {
+        const an = numeric.Mod(SheetEvalNarg(n, 0, ctx, 0.0), 2.0 * numeric.Pi())
+        return SheetEvalNumber(an + 2.0 * numeric.Pi() if an < 0.0 else an)
+    }
+    if subject == "MAGNITUDE" {
+        if n.Args().Size() >= 4 return SheetEvalNumber(numeric.Hypot(SheetEvalNarg(n, 0, ctx, 0.0) * SheetEvalNarg(n, 1, ctx, 0.0), SheetEvalNarg(n, 2, ctx, 0.0) * SheetEvalNarg(n, 3, ctx, 0.0)))
+        return SheetEvalNumber(numeric.Hypot(SheetEvalNarg(n, 0, ctx, 0.0), SheetEvalNarg(n, 1, ctx, 0.0)))
+    }
+    if subject == "BOUND" {
+        const bv = SheetEvalArg(n, 0, ctx)
+        if bv.IsNull() return NoSheetValue()
+        if n.Args().Size() >= 5 {
+            const lo = SheetEvalNarg(n, 3, ctx, 0.0)
+            const hi = SheetEvalNarg(n, 4, ctx, 0.0)
+            return SheetEvalNumber(numeric.Clamp(bv.AsNumber(), numeric.Min(lo, hi), numeric.Max(lo, hi)))
+        }
+        return bv
+    }
+    if subject == "INDEX" {
+        const idx = values.IntOfF64(SheetEvalNarg(n, 0, ctx, 0.0))
+        const list = SheetEvalArg(n, 1, ctx)
+        if list.IsNull() return NoSheetValue()
+        var chosen String = ""
+        if n.Args().Size() > 2 {
+            const found = SheetEvalArg(n, 2, ctx)
+            chosen = (found.Clone() if !found.IsNull() else NewSheetValueText(";")).AsString()
+        } else {
+            chosen = ";"
+        }
+        var delim = strings.Copy(chosen)
+        if delim == "" {
+            delim = ";"
+        }
+        const items = cells.Split(list.AsString(), delim, 0)
+        if idx < 0 || idx >= items.Size() {
+            return SheetEvalArg(n, 3, ctx) if n.Args().Size() > 3 else NewSheetValueText("")
+        }
+        return SheetValueFromCell(items.At(idx))
+    }
+    if subject == "LOOKUP" {
+        const key = SheetEvalArg(n, 0, ctx)
+        const lst = SheetEvalArg(n, 1, ctx)
+        if key.IsNull() || lst.IsNull() return NoSheetValue()
+        var chosen String = ""
+        if n.Args().Size() > 2 {
+            const found = SheetEvalArg(n, 2, ctx)
+            chosen = (found.Clone() if !found.IsNull() else NewSheetValueText(";")).AsString()
+        } else {
+            chosen = ";"
+        }
+        var ld = strings.Copy(chosen)
+        if ld == "" {
+            ld = ";"
+        }
+        const li = cells.Split(lst.AsString(), ld, 0)
+        for i in range(0, li.Size(), 1) {
+            if platform.CaseFold(li.At(i)) == platform.CaseFold(key.AsString()) return SheetEvalNumber(f64.From(i))
+        }
+        return SheetEvalNumber(-1.0)
+    }
+    if subject == "STRSAME" {
+        const s1 = SheetEvalArg(n, 0, ctx)
+        const s2 = SheetEvalArg(n, 1, ctx)
+        if s1.IsNull() || s2.IsNull() return NoSheetValue()
+        const ic = n.Args().Size() > 2 && SheetEvalNarg(n, 2, ctx, 0.0) != 0.0
+        return SheetEvalNumber(1.0 if (platform.CaseFold(s1.AsString()) == platform.CaseFold(s2.AsString()) if ic else s1.AsString() == s2.AsString()) else 0.0)
+    }
+    if subject == "LEN" {
+        const lv = SheetEvalArg(n, 0, ctx)
+        return SheetEvalNumber(f64.From(cells.CharCount(lv.AsString()))) if !lv.IsNull() else NoSheetValue()
+    }
+    if subject == "LEFT" || subject == "RIGHT" || subject == "MID" {
+        const tv2 = SheetEvalArg(n, 0, ctx)
+        if tv2.IsNull() return NoSheetValue()
+        const t = tv2.AsString()
+        const cc = cells.CharCount(t)
+        var start = 0
+        var count = cc
+        if n.Text() == "LEFT" {
+            count = values.IntOfF64(SheetEvalNarg(n, 1, ctx, 1.0))
+        } else {
+            if n.Text() == "RIGHT" {
+                count = values.IntOfF64(SheetEvalNarg(n, 1, ctx, 1.0))
+                start = cc - count
+            } else {
+                start = values.IntOfF64(SheetEvalNarg(n, 1, ctx, 1.0)) - 1
+                count = values.IntOfF64(SheetEvalNarg(n, 2, ctx, f64.From(cc)))
+            }
+        }
+        start = numeric.ClampInt(start, 0, cc)
+        count = numeric.ClampInt(count, 0, cc - start)
+        return NewSheetValueText(cells.Substring(t, cells.CharOffset(t, start), cells.CharOffset(t, start + count) - cells.CharOffset(t, start)))
+    }
+    if subject == "UPPER" {
+        const uv = SheetEvalArg(n, 0, ctx)
+        return NewSheetValueText(values.Up(uv.AsString())) if !uv.IsNull() else NoSheetValue()
+    }
+    if subject == "LOWER" {
+        const dv = SheetEvalArg(n, 0, ctx)
+        return NewSheetValueText(values.Down(dv.AsString())) if !dv.IsNull() else NoSheetValue()
+    }
+    if subject == "CHAR" {
+        return NewSheetValueText(cells.CharText(values.UintOfI32(values.IntOfF64(SheetEvalNarg(n, 0, ctx, 0.0)))))
+    }
+    if subject == "FORMAT" || subject == "FORMATEX" {
+        const fv = SheetEvalArg(n, 0, ctx)
+        return NewSheetValueText(fv.AsString()) if !fv.IsNull() else NoSheetValue()
+    }
+    if subject == "RGB" {
+        return NewSheetValueText(ToHex(NewRgba(numeric.Clamp(SheetEvalNarg(n, 0, ctx, 0.0), 0.0, 255.0) / 255.0, numeric.Clamp(SheetEvalNarg(n, 1, ctx, 0.0), 0.0, 255.0) / 255.0, numeric.Clamp(SheetEvalNarg(n, 2, ctx, 0.0), 0.0, 255.0) / 255.0, 1.0), false))
+    }
+    if subject == "HSL" {
+        return NewSheetValueText(SheetEvalHslHex(SheetEvalNarg(n, 0, ctx, 0.0), SheetEvalNarg(n, 1, ctx, 0.0), SheetEvalNarg(n, 2, ctx, 0.0)))
+    }
+    if subject == "LUM" {
+        var lc = ZeroRgba()
+        if !SheetEvalParseColor(SheetEvalArg(n, 0, ctx), &lc) return NoSheetValue()
+        return SheetEvalNumber(numeric.Round((numeric.Max(numeric.Max(lc.R, lc.G), lc.B) + numeric.Min(numeric.Min(lc.R, lc.G), lc.B)) / 2.0 * 240.0))
+    }
+    if subject == "TINT" || subject == "SHADE" {
+        var tc = ZeroRgba()
+        const colv = SheetEvalArg(n, 0, ctx)
+        if !SheetEvalParseColor(colv, &tc) return NoSheetValue()
+        const amt = numeric.Clamp(SheetEvalNarg(n, 1, ctx, 0.0) / 240.0, 0.0, 1.0)
+        return NewSheetValueText(RgbHex(Mix(ToHex(tc, false), "#ffffff" if n.Text() == "TINT" else "#000000", amt)))
+    }
+    if subject == "BLEND" {
+        var b1 = ZeroRgba()
+        var b2 = ZeroRgba()
+        const ok1 = SheetEvalParseColor(SheetEvalArg(n, 0, ctx), &b1)
+        const ok2 = SheetEvalParseColor(SheetEvalArg(n, 1, ctx), &b2)
+        if !ok1 || !ok2 return NoSheetValue()
+        return NewSheetValueText(RgbHex(Mix(ToHex(b1, false), ToHex(b2, false), numeric.Clamp(SheetEvalNarg(n, 2, ctx, 0.5), 0.0, 1.0))))
+    }
+    if subject == "TEXTWIDTH" || subject == "TEXTHEIGHT" {
+        const txt = SheetEvalArg(n, 0, ctx)
+        if txt.IsNull() return NoSheetValue()
+        var cs = SheetEvalNum(SheetEvalResolve(ctx, "Char.Size"), 12.0 / 72.0)
+        if cs <= 0.0 {
+            cs = 12.0 / 72.0
+        }
+        const lines = cells.Split(txt.AsString(), "\n", 0)
+        var longest = 0
+        for l in lines.Items() {
+            longest = numeric.MaxInt(longest, cells.CharCount(l))
+        }
+        const tw = f64.From(longest) * cs * 0.55
+        if n.Text() == "TEXTWIDTH" {
+            return SheetEvalNumber(numeric.Min(tw, SheetEvalNarg(n, 1, ctx, tw)) if n.Args().Size() > 1 else tw)
+        }
+        const wrap = SheetEvalNarg(n, 1, ctx, tw) if n.Args().Size() > 1 else tw
+        var rows = 0
+        for l2 in lines.Items() {
+            rows += numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(f64.From(cells.CharCount(l2)) * cs * 0.55 / numeric.Max(wrap, 0.01))))
+        }
+        return SheetEvalNumber(f64.From(rows) * cs * 1.2)
+    }
+    if subject == "DEPENDSON" || subject == "USE" || subject == "OPENTEXTWIN" || subject == "OPENGROUPWIN" || subject == "OPENSHEETWIN" || subject == "RUNADDON" || subject == "RUNMACRO" || subject == "DOCMD" || subject == "CALLTHIS" || subject == "PLAYSOUND" || subject == "SHEETREF" || subject == "RECALCTIME" {
+        return SheetEvalNumber(0.0)
+    }
+    if subject == "BITAND" || subject == "BITOR" || subject == "BITXOR" {
+        const ba = SheetEvalArg(n, 0, ctx)
+        const bb = SheetEvalArg(n, 1, ctx)
+        if ba.IsNull() || bb.IsNull() return NoSheetValue()
+        const ia = values.LongOfF64(ba.AsNumber())
+        const ib = values.LongOfF64(bb.AsNumber())
+        return SheetEvalNumber(values.RealOfI64(ia & ib if n.Text() == "BITAND" else (ia | ib if n.Text() == "BITOR" else ia ^ ib)))
+    }
+    if subject == "BITNOT" {
+        const bn = SheetEvalArg(n, 0, ctx)
+        return SheetEvalNumber(values.RealOfI64(~values.LongOfF64(bn.AsNumber()))) if !bn.IsNull() else NoSheetValue()
+    }
+    if subject == "INTUP" return SheetEvalNumber(numeric.Ceil(SheetEvalNarg(n, 0, ctx, 0.0)))
+    if subject == "LUMDIFF" {
+        var l1 = ZeroRgba()
+        var l2 = ZeroRgba()
+        const okl1 = SheetEvalParseColor(SheetEvalArg(n, 0, ctx), &l1)
+        const okl2 = SheetEvalParseColor(SheetEvalArg(n, 1, ctx), &l2)
+        if !okl1 || !okl2 return NoSheetValue()
+        const y1 = (numeric.Max(numeric.Max(l1.R, l1.G), l1.B) + numeric.Min(numeric.Min(l1.R, l1.G), l1.B)) / 2.0 * 240.0
+        const y2 = (numeric.Max(numeric.Max(l2.R, l2.G), l2.B) + numeric.Min(numeric.Min(l2.R, l2.G), l2.B)) / 2.0 * 240.0
+        return SheetEvalNumber(y1 - y2)
+    }
+    if subject == "NOW" {
+        return SheetEvalNumber(values.RealOfI64(platform.DateTimeNowLocal().ToUnix()) / 86400.0 + 25569.0)
+    }
+    return NoSheetValue()
+}
+
+fn SheetEvalCellNumber(ctx SheetContext, sec SheetSection, row SheetRow, name String, fallback f64) f64 {
+    const v = SheetEvalRowCell(ctx, sec, row, name)
+    if v.IsNull() return fallback
+    if v.IsText() {
+        var d = 0.0
+        if !values.TryReal(cells.Strip(v.Str()), &d) return fallback
+        return d
+    }
+    return v.Num()
+}
+
+fn SheetEvalSectionNumber(ctx SheetContext, sec SheetSection, name String, fallback f64) f64 {
+    const c = sec.GetCell(name)
+    if c.IsNull() return fallback
+    const v = SheetEvalEvalCell(ctx, c, sec.Name() + "#" + format.I32(sec.Ix()) + "/" + name)
+    return v.AsNumber() if !v.IsNull() else fallback
+}
+
+fn SheetEvalArc3(p PathData, sx f64, sy f64, mx f64, my f64, ex f64, ey f64) void {
+    const d = 2.0 * (sx * (my - ey) + mx * (ey - sy) + ex * (sy - my))
+    if numeric.Abs(d) < 1e-12 {
+        p.LineTo(ex, ey)
+        return
+    }
+    const s2 = sx * sx + sy * sy
+    const m2 = mx * mx + my * my
+    const e2 = ex * ex + ey * ey
+    const cx = (s2 * (my - ey) + m2 * (ey - sy) + e2 * (sy - my)) / d
+    const cy = (s2 * (ex - mx) + m2 * (sx - ex) + e2 * (mx - sx)) / d
+    const r = numeric.Hypot(sx - cx, sy - cy)
+    const a0 = numeric.Atan2(sy - cy, sx - cx)
+    const am = numeric.Atan2(my - cy, mx - cx)
+    const a1 = numeric.Atan2(ey - cy, ex - cx)
+    const d1 = SheetEvalNorm(a1 - a0)
+    const dm = SheetEvalNorm(am - a0)
+    const sweep = d1 if dm <= d1 else d1 - 2.0 * numeric.Pi()
+    const n = numeric.MaxInt(4, values.IntOfF64(numeric.Ceil(numeric.Abs(sweep) / (numeric.Pi() / 12.0))))
+    for i in range(1, n + 1, 1) {
+        const t = a0 + sweep * f64.From(i) / f64.From(n)
+        if i == n {
+            p.LineTo(ex, ey)
+        } else {
+            p.LineTo(cx + r * numeric.Cos(t), cy + r * numeric.Sin(t))
+        }
+    }
+}
+
+fn SheetEvalNorm(a f64) f64 {
+    var a2 = a
+    while a2 < 0.0 {
+        a2 += 2.0 * numeric.Pi()
+    }
+    while a2 >= 2.0 * numeric.Pi() {
+        a2 -= 2.0 * numeric.Pi()
+    }
+    return a2
+}
+
+fn SheetEvalEllArc(p PathData, sx f64, sy f64, ax f64, ay f64, ex f64, ey f64, angle f64, ratio f64) void {
+    var ratio2 = ratio
+    if numeric.Abs(ratio2) < 1e-9 {
+        ratio2 = 1.0
+    }
+    const ca = numeric.Cos(-angle)
+    const sa = numeric.Sin(-angle)
+    const tsx = sx * ca - sy * sa
+    const tsy = (sx * sa + sy * ca) * ratio2
+    const tax = ax * ca - ay * sa
+    const tay = (ax * sa + ay * ca) * ratio2
+    const tex = ex * ca - ey * sa
+    const tey = (ex * sa + ey * ca) * ratio2
+    const tmp = NewPathData()
+    tmp.MoveTo(tsx, tsy)
+    SheetEvalArc3(tmp, tsx, tsy, tax, tay, tex, tey)
+    const cb = numeric.Cos(angle)
+    const sb = numeric.Sin(angle)
+    var i = 1
+    while i < tmp.Segs().Size() {
+        const s = tmp.Segs().At(i)
+        const x = s.X()
+        const y = s.Y() / ratio2
+        p.LineTo(x * cb - y * sb, x * sb + y * cb)
+        i += 1
+    }
+    const last = p.Segs().At(p.Segs().Size() - 1)
+    last.SetX(ex)
+    last.SetY(ey)
+}
+
+fn SheetEvalFormulaNumbers(f Option<String>) cells.List<f64> {
+    var outV = cells.Reals()
+    if f.IsNone() return outV.Copy()
+    const open = cells.IndexOf(cells.OrEmpty(f), "(", 0)
+    const close = values.LastIndexOf(cells.OrEmpty(f), ")", 0)
+    if open < 0 || close < open return outV.Copy()
+    for part in cells.Split(cells.Substring(cells.OrEmpty(f), open + 1, close - open - 1), ",", 0).Items() {
+        var t = cells.Strip(part)
+        const sp = cells.IndexOf(t, " ", 0)
+        if sp > 0 {
+            t = cells.Substring(t, 0, sp)
+        }
+        var d = 0.0
+        if values.TryReal(t, &d) {
+            outV.Add(d)
+        } else {
+            outV.Add(0.0)
+        }
+    }
+    return outV.Copy()
+}
+
+fn SheetEvalEnsureStart(p PathData, &started bool, cx f64, cy f64, &sx f64, &sy f64) void {
+    if started return
+    p.MoveTo(cx, cy)
+    sx = cx
+    sy = cy
+    started = true
+}
+
+fn SheetEvalCloseIf(p PathData, cx f64, cy f64, sx f64, sy f64, started bool) void {
+    if !started || p.Segs().Size() < 2 return
+    const last = p.Segs().At(p.Segs().Size() - 1)
+    if last.Kind() == SegKind.Close || last.Kind() == SegKind.Move return
+    if numeric.Abs(cx - sx) < 1e-7 && numeric.Abs(cy - sy) < 1e-7 {
+        p.Close()
+    }
+}
+
+fn SheetEvalAddEllipse(p PathData, x f64, y f64, a f64, b f64, c f64, d f64) void {
+    const ux = a - x
+    const uy = b - y
+    const vx = c - x
+    const vy = d - y
+    const k = PathDataKappa()
+    p.MoveTo(x + ux, y + uy)
+    p.CurveTo(x + ux + k * vx, y + uy + k * vy, x + vx + k * ux, y + vy + k * uy, x + vx, y + vy)
+    p.CurveTo(x + vx - k * ux, y + vy - k * uy, x - ux + k * vx, y - uy + k * vy, x - ux, y - uy)
+    p.CurveTo(x - ux - k * vx, y - uy - k * vy, x - vx - k * ux, y - vy - k * uy, x - vx, y - vy)
+    p.CurveTo(x - vx + k * ux, y - vy + k * uy, x + ux - k * vx, y + uy - k * vy, x + ux, y + uy)
+    p.Close()
+}
+
+fn SheetEvalRawFormula(r SheetRow, name String) Option<String> {
+    const c = r.GetCell(name)
+    if c.IsNull() return .None
+    return .Some(cells.Or(c.Formula(), c.Value()))
+}
+
+fn SheetEvalSectionPath(ctx SheetContext, sec SheetSection, w f64, h f64) PathData {
+    const p = NewPathData()
+    var cx = 0.0
+    var cy = 0.0
+    var sx = 0.0
+    var sy = 0.0
+    var started = false
+    const rows = cells.Handles<SheetRow>()
+    rows.AddAll(sec.Rows())
+    rows.Sort(fn(a SheetRow, b SheetRow) i32 {
+        a.Ix() - b.Ix()
+    })
+    for r in rows.Items() {
+        if r.Deleted() || r.Kind().IsNone() continue
+        var x = SheetEvalCellNumber(ctx, sec, r, "X", 0.0)
+        var y = SheetEvalCellNumber(ctx, sec, r, "Y", 0.0)
+        const subject = r.Kind()
+        if cells.IsText(subject, "MoveTo") || cells.IsText(subject, "RelMoveTo") {
+            if cells.IsText(r.Kind(), "RelMoveTo") {
+                x *= w
+                y *= h
+            }
+            SheetEvalCloseIf(p, cx, cy, sx, sy, started)
+            p.MoveTo(x, y)
+            sx = x
+            cx = sx
+            sy = y
+            cy = sy
+            started = true
+            continue
+        }
+        if cells.IsText(subject, "LineTo") || cells.IsText(subject, "RelLineTo") || cells.IsText(subject, "SplineStart") || cells.IsText(subject, "SplineKnot") {
+            if cells.IsText(r.Kind(), "RelLineTo") {
+                x *= w
+                y *= h
+            }
+            SheetEvalEnsureStart(p, &started, cx, cy, &sx, &sy)
+            p.LineTo(x, y)
+        }
+        if cells.IsText(subject, "ArcTo") {
+            SheetEvalEnsureStart(p, &started, cx, cy, &sx, &sy)
+            const bow = SheetEvalCellNumber(ctx, sec, r, "A", 0.0)
+            const dx = x - cx
+            const dy = y - cy
+            const len = numeric.Hypot(dx, dy)
+            if numeric.Abs(bow) < 1e-9 || len < 1e-9 {
+                p.LineTo(x, y)
+            } else {
+                const mx = (cx + x) / 2.0 + bow * dy / len
+                const my = (cy + y) / 2.0 - bow * dx / len
+                SheetEvalArc3(p, cx, cy, mx, my, x, y)
+            }
+        }
+        if cells.IsText(subject, "EllipticalArcTo") || cells.IsText(subject, "RelEllipticalArcTo") {
+            var ax = SheetEvalCellNumber(ctx, sec, r, "A", 0.0)
+            var ay = SheetEvalCellNumber(ctx, sec, r, "B", 0.0)
+            if cells.IsText(r.Kind(), "RelEllipticalArcTo") {
+                x *= w
+                y *= h
+                ax *= w
+                ay *= h
+            }
+            SheetEvalEnsureStart(p, &started, cx, cy, &sx, &sy)
+            SheetEvalEllArc(p, cx, cy, ax, ay, x, y, SheetEvalCellNumber(ctx, sec, r, "C", 0.0), SheetEvalCellNumber(ctx, sec, r, "D", 1.0))
+        }
+        if cells.IsText(subject, "CubBezTo") || cells.IsText(subject, "RelCubBezTo") {
+            var a1 = SheetEvalCellNumber(ctx, sec, r, "A", 0.0)
+            var b1 = SheetEvalCellNumber(ctx, sec, r, "B", 0.0)
+            var c1 = SheetEvalCellNumber(ctx, sec, r, "C", 0.0)
+            var d1 = SheetEvalCellNumber(ctx, sec, r, "D", 0.0)
+            if cells.IsText(r.Kind(), "RelCubBezTo") {
+                x *= w
+                y *= h
+                a1 *= w
+                b1 *= h
+                c1 *= w
+                d1 *= h
+            }
+            SheetEvalEnsureStart(p, &started, cx, cy, &sx, &sy)
+            p.CurveTo(a1, b1, c1, d1, x, y)
+        }
+        if cells.IsText(subject, "QuadBezTo") || cells.IsText(subject, "RelQuadBezTo") {
+            var qa = SheetEvalCellNumber(ctx, sec, r, "A", 0.0)
+            var qb = SheetEvalCellNumber(ctx, sec, r, "B", 0.0)
+            if cells.IsText(r.Kind(), "RelQuadBezTo") {
+                x *= w
+                y *= h
+                qa *= w
+                qb *= h
+            }
+            SheetEvalEnsureStart(p, &started, cx, cy, &sx, &sy)
+            p.CurveTo(cx + 2.0 / 3.0 * (qa - cx), cy + 2.0 / 3.0 * (qb - cy), x + 2.0 / 3.0 * (qa - x), y + 2.0 / 3.0 * (qb - y), x, y)
+        }
+        if cells.IsText(subject, "NURBSTo") {
+            SheetEvalEnsureStart(p, &started, cx, cy, &sx, &sy)
+            const nums = SheetEvalFormulaNumbers(SheetEvalRawFormula(r, "E"))
+            if nums.Size() >= 4 {
+                const xrel = nums.At(2) == 0.0
+                const yrel = nums.At(3) == 0.0
+                var i = 4
+                while i + 1 < nums.Size() {
+                    p.LineTo(nums.At(i) * w if xrel else nums.At(i), nums.At(i + 1) * h if yrel else nums.At(i + 1))
+                    i += 4
+                }
+            }
+            p.LineTo(x, y)
+        }
+        if cells.IsText(subject, "PolylineTo") {
+            SheetEvalEnsureStart(p, &started, cx, cy, &sx, &sy)
+            const pn = SheetEvalFormulaNumbers(SheetEvalRawFormula(r, "A"))
+            if pn.Size() >= 2 {
+                const xrel = pn.At(0) == 0.0
+                const yrel = pn.At(1) == 0.0
+                var i = 2
+                while i + 1 < pn.Size() {
+                    p.LineTo(pn.At(i) * w if xrel else pn.At(i), pn.At(i + 1) * h if yrel else pn.At(i + 1))
+                    i += 2
+                }
+            }
+            p.LineTo(x, y)
+        }
+        if cells.IsText(subject, "Ellipse") {
+            SheetEvalCloseIf(p, cx, cy, sx, sy, started)
+            SheetEvalAddEllipse(p, x, y, SheetEvalCellNumber(ctx, sec, r, "A", 0.0), SheetEvalCellNumber(ctx, sec, r, "B", 0.0), SheetEvalCellNumber(ctx, sec, r, "C", 0.0), SheetEvalCellNumber(ctx, sec, r, "D", 0.0))
+            started = false
+            sx = x
+            cx = sx
+            sy = y
+            cy = sy
+            continue
+        }
+        if !cells.IsText(subject, "MoveTo") && !cells.IsText(subject, "RelMoveTo") && !cells.IsText(subject, "LineTo") && !cells.IsText(subject, "RelLineTo") && !cells.IsText(subject, "SplineStart") && !cells.IsText(subject, "SplineKnot") && !cells.IsText(subject, "ArcTo") && !cells.IsText(subject, "EllipticalArcTo") && !cells.IsText(subject, "RelEllipticalArcTo") && !cells.IsText(subject, "CubBezTo") && !cells.IsText(subject, "RelCubBezTo") && !cells.IsText(subject, "QuadBezTo") && !cells.IsText(subject, "RelQuadBezTo") && !cells.IsText(subject, "NURBSTo") && !cells.IsText(subject, "PolylineTo") && !cells.IsText(subject, "Ellipse") {
+            continue
+        }
+        cx = x
+        cy = y
+    }
+    SheetEvalCloseIf(p, cx, cy, sx, sy, started)
+    return p
+}
+
+fn SheetEvalGeometryParts(ctx SheetContext, w f64, h f64, ppi f64) cells.List<GeomPart> {
+    const parts = cells.Handles<GeomPart>()
+    const toLocal = sit.NewMatrix(ppi, 0.0, 0.0, -ppi, 0.0, h * ppi)
+    for sec in ctx.Sheet().SectionsNamed("Geometry").Items() {
+        if SheetEvalSectionNumber(ctx, sec, "NoShow", 0.0) != 0.0 continue
+        const noFill = SheetEvalSectionNumber(ctx, sec, "NoFill", 0.0) != 0.0
+        const noLine = SheetEvalSectionNumber(ctx, sec, "NoLine", 0.0) != 0.0
+        if noFill && noLine continue
+        const path = SheetEvalSectionPath(ctx, sec, w, h)
+        if path.IsEmpty() continue
+        path.Transform(toLocal)
+        const closed = path.HasClosedSubpath()
+        var mode = PartMode.FillStroke
+        if !closed || noFill {
+            mode = PartMode.Stroke
+        } else {
+            if noLine {
+                mode = PartMode.FillOnly
+            } else {
+                mode = PartMode.FillStroke
+            }
+        }
+        parts.Add(NewGeomPart(path, mode, .None))
+    }
+    return parts
+}
+
+fn SheetEvalIsSmartFormula(f Option<String>) bool {
+    if f.IsNone() return false
+    for k in cells.TextsOf(["Controls.", "Scratch.", "User.", "Prop.", "Sheet.", "Geometry", "Actions.", "Connections.", "IF(", "BOUND(", "INDEX(", "MIN(", "MAX("]).Items() {
+        if strings.Contains(cells.OrEmpty(f), k) return true
+    }
+    return false
+}
+
+fn SheetEvalNeedsSheetShape(sheet ShapeSheet) bool {
+    const ctl = sheet.Section("Controls", -1)
+    if !ctl.IsNull() && ctl.Rows().Size() > 0 return true
+    for sec in sheet.SectionsNamed("Geometry").Items() {
+        for c in sec.Cells().Items() {
+            if c.HasFormula() && SheetEvalIsSmartFormula(c.Formula()) return true
+        }
+        for r in sec.Rows().Items() {
+            for c2 in r.Cells().Items() {
+                if c2.HasFormula() && SheetEvalIsSmartFormula(c2.Formula()) return true
+            }
+        }
+    }
+    return false
+}
+
+fn SheetEvalGeometry(s SheetShape) Geometry {
+    const g = NewGeometry()
+    const sheet = s.base.base.Sheet()
+    const pad = 4.0
+    g.SetTextRect(NewRect(pad, pad, numeric.Max(s.base.W() - 2.0 * pad, 1.0), numeric.Max(s.base.H() - 2.0 * pad, 1.0)))
+    if sheet.IsNull() {
+        g.Add(NewPathDataRect(0.0, 0.0, s.base.W(), s.base.H()), PartMode.FillStroke, .None)
+        return g
+    }
+    const ctx = NewSheetContext(sheet, s.base.base, NoPage())
+    const ppi = ctx.Ppi()
+    const w = s.base.W() / ppi
+    const h = s.base.H() / ppi
+    ctx.SetWOverride(w)
+    ctx.SetHOverride(h)
+    g.Parts().AddAll(SheetEvalGeometryParts(ctx, w, h, ppi))
+    if !sheet.GetCell("TxtWidth").IsNull() {
+        const tw = SheetEvalNum(SheetEvalResolve(ctx, "TxtWidth"), w)
+        const th = SheetEvalNum(SheetEvalResolve(ctx, "TxtHeight"), h)
+        const tpx = SheetEvalNum(SheetEvalResolve(ctx, "TxtPinX"), w / 2.0)
+        const tpy = SheetEvalNum(SheetEvalResolve(ctx, "TxtPinY"), h / 2.0)
+        const tlx = SheetEvalNum(SheetEvalResolve(ctx, "TxtLocPinX"), tw / 2.0)
+        const tly = SheetEvalNum(SheetEvalResolve(ctx, "TxtLocPinY"), th / 2.0)
+        if tw > 0.0 && th > 0.0 {
+            g.SetTextRect(NewRect((tpx - tlx) * ppi, (h - (tpy - tly + th)) * ppi, tw * ppi, th * ppi))
+        }
+    }
+    return g
+}
+
+fn SheetEvalSetIfPlain(sh ShapeSheet, name String, v f64) bool {
+    const c = sh.GetCell(name)
+    if c.IsNull() || c.HasFormula() return false
+    c.SetValue(VsdxNum(v))
+    c.SetInherited(false)
+    return true
+}
+
+fn SheetEvalApproximate(f String) bool {
+    return strings.Contains(f, "TEXTWIDTH") || strings.Contains(f, "TEXTHEIGHT") || strings.Contains(f, "THEMEVAL") || strings.Contains(f, "EndX") || strings.Contains(f, "BeginX")
+}
+
+fn SheetEvalRecalcItem(it Item, page Page) void {
+    const sh = it.Sheet()
+    if sh.IsNull() return
+    var s = it.AsShape()
+    if it.IsConnector() || it.IsGroup() {
+        s = NoShape()
+    }
+    const ppi = sh.Ppi() if sh.Ppi() > 0.0 else PxPerIn()
+    if !s.IsNull() {
+        discard SheetEvalSetIfPlain(sh, "Width", s.W() / ppi)
+        discard SheetEvalSetIfPlain(sh, "Height", s.H() / ppi)
+        if !sh.Nested() {
+            discard SheetEvalSetIfPlain(sh, "Angle", -s.Rotation() * numeric.Pi() / 180.0)
+            discard SheetEvalSetIfPlain(sh, "FlipX", 1.0 if s.FlipH() else 0.0)
+            discard SheetEvalSetIfPlain(sh, "FlipY", 1.0 if s.FlipV() else 0.0)
+        }
+    }
+    const ctx = NewSheetContext(sh, it, page)
+    for c in sh.Cells().Items() {
+        if !c.HasFormula() continue
+        const v = SheetEvalEvalCell(ctx, c, "@" + c.Name())
+        if !v.IsNull() {
+            c.SetValue(v.AsString())
+        }
+    }
+    for sec in sh.Sections().Items() {
+        for c2 in sec.Cells().Items() {
+            if !c2.HasFormula() continue
+            const v = SheetEvalEvalCell(ctx, c2, sec.Name() + "#" + format.I32(sec.Ix()) + "/" + c2.Name())
+            if !v.IsNull() {
+                c2.SetValue(v.AsString())
+            }
+        }
+        for r in sec.Rows().Items() {
+            if r.Deleted() continue
+            for c3 in r.Cells().Items() {
+                if !c3.HasFormula() continue
+                const v = SheetEvalRowCell(ctx, sec, r, c3.Name())
+                if !v.IsNull() {
+                    c3.SetValue(v.AsString())
+                }
+            }
+        }
+    }
+    if s.IsNull() return
+    const wc = sh.GetCell("Width")
+    const hc = sh.GetCell("Height")
+    var cxp = s.Cx()
+    var cyp = s.Cy()
+    var moved = false
+    if !sh.Nested() && !wc.IsNull() && wc.HasFormula() && !SheetEvalApproximate(cells.OrEmpty(wc.Formula())) {
+        const nw = wc.Number(s.W() / ppi) * ppi
+        if nw > 0.0 && numeric.Abs(nw - s.W()) > 1e-6 {
+            s.SetW(nw)
+            moved = true
+        }
+    }
+    if !sh.Nested() && !hc.IsNull() && hc.HasFormula() && !SheetEvalApproximate(cells.OrEmpty(hc.Formula())) {
+        const nh = hc.Number(s.H() / ppi) * ppi
+        if nh > 0.0 && numeric.Abs(nh - s.H()) > 1e-6 {
+            s.SetH(nh)
+            moved = true
+        }
+    }
+    if !sh.Nested() {
+        const ac = sh.GetCell("Angle")
+        if !ac.IsNull() && ac.HasFormula() {
+            s.SetRotation(DocumentNormalizeAngle(-ac.Number(0.0) * 180.0 / numeric.Pi()))
+        }
+        const px = sh.GetCell("PinX")
+        const py = sh.GetCell("PinY")
+        if !px.IsNull() && px.HasFormula() {
+            cxp = px.Number(cxp / ppi) * ppi
+            moved = true
+        }
+        if !py.IsNull() && py.HasFormula() && !page.IsNull() {
+            cyp = page.Height() - py.Number((page.Height() - cyp) / ppi) * ppi
+            moved = true
+        }
+    }
+    if moved {
+        s.SetX(cxp - s.W() / 2.0)
+        s.SetY(cyp - s.H() / 2.0)
+    }
+    if !sh.Nested() {
+        discard SheetEvalSetIfPlain(sh, "PinX", s.Cx() / ppi)
+        if !page.IsNull() {
+            discard SheetEvalSetIfPlain(sh, "PinY", (page.Height() - s.Cy()) / ppi)
+        }
+    }
+}
+
+fn SheetEvalRecalcPage(page Page) void {
+    for it in page.AllItems().Items() {
+        if !it.Sheet().IsNull() && !it.Sheet().IsEmpty() {
+            SheetEvalRecalcItem(it, page)
+        }
+    }
+}
+
+fn SheetEvalControlPoints(s Shape) cells.List<Point> {
+    var pts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    if s.base.Sheet().IsNull() return pts.Copy()
+    const sec = s.base.Sheet().Section("Controls", -1)
+    if sec.IsNull() return pts.Copy()
+    const ctx = NewSheetContext(s.base.Sheet(), s.base, NoPage())
+    const ppi = ctx.Ppi()
+    const w = s.W() / ppi
+    const h = s.H() / ppi
+    ctx.SetWOverride(w)
+    ctx.SetHOverride(h)
+    for r in sec.Rows().Items() {
+        if r.Deleted() continue
+        const x = SheetEvalCellNumber(ctx, sec, r, "X", 0.0)
+        const y = SheetEvalCellNumber(ctx, sec, r, "Y", 0.0)
+        pts.Add(s.ToPage(x * ppi, (h - y) * ppi))
+    }
+    return pts.Copy()
+}
+
+fn SheetEvalProportional(f Option<String>, dim String, v f64, size f64) Option<String> {
+    if f.IsNone() || numeric.Abs(size) < 1e-9 return .None
+    const t = cells.Strip(cells.OrEmpty(f))
+    if !strings.StartsWith(t, dim + "*") return .None
+    var d = 0.0
+    if !values.TryReal(cells.Strip(cells.Substring(t, cells.Length(dim) + 1, -1)), &d) return .None
+    return .Some(dim + "*" + PathDataFmt(v / size, 8))
+}
+
+fn SheetEvalWriteControl(r SheetRow, name String, v f64, dim String, size f64) void {
+    const c = r.GetCell(name)
+    if c.IsNull() {
+        discard r.SetCell(name, VsdxNum(v), .None, .None)
+        return
+    }
+    if !c.Formula().IsNone() && strings.StartsWith(cells.OrEmpty(c.Formula()), "GUARD") return
+    c.SetFormula(SheetEvalProportional(c.Formula(), dim, v, size))
+    c.SetValue(VsdxNum(v))
+    c.SetInherited(false)
+}
+
+fn SheetEvalMoveControl(s Shape, index i32, pageX f64, pageY f64) void {
+    if s.base.Sheet().IsNull() return
+    const sec = s.base.Sheet().Section("Controls", -1)
+    if sec.IsNull() return
+    const rows = cells.Handles<SheetRow>()
+    for r in sec.Rows().Items() {
+        if !r.Deleted() {
+            rows.Add(r.Clone())
+        }
+    }
+    if index < 0 || index >= rows.Size() return
+    const row = rows.At(index)
+    const ppi = s.base.Sheet().Ppi() if s.base.Sheet().Ppi() > 0.0 else PxPerIn()
+    const w = s.W() / ppi
+    const h = s.H() / ppi
+    const l = s.ToLocal(pageX, pageY)
+    const x = l.X / ppi
+    const y = h - l.Y / ppi
+    SheetEvalWriteControl(row, "X", x, "Width", w)
+    SheetEvalWriteControl(row, "Y", y, "Height", h)
+    SheetEvalRecalcItem(s.base, NoPage())
+}

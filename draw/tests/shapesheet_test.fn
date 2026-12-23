@@ -1,0 +1,314 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+import sinty.values
+
+fn shapesheetNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn shapesheetEvalNum(f String, sh ShapeSheet) f64 {
+    const found = sh.Clone()
+    const ctx = NewSheetContext(found.Clone() if !found.IsNull() else NewShapeSheet(), NoItem(), NoPage())
+    const v = SheetEvalEvaluate(f, ctx)
+    values.Assert(!v.IsNull())
+    return v.AsNumber()
+}
+
+fn shapesheetEvalStr(f String, sh ShapeSheet) String {
+    const found = sh.Clone()
+    const ctx = NewSheetContext(found.Clone() if !found.IsNull() else NewShapeSheet(), NoItem(), NoPage())
+    const v = SheetEvalEvaluate(f, ctx)
+    values.Assert(!v.IsNull())
+    return v.AsString()
+}
+
+fn shapesheetTestArithmetic() void {
+    values.Assert(shapesheetNear(shapesheetEvalNum("2+3*4", NoShapeSheet()), 14.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("(2+3)*4", NoShapeSheet()), 20.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("2^3", NoShapeSheet()), 8.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("-2+5", NoShapeSheet()), 3.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("50%", NoShapeSheet()), 0.5, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("=10/4", NoShapeSheet()), 2.5, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("1 in + 25.4 mm", NoShapeSheet()), 2.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("2.54CM", NoShapeSheet()), 1.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("72PT", NoShapeSheet()), 1.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("1 ft", NoShapeSheet()), 12.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("90 deg", NoShapeSheet()), numeric.Pi() / 2.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("180DA", NoShapeSheet()), numeric.Pi(), 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("3>2", NoShapeSheet()), 1.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("3<=2", NoShapeSheet()), 0.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("2<>2", NoShapeSheet()), 0.0, 1e-6))
+    values.Assert(shapesheetEvalStr("IF(1>2,\"a\",\"b\")", NoShapeSheet()) == "b")
+    values.Assert(shapesheetEvalStr("\"ab\"&\"cd\"", NoShapeSheet()) == "abcd")
+    values.Assert(shapesheetEvalStr("\"say \"\"hi\"\"\"", NoShapeSheet()) == "say \"hi\"")
+    values.Assert(shapesheetNear(shapesheetEvalNum("MAX(1,7,3)", NoShapeSheet()), 7.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("MIN(4,-2,3)", NoShapeSheet()), -2.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("SUM(1,2,3)", NoShapeSheet()), 6.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("ROUND(1.2345,2)", NoShapeSheet()), 1.23, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("MODULUS(-1,3)", NoShapeSheet()), 2.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("INT(-1.5)", NoShapeSheet()), -2.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("ABS(-4)+SQRT(9)+SIGN(-3)", NoShapeSheet()), 6.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("ATAN2(1,1)", NoShapeSheet()), numeric.Pi() / 4.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("DEG(PI())", NoShapeSheet()), 180.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("AND(TRUE,1,NOT(0))", NoShapeSheet()), 1.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("OR(FALSE,0)", NoShapeSheet()), 0.0, 1e-6))
+    values.Assert(shapesheetEvalStr("INDEX(1,\"a;b;c\")", NoShapeSheet()) == "b")
+    values.Assert(shapesheetNear(shapesheetEvalNum("LOOKUP(\"c\",\"a;b;c\")", NoShapeSheet()), 2.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("STRSAME(\"Ab\",\"ab\",1)", NoShapeSheet()), 1.0, 1e-6))
+    values.Assert(shapesheetEvalStr("LEFT(\"hello\",2)&MID(\"hello\",2,3)&RIGHT(\"hello\",1)&UPPER(\"x\")", NoShapeSheet()) == "heelloX")
+    values.Assert(shapesheetNear(shapesheetEvalNum("LEN(\"abc\")", NoShapeSheet()), 3.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("BOUND(15,0,FALSE,0,10)", NoShapeSheet()), 10.0, 1e-6))
+    values.Assert(shapesheetEvalStr("RGB(255,0,128)", NoShapeSheet()) == "#ff0080")
+    values.Assert(shapesheetNear(shapesheetEvalNum("CEILING(1.2)+FLOOR(1.8)", NoShapeSheet()), 3.0, 1e-6))
+    values.Assert(!SheetEvalParses("1+"))
+    values.Assert(!SheetEvalParses("MAX(1,"))
+    const ctx = NewSheetContext(NewShapeSheet(), NoItem(), NoPage())
+    values.Assert(SheetEvalEvaluate("THEMEVAL(\"FillColor\")", ctx).IsNull())
+}
+
+fn shapesheetSampleSheet() ShapeSheet {
+    const sh = NewShapeSheet()
+    discard sh.SetCell("Width", "1.5", .None, .None)
+    discard sh.SetCell("Height", "0.5", .None, .None)
+    const user = sh.EnsureSection("User", -1)
+    const r = NewSheetRow()
+    r.SetName(.Some("Size"))
+    discard r.SetCell("Value", "2", .None, .None)
+    discard r.SetCell("Prompt", "Size of things", .None, .None)
+    user.Rows().Add(r.Clone())
+    const prop = sh.EnsureSection("Property", -1)
+    const pr = NewSheetRow()
+    pr.SetName(.Some("Cost"))
+    discard pr.SetCell("Value", "40", .None, .None)
+    discard pr.SetCell("Label", "Cost", .None, .None)
+    prop.Rows().Add(pr.Clone())
+    const ctl = sh.EnsureSection("Controls", -1)
+    const cr = NewSheetRow()
+    cr.SetName(.Some("Row_1"))
+    discard cr.SetCell("X", "0.375", .Some("Width*0.25"), .None)
+    discard cr.SetCell("Y", "0.5", .Some("Height"), .None)
+    ctl.Rows().Add(cr.Clone())
+    const scratch = sh.EnsureSection("Scratch", -1)
+    const sr = NewSheetRow()
+    sr.SetIx(0)
+    discard sr.SetCell("X", "0", .Some("User.Size*3"), .None)
+    discard sr.SetCell("A", "0", .Some("Prop.Cost+2"), .None)
+    scratch.Rows().Add(sr.Clone())
+    return sh
+}
+
+fn shapesheetTestReferences() void {
+    const sh = shapesheetSampleSheet()
+    values.Assert(shapesheetNear(shapesheetEvalNum("Width*2", sh), 3.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("GUARD(Width*2)", sh), 3.0, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("User.Size*10", sh), 20.0, 1e-6))
+    values.Assert(shapesheetEvalStr("User.Size.Prompt", sh) == "Size of things")
+    values.Assert(shapesheetNear(shapesheetEvalNum("Prop.Cost", sh), 40.0, 1e-6))
+    values.Assert(shapesheetEvalStr("Prop.Cost.Label", sh) == "Cost")
+    values.Assert(shapesheetNear(shapesheetEvalNum("Controls.Row_1", sh), 0.375, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("Controls.Row_1.Y", sh), 0.5, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("Controls.X1", sh), 0.375, 1e-6))
+    values.Assert(shapesheetNear(shapesheetEvalNum("Scratch.X1+Scratch.A1", sh), 48.0, 1e-6))
+    const ctx = NewSheetContext(sh, NoItem(), NoPage())
+    ctx.SetWOverride(4.0)
+    values.Assert(shapesheetNear(SheetEvalEvaluate("Controls.Row_1", ctx).AsNumber(), 1.0, 1e-6))
+}
+
+fn shapesheetTestSheetReferenceAndPage() void {
+    const page = NewPage("")
+    page.SetWidth(960.0)
+    page.SetHeight(480.0)
+    const a = NewShape("rectangle", 0.0, 0.0, 192.0, 96.0)
+    a.base.SetSheet(NewShapeSheet())
+    a.base.Sheet().SetSheetId(5)
+    discard a.base.Sheet().SetCell("Width", "2", .None, .None)
+    const b = NewShape("rectangle", 300.0, 0.0, 96.0, 96.0)
+    b.base.SetSheet(NewShapeSheet())
+    b.base.Sheet().SetSheetId(6)
+    discard b.base.Sheet().SetCell("Width", "1", .Some("Sheet.5!Width*2"), .None)
+    page.Items().Add(a.base.Clone())
+    page.Items().Add(b.base.Clone())
+    const ctx = NewSheetContext(b.base.Sheet(), b.base, page)
+    values.Assert(shapesheetNear(SheetEvalEvaluate("Sheet.5!Width", ctx).AsNumber(), 2.0, 1e-6))
+    values.Assert(shapesheetNear(SheetEvalEvaluate("ThePage!PageWidth", ctx).AsNumber(), 10.0, 1e-6))
+    SheetEvalRecalcPage(page)
+    values.Assert(shapesheetNear(b.W(), f64.From(4 * 96), 1e-6))
+    values.Assert(shapesheetNear(b.Cx(), 348.0, 1e-6))
+}
+
+fn shapesheetTestRecalcDrivesModel() void {
+    const page = NewPage("")
+    const s = NewShape("rectangle", 100.0, 100.0, 50.0, 48.0)
+    s.base.SetSheet(NewShapeSheet())
+    discard s.base.Sheet().SetCell("Width", "0", .Some("Height*2"), .None)
+    discard s.base.Sheet().SetCell("Height", "0", .None, .None)
+    const cx = s.Cx()
+    page.Items().Add(s.base.Clone())
+    SheetEvalRecalcPage(page)
+    values.Assert(shapesheetNear(s.W(), 96.0, 1e-6))
+    values.Assert(shapesheetNear(s.Cx(), cx, 1e-6))
+    s.SetH(96.0)
+    SheetEvalRecalcPage(page)
+    values.Assert(shapesheetNear(s.W(), 192.0, 1e-6))
+    discard s.base.Sheet().SetCell("Angle", "0", .Some("30 deg"), .None)
+    SheetEvalRecalcPage(page)
+    values.Assert(shapesheetNear(s.Rotation(), 330.0, 1e-6))
+    const d = NewDocument()
+    const t = NewShape("rectangle", 10.0, 10.0, 96.0, 40.0)
+    t.base.SetSheet(NewShapeSheet())
+    discard t.base.Sheet().SetCell("Height", "0", .Some("Width*0.5"), .None)
+    d.Begin("x")
+    d.AddItem(t.base, -1)
+    d.Commit()
+    values.Assert(shapesheetNear(t.H(), 48.0, 1e-6))
+}
+
+fn shapesheetTriangleSheet() ShapeSheet {
+    const sh = NewShapeSheet()
+    discard sh.SetCell("Width", "1", .None, .None)
+    discard sh.SetCell("Height", "1", .None, .None)
+    const ctl = sh.EnsureSection("Controls", -1)
+    const cr = NewSheetRow()
+    cr.SetName(.Some("Row_1"))
+    discard cr.SetCell("X", "0.5", .Some("Width*0.5"), .None)
+    discard cr.SetCell("Y", "1", .Some("Height*1"), .None)
+    ctl.Rows().Add(cr.Clone())
+    const g = sh.EnsureSection("Geometry", 0)
+    g.Cells().Add(NewSheetCell("NoFill", "0", .None, .None))
+    const kinds = cells.TextsOf(["MoveTo", "LineTo", "LineTo", "LineTo"])
+    const items = cells.NewList<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) }, cells.SameOption)
+    items.Add(.Some("Width*0"))
+    items.Add(.Some("Width*1"))
+    items.Add(.Some("Controls.Row_1"))
+    items.Add(.Some("Geometry1.X1"))
+    const xf = items.Clone()
+    const items2 = cells.NewList<Option<String>>(fn(value Option<String>) Option<String> { cells.CopyOption(value) }, cells.SameOption)
+    items2.Add(.Some("Height*0"))
+    items2.Add(.Some("Height*0"))
+    items2.Add(.Some("Controls.Row_1.Y"))
+    items2.Add(.Some("Geometry1.Y1"))
+    const yf = items2.Clone()
+    for i in range(0, 4, 1) {
+        const r = NewSheetRow()
+        r.SetIx(i + 1)
+        r.SetKind(.Some(kinds.At(i)))
+        discard r.SetCell("X", "0", xf.At(i), .None)
+        discard r.SetCell("Y", "0", yf.At(i), .None)
+        g.Rows().Add(r.Clone())
+    }
+    return sh
+}
+
+fn shapesheetTestSheetShapeGeometry() void {
+    const s = NewSheetShape()
+    s.base.base.SetSheet(shapesheetTriangleSheet())
+    s.base.SetX(0.0)
+    s.base.SetY(0.0)
+    s.base.SetW(96.0)
+    s.base.SetH(96.0)
+    var g = s.Geometry()
+    values.Assert(g.Parts().Size() == 1)
+    var b = g.Parts().At(0).Path().Bounds()
+    values.Assert(shapesheetNear(b.W, 96.0, 0.01) && shapesheetNear(b.H, 96.0, 0.01))
+    var apex = g.Parts().At(0).Path().Segs().At(2)
+    values.Assert(shapesheetNear(apex.X(), 48.0, 0.01) && shapesheetNear(apex.Y(), 0.0, 0.01))
+    s.base.SetW(192.0)
+    s.base.SetH(48.0)
+    g = s.Geometry()
+    b = g.Parts().At(0).Path().Bounds()
+    values.Assert(shapesheetNear(b.W, 192.0, 0.01) && shapesheetNear(b.H, 48.0, 0.01))
+    apex = g.Parts().At(0).Path().Segs().At(2)
+    values.Assert(shapesheetNear(apex.X(), 96.0, 0.01) && shapesheetNear(apex.Y(), 0.0, 0.01))
+    values.Assert(g.Parts().At(0).Path().HasClosedSubpath())
+    const pts = SheetEvalControlPoints(s.base)
+    values.Assert(pts.Size() == 1)
+    values.Assert(shapesheetNear(pts.At(0).X, 96.0, 0.01) && shapesheetNear(pts.At(0).Y, 0.0, 0.01))
+    SheetEvalMoveControl(s.base, 0, 48.0, 24.0)
+    const row = s.base.base.Sheet().Section("Controls", -1).RowNamed("Row_1")
+    values.Assert(cells.IsText(row.GetCell("X").Formula(), "Width*0.25"))
+    values.Assert(cells.IsText(row.GetCell("Y").Formula(), "Height*0.5"))
+    g = s.Geometry()
+    apex = g.Parts().At(0).Path().Segs().At(2)
+    values.Assert(shapesheetNear(apex.X(), 48.0, 0.01) && shapesheetNear(apex.Y(), 24.0, 0.01))
+    s.base.SetW(400.0)
+    g = s.Geometry()
+    apex = g.Parts().At(0).Path().Segs().At(2)
+    values.Assert(shapesheetNear(apex.X(), 100.0, 0.01))
+    const r = s.Duplicate().AsSheetShape()
+    values.Assert(!r.IsNull() && !r.base.base.Sheet().Same(s.base.base.Sheet()) && !r.base.base.Sheet().Section("Controls", -1).IsNull())
+}
+
+fn shapesheetTestNativeRoundTrip() void {
+    const d = NewDocument()
+    const s = NewSheetShape()
+    s.base.base.SetSheet(shapesheetTriangleSheet())
+    s.base.base.Sheet().SetSheetId(12)
+    s.base.base.Sheet().SetNested(true)
+    s.base.SetW(120.0)
+    s.base.SetH(80.0)
+    d.AddItem(s.base.base, -1)
+    const plain = NewShape("process", 200.0, 10.0, 100.0, 50.0)
+    plain.base.SetSheet(shapesheetSampleSheet())
+    d.AddItem(plain.base, -1)
+    const text = NativeFormatSerializeDocument(d)
+    var r = NoDocument()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = NativeFormatParseDocument(text) else fault {
+            failure = .Some(fault)
+            break
+        }
+        r = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("parse: " + e.Message)
+        }
+        None: {}
+    }
+    const rs = r.Page().Items().At(0).AsSheetShape()
+    values.Assert(!rs.IsNull() && !rs.base.base.Sheet().IsNull())
+    values.Assert(rs.base.base.Sheet().SheetId() == 12 && rs.base.base.Sheet().Nested())
+    const geo = rs.Geometry()
+    values.Assert(geo.Parts().Size() == 1 && shapesheetNear(geo.Parts().At(0).Path().Bounds().W, 120.0, 0.01))
+    const rp = r.Page().Items().At(1)
+    values.Assert(!rp.Sheet().IsNull())
+    const sr = rp.Sheet().Section("Scratch", -1).RowAt(0)
+    values.Assert(cells.IsText(sr.GetCell("X").Formula(), "User.Size*3"))
+    const ctx = NewSheetContext(rp.Sheet(), rp, r.Page())
+    values.Assert(shapesheetNear(SheetEvalEvaluate("Scratch.X1", ctx).AsNumber(), 6.0, 1e-6))
+}
+
+
+test "shapesheet arithmetic" {
+    values.UseLocale()
+    shapesheetTestArithmetic()
+}
+
+test "shapesheet references" {
+    values.UseLocale()
+    shapesheetTestReferences()
+}
+
+test "shapesheet sheet-reference" {
+    values.UseLocale()
+    shapesheetTestSheetReferenceAndPage()
+}
+
+test "shapesheet recalc" {
+    values.UseLocale()
+    shapesheetTestRecalcDrivesModel()
+}
+
+test "shapesheet geometry" {
+    values.UseLocale()
+    shapesheetTestSheetShapeGeometry()
+}
+
+test "shapesheet native" {
+    values.UseLocale()
+    shapesheetTestNativeRoundTrip()
+}

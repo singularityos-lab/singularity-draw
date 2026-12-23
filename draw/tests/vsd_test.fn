@@ -1,0 +1,387 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+fn vsdFixture(name String) String {
+    return values.JoinPath([cells.Or(values.EnvironmentText("DRAW_FIXTURES"), "../tests/fixtures"), "vsd", strings.Copy(name)])
+}
+
+fn vsdBytesOf(name String) values.Octets {
+    var data = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(vsdFixture(name)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic(name + ": " + e.Message)
+        }
+        None: {}
+    }
+    return data
+}
+
+fn vsdLoad(name String) Document {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = FormatsLoad(vsdFixture(name)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got.Clone()
+    }
+    match failure {
+        Some(e): {
+            panic(name + ": " + e.Message)
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn vsdAllText(d Document) String {
+    const sb = cells.NewWriter()
+    for p in d.Pages().Items() {
+        for it in p.AllItems().Items() {
+            sb.Append(it.Text())
+            sb.AppendChar(10)
+        }
+    }
+    return sb.Text()
+}
+
+fn vsdCountKind(p Page) i32 {
+    var n = 0
+    for it in p.AllItems().Items() {
+        if it.IsGroup() { n += 1 }
+    }
+    return n
+}
+
+fn vsdItemWithText(p Page, text String) Item {
+    for it in p.AllItems().Items() {
+        if it.Text() == text return it
+    }
+    return NoItem()
+}
+
+fn vsdOnPage(p Page, it Item) bool {
+    const b = it.Bounds()
+    return b.X > -5.0 && b.Y > -5.0 && b.X2() < p.Width() + 5.0 && b.Y2() < p.Height() + 5.0
+}
+
+fn vsdRender(d Document, name String) void {
+    const dir = values.JoinPath([values.TemporaryDirectory(), "vsd-render"])
+    discard values.MakeDirectories(dir)
+    var i = 0
+    for p in d.Pages().Items() {
+        RouterRouteAll(p)
+        const surf = ExportRenderArea(p, NewRect(0.0, 0.0, p.Width(), p.Height()), 1.0, false, cells.NullList<Item>())
+        const before = i
+        i += 1
+        discard drawing.StatusOf(surf.WritePng(values.JoinPath([strings.Copy(dir), name + "-" + format.I32(before) + ".png"])))
+    }
+}
+
+fn vsdTestSniff() void {
+    const data = vsdBytesOf("Test_Visio-Some_Random_Text.vsd")
+    values.Assert(FormatsSniff(data, "drawing.bin") == FileKind.Vsd)
+    values.Assert(FormatsKindForPath("a.vss") == FileKind.Vsd)
+    values.Assert(FormatsKindForPath("a.vdx") == FileKind.Vsd)
+    values.Assert(VsdVersionOf(data) == 11)
+    values.Assert(VsdVersionOf(vsdBytesOf("v6-non-utf16le.vsd")) == 6)
+    values.Assert(VsdVersionOf(vsdBytesOf("v5_Connection_Types.vsd")) == 5)
+}
+
+fn vsdTestV11Text() void {
+    const d = vsdLoad("Test_Visio-Some_Random_Text.vsd")
+    vsdRender(d, "random-text")
+    values.Assert(d.Pages().Size() == 1)
+    const p = d.Pages().At(0)
+    values.Assert(p.Name() == "Page-1")
+    values.Assert(numeric.Abs(p.Width() - 793.7) < 2.0 && numeric.Abs(p.Height() - 1122.5) < 2.0)
+    const t = vsdAllText(d)
+    values.Assert(strings.Contains(t, "Test View"))
+    values.Assert(strings.Contains(t, "I am a test view"))
+    values.Assert(strings.Contains(t, "Some random text, on a page"))
+    values.Assert(vsdCountKind(p) == 1)
+    const head = vsdItemWithText(p, "Test View").AsShape()
+    values.Assert(!head.IsNull())
+    values.Assert(RgbHex(head.base.Style().Fill()) == "#c0c0c0")
+    values.Assert(head.base.Style().FontFamily() == "Arial")
+    values.Assert(numeric.Abs(head.base.Style().FontSize() - 10.0) < 0.1)
+    for it in p.AllItems().Items() {
+        values.Assert(vsdOnPage(p, it))
+    }
+    const loose = vsdItemWithText(p, "Some random text, on a page").AsShape()
+    values.Assert(!loose.IsNull() && loose.base.Style().Stroke() == "none")
+}
+
+fn vsdTestV6Connector() void {
+    const d = vsdLoad("v6-non-utf16le.vsd")
+    vsdRender(d, "v6")
+    const p = d.Pages().At(0)
+    const t = vsdAllText(d)
+    values.Assert(strings.Contains(t, "PropertySheet"))
+    values.Assert(strings.Contains(t, "PropertySheetField"))
+    const conns = p.Connectors()
+    values.Assert(conns.Size() == 1)
+    const c = conns.At(0)
+    values.Assert(c.Src().Attached() && c.Dst().Attached())
+    values.Assert(p.Find(c.Src().ItemId()).IsGroup())
+    values.Assert(p.Find(c.Dst().ItemId()).IsGroup())
+    values.Assert(c.base.Style().ArrowEnd() != ArrowKind.None)
+    const sheet = vsdItemWithText(p, "PropertySheet").AsShape()
+    values.Assert(RgbHex(sheet.base.Style().Fill()) == "#cdcdcd")
+}
+
+fn vsdTestV5() void {
+    const d = vsdLoad("v5_Connection_Types.vsd")
+    vsdRender(d, "v5")
+    const p = d.Pages().At(0)
+    values.Assert(p.AllItems().Size() == 15)
+    values.Assert(vsdCountKind(p) == 3)
+    const t = vsdAllText(d)
+    values.Assert(strings.Contains(t, "Static to Static"))
+    values.Assert(strings.Contains(t, "Dynamic to Dynamic"))
+    values.Assert(strings.Contains(t, "Dynamic to Static"))
+    const label = vsdItemWithText(p, "Static to Static")
+    values.Assert(label.Style().Bold() && label.Style().Italic())
+    values.Assert(numeric.Abs(label.Style().FontSize() - 36.0) < 0.1)
+    for it in p.AllItems().Items() {
+        const s = it.AsShape()
+        if !s.IsNull() {
+            values.Assert(s.Geometry().Parts().Size() > 0)
+        }
+    }
+}
+
+fn vsdTestAnsiAndBoxes() void {
+    const d = vsdLoad("44501.vsd")
+    vsdRender(d, "44501")
+    const t = vsdAllText(d)
+    values.Assert(strings.Contains(t, "Penible"))
+    values.Assert(strings.Contains(t, "Nouveau farine"))
+    const box = vsdItemWithText(d.Pages().At(0), "Penible").AsShape()
+    values.Assert(box.Kind() == "rectangle")
+    values.Assert(box.W() > 200.0 && box.H() > 200.0)
+}
+
+fn vsdTestEmbedded() void {
+    const d = vsdLoad("visio_with_embeded.vsd")
+    vsdRender(d, "embedded")
+    values.Assert(d.Pages().Size() == 2)
+    values.Assert(d.Pages().At(0).Name() == "Қўллаб, одиннацать, aileron")
+    values.Assert(d.Pages().At(1).Name() == "Ҳар, двенадцать, dyadic")
+    const t = vsdAllText(d)
+    values.Assert(strings.Contains(t, "Иқтисодиёт1, четырнадцать1, zoic1"))
+    values.Assert(strings.Contains(t, "Ҳужжат1, семнадцать1, zonal1"))
+    var decoded = 0
+    var images = 0
+    for it in d.Pages().At(0).AllItems().Items() {
+        const img = it.AsImageShape()
+        if img.IsNull() continue
+        images += 1
+        if !RendererPixbufFor(img).IsNull() {
+            decoded += 1
+        }
+    }
+    values.Assert(images >= 5)
+    values.Assert(decoded >= 1)
+    var ellipse = false
+    for it in d.Pages().At(0).AllItems().Items() {
+        const ps = it.AsPathShape()
+        if !ps.IsNull() && ps.Path().Segs().Size() > 4 {
+            ellipse = true
+        }
+    }
+    values.Assert(ellipse)
+}
+
+fn vsdTestStencilMasters() void {
+    var st = NoUserStencil()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = VsdLoadStencil(vsdBytesOf("44594.vsd")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        st = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic(e.Message)
+        }
+        None: {}
+    }
+    values.Assert(st.Masters().Size() >= 4)
+    for m in st.Masters().Items() {
+        values.Assert(m.Name() != "")
+        values.Assert(m.Items().Size() > 0)
+        values.Assert(m.W() > 1.0 && m.H() > 1.0)
+    }
+    const d = vsdLoad("44594.vsd")
+    values.Assert(d.Pages().Size() == 1 && d.Pages().At(0).Items().Size() == 0)
+}
+
+fn vsdTestVdx() void {
+    const d = vsdLoad("sample.vdx")
+    vsdRender(d, "vdx")
+    values.Assert(d.Pages().Size() == 2)
+    const fg = d.Pages().At(0)
+    const bg = d.Pages().At(1)
+    values.Assert(fg.Name() == "Overview")
+    values.Assert(bg.IsBackground() && !fg.IsBackground())
+    values.Assert(fg.BackPage() == bg.IdValue())
+    values.Assert(d.PageIndex() == 0)
+    values.Assert(numeric.Abs(fg.Height() - f64.From(6 * 96)) < 0.5)
+    values.Assert(fg.Layers().Size() == 2 && fg.Layers().At(1).Name() == "Notes" && !fg.Layers().At(1).Printable())
+    const order = vsdItemWithText(fg, "Receive order").AsShape()
+    values.Assert(!order.IsNull())
+    values.Assert(order.Kind() == "process")
+    values.Assert(RgbHex(order.base.Style().Fill()) == "#3a6ea5")
+    values.Assert(cells.IsText(order.base.GetField("Cost"), "120"))
+    values.Assert(order.base.Link() == "https://example.org")
+    values.Assert(order.base.LayerId() == fg.Layers().At(0).IdValue())
+    values.Assert(numeric.Abs(order.X() - 0.75 * 96.0) < 0.5 && numeric.Abs(order.Y() - (6.0 - 4.875) * 96.0) < 0.5)
+    const ship = vsdItemWithText(fg, "Ship goods").AsShape()
+    values.Assert(numeric.Abs(ship.Rotation() - 330.0) < 0.1)
+    values.Assert(ship.base.Style().Bold() && ship.base.Style().Italic())
+    values.Assert(RgbHex(ship.base.Style().TextColor()) == "#c62828")
+    values.Assert(numeric.Abs(ship.base.Style().FontSize() - 18.0) < 0.1)
+    const conns = fg.Connectors()
+    values.Assert(conns.Size() == 1)
+    const c = conns.At(0)
+    values.Assert(c.base.Text() == "then")
+    values.Assert(c.Src().ItemId() == order.base.IdValue() && c.Dst().ItemId() == ship.base.IdValue())
+    values.Assert(c.base.Style().Dash() == DashKind.Dash)
+    values.Assert(c.base.Style().ArrowEnd() == ArrowKind.Triangle)
+    values.Assert(vsdCountKind(fg) == 1)
+    const wave = fg.Find("v1_9").AsPathShape()
+    values.Assert(!wave.IsNull())
+    values.Assert(wave.Path().Segs().Size() > 10)
+    values.Assert(numeric.Abs(wave.base.W() - f64.From(3 * 96)) < 0.5)
+    const wb = wave.PagePath().Bounds()
+    values.Assert(wb.H > 20.0 && wb.W > 250.0)
+    values.Assert(strings.Contains(vsdAllText(d), "Company footer"))
+    var st = NoUserStencil()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = VsdLoadStencil(vsdBytesOf("sample.vdx")) else fault {
+            failure = .Some(fault)
+            break
+        }
+        st = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            panic(e.Message)
+        }
+        None: {}
+    }
+    values.Assert(st.Masters().Size() == 2)
+    values.Assert(st.Masters().At(0).Name() == "Process")
+}
+
+fn vsdTestFuzz() void {
+    const files = cells.TextsOf(["Test_Visio-Some_Random_Text.vsd", "v6-non-utf16le.vsd", "v5_Connection_Types.vsd", "44501.vsd", "sample.vdx"])
+    const rand = platform.NewRandWithSeed(1234)
+    var loaded = 0
+    var rejected = 0
+    for f in files.Items() {
+        const orig = vsdBytesOf(f)
+        for round in range(0, 40, 1) {
+            var data = orig.Clone()
+            if round % 4 == 0 {
+                data = orig.Slice(0, rand.IntRange(0, orig.Size()))
+            } else {
+                const flips = rand.IntRange(1, 64)
+                for k in range(0, flips, 1) {
+                    data.Set(rand.IntRange(0, data.Size()), values.ByteOfI32(rand.IntRange(0, 256)))
+                }
+            }
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = FormatsLoadData(data, f) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const d = got.Clone()
+                for p in d.Pages().Items() {
+                    for it in p.AllItems().Items() {
+                        discard it.Bounds()
+                    }
+                }
+                loaded += 1
+                break
+            }
+            match failure {
+                Some(e): {
+                    rejected += 1
+                }
+                None: {}
+            }
+        }
+    }
+    values.Print("fuzz: " + format.I32(loaded) + " loaded, " + format.I32(rejected) + " rejected\n")
+    values.Assert(loaded + rejected == files.Size() * 40)
+}
+
+
+test "vsd sniff" {
+    values.UseLocale()
+    vsdTestSniff()
+}
+
+test "vsd v11-text" {
+    values.UseLocale()
+    vsdTestV11Text()
+}
+
+test "vsd v6-connector" {
+    values.UseLocale()
+    vsdTestV6Connector()
+}
+
+test "vsd v5" {
+    values.UseLocale()
+    vsdTestV5()
+}
+
+test "vsd ansi-boxes" {
+    values.UseLocale()
+    vsdTestAnsiAndBoxes()
+}
+
+test "vsd embedded" {
+    values.UseLocale()
+    vsdTestEmbedded()
+}
+
+test "vsd stencil" {
+    values.UseLocale()
+    vsdTestStencilMasters()
+}
+
+test "vsd vdx" {
+    values.UseLocale()
+    vsdTestVdx()
+}
+
+test "vsd fuzz" {
+    values.UseLocale()
+    vsdTestFuzz()
+}

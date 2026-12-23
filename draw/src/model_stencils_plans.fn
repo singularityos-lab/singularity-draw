@@ -1,0 +1,259 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+
+struct stencilsPlansData {
+    made bool
+}
+
+struct StencilsPlans implements cells.Handle<StencilsPlans> {
+    cell cells.Cell<stencilsPlansData>
+
+    fn Clone(self) StencilsPlans { StencilsPlans { cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilsPlans) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoStencilsPlans() StencilsPlans { StencilsPlans { cell = cells.NullCell<stencilsPlansData>() } }
+
+fn stencilsPlansFields() stencilsPlansData {
+
+    stencilsPlansData {
+        made = true
+    }
+}
+
+fn freshStencilsPlans() StencilsPlans {
+
+    StencilsPlans { cell = cells.NewCell(stencilsPlansFields()) }
+}
+
+fn NewStencilsPlans() StencilsPlans {
+    const made = freshStencilsPlans()
+    made
+}
+
+fn StencilsPlansPlan() f64 { 0.756 }
+
+fn StencilsPlansSite() f64 { 0.189 }
+
+fn StencilsPlansFurniture() String { "fill:#ffffff;stroke:#333333;stroke-width:1" }
+
+fn StencilsPlansWall() String { "fill:#4a4a4a;stroke:#2b2b2b;stroke-width:1" }
+
+fn StencilsPlansPen() TechPen {
+    return NewTechPen(0.0, 0.0, 24.0)
+}
+
+fn StencilsPlansFp(kind String, name String, w f64, h f64, kw String, factor f64, style String) StencilDef {
+    return StencilsShape(kind, name, numeric.Round(w * factor), numeric.Round(h * factor), kw).Box(w, h).Defaults(style).RealSize(PathDataFmt(w, 0) + "x" + PathDataFmt(h, 0) + "cm").PortsBox()
+}
+
+fn StencilsPlansChair(x f64, y f64, s f64, rot f64) String {
+    const p = NewTechPen(x - s / 2.0, y - s / 2.0, s)
+    if rot == 0.0 {
+        discard p.Round(3.0, 6.0, 18.0, 16.0, 2.0).Round(3.0, 2.0, 18.0, 5.0, 1.5)
+    } else {
+        if rot == 180.0 {
+            discard p.Round(3.0, 2.0, 18.0, 16.0, 2.0).Round(3.0, 17.0, 18.0, 5.0, 1.5)
+        } else {
+            if rot == 90.0 {
+                discard p.Round(2.0, 3.0, 16.0, 18.0, 2.0).Round(17.0, 3.0, 5.0, 18.0, 1.5)
+            } else {
+                discard p.Round(6.0, 3.0, 16.0, 18.0, 2.0).Round(2.0, 3.0, 5.0, 18.0, 1.5)
+            }
+        }
+    }
+    return p.Str()
+}
+
+fn StencilsPlansBed(kind String, name String, w f64) void {
+    discard StencilsPlansFp(kind, name, w, 200.0, "bed sleep bedroom", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, w, 200.0).Str()).Shade(StencilsPlansPen().Rect(0.0, 0.0, w, 14.0).Str()).Line(StencilsPlansPen().Round(8.0, 20.0, w / 2.0 - 12.0, 30.0, 6.0).Round(w / 2.0 + 4.0, 20.0, w / 2.0 - 12.0, 30.0, 6.0).M(0.0, 70.0).L(w, 70.0).M(0.0, 70.0).Q(w / 2.0, 90.0, w, 70.0).Str())
+}
+
+fn StencilsPlansRegisterFloor() void {
+    StencilsCategory("floor-plan", i18n.Tr("Floor Plan"), "draw-shapes-symbolic", Plans())
+    discard StencilsPlansFp("fp-wall", i18n.Tr("Wall Segment"), 300.0, 20.0, "wall exterior structure", StencilsPlansPlan(), StencilsPlansWall()).Dark(StencilsPlansPen().Rect(0.0, 0.0, 300.0, 20.0).Str()).Port(0.0, 10.0).Port(300.0, 10.0)
+    discard StencilsPlansFp("fp-wall-interior", i18n.Tr("Interior Wall"), 300.0, 10.0, "wall partition interior", StencilsPlansPlan(), StencilsPlansWall()).Dark(StencilsPlansPen().Rect(0.0, 0.0, 300.0, 10.0).Str()).Port(0.0, 5.0).Port(300.0, 5.0)
+    discard StencilsPlansFp("fp-room", i18n.Tr("Room"), 400.0, 300.0, "room space walls", StencilsPlansPlan(), "fill:#ffffff;stroke:#2b2b2b;stroke-width:1;font-size:10").Fill(StencilsPlansPen().Rect(0.0, 0.0, 400.0, 300.0).Str()).Dark(StencilsPlansPen().Poly(cells.RealsOf([0.0, 0.0, 400.0, 0.0, 400.0, 300.0, 0.0, 300.0, 0.0, 0.0, 15.0, 15.0, 15.0, 285.0, 385.0, 285.0, 385.0, 15.0, 15.0, 15.0]), true).Str()).Label(15.0, 15.0, 370.0, 270.0).Text(i18n.Tr("Room")).AsContainer()
+    discard StencilsPlansFp("fp-door", i18n.Tr("Door"), 90.0, 95.0, "door swing single hinged", StencilsPlansPlan(), StencilsPlansFurniture()).Solid(StencilsPlansPen().Rect(0.0, 0.0, 90.0, 95.0).Str(), "#ffffff00").Line(StencilsPlansPen().Line(0.0, 95.0, 0.0, 5.0).Arc(0.0, 95.0, 90.0, -90.0, 0.0).Line(0.0, 95.0, 90.0, 95.0).Str()).Dark(StencilsPlansPen().Rect(0.0, 5.0, 4.0, 90.0).Str())
+    discard StencilsPlansFp("fp-door-double", i18n.Tr("Double Door"), 180.0, 95.0, "double door french", StencilsPlansPlan(), StencilsPlansFurniture()).Solid(StencilsPlansPen().Rect(0.0, 0.0, 180.0, 95.0).Str(), "#ffffff00").Line(StencilsPlansPen().Arc(0.0, 95.0, 90.0, -90.0, 0.0).Arc(180.0, 95.0, 90.0, 180.0, 270.0).Line(0.0, 95.0, 180.0, 95.0).Str()).Dark(StencilsPlansPen().Rect(0.0, 5.0, 4.0, 90.0).Rect(176.0, 5.0, 4.0, 90.0).Str())
+    discard StencilsPlansFp("fp-door-sliding", i18n.Tr("Sliding Door"), 180.0, 20.0, "sliding door patio", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 2.0, 95.0, 7.0).Str()).Fill(StencilsPlansPen().Rect(85.0, 11.0, 95.0, 7.0).Str()).Line(StencilsPlansPen().Line(0.0, 0.0, 0.0, 20.0).Line(180.0, 0.0, 180.0, 20.0).Str())
+    discard StencilsPlansFp("fp-door-pocket", i18n.Tr("Pocket Door"), 180.0, 20.0, "pocket door recessed", StencilsPlansPlan(), StencilsPlansFurniture()).Dark(StencilsPlansPen().Rect(0.0, 0.0, 180.0, 3.0).Rect(0.0, 17.0, 180.0, 3.0).Str()).Fill(StencilsPlansPen().Rect(40.0, 7.0, 90.0, 6.0).Str()).Ink(StencilsPlansPen().Line(130.0, 10.0, 175.0, 10.0).Str(), "@stroke")
+    discard StencilsPlansFp("fp-door-bifold", i18n.Tr("Bifold Door"), 90.0, 40.0, "bifold folding door closet", StencilsPlansPlan(), StencilsPlansFurniture()).Line(StencilsPlansPen().Poly(cells.RealsOf([0.0, 40.0, 20.0, 5.0, 45.0, 40.0, 70.0, 5.0, 90.0, 40.0]), false).Str())
+    discard StencilsPlansFp("fp-opening", i18n.Tr("Opening"), 90.0, 20.0, "opening doorway passage", StencilsPlansPlan(), StencilsPlansFurniture()).Line(StencilsPlansPen().Line(0.0, 0.0, 0.0, 20.0).Line(90.0, 0.0, 90.0, 20.0).Str()).Ink(StencilsPlansPen().Line(0.0, 10.0, 90.0, 10.0).Str(), "#999999")
+    discard StencilsPlansFp("fp-window", i18n.Tr("Window"), 120.0, 20.0, "window glazing", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 120.0, 20.0).Str()).Line(StencilsPlansPen().Line(0.0, 8.0, 120.0, 8.0).Line(0.0, 12.0, 120.0, 12.0).Str())
+    discard StencilsPlansFp("fp-window-double", i18n.Tr("Double Window"), 240.0, 20.0, "double window casement", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 240.0, 20.0).Str()).Line(StencilsPlansPen().Line(0.0, 8.0, 240.0, 8.0).Line(0.0, 12.0, 240.0, 12.0).Line(120.0, 0.0, 120.0, 20.0).Str())
+    discard StencilsPlansFp("fp-window-bay", i18n.Tr("Bay Window"), 240.0, 70.0, "bay window projecting", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Poly(cells.RealsOf([0.0, 0.0, 240.0, 0.0, 190.0, 70.0, 50.0, 70.0]), true).Str()).Line(StencilsPlansPen().Poly(cells.RealsOf([12.0, 6.0, 228.0, 6.0, 184.0, 64.0, 56.0, 64.0]), false).Str())
+    const treads = StencilsPlansPen().Rect(0.0, 0.0, 100.0, 300.0)
+    for i in range(1, 12, 1) {
+        discard treads.Line(0.0, f64.From(i * 25), 100.0, f64.From(i * 25))
+    }
+    discard StencilsPlansFp("fp-stairs", i18n.Tr("Straight Stairs"), 100.0, 300.0, "stairs staircase steps", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(treads.Str()).Ink(StencilsPlansPen().Arrow(50.0, 280.0, 50.0, 20.0, 12.0).Str(), "@stroke")
+    const l = StencilsPlansPen().Poly(cells.RealsOf([0.0, 0.0, 200.0, 0.0, 200.0, 200.0, 100.0, 200.0, 100.0, 100.0, 0.0, 100.0]), true)
+    for i in range(1, 4, 1) {
+        discard l.Line(f64.From(i * 25), 0.0, f64.From(i * 25), 100.0).Line(100.0, f64.From(100 + i * 25), 200.0, f64.From(100 + i * 25))
+    }
+    discard l.Line(100.0, 0.0, 100.0, 100.0).Line(100.0, 100.0, 200.0, 100.0).Line(100.0, 100.0, 200.0, 0.0)
+    discard StencilsPlansFp("fp-stairs-l", i18n.Tr("L-Shaped Stairs"), 200.0, 200.0, "stairs landing l shaped", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(l.Str())
+    const sp = StencilsPlansPen().Circle(80.0, 80.0, 80.0).Circle(80.0, 80.0, 12.0)
+    for i in range(0, 12, 1) {
+        const ang = f64.From(i) * numeric.Pi() / 6.0
+        discard sp.Line(80.0 + 12.0 * numeric.Cos(ang), 80.0 + 12.0 * numeric.Sin(ang), 80.0 + 80.0 * numeric.Cos(ang), 80.0 + 80.0 * numeric.Sin(ang))
+    }
+    discard StencilsPlansFp("fp-stairs-spiral", i18n.Tr("Spiral Stairs"), 160.0, 160.0, "spiral stairs helical", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(sp.Str())
+    discard StencilsPlansFp("fp-elevator", i18n.Tr("Elevator"), 180.0, 180.0, "elevator lift", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 180.0, 180.0).Str()).Line(StencilsPlansPen().Line(10.0, 10.0, 170.0, 170.0).Line(170.0, 10.0, 10.0, 170.0).Rect(10.0, 10.0, 160.0, 160.0).Str())
+    discard StencilsPlansFp("fp-column-round", i18n.Tr("Round Column"), 40.0, 40.0, "column pillar round", StencilsPlansPlan(), StencilsPlansWall()).Dark(StencilsPlansPen().Circle(20.0, 20.0, 20.0).Str())
+    discard StencilsPlansFp("fp-column-square", i18n.Tr("Square Column"), 40.0, 40.0, "column pillar square", StencilsPlansPlan(), StencilsPlansWall()).Dark(StencilsPlansPen().Rect(0.0, 0.0, 40.0, 40.0).Str())
+    discard StencilsPlansFp("fp-fireplace", i18n.Tr("Fireplace"), 150.0, 60.0, "fireplace hearth chimney", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 150.0, 60.0).Str()).Shade(StencilsPlansPen().Poly(cells.RealsOf([25.0, 0.0, 125.0, 0.0, 110.0, 40.0, 40.0, 40.0]), true).Str())
+    discard StencilsPlansFp("fp-desk", i18n.Tr("Desk"), 150.0, 75.0, "desk office table", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 150.0, 75.0).Str()).Line(StencilsPlansPen().Rect(100.0, 5.0, 45.0, 30.0).Str())
+    discard StencilsPlansFp("fp-office-chair", i18n.Tr("Office Chair"), 60.0, 60.0, "office chair swivel", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Circle(30.0, 32.0, 26.0).Str()).Shade(StencilsPlansPen().Round(10.0, 2.0, 40.0, 12.0, 5.0).Str())
+    discard StencilsPlansFp("fp-chair", i18n.Tr("Chair"), 50.0, 50.0, "chair seat", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansChair(25.0, 25.0, 50.0, 0.0))
+    discard StencilsPlansFp("fp-armchair", i18n.Tr("Armchair"), 85.0, 85.0, "armchair lounge chair", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Round(0.0, 0.0, 85.0, 85.0, 8.0).Str()).Line(StencilsPlansPen().Rect(15.0, 20.0, 55.0, 60.0).Line(0.0, 20.0, 85.0, 20.0).Str())
+    discard StencilsPlansFp("fp-sofa-2", i18n.Tr("Sofa, Two Seats"), 160.0, 90.0, "sofa couch loveseat", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Round(0.0, 0.0, 160.0, 90.0, 8.0).Str()).Line(StencilsPlansPen().Rect(18.0, 22.0, 62.0, 62.0).Rect(80.0, 22.0, 62.0, 62.0).Line(0.0, 22.0, 160.0, 22.0).Str())
+    discard StencilsPlansFp("fp-sofa-3", i18n.Tr("Sofa, Three Seats"), 220.0, 90.0, "sofa couch", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Round(0.0, 0.0, 220.0, 90.0, 8.0).Str()).Line(StencilsPlansPen().Rect(18.0, 22.0, 61.0, 62.0).Rect(79.0, 22.0, 62.0, 62.0).Rect(141.0, 22.0, 61.0, 62.0).Line(0.0, 22.0, 220.0, 22.0).Str())
+    discard StencilsPlansFp("fp-coffee-table", i18n.Tr("Coffee Table"), 110.0, 60.0, "coffee table low", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Round(0.0, 0.0, 110.0, 60.0, 6.0).Str())
+    discard StencilsPlansFp("fp-dining-round", i18n.Tr("Round Dining Table"), 180.0, 180.0, "dining table round chairs", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansChair(90.0, 18.0, 45.0, 0.0) + " " + StencilsPlansChair(90.0, 162.0, 45.0, 180.0) + " " + StencilsPlansChair(18.0, 90.0, 45.0, 270.0) + " " + StencilsPlansChair(162.0, 90.0, 45.0, 90.0)).Fill(StencilsPlansPen().Circle(90.0, 90.0, 60.0).Str())
+    discard StencilsPlansFp("fp-dining-rect", i18n.Tr("Dining Table"), 240.0, 170.0, "dining table rectangular chairs", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansChair(60.0, 18.0, 45.0, 0.0) + " " + StencilsPlansChair(120.0, 18.0, 45.0, 0.0) + " " + StencilsPlansChair(180.0, 18.0, 45.0, 0.0) + " " + StencilsPlansChair(60.0, 152.0, 45.0, 180.0) + " " + StencilsPlansChair(120.0, 152.0, 45.0, 180.0) + " " + StencilsPlansChair(180.0, 152.0, 45.0, 180.0)).Fill(StencilsPlansPen().Rect(20.0, 40.0, 200.0, 90.0).Str())
+    const conf = cells.NewWriter()
+    for i in range(0, 5, 1) {
+        conf.Append(StencilsPlansChair(f64.From(60 + i * 60), 20.0, 45.0, 0.0))
+        conf.Append(" ")
+        conf.Append(StencilsPlansChair(f64.From(60 + i * 60), 180.0, 45.0, 180.0))
+        conf.Append(" ")
+    }
+    discard StencilsPlansFp("fp-conference", i18n.Tr("Conference Table"), 360.0, 200.0, "conference meeting table chairs", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(conf.Text()).Fill(StencilsPlansPen().Round(20.0, 45.0, 320.0, 110.0, 50.0).Str())
+    StencilsPlansBed("fp-bed-single", i18n.Tr("Single Bed"), 90.0)
+    StencilsPlansBed("fp-bed-double", i18n.Tr("Double Bed"), 140.0)
+    StencilsPlansBed("fp-bed-queen", i18n.Tr("Queen Bed"), 160.0)
+    StencilsPlansBed("fp-bed-king", i18n.Tr("King Bed"), 180.0)
+    discard StencilsPlansFp("fp-nightstand", i18n.Tr("Nightstand"), 50.0, 40.0, "nightstand bedside table", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 50.0, 40.0).Str()).Line(StencilsPlansPen().Circle(25.0, 20.0, 8.0).Str())
+    discard StencilsPlansFp("fp-wardrobe", i18n.Tr("Wardrobe"), 120.0, 60.0, "wardrobe closet armoire", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 120.0, 60.0).Str()).Line(StencilsPlansPen().Line(60.0, 0.0, 60.0, 60.0).Line(5.0, 30.0, 115.0, 30.0).Str())
+    discard StencilsPlansFp("fp-dresser", i18n.Tr("Dresser"), 120.0, 50.0, "dresser chest drawers", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 120.0, 50.0).Str()).Line(StencilsPlansPen().Line(40.0, 0.0, 40.0, 50.0).Line(80.0, 0.0, 80.0, 50.0).Str())
+    discard StencilsPlansFp("fp-bookcase", i18n.Tr("Bookcase"), 90.0, 35.0, "bookcase shelf library", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 90.0, 35.0).Str()).Line(StencilsPlansPen().Line(0.0, 30.0, 90.0, 30.0).Line(30.0, 0.0, 30.0, 30.0).Line(60.0, 0.0, 60.0, 30.0).Str())
+    discard StencilsPlansFp("fp-cabinet", i18n.Tr("Cabinet"), 80.0, 60.0, "cabinet storage", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 80.0, 60.0).Str()).Line(StencilsPlansPen().Line(0.0, 0.0, 80.0, 60.0).Line(80.0, 0.0, 0.0, 60.0).Str())
+    discard StencilsPlansFp("fp-counter", i18n.Tr("Kitchen Counter"), 240.0, 60.0, "kitchen counter worktop base cabinet", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 240.0, 60.0).Str()).Line(StencilsPlansPen().Line(0.0, 55.0, 240.0, 55.0).Str())
+    discard StencilsPlansFp("fp-sink", i18n.Tr("Kitchen Sink"), 80.0, 55.0, "sink kitchen basin", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 80.0, 55.0).Str()).Line(StencilsPlansPen().Round(10.0, 12.0, 60.0, 36.0, 6.0).Circle(40.0, 7.0, 3.0).Str())
+    discard StencilsPlansFp("fp-sink-double", i18n.Tr("Double Sink"), 120.0, 55.0, "double sink kitchen", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 120.0, 55.0).Str()).Line(StencilsPlansPen().Round(8.0, 12.0, 48.0, 36.0, 6.0).Round(64.0, 12.0, 48.0, 36.0, 6.0).Circle(60.0, 7.0, 3.0).Str())
+    discard StencilsPlansFp("fp-stove", i18n.Tr("Cooktop"), 60.0, 60.0, "stove cooktop range hob burners", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsPlansPen().Circle(17.0, 17.0, 10.0).Circle(43.0, 17.0, 8.0).Circle(17.0, 43.0, 8.0).Circle(43.0, 43.0, 10.0).Str())
+    discard StencilsPlansFp("fp-oven", i18n.Tr("Oven"), 60.0, 60.0, "oven range", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsPlansPen().Rect(8.0, 12.0, 44.0, 40.0).Line(8.0, 6.0, 52.0, 6.0).Str())
+    discard StencilsPlansFp("fp-fridge", i18n.Tr("Refrigerator"), 70.0, 70.0, "refrigerator fridge freezer", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 70.0, 70.0).Str()).Line(StencilsPlansPen().Line(0.0, 60.0, 70.0, 60.0).Line(35.0, 0.0, 35.0, 60.0).Str())
+    discard StencilsPlansFp("fp-dishwasher", i18n.Tr("Dishwasher"), 60.0, 60.0, "dishwasher appliance", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsPlansPen().Line(0.0, 8.0, 60.0, 8.0).Line(25.0, 3.0, 35.0, 3.0).Str())
+    discard StencilsPlansFp("fp-washer", i18n.Tr("Washing Machine"), 60.0, 60.0, "washing machine laundry washer", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsPlansPen().Circle(30.0, 32.0, 20.0).Line(0.0, 8.0, 60.0, 8.0).Str())
+    discard StencilsPlansFp("fp-dryer", i18n.Tr("Dryer"), 60.0, 60.0, "dryer laundry tumble", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 60.0, 60.0).Str()).Line(StencilsPlansPen().Circle(30.0, 32.0, 20.0).Circle(30.0, 32.0, 12.0).Line(0.0, 8.0, 60.0, 8.0).Str())
+    discard StencilsPlansFp("fp-toilet", i18n.Tr("Toilet"), 40.0, 70.0, "toilet wc bathroom", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 40.0, 18.0).Str()).Fill(StencilsPlansPen().M(4.0, 18.0).L(36.0, 18.0).C(40.0, 40.0, 36.0, 70.0, 20.0, 70.0).C(4.0, 70.0, 0.0, 40.0, 4.0, 18.0).Z().Str())
+    discard StencilsPlansFp("fp-bathtub", i18n.Tr("Bathtub"), 170.0, 75.0, "bathtub bath tub", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 170.0, 75.0).Str()).Line(StencilsPlansPen().Round(8.0, 8.0, 154.0, 59.0, 25.0).Circle(150.0, 37.0, 3.0).Str())
+    discard StencilsPlansFp("fp-shower", i18n.Tr("Shower"), 90.0, 90.0, "shower stall", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 90.0, 90.0).Str()).Line(StencilsPlansPen().Line(0.0, 0.0, 90.0, 90.0).Line(90.0, 0.0, 0.0, 90.0).Circle(45.0, 45.0, 5.0).Str())
+    discard StencilsPlansFp("fp-bath-sink", i18n.Tr("Bathroom Sink"), 55.0, 45.0, "sink washbasin lavatory", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 55.0, 45.0).Str()).Line(StencilsPlansPen().Ellipse(27.5, 25.0, 20.0, 14.0).Circle(27.5, 6.0, 2.0).Str())
+    discard StencilsPlansFp("fp-vanity", i18n.Tr("Vanity"), 120.0, 55.0, "vanity double sink bathroom", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 120.0, 55.0).Str()).Line(StencilsPlansPen().Ellipse(32.0, 30.0, 20.0, 14.0).Ellipse(88.0, 30.0, 20.0, 14.0).Str())
+    discard StencilsPlansFp("fp-plant", i18n.Tr("Plant"), 50.0, 50.0, "plant potted indoor", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Star(25.0, 25.0, 25.0, 12.0, 8, -90.0).Str()).Line(StencilsPlansPen().Circle(25.0, 25.0, 6.0).Str())
+    discard StencilsPlansFp("fp-piano", i18n.Tr("Piano"), 150.0, 60.0, "piano upright music", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 150.0, 60.0).Str()).Shade(StencilsPlansPen().Rect(5.0, 40.0, 140.0, 16.0).Str())
+    discard StencilsPlansFp("fp-tv", i18n.Tr("Television"), 120.0, 15.0, "tv television screen", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 120.0, 8.0).Str()).Line(StencilsPlansPen().Rect(45.0, 8.0, 30.0, 7.0).Str())
+    discard StencilsPlansFp("fp-rug", i18n.Tr("Rug"), 200.0, 140.0, "rug carpet", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 200.0, 140.0).Str()).Line(StencilsPlansPen().Rect(10.0, 10.0, 180.0, 120.0).Str()).Defaults("fill:#f3ead8;dash:dash")
+    discard StencilsPlansFp("fp-cubicle", i18n.Tr("Cubicle"), 180.0, 180.0, "cubicle workstation office", StencilsPlansPlan(), StencilsPlansFurniture()).Dark(StencilsPlansPen().Poly(cells.RealsOf([0.0, 0.0, 180.0, 0.0, 180.0, 5.0, 5.0, 5.0, 5.0, 180.0, 0.0, 180.0]), true).Str()).Fill(StencilsPlansPen().Poly(cells.RealsOf([5.0, 5.0, 175.0, 5.0, 175.0, 65.0, 65.0, 65.0, 65.0, 175.0, 5.0, 175.0]), true).Str()).Fill(StencilsPlansChair(110.0, 110.0, 50.0, 180.0))
+    discard StencilsPlansFp("fp-reception", i18n.Tr("Reception Desk"), 250.0, 120.0, "reception desk front", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().M(0.0, 120.0).L(0.0, 60.0).Q(125.0, -20.0, 250.0, 60.0).L(250.0, 120.0).L(200.0, 120.0).L(200.0, 75.0).Q(125.0, 30.0, 50.0, 75.0).L(50.0, 120.0).Z().Str())
+    discard StencilsPlansFp("fp-whiteboard", i18n.Tr("Whiteboard"), 180.0, 10.0, "whiteboard board", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 180.0, 10.0).Str())
+    discard StencilsPlansFp("fp-printer", i18n.Tr("Printer"), 60.0, 50.0, "printer copier", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 60.0, 50.0).Str()).Line(StencilsPlansPen().Rect(10.0, 5.0, 40.0, 15.0).Str())
+    discard StencilsPlansFp("fp-water-heater", i18n.Tr("Water Heater"), 60.0, 60.0, "water heater boiler tank", StencilsPlansPlan(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Circle(30.0, 30.0, 30.0).Str()).Line(StencilsPlansPen().Circle(30.0, 30.0, 8.0).Str())
+    discard StencilsShape("fp-dimension", i18n.Tr("Dimension Line"), 200.0, 30.0, "dimension measure length").Box(200.0, 30.0).Defaults("fill-kind:none;stroke:#333333;stroke-width:1;font-size:9").Line(StencilsPlansPen().Line(0.0, 20.0, 200.0, 20.0).Line(0.0, 10.0, 0.0, 30.0).Line(200.0, 10.0, 200.0, 30.0).Arrow(100.0, 20.0, 2.0, 20.0, 6.0).Arrow(100.0, 20.0, 198.0, 20.0, 6.0).Str()).Label(0.0, 0.0, 200.0, 18.0).Port(0.0, 20.0).Port(200.0, 20.0)
+    discard StencilsShape("fp-north-arrow", i18n.Tr("North Arrow"), 50.0, 70.0, "north arrow orientation").Box(50.0, 70.0).Defaults("fill:#ffffff;stroke:#333333;stroke-width:1;font-size:10;bold:1").Fill(StencilsPlansPen().Poly(cells.RealsOf([25.0, 18.0, 45.0, 68.0, 25.0, 56.0, 5.0, 68.0]), true).Str()).Dark(StencilsPlansPen().Poly(cells.RealsOf([25.0, 18.0, 25.0, 56.0, 5.0, 68.0]), true).Str()).Label(0.0, 0.0, 50.0, 18.0).Text("N")
+    const bar = StencilsPlansPen()
+    discard StencilsShape("fp-scale-bar", i18n.Tr("Scale Bar"), 200.0, 30.0, "scale bar graphic scale").Box(200.0, 30.0).Defaults("fill:#ffffff;stroke:#333333;stroke-width:1;font-size:8").Fill(bar.Rect(0.0, 0.0, 200.0, 8.0).Str()).Dark(StencilsPlansPen().Rect(0.0, 0.0, 50.0, 8.0).Rect(100.0, 0.0, 50.0, 8.0).Str()).Label(0.0, 10.0, 200.0, 18.0).Text("0  1  2  3  4 m")
+    discard StencilsShape("fp-space-label", i18n.Tr("Space Label"), 120.0, 50.0, "room label area name").Box(120.0, 50.0).Defaults("fill:#ffffff;stroke:#333333;stroke-width:0.75;font-size:10").Fill(StencilsPlansPen().Rect(0.0, 0.0, 120.0, 50.0).Str()).Line(StencilsPlansPen().Line(10.0, 25.0, 110.0, 25.0).Str()).Text(i18n.Tr("Room\n12 m²"))
+    discard StencilsShape("fp-section-marker", i18n.Tr("Section Marker"), 70.0, 60.0, "section cut marker elevation").Box(70.0, 60.0).Defaults("fill:#ffffff;stroke:#333333;stroke-width:1;font-size:10;bold:1").Dark(StencilsPlansPen().Poly(cells.RealsOf([48.0, 16.0, 68.0, 30.0, 48.0, 44.0]), true).Str()).Fill(StencilsPlansPen().Circle(30.0, 30.0, 22.0).Str()).Line(StencilsPlansPen().Line(8.0, 30.0, 52.0, 30.0).Str()).Label(10.0, 8.0, 40.0, 22.0).Text("A").Port(0.0, 30.0).Port(68.0, 30.0)
+}
+
+fn StencilsPlansTree(kind String, name String, kw String, body String) void {
+    discard StencilsPlansFp(kind, name, 400.0, 400.0, kw, StencilsPlansSite(), "fill:#cfe6c0;stroke:#4f7a3a;stroke-width:1").Fill(body).Solid(StencilsPlansPen().Circle(200.0, 200.0, 12.0).Str(), "@stroke")
+}
+
+fn StencilsPlansRegisterSite() void {
+    StencilsCategory("site-plan", i18n.Tr("Site Plan"), "draw-shapes-symbolic", Plans())
+    const decid = StencilsPlansPen()
+    for i in range(0, 9, 1) {
+        const ang = f64.From(i * 2) * numeric.Pi() / 9.0
+        discard decid.Circle(200.0 + 110.0 * numeric.Cos(ang), 200.0 + 110.0 * numeric.Sin(ang), 90.0)
+    }
+    StencilsPlansTree("site-tree", i18n.Tr("Deciduous Tree"), "tree deciduous landscape", StencilsPlansPen().Circle(200.0, 200.0, 195.0).Str())
+    discard StencilsPlansFp("site-tree-canopy", i18n.Tr("Tree Canopy"), 400.0, 400.0, "tree canopy landscape", StencilsPlansSite(), "fill:#cfe6c0;stroke:#4f7a3a;stroke-width:1").Fill(decid.Str()).Solid(StencilsPlansPen().Circle(200.0, 200.0, 150.0).Str(), "@fill")
+    StencilsPlansTree("site-conifer", i18n.Tr("Conifer"), "conifer pine evergreen tree", StencilsPlansPen().Star(200.0, 200.0, 195.0, 120.0, 12, -90.0).Str())
+    StencilsPlansTree("site-palm", i18n.Tr("Palm Tree"), "palm tree tropical", StencilsPlansPen().Star(200.0, 200.0, 195.0, 40.0, 7, -90.0).Str())
+    discard StencilsPlansFp("site-shrub", i18n.Tr("Shrub"), 120.0, 120.0, "shrub bush", StencilsPlansSite(), "fill:#dbeccd;stroke:#4f7a3a;stroke-width:1").Fill(StencilsPlansPen().Star(60.0, 60.0, 58.0, 42.0, 10, -90.0).Str())
+    discard StencilsPlansFp("site-hedge", i18n.Tr("Hedge"), 400.0, 80.0, "hedge row bushes", StencilsPlansSite(), "fill:#cfe6c0;stroke:#4f7a3a;stroke-width:1").Fill(StencilsPlansPen().Round(0.0, 0.0, 400.0, 80.0, 40.0).Str())
+    discard StencilsPlansFp("site-lawn", i18n.Tr("Lawn Area"), 800.0, 600.0, "lawn grass garden", StencilsPlansSite(), "fill:#e2f1d6;stroke:#6b9a4b;stroke-width:1").Fill(StencilsPlansPen().Round(0.0, 0.0, 800.0, 600.0, 60.0).Str()).AsContainer()
+    discard StencilsPlansFp("site-parking", i18n.Tr("Parking Space"), 250.0, 500.0, "parking stall car space", StencilsPlansSite(), "fill-kind:none;stroke:#333333;stroke-width:1").Line(StencilsPlansPen().Poly(cells.RealsOf([0.0, 0.0, 0.0, 500.0, 250.0, 500.0, 250.0, 0.0]), false).Str())
+    discard StencilsPlansFp("site-car", i18n.Tr("Car"), 180.0, 450.0, "car vehicle auto", StencilsPlansSite(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Round(0.0, 0.0, 180.0, 450.0, 40.0).Str()).Shade(StencilsPlansPen().Round(20.0, 110.0, 140.0, 80.0, 15.0).Round(20.0, 300.0, 140.0, 60.0, 15.0).Str())
+    discard StencilsPlansFp("site-pool", i18n.Tr("Swimming Pool"), 400.0, 800.0, "pool swimming", StencilsPlansSite(), "fill:#bfe3f5;stroke:#2f6f93;stroke-width:1").Fill(StencilsPlansPen().Round(0.0, 0.0, 400.0, 800.0, 40.0).Str()).Line(StencilsPlansPen().Round(20.0, 20.0, 360.0, 760.0, 30.0).Str())
+    const fence = StencilsPlansPen().Line(0.0, 10.0, 400.0, 10.0)
+    for i in range(0, 8 + 1, 1) {
+        discard fence.Rect(0.0 if i * 50 - 5 < 0 else f64.From(390 if i == 8 else i * 50 - 5), 0.0, 10.0, 20.0)
+    }
+    discard StencilsPlansFp("site-fence", i18n.Tr("Fence"), 400.0, 20.0, "fence boundary", StencilsPlansSite(), "fill:#ffffff;stroke:#333333;stroke-width:1").Fill(fence.Str()).Port(0.0, 10.0).Port(400.0, 10.0)
+    discard StencilsPlansFp("site-gate", i18n.Tr("Gate"), 300.0, 150.0, "gate entrance", StencilsPlansSite(), StencilsPlansFurniture()).Line(StencilsPlansPen().Arc(0.0, 150.0, 150.0, -90.0, 0.0).Arc(300.0, 150.0, 150.0, 180.0, 270.0).Line(0.0, 150.0, 0.0, 0.0).Line(300.0, 150.0, 300.0, 0.0).Str()).Fill(StencilsPlansPen().Rect(0.0, 145.0, 300.0, 5.0).Str())
+    discard StencilsPlansFp("site-path", i18n.Tr("Path"), 300.0, 120.0, "path walkway pavement", StencilsPlansSite(), "fill:#eee6d6;stroke:#8a7a5a;stroke-width:1").Fill(StencilsPlansPen().Rect(0.0, 0.0, 300.0, 120.0).Str()).Port(0.0, 60.0).Port(300.0, 60.0)
+    discard StencilsPlansFp("site-road", i18n.Tr("Road"), 800.0, 700.0, "road street", StencilsPlansSite(), "fill:#bdbdbd;stroke:#555555;stroke-width:1").Fill(StencilsPlansPen().Rect(0.0, 0.0, 800.0, 700.0).Str()).Ink(StencilsPlansPen().Line(0.0, 350.0, 120.0, 350.0).Line(240.0, 350.0, 360.0, 350.0).Line(480.0, 350.0, 600.0, 350.0).Line(720.0, 350.0, 800.0, 350.0).Str(), "#ffffff")
+    discard StencilsPlansFp("site-building", i18n.Tr("Building Footprint"), 1000.0, 800.0, "building footprint house", StencilsPlansSite(), "fill:#d9d4ca;stroke:#333333;stroke-width:2;font-size:10").Fill(StencilsPlansPen().Poly(cells.RealsOf([0.0, 0.0, 1000.0, 0.0, 1000.0, 500.0, 600.0, 500.0, 600.0, 800.0, 0.0, 800.0]), true).Str()).Text(i18n.Tr("Building"))
+    discard StencilsPlansFp("site-bench", i18n.Tr("Bench"), 150.0, 50.0, "bench seat park", StencilsPlansSite(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Rect(0.0, 0.0, 150.0, 50.0).Str()).Line(StencilsPlansPen().Line(0.0, 25.0, 150.0, 25.0).Str())
+    discard StencilsPlansFp("site-lamp", i18n.Tr("Lamp Post"), 40.0, 40.0, "lamp post street light", StencilsPlansSite(), StencilsPlansFurniture()).Fill(StencilsPlansPen().Circle(20.0, 20.0, 20.0).Str()).Solid(StencilsPlansPen().Circle(20.0, 20.0, 8.0).Str(), "#f5c518")
+    discard StencilsPlansFp("site-fountain", i18n.Tr("Fountain"), 300.0, 300.0, "fountain water feature", StencilsPlansSite(), "fill:#bfe3f5;stroke:#2f6f93;stroke-width:1").Fill(StencilsPlansPen().Circle(150.0, 150.0, 150.0).Str()).Line(StencilsPlansPen().Circle(150.0, 150.0, 110.0).Circle(150.0, 150.0, 30.0).Str())
+}
+
+fn StencilsPlansMapSign(kind String, name String, kw String, color String, glyphPath String, text String) StencilDef {
+    const d = StencilsShape(kind, name, 50.0, 50.0, kw).Box(50.0, 50.0).Defaults("fill:" + color + ";stroke:#ffffff;stroke-width:2;text-color:#ffffff;bold:1;font-size:16").Fill(StencilsPlansPen().Round(1.0, 1.0, 48.0, 48.0, 8.0).Str()).PortsBox()
+    if glyphPath != "" {
+        discard d.Ink(glyphPath, "#ffffff")
+    }
+    if text != "" {
+        discard d.Label(1.0, 1.0, 48.0, 48.0).Text(text)
+    } else {
+        discard d.LabelBelow()
+    }
+    return d
+}
+
+fn StencilsPlansRoad(kind String, name String, kw String) StencilDef {
+    return StencilsShape(kind, name, 120.0, 120.0, kw).Box(120.0, 120.0).Defaults("fill:#9e9e9e;stroke:#6d6d6d;stroke-width:1")
+}
+
+fn StencilsPlansRegisterMaps() void {
+    StencilsCategory("maps", i18n.Tr("Maps and Directions"), "draw-shapes-symbolic", Plans())
+    discard StencilsPlansRoad("map-road", i18n.Tr("Road"), "road street straight").Fill(StencilsPlansPen().Rect(40.0, 0.0, 40.0, 120.0).Str()).Ink(StencilsPlansPen().Line(60.0, 4.0, 60.0, 116.0).Str(), "#ffffff").Port(60.0, 0.0).Port(60.0, 120.0)
+    discard StencilsPlansRoad("map-road-curve", i18n.Tr("Road Curve"), "road curve bend").Fill(StencilsPlansPen().M(40.0, 120.0).L(40.0, 90.0).A(50.0, 50.0, false, true, 90.0, 40.0).L(120.0, 40.0).L(120.0, 80.0).L(90.0, 80.0).A(10.0, 10.0, false, false, 80.0, 90.0).L(80.0, 120.0).Z().Str()).Ink(StencilsPlansPen().M(60.0, 120.0).L(60.0, 90.0).A(30.0, 30.0, false, true, 90.0, 60.0).L(120.0, 60.0).Str(), "#ffffff").Port(60.0, 120.0).Port(120.0, 60.0)
+    discard StencilsPlansRoad("map-intersection", i18n.Tr("Intersection"), "intersection crossroads junction").Fill(StencilsPlansPen().Poly(cells.RealsOf([40.0, 0.0, 80.0, 0.0, 80.0, 40.0, 120.0, 40.0, 120.0, 80.0, 80.0, 80.0, 80.0, 120.0, 40.0, 120.0, 40.0, 80.0, 0.0, 80.0, 0.0, 40.0, 40.0, 40.0]), true).Str()).Ink(StencilsPlansPen().Line(60.0, 4.0, 60.0, 36.0).Line(60.0, 84.0, 60.0, 116.0).Line(4.0, 60.0, 36.0, 60.0).Line(84.0, 60.0, 116.0, 60.0).Str(), "#ffffff").Port(60.0, 0.0).Port(120.0, 60.0).Port(60.0, 120.0).Port(0.0, 60.0)
+    discard StencilsPlansRoad("map-roundabout", i18n.Tr("Roundabout"), "roundabout traffic circle").Fill(StencilsPlansPen().Rect(45.0, 0.0, 30.0, 120.0).Rect(0.0, 45.0, 120.0, 30.0).Circle(60.0, 60.0, 40.0).Str()).Solid(StencilsPlansPen().Circle(60.0, 60.0, 20.0).Str(), "#8bc34a").Port(60.0, 0.0).Port(120.0, 60.0).Port(60.0, 120.0).Port(0.0, 60.0)
+    discard StencilsPlansRoad("map-highway", i18n.Tr("Highway"), "highway motorway freeway").Fill(StencilsPlansPen().Rect(20.0, 0.0, 80.0, 120.0).Str()).Ink(StencilsPlansPen().Line(60.0, 0.0, 60.0, 120.0).Line(40.0, 4.0, 40.0, 116.0).Line(80.0, 4.0, 80.0, 116.0).Str(), "#ffffff").Defaults("fill:#7d7d7d").Port(60.0, 0.0).Port(60.0, 120.0)
+    const rail = StencilsPlansPen().Line(50.0, 0.0, 50.0, 120.0).Line(70.0, 0.0, 70.0, 120.0)
+    for i in range(0, 12, 1) {
+        discard rail.Line(42.0, f64.From(5 + i * 10), 78.0, f64.From(5 + i * 10))
+    }
+    discard StencilsShape("map-railway", i18n.Tr("Railway"), 120.0, 120.0, "railway train tracks").Box(120.0, 120.0).Defaults("fill-kind:none;stroke:#333333;stroke-width:2").Line(rail.Str()).Port(60.0, 0.0).Port(60.0, 120.0)
+    discard StencilsShape("map-river", i18n.Tr("River"), 160.0, 60.0, "river stream water").Box(160.0, 60.0).Defaults("fill:#9fd3f0;stroke:#4a90c0;stroke-width:1").Fill(StencilsPlansPen().M(0.0, 20.0).Q(40.0, 0.0, 80.0, 20.0).Q(120.0, 40.0, 160.0, 20.0).L(160.0, 45.0).Q(120.0, 65.0, 80.0, 45.0).Q(40.0, 25.0, 0.0, 45.0).Z().Str()).Port(0.0, 32.0).Port(160.0, 32.0)
+    discard StencilsShape("map-bridge", i18n.Tr("Bridge"), 100.0, 60.0, "bridge crossing").Box(100.0, 60.0).Defaults("fill:#9e9e9e;stroke:#555555;stroke-width:1.5").Fill(StencilsPlansPen().Rect(0.0, 18.0, 100.0, 24.0).Str()).Line(StencilsPlansPen().M(0.0, 12.0).L(10.0, 12.0).L(18.0, 18.0).L(82.0, 18.0).L(90.0, 12.0).L(100.0, 12.0).M(0.0, 48.0).L(10.0, 48.0).L(18.0, 42.0).L(82.0, 42.0).L(90.0, 48.0).L(100.0, 48.0).Str()).PortsBox()
+    discard StencilsShape("map-building", i18n.Tr("Map Building"), 50.0, 50.0, "building house map").Box(50.0, 50.0).Defaults("fill:#d9d4ca;stroke:#6d6250;stroke-width:1").Fill(StencilsPlansPen().Poly(cells.RealsOf([0.0, 20.0, 25.0, 0.0, 50.0, 20.0, 50.0, 50.0, 0.0, 50.0]), true).Str()).LabelBelow().PortsBox()
+    discard StencilsShape("map-landmark", i18n.Tr("Landmark"), 40.0, 56.0, "landmark pin location marker").Box(40.0, 56.0).Defaults("fill:#e53935;stroke:#8e1c1c;stroke-width:1").Fill(StencilsPlansPen().M(20.0, 56.0).C(10.0, 40.0, 0.0, 32.0, 0.0, 20.0).A(20.0, 20.0, false, true, 40.0, 20.0).C(40.0, 32.0, 30.0, 40.0, 20.0, 56.0).Z().Str()).Solid(StencilsPlansPen().Circle(20.0, 20.0, 7.0).Str(), "#ffffff").LabelBelow().Port(20.0, 56.0)
+    discard StencilsPlansMapSign("map-airport", i18n.Tr("Airport"), "airport plane flight", "#1f4e79", StencilsPlansPen().M(25.0, 8.0).L(27.0, 20.0).L(42.0, 28.0).L(42.0, 32.0).L(27.0, 28.0).L(26.0, 38.0).L(31.0, 42.0).L(31.0, 44.0).L(25.0, 42.0).L(19.0, 44.0).L(19.0, 42.0).L(24.0, 38.0).L(23.0, 28.0).L(8.0, 32.0).L(8.0, 28.0).L(23.0, 20.0).Z().Str(), "")
+    discard StencilsPlansMapSign("map-train", i18n.Tr("Train Station"), "train station railway", "#1f4e79", StencilsPlansPen().Round(14.0, 8.0, 22.0, 26.0, 5.0).Rect(17.0, 12.0, 16.0, 9.0).Circle(19.0, 28.0, 1.5).Circle(31.0, 28.0, 1.5).Line(17.0, 34.0, 13.0, 42.0).Line(33.0, 34.0, 37.0, 42.0).Str(), "")
+    discard StencilsPlansMapSign("map-bus", i18n.Tr("Bus Stop"), "bus stop transit", "#1f4e79", StencilsPlansPen().Round(13.0, 9.0, 24.0, 28.0, 3.0).Rect(16.0, 13.0, 18.0, 10.0).Line(16.0, 30.0, 18.0, 30.0).Line(32.0, 30.0, 34.0, 30.0).Line(17.0, 37.0, 17.0, 41.0).Line(33.0, 37.0, 33.0, 41.0).Str(), "")
+    discard StencilsPlansMapSign("map-parking", i18n.Tr("Parking"), "parking p sign", "#1565c0", "", "P")
+    discard StencilsPlansMapSign("map-hospital", i18n.Tr("Hospital"), "hospital medical h", "#c62828", "", "H")
+    discard StencilsPlansMapSign("map-school", i18n.Tr("School"), "school education", "#6d4c41", StencilsPlansPen().Poly(cells.RealsOf([8.0, 22.0, 25.0, 12.0, 42.0, 22.0]), true).Rect(12.0, 22.0, 26.0, 18.0).Rect(22.0, 30.0, 6.0, 10.0).Str(), "")
+    discard StencilsPlansMapSign("map-park", i18n.Tr("Park"), "park green tree", "#2e7d32", StencilsPlansPen().Circle(25.0, 20.0, 11.0).Line(25.0, 31.0, 25.0, 42.0).Line(18.0, 42.0, 32.0, 42.0).Str(), "")
+    discard StencilsPlansMapSign("map-info", i18n.Tr("Information"), "information tourist i", "#00796b", "", "i")
+    discard StencilsPlansMapSign("map-fuel", i18n.Tr("Fuel Station"), "fuel gas petrol station", "#455a64", StencilsPlansPen().Rect(14.0, 12.0, 16.0, 28.0).Rect(17.0, 16.0, 10.0, 8.0).M(30.0, 20.0).L(36.0, 24.0).L(36.0, 36.0).Str(), "")
+    discard StencilsShape("map-north-arrow", i18n.Tr("Map North Arrow"), 40.0, 60.0, "north arrow").Box(40.0, 60.0).Defaults("fill:#ffffff;stroke:#333333;stroke-width:1;bold:1;font-size:10").Fill(StencilsPlansPen().Poly(cells.RealsOf([20.0, 16.0, 38.0, 58.0, 20.0, 48.0, 2.0, 58.0]), true).Str()).Dark(StencilsPlansPen().Poly(cells.RealsOf([20.0, 16.0, 20.0, 48.0, 38.0, 58.0]), true).Str()).Label(0.0, 0.0, 40.0, 16.0).Text("N")
+    const rose = StencilsPlansPen().Circle(60.0, 60.0, 30.0)
+    discard StencilsShape("map-compass", i18n.Tr("Compass Rose"), 120.0, 120.0, "compass rose directions").Box(120.0, 120.0).Defaults("fill:#ffffff;stroke:#333333;stroke-width:1").Line(rose.Str()).Fill(StencilsPlansPen().Star(60.0, 60.0, 58.0, 12.0, 4, -90.0).Str()).Dark(StencilsPlansPen().Poly(cells.RealsOf([60.0, 2.0, 60.0, 60.0, 70.0, 50.0]), true).Poly(cells.RealsOf([118.0, 60.0, 60.0, 60.0, 70.0, 70.0]), true).Poly(cells.RealsOf([60.0, 118.0, 60.0, 60.0, 50.0, 70.0]), true).Poly(cells.RealsOf([2.0, 60.0, 60.0, 60.0, 50.0, 50.0]), true).Str()).Fill(StencilsPlansPen().Star(60.0, 60.0, 30.0, 8.0, 4, -45.0).Str())
+    discard StencilsShape("map-sign", i18n.Tr("Directional Sign"), 100.0, 90.0, "direction sign post signpost").Box(100.0, 90.0).Defaults("fill:#2e7d32;stroke:#1b4d1e;stroke-width:1;text-color:#ffffff;font-size:9;bold:1").Line(StencilsPlansPen().Line(50.0, 10.0, 50.0, 90.0).Str()).Fill(StencilsPlansPen().Poly(cells.RealsOf([50.0, 8.0, 90.0, 8.0, 100.0, 20.0, 90.0, 32.0, 50.0, 32.0]), true).Str()).Fill(StencilsPlansPen().Poly(cells.RealsOf([50.0, 40.0, 10.0, 40.0, 0.0, 52.0, 10.0, 64.0, 50.0, 64.0]), true).Str()).Label(50.0, 8.0, 40.0, 24.0).Port(50.0, 90.0)
+}
+
+fn StencilsPlansRegister() void {
+    StencilsPlansRegisterFloor()
+    StencilsPlansRegisterSite()
+    StencilsPlansRegisterMaps()
+}

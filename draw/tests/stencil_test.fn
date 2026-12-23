@@ -1,0 +1,116 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+fn stencilFinite(v f64) bool {
+    return !numeric.IsNaN(v) && values.InfinitySign(v) == 0
+}
+
+fn stencilCheckGeometry() void {
+    const seen = cells.TextSet()
+    var count = 0
+    for e in ShapeLibraryEntries().Items() {
+        values.Assert(!seen.Contains(e.Kind()))
+        discard seen.Add(e.Kind())
+        const s = NewShape(e.Kind(), 0.0, 0.0, e.W(), numeric.Max(e.H(), 1.0))
+        ShapeLibraryApplyDefaults(s)
+        const g = s.Geometry()
+        if e.Kind() != "text" {
+            values.Assert(g.Parts().Size() > 0)
+        }
+        for part in g.Parts().Items() {
+            const b = part.Path().ControlBounds()
+            values.Assert(stencilFinite(b.X) && stencilFinite(b.Y) && stencilFinite(b.W) && stencilFinite(b.H))
+            values.Assert(b.X >= -s.W() * 0.6 - 2.0 && b.X2() <= s.W() * 1.6 + 2.0)
+            values.Assert(b.Y >= -s.H() * 0.6 - 2.0 && b.Y2() <= s.H() * 1.6 + 2.0)
+        }
+        for p in s.Ports().Items() {
+            values.Assert(stencilFinite(p.X) && stencilFinite(p.Y))
+        }
+        count += 1
+    }
+    values.Print("stencil shapes: " + format.I32(count) + "\n")
+    values.Assert(count > 100)
+}
+
+fn stencilContactSheets() void {
+    const dir = values.JoinPath([values.TemporaryDirectory(), "stencils"])
+    discard values.MakeDirectories(dir)
+    for cat in ShapeLibraryCategories().Items() {
+        const list = cells.Handles<LibEntry>()
+        for e in ShapeLibraryEntries().Items() {
+            if e.Category() == cat.IdValue() {
+                list.Add(e.Clone())
+            }
+        }
+        if list.Size() == 0 continue
+        const cols = 8
+        const rows = (list.Size() + cols - 1) / cols
+        const tw = 150.0
+        const th = 130.0
+        const surf = drawing.NewPicture(values.IntOfF64(f64.From(cols) * tw), values.IntOfF64(f64.From(rows) * th + 30.0))
+        const cr = surf.Canvas()
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Paint()
+        cr.SetSourceRgb(0.0, 0.0, 0.0)
+        cr.MoveTo(8.0, 20.0)
+        cr.SetFontSize(14.0)
+        cr.ShowText(cat.Name() + " (" + format.I32(list.Size()) + ")")
+        for i in range(0, list.Size(), 1) {
+            const e = list.At(i)
+            const x0 = f64.From(i % cols) * tw
+            const y0 = 30.0 + f64.From(i / cols) * th
+            const s = NewShape(e.Kind(), 0.0, 0.0, e.W(), numeric.Max(e.H(), 1.0))
+            ShapeLibraryApplyDefaults(s)
+            s.base.SetText(ShapeLibraryDefaultText(e.Kind()))
+            const box = 90.0
+            var sc = numeric.Min(box / numeric.Max(s.W(), 1.0), box / numeric.Max(s.H(), 1.0))
+            sc = numeric.Min(sc, 1.5)
+            cr.Save()
+            cr.Translate(x0 + (tw - s.W() * sc) / 2.0, y0 + 8.0 + (box - s.H() * sc) / 2.0)
+            cr.Scale(sc, sc)
+            RendererDrawShape(cr, s, NewRenderOptions())
+            cr.Restore()
+            cr.SetSourceRgb(0.2, 0.2, 0.2)
+            cr.SetFontSize(9.0)
+            cr.MoveTo(x0 + 4.0, y0 + th - 8.0)
+            const n Option<String> = .Some(cells.Substring(e.Name(), 0, 26)) if cells.Length(e.Name()) > 26 else .Some(e.Name())
+            cr.ShowText(cells.OrEmpty(n))
+        }
+        discard drawing.StatusOf(surf.WritePng(values.JoinPath([strings.Copy(dir), cat.IdValue() + ".png"])))
+    }
+}
+
+fn stencilSvgExportAll() void {
+    const doc = NewDocument()
+    var x = 0.0
+    for e in ShapeLibraryEntries().Items() {
+        const s = NewShape(e.Kind(), x, 0.0, e.W(), numeric.Max(e.H(), 1.0))
+        ShapeLibraryApplyDefaults(s)
+        doc.AddItem(s.base, -1)
+        x = x + 10.0
+    }
+    const svg = SvgWriterWritePage(doc.Page(), SvgWriterPageArea(doc.Page()), true, cells.NullList<Item>(), -1)
+    values.Assert(strings.Contains(svg, "<svg"))
+}
+
+
+test "stencil geometry" {
+    values.UseLocale()
+    stencilCheckGeometry()
+}
+
+test "stencil contact" {
+    values.UseLocale()
+    stencilContactSheets()
+}
+
+test "stencil svg" {
+    values.UseLocale()
+    stencilSvgExportAll()
+}

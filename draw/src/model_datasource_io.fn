@@ -1,0 +1,952 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.sqlite
+import sinty.values
+import sinty.xmldoc
+import std.format
+import std.text as strings
+
+struct refreshResultData {
+    updated i32
+    unchanged i32
+    missing i32
+    added i32
+    removed i32
+}
+
+struct RefreshResult implements cells.Handle<RefreshResult> {
+    cell cells.Cell<refreshResultData>
+
+    fn Clone(self) RefreshResult { RefreshResult { cell = self.cell.Clone() } }
+
+    fn Same(self, other RefreshResult) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Updated(self) i32 { cells.Read(self.cell, fn(data refreshResultData) i32 { data.updated }) }
+
+    fn SetUpdated(self, value i32) void { self.cell.Edit(fn(&data refreshResultData) void capture(value) { data.updated = value }) }
+
+    fn Unchanged(self) i32 { cells.Read(self.cell, fn(data refreshResultData) i32 { data.unchanged }) }
+
+    fn SetUnchanged(self, value i32) void { self.cell.Edit(fn(&data refreshResultData) void capture(value) { data.unchanged = value }) }
+
+    fn Missing(self) i32 { cells.Read(self.cell, fn(data refreshResultData) i32 { data.missing }) }
+
+    fn SetMissing(self, value i32) void { self.cell.Edit(fn(&data refreshResultData) void capture(value) { data.missing = value }) }
+
+    fn Added(self) i32 { cells.Read(self.cell, fn(data refreshResultData) i32 { data.added }) }
+
+    fn SetAdded(self, value i32) void { self.cell.Edit(fn(&data refreshResultData) void capture(value) { data.added = value }) }
+
+    fn Removed(self) i32 { cells.Read(self.cell, fn(data refreshResultData) i32 { data.removed }) }
+
+    fn SetRemoved(self, value i32) void { self.cell.Edit(fn(&data refreshResultData) void capture(value) { data.removed = value }) }
+}
+
+fn NoRefreshResult() RefreshResult { RefreshResult { cell = cells.NullCell<refreshResultData>() } }
+
+fn refreshResultFields() refreshResultData {
+
+    refreshResultData {
+        updated = 0
+        unchanged = 0
+        missing = 0
+        added = 0
+        removed = 0
+    }
+}
+
+fn freshRefreshResult() RefreshResult {
+
+    RefreshResult { cell = cells.NewCell(refreshResultFields()) }
+}
+
+fn NewRefreshResult() RefreshResult {
+    const made = freshRefreshResult()
+    made
+}
+
+struct processMapData {
+    idCol i32
+    textCol i32
+    nextCol i32
+    labelCol i32
+    typeCol i32
+    laneCol i32
+}
+
+struct ProcessMap implements cells.Handle<ProcessMap> {
+    cell cells.Cell<processMapData>
+
+    fn Clone(self) ProcessMap { ProcessMap { cell = self.cell.Clone() } }
+
+    fn Same(self, other ProcessMap) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdCol(self) i32 { cells.Read(self.cell, fn(data processMapData) i32 { data.idCol }) }
+
+    fn SetIdCol(self, value i32) void { self.cell.Edit(fn(&data processMapData) void capture(value) { data.idCol = value }) }
+
+    fn TextCol(self) i32 { cells.Read(self.cell, fn(data processMapData) i32 { data.textCol }) }
+
+    fn SetTextCol(self, value i32) void { self.cell.Edit(fn(&data processMapData) void capture(value) { data.textCol = value }) }
+
+    fn NextCol(self) i32 { cells.Read(self.cell, fn(data processMapData) i32 { data.nextCol }) }
+
+    fn SetNextCol(self, value i32) void { self.cell.Edit(fn(&data processMapData) void capture(value) { data.nextCol = value }) }
+
+    fn LabelCol(self) i32 { cells.Read(self.cell, fn(data processMapData) i32 { data.labelCol }) }
+
+    fn SetLabelCol(self, value i32) void { self.cell.Edit(fn(&data processMapData) void capture(value) { data.labelCol = value }) }
+
+    fn TypeCol(self) i32 { cells.Read(self.cell, fn(data processMapData) i32 { data.typeCol }) }
+
+    fn SetTypeCol(self, value i32) void { self.cell.Edit(fn(&data processMapData) void capture(value) { data.typeCol = value }) }
+
+    fn LaneCol(self) i32 { cells.Read(self.cell, fn(data processMapData) i32 { data.laneCol }) }
+
+    fn SetLaneCol(self, value i32) void { self.cell.Edit(fn(&data processMapData) void capture(value) { data.laneCol = value }) }
+}
+
+fn NoProcessMap() ProcessMap { ProcessMap { cell = cells.NullCell<processMapData>() } }
+
+fn processMapFields() processMapData {
+
+    processMapData {
+        idCol = -1
+        textCol = -1
+        nextCol = -1
+        labelCol = -1
+        typeCol = -1
+        laneCol = -1
+    }
+}
+
+fn freshProcessMap() ProcessMap {
+
+    ProcessMap { cell = cells.NewCell(processMapFields()) }
+}
+
+fn NewProcessMap() ProcessMap {
+    const made = freshProcessMap()
+    made
+}
+
+fn ProcessMapGuess(t CsvTable) ProcessMap {
+    const m = NewProcessMap()
+    for i in range(0, t.Header().Size(), 1) {
+        const h = platform.CaseFold(t.Header().At(i))
+        if m.IdCol() < 0 && (strings.Contains(h, "id") && !strings.Contains(h, "next")) {
+            m.SetIdCol(i)
+        } else {
+            if m.NextCol() < 0 && strings.Contains(h, "next") {
+                m.SetNextCol(i)
+            } else {
+                if m.LabelCol() < 0 && (strings.Contains(h, "label") || strings.Contains(h, "connector")) {
+                    m.SetLabelCol(i)
+                } else {
+                    if m.TypeCol() < 0 && (strings.Contains(h, "type") || strings.Contains(h, "shape")) {
+                        m.SetTypeCol(i)
+                    } else {
+                        if m.LaneCol() < 0 && (strings.Contains(h, "function") || strings.Contains(h, "lane") || strings.Contains(h, "swimlane") || strings.Contains(h, "owner")) {
+                            m.SetLaneCol(i)
+                        } else {
+                            if m.TextCol() < 0 && (strings.Contains(h, "desc") || strings.Contains(h, "name") || strings.Contains(h, "step") || strings.Contains(h, "text")) {
+                                m.SetTextCol(i)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if m.IdCol() < 0 {
+        m.SetIdCol(0)
+    }
+    if m.TextCol() < 0 {
+        m.SetTextCol(1 if t.Header().Size() > 1 else 0)
+    }
+    return m
+}
+
+struct dataSourcesData {
+    made bool
+}
+
+struct DataSources implements cells.Handle<DataSources> {
+    cell cells.Cell<dataSourcesData>
+
+    fn Clone(self) DataSources { DataSources { cell = self.cell.Clone() } }
+
+    fn Same(self, other DataSources) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDataSources() DataSources { DataSources { cell = cells.NullCell<dataSourcesData>() } }
+
+fn dataSourcesFields() dataSourcesData {
+
+    dataSourcesData {
+        made = true
+    }
+}
+
+fn freshDataSources() DataSources {
+
+    DataSources { cell = cells.NewCell(dataSourcesFields()) }
+}
+
+fn NewDataSources() DataSources {
+    const made = freshDataSources()
+    made
+}
+
+fn DataSourcesKindForPath(path String) String {
+    const low = values.Down(path)
+    if strings.EndsWith(low, ".xlsx") || strings.EndsWith(low, ".xlsm") return "xlsx"
+    if strings.EndsWith(low, ".ods") return "ods"
+    if strings.EndsWith(low, ".db") || strings.EndsWith(low, ".sqlite") || strings.EndsWith(low, ".sqlite3") return "sqlite"
+    return "csv"
+}
+
+fn DataSourcesKindLabel(kind String) String {
+    if kind == "xlsx" return i18n.Tr("Excel Workbook")
+    if kind == "ods" return i18n.Tr("OpenDocument Spreadsheet")
+    if kind == "sqlite" return i18n.Tr("SQLite Database")
+    return i18n.Tr("CSV File")
+}
+
+fn DataSourcesLoad(d DataSource) Result<CsvTable, values.Fault> {
+    const subject = d.Kind()
+    if subject == "xlsx" {
+        const got = DataSourcesReadXlsx(d.Path(), d.Sheet()) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if subject == "ods" {
+        const got = DataSourcesReadOds(d.Path(), d.Sheet()) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if subject == "sqlite" {
+        var query = d.Query()
+        if query == "" && d.Sheet() != "" {
+            query = "SELECT * FROM \"" + values.Replaced(d.Sheet(), "\"", "\"\"") + "\""
+        }
+        const got = DataSourcesReadSqlite(d.Path(), query) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    var text Option<String> = .None
+    const got = values.ReadFile(d.Path()) else fault { return .Err(fault) }
+    text = .Some(got.Text())
+    return .Ok(CsvTableParse(cells.OrEmpty(text), true))
+}
+
+fn DataSourcesColumnIndex(cellref String) i32 {
+    var colValue = 0
+    for i in range(0, cells.Length(cellref), 1) {
+        const c = cells.ByteAt(cellref, i)
+        if i32.From(values.SmallOfU8(c)) >= 65 && i32.From(values.SmallOfU8(c)) <= 90 {
+            colValue = values.AddI32(values.MulI32(colValue, 26), i32.From(values.SmallOfU8(c)) - 65 + 1)
+        } else {
+            if i32.From(values.SmallOfU8(c)) >= 97 && i32.From(values.SmallOfU8(c)) <= 122 {
+                colValue = values.AddI32(values.MulI32(colValue, 26), i32.From(values.SmallOfU8(c)) - 97 + 1)
+            } else {
+                break
+            }
+        }
+    }
+    return colValue - 1
+}
+
+fn DataSourcesSheets(path String) Result<cells.List<String>, values.Fault> {
+    var names = cells.Texts()
+    const kind = DataSourcesKindForPath(path)
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    if kind == "xlsx" {
+        const got2 = NewZipReader(data) else fault { return .Err(fault) }
+        const zip = got2.Clone()
+        const got3 = zip.ReadText("xl/workbook.xml") else fault { return .Err(fault) }
+        const wb = cells.CopyOption(got3)
+        if wb.IsNone() {
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not an Excel workbook.")))
+        }
+        const got4 = XmlUtilParse(cells.OrEmpty(wb)) else fault { return .Err(fault) }
+        const x = got4
+        const sn = Find(x.Root(), "sheets", .None)
+        for s in Children(sn, .Some("sheet"), .None).Items() {
+            names.Add(AttrOr(s, "name", "", .None))
+        }
+    } else {
+        if kind == "ods" {
+            const got2 = NewZipReader(data) else fault { return .Err(fault) }
+            const zip = got2.Clone()
+            const got3 = zip.ReadText("content.xml") else fault { return .Err(fault) }
+            const content = cells.CopyOption(got3)
+            if content.IsNone() {
+                return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a spreadsheet.")))
+            }
+            const got4 = XmlUtilParse(cells.OrEmpty(content)) else fault { return .Err(fault) }
+            const x = got4
+            const ss = Find(x.Root(), "spreadsheet", .None)
+            for t in Children(ss, .Some("table"), .None).Items() {
+                names.Add(AttrOr(t, "name", "", .None))
+            }
+        } else {
+            if kind == "sqlite" {
+                var db = sqlite.NilDatabase()
+                var made = sqlite.NilDatabase()
+                const code = sqlite.OpenV2(path, &made, sqlite.OpenReadOnly(), "")
+                db = made.Clone()
+                if code != sqlite.Ok() {
+                    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't open the database.")))
+                }
+                var st = sqlite.NilStatement()
+                var made2 = sqlite.NilStatement()
+                const code2 = db.PrepareV2("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name", &made2)
+                st = made2.Clone()
+                if code2 == sqlite.Ok() {
+                    while st.Step() == sqlite.Row() {
+                        names.Add(cells.Or(st.ColumnText(0), ""))
+                    }
+                }
+            }
+        }
+    }
+    return .Ok(names.Copy())
+}
+
+fn DataSourcesXlsxSheetPath(zip ZipReader, sheet String) Result<String, values.Fault> {
+    const got = zip.ReadText("xl/workbook.xml") else fault { return .Err(fault) }
+    const wb = cells.CopyOption(got)
+    if wb.IsNone() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not an Excel workbook.")))
+    }
+    const got2 = XmlUtilParse(cells.OrEmpty(wb)) else fault { return .Err(fault) }
+    const x = got2
+    var rid = ""
+    const sn = Find(x.Root(), "sheets", .None)
+    for s in Children(sn, .Some("sheet"), .None).Items() {
+        const name = AttrOr(s, "name", "", .None)
+        if sheet == "" || name == sheet {
+            rid = AttrOr(s, "id", "", .None)
+            break
+        }
+    }
+    const got3 = zip.ReadText("xl/_rels/workbook.xml.rels") else fault { return .Err(fault) }
+    const rels = cells.CopyOption(got3)
+    if !rels.IsNone() && rid != "" {
+        const got4 = XmlUtilParse(cells.OrEmpty(rels)) else fault { return .Err(fault) }
+        const r = got4
+        for rel in Children(r.Root(), .Some("Relationship"), .None).Items() {
+            if AttrOr(rel, "Id", "", .None) != rid continue
+            const target = AttrOr(rel, "Target", "", .None)
+            if strings.StartsWith(target, "/") return .Ok(cells.Substring(target, 1, -1))
+            return .Ok("xl/" + target)
+        }
+    }
+    return .Ok("xl/worksheets/sheet1.xml")
+}
+
+fn DataSourcesRowsToTable(rows cells.List<cells.List<String>>) CsvTable {
+    const t = NewCsvTable()
+    var start = 0
+    while start < rows.Size() {
+        var empty = true
+        for c in rows.At(start).Items() {
+            if cells.Strip(c) != "" {
+                empty = false
+            }
+        }
+        if !empty break
+        start += 1
+    }
+    if start >= rows.Size() return t
+    for h in rows.At(start).Items() {
+        t.Header().Add(cells.Strip(h))
+    }
+    while t.Header().Size() > 0 && t.Header().At(t.Header().Size() - 1) == "" {
+        discard t.Header().RemoveAt(t.Header().Size() - 1)
+    }
+    for i in range(0, t.Header().Size(), 1) {
+        if t.Header().At(i) == "" {
+            t.Header().Set(i, i18n.Fill1(i18n.Tr("Column %d"), format.I32(i + 1)))
+        }
+    }
+    var i = start + 1
+    while i < rows.Size() {
+        var empty = true
+        for c in rows.At(i).Items() {
+            if cells.Strip(c) != "" {
+                empty = false
+            }
+        }
+        if !empty {
+            t.Rows().Add(rows.At(i))
+        }
+        i += 1
+    }
+    return t
+}
+
+fn DataSourcesReadXlsx(path String, sheet String) Result<CsvTable, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got2.Clone()
+    const shared = cells.Texts()
+    const got3 = zip.ReadText("xl/sharedStrings.xml") else fault { return .Err(fault) }
+    const sst = cells.CopyOption(got3)
+    if !sst.IsNone() {
+        const got4 = XmlUtilParse(cells.OrEmpty(sst)) else fault { return .Err(fault) }
+        const sx = got4
+        for si in Children(sx.Root(), .Some("si"), .None).Items() {
+            shared.Add(XmlUtilText(si))
+        }
+    }
+    const got4 = DataSourcesXlsxSheetPath(zip, sheet) else fault { return .Err(fault) }
+    const got5 = zip.ReadText(got4) else fault { return .Err(fault) }
+    const text = cells.CopyOption(got5)
+    if text.IsNone() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't read the worksheet.")))
+    }
+    const got6 = XmlUtilParse(cells.OrEmpty(text)) else fault { return .Err(fault) }
+    const x = got6
+    const rows = cells.Handles<cells.List<String>>()
+    const dataNode = Find(x.Root(), "sheetData", .None)
+    for rn in Children(dataNode, .Some("row"), .None).Items() {
+        const rix = numeric.ParseInt(AttrOr(rn, "r", format.I32(rows.Size() + 1), .None)) - 1
+        while rows.Size() < rix && rows.Size() < 100000 {
+            rows.Add(cells.Texts())
+        }
+        const row = cells.Texts()
+        for cn in Children(rn, .Some("c"), .None).Items() {
+            var colValue = DataSourcesColumnIndex(AttrOr(cn, "r", "", .None))
+            if colValue < 0 {
+                colValue = row.Size()
+            }
+            if colValue > 2000 continue
+            while row.Size() < colValue {
+                row.Add("")
+            }
+            const typeValue = AttrOr(cn, "t", "n", .None)
+            var v Option<String> = .Some("")
+            const vn = Child(cn, "v", .None)
+            if typeValue == "inlineStr" {
+                v = .Some(XmlUtilText(Child(cn, "is", .None)))
+            } else {
+                if !vn.IsNull() {
+                    v = .Some(XmlUtilText(vn))
+                }
+            }
+            if typeValue == "s" {
+                const idx = numeric.ParseInt(cells.OrEmpty(v))
+                v = .Some(shared.At(idx)) if idx >= 0 && idx < shared.Size() else .Some("")
+            } else {
+                if typeValue == "b" {
+                    v = .Some("TRUE") if cells.IsText(v, "1") else .Some("FALSE")
+                }
+            }
+            row.Add(cells.OrEmpty(v))
+        }
+        rows.Add(row.Clone())
+    }
+    return .Ok(DataSourcesRowsToTable(rows))
+}
+
+fn DataSourcesReadOds(path String, sheet String) Result<CsvTable, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got2.Clone()
+    const got3 = zip.ReadText("content.xml") else fault { return .Err(fault) }
+    const content = cells.CopyOption(got3)
+    if content.IsNone() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a spreadsheet.")))
+    }
+    const got4 = XmlUtilParse(cells.OrEmpty(content)) else fault { return .Err(fault) }
+    const x = got4
+    const ss = Find(x.Root(), "spreadsheet", .None)
+    var table = xmldoc.NoNode()
+    for t in Children(ss, .Some("table"), .None).Items() {
+        if sheet == "" || AttrOr(t, "name", "", .None) == sheet {
+            table = t
+            break
+        }
+    }
+    const rows = cells.Handles<cells.List<String>>()
+    if !table.IsNull() {
+        const rowNodes = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+        for c in Children(table, .None, .None).Items() {
+            if c.Name() == "table-row" {
+                rowNodes.Add(c)
+            } else {
+                if c.Name() == "table-rows" || c.Name() == "table-header-rows" || c.Name() == "table-row-group" {
+                    rowNodes.AddAll(Children(c, .Some("table-row"), .None))
+                }
+            }
+        }
+        for rn in rowNodes.Items() {
+            const rrep = numeric.ClampInt(numeric.ParseInt(AttrOr(rn, "number-rows-repeated", "1", .None)), 1, 1000)
+            const row = cells.Texts()
+            for cn in Children(rn, .None, .None).Items() {
+                if cn.Name() != "table-cell" && cn.Name() != "covered-table-cell" continue
+                const crep = numeric.ClampInt(numeric.ParseInt(AttrOr(cn, "number-columns-repeated", "1", .None)), 1, 1000)
+                var v = ""
+                const parts = cells.Texts()
+                for p in Children(cn, .Some("p"), .None).Items() {
+                    parts.Add(XmlUtilText(p))
+                }
+                if parts.Size() > 0 {
+                    v = DataImportJoin("\n", parts)
+                } else {
+                    v = AttrOr(cn, "value", "", .None)
+                }
+                var k = 0
+                while k < crep && row.Size() < 2000 {
+                    row.Add(strings.Copy(v))
+                    k += 1
+                }
+            }
+            while row.Size() > 0 && row.At(row.Size() - 1) == "" {
+                discard row.RemoveAt(row.Size() - 1)
+            }
+            const empty = row.Size() == 0
+            var k = 0
+            while k < (numeric.MinInt(rrep, 1) if empty else rrep) && rows.Size() < 100000 {
+                rows.Add(row.Clone())
+                k += 1
+            }
+        }
+    }
+    return .Ok(DataSourcesRowsToTable(rows))
+}
+
+fn DataSourcesReadSqlite(path String, query String) Result<CsvTable, values.Fault> {
+    var db = sqlite.NilDatabase()
+    var made = sqlite.NilDatabase()
+    const code = sqlite.OpenV2(path, &made, sqlite.OpenReadOnly(), "")
+    db = made.Clone()
+    if code != sqlite.Ok() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't open the database.")))
+    }
+    var q = strings.Copy(query)
+    if cells.Strip(q) == "" {
+        const got = DataSourcesSheets(path) else fault { return .Err(fault) }
+        const names = got.Clone()
+        if names.Size() == 0 {
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The database has no tables.")))
+        }
+        q = "SELECT * FROM \"" + values.Replaced(names.At(0), "\"", "\"\"") + "\""
+    }
+    var st = sqlite.NilStatement()
+    var made2 = sqlite.NilStatement()
+    const code2 = db.PrepareV2(q, &made2)
+    st = made2.Clone()
+    if code2 != sqlite.Ok() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Fill1(i18n.Tr("The query failed: %s"), db.Errmsg())))
+    }
+    const t = NewCsvTable()
+    var i = 0
+    while i < st.ColumnCount() {
+        const found = st.ColumnName(i)
+        t.Header().Add(strings.Copy(found) if !false else i18n.Fill1(i18n.Tr("Column %d"), format.I32(i + 1)))
+        i += 1
+    }
+    var guard = 0
+    while true {
+        var holds = st.Step() == sqlite.Row()
+        if holds {
+            const before = guard
+            guard += 1
+            holds = before < 100000
+        }
+        if !holds break
+        const row = cells.Texts()
+        var i2 = 0
+        while i2 < st.ColumnCount() {
+            row.Add(cells.Or(st.ColumnText(i2), ""))
+            i2 += 1
+        }
+        t.Rows().Add(row.Clone())
+    }
+    return .Ok(t)
+}
+
+fn DataSourcesNewId(doc Document) String {
+    var n = doc.DataSources().Size() + 1
+    while !doc.FindSource("ds" + format.I32(n)).IsNull() {
+        n += 1
+    }
+    return "ds" + format.I32(n)
+}
+
+fn DataSourcesRowFor(t CsvTable, keyCol i32, key String) cells.List<String> {
+    if keyCol < 0 return cells.NullList<String>()
+    const k = platform.CaseFold(cells.Strip(key))
+    for row in t.Rows().Items() {
+        if platform.CaseFold(cells.Strip(t.Cell(row, keyCol))) == k return row
+    }
+    return cells.NullList<String>()
+}
+
+fn DataSourcesApplyRow(it Item, t CsvTable, row cells.List<String>) void {
+    var c = 0
+    while c < t.Header().Size() {
+        it.SetField(t.Header().At(c), t.Cell(row, c))
+        c += 1
+    }
+}
+
+fn DataSourcesAutoLink(page Page, d DataSource) i32 {
+    if d.Table().IsNull() return 0
+    const keyCol = d.Table().Column(d.KeyColumn())
+    if keyCol < 0 return 0
+    var linked = 0
+    for it in page.AllItems().Items() {
+        if it.IsConnector() || it.IsGroup() continue
+        var key = it.DataKey() if it.DataKey() != "" && it.DataSource() == d.IdValue() else cells.Strip(it.DisplayText())
+        if key == "" {
+            key = cells.Or(it.GetField(d.KeyColumn()), it.Name())
+        }
+        if key == "" continue
+        const row = DataSourcesRowFor(d.Table(), keyCol, key)
+        if row.IsNull() continue
+        it.SetDataSource(d.IdValue())
+        it.SetDataKey(d.Table().Cell(row, keyCol))
+        DataSourcesApplyRow(it, d.Table(), row)
+        linked += 1
+    }
+    return linked
+}
+
+fn DataSourcesLinkItem(it Item, d DataSource, row cells.List<String>) void {
+    if d.Table().IsNull() return
+    const keyCol = d.Table().Column(d.KeyColumn())
+    it.SetDataSource(d.IdValue())
+    it.SetDataKey(d.Table().Cell(row, keyCol) if keyCol >= 0 else "")
+    DataSourcesApplyRow(it, d.Table(), row)
+}
+
+fn DataSourcesUnlink(it Item) void {
+    it.SetDataSource("")
+    it.SetDataKey("")
+}
+
+fn DataSourcesRefresh(doc Document, d DataSource) Result<RefreshResult, values.Fault> {
+    const r = NewRefreshResult()
+    const got = DataSourcesLoad(d) else fault { return .Err(fault) }
+    const t = got.Clone()
+    d.SetTable(t.Clone())
+    d.SetRefreshed(platform.DateTimeNowUtc().ToUnix())
+    const keyCol = t.Column(d.KeyColumn())
+    for p in doc.Pages().Items() {
+        for it in p.AllItems().Items() {
+            if it.DataSource() != d.IdValue() continue
+            const row = DataSourcesRowFor(t, keyCol, it.DataKey())
+            if row.IsNull() {
+                r.SetMissing(r.Missing() + 1)
+                continue
+            }
+            const before = cells.NewWriter()
+            for f in it.Fields().Items() {
+                before.Append(f.Key() + "=" + f.Value() + ";")
+            }
+            DataSourcesApplyRow(it, t, row)
+            const after = cells.NewWriter()
+            for f2 in it.Fields().Items() {
+                after.Append(f2.Key() + "=" + f2.Value() + ";")
+            }
+            if before.Text() != after.Text() {
+                r.SetUpdated(r.Updated() + 1)
+            } else {
+                r.SetUnchanged(r.Unchanged() + 1)
+            }
+        }
+        if !p.Same(doc.Page()) continue
+        if strings.StartsWith(d.Name(), "process:") {
+            DataSourcesSyncProcess(doc, p, d, r)
+        } else {
+            if strings.StartsWith(d.Name(), "org:") {
+                DataSourcesSyncOrg(doc, p, d, r)
+            }
+        }
+    }
+    return .Ok(r)
+}
+
+fn DataSourcesKindForType(typeValue String) String {
+    const t = platform.CaseFold(cells.Strip(typeValue))
+    if t == "" return "process"
+    if strings.Contains(t, "decision") || strings.Contains(t, "condition") return "decision"
+    if strings.Contains(t, "start") || strings.Contains(t, "end") || strings.Contains(t, "terminator") return "terminator"
+    if strings.Contains(t, "document") return "document"
+    if strings.Contains(t, "data") && !strings.Contains(t, "database") return "data"
+    if strings.Contains(t, "database") || strings.Contains(t, "store") return "database"
+    if strings.Contains(t, "subprocess") || strings.Contains(t, "predefined") return "predefined-process"
+    if strings.Contains(t, "manual") return "manual-operation"
+    if strings.Contains(t, "delay") || strings.Contains(t, "wait") return "delay"
+    if strings.Contains(t, "preparation") return "preparation"
+    if strings.Contains(t, "off-page") || strings.Contains(t, "off page") return "off-page"
+    const e = ShapeLibraryFind(t)
+    return strings.Copy(t) if !e.IsNull() else "process"
+}
+
+fn DataSourcesSourceItems(p Page, d DataSource) cells.List<Item> {
+    const list = cells.Handles<Item>()
+    for it in p.AllItems().Items() {
+        if it.DataSource() == d.IdValue() {
+            list.Add(it.Clone())
+        }
+    }
+    return list
+}
+
+fn DataSourcesBuildProcess(doc Document, d DataSource, m ProcessMap, x0 f64, y0 f64) cells.List<Item> {
+    const t = d.Table()
+    const items = cells.Handles<Item>()
+    if t.IsNull() return items
+    d.SetName("process:" + d.Name())
+    d.SetKeyColumn(t.Header().At(m.IdCol()) if m.IdCol() >= 0 && m.IdCol() < t.Header().Size() else "")
+    const lanes = cells.Texts()
+    if m.LaneCol() >= 0 {
+        for row in t.Rows().Items() {
+            const l = cells.Strip(t.Cell(row, m.LaneCol()))
+            if l != "" && !lanes.Contains(l) {
+                lanes.Add(strings.Copy(l))
+            }
+        }
+    }
+    var pool = NoShape()
+    const laneShapes = cells.TextMap<Shape>(fn(value Shape) Shape { value.Clone() })
+    if lanes.Size() > 0 {
+        pool = SwimlanesInsert(doc, x0, y0, false, lanes.Size(), i18n.Tr("Process"))
+        const ls = SwimlanesLanes(doc.Page(), pool)
+        var i = 0
+        while i < ls.Size() && i < lanes.Size() {
+            ls.At(i).base.SetText(lanes.At(i))
+            laneShapes.Set(lanes.At(i), ls.At(i))
+            i += 1
+        }
+        items.Add(pool.base.Clone())
+        for entry in ls.Items() {
+            items.Add(entry.base.Clone())
+        }
+    }
+    const byId = cells.TextMap<Shape>(fn(value Shape) Shape { value.Clone() })
+    var colValue = 0
+    for row in t.Rows().Items() {
+        const kind = DataSourcesKindForType(t.Cell(row, m.TypeCol()) if m.TypeCol() >= 0 else "")
+        const e = ShapeLibraryFind(kind)
+        const s = NewShape(kind, x0 + 60.0 + f64.From(colValue * 180), y0 + 30.0, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0)
+        ShapeLibraryApplyDefaults(s)
+        ThemeStyleNewItem(doc, s.base)
+        s.base.SetText(t.Cell(row, m.TextCol()))
+        DataSourcesLinkItem(s.base, d, row)
+        if m.LaneCol() >= 0 {
+            const l = cells.Strip(t.Cell(row, m.LaneCol()))
+            if laneShapes.Has(l) {
+                const ln = values.ValueOr<Shape>(laneShapes.Get(l), NoShape())
+                s.SetY(ln.Y() + (ln.H() - s.H()) / 2.0)
+                s.SetX(ln.X() + 40.0 + f64.From(colValue * 170))
+            }
+        }
+        doc.AddItem(s.base, -1)
+        if !pool.IsNull() {
+            doc.AssignContainer(s)
+        }
+        items.Add(s.base.Clone())
+        byId.Set(cells.Strip(t.Cell(row, m.IdCol())), s.Clone())
+        colValue += 1
+    }
+    if !pool.IsNull() {
+        var right = 0.0
+        for s in byId.Values().Items() {
+            right = numeric.Max(right, s.X() + s.W())
+        }
+        pool.SetW(numeric.Max(pool.W(), right - pool.X() + 60.0))
+        SwimlanesFitPool(doc.Page(), pool)
+    }
+    DataSourcesConnectProcess(doc, d, m, byId, items)
+    if pool.IsNull() {
+        const tops = cells.Handles<Item>()
+        for s in byId.Values().Items() {
+            tops.Add(s.base.Clone())
+        }
+        for it in items.Items() {
+            if it.IsConnector() {
+                tops.Add(it.Clone())
+            }
+        }
+        discard AutoLayoutApply(doc.Page(), tops, LayoutKind.Hierarchical, 50.0, 60.0)
+    }
+    return items
+}
+
+fn DataSourcesConnectProcess(doc Document, d DataSource, m ProcessMap, byId cells.Map<String, Shape>, items cells.List<Item>) void {
+    const t = d.Table()
+    if m.NextCol() < 0 return
+    for row in t.Rows().Items() {
+        const from = values.ValueOr<Shape>(byId.Get(cells.Strip(t.Cell(row, m.IdCol()))), NoShape())
+        if from.IsNull() continue
+        const nexts = values.SplitSet(t.Cell(row, m.NextCol()), ",;")
+        const labels = values.SplitSet(t.Cell(row, m.LabelCol()), ",;") if m.LabelCol() >= 0 else cells.Texts()
+        for i in range(0, nexts.Size(), 1) {
+            const to = values.ValueOr<Shape>(byId.Get(cells.Strip(nexts.At(i))), NoShape())
+            if to.IsNull() continue
+            const c = NewConnector()
+            c.Src().SetItemId(from.base.IdValue())
+            c.Dst().SetItemId(to.base.IdValue())
+            c.base.SetText(cells.Strip(labels.At(i)) if i < labels.Size() else "")
+            c.base.SetDataSource(d.IdValue())
+            c.base.SetDataKey(cells.Strip(t.Cell(row, m.IdCol())) + ">" + cells.Strip(nexts.At(i)))
+            doc.AddItem(c.base, -1)
+            ThemeStyleNewItem(doc, c.base)
+            items.Add(c.base.Clone())
+        }
+    }
+}
+
+fn DataSourcesSyncProcess(doc Document, page Page, d DataSource, r RefreshResult) void {
+    const t = d.Table()
+    const m = ProcessMapGuess(t)
+    m.SetIdCol(t.Column(d.KeyColumn()) if t.Column(d.KeyColumn()) >= 0 else m.IdCol())
+    const byId = cells.TextMap<Shape>(fn(value Shape) Shape { value.Clone() })
+    const ids = cells.TextSet()
+    for row in t.Rows().Items() {
+        discard ids.Add(cells.Strip(t.Cell(row, m.IdCol())))
+    }
+    const doomed = cells.Handles<Item>()
+    for it in DataSourcesSourceItems(page, d).Items() {
+        if it.IsConnector() {
+            doomed.Add(it.Clone())
+            continue
+        }
+        const s = it.AsShape()
+        if s.IsNull() continue
+        if !ids.Has(cells.Strip(s.base.DataKey())) {
+            doomed.Add(s.base.Clone())
+            r.SetRemoved(r.Removed() + 1)
+            continue
+        }
+        byId.Set(cells.Strip(s.base.DataKey()), s.Clone())
+    }
+    if byId.Size() == 0 && doomed.Size() == 0 return
+    for row2 in t.Rows().Items() {
+        const id = cells.Strip(t.Cell(row2, m.IdCol()))
+        var s = values.ValueOr<Shape>(byId.Get(id), NoShape())
+        const text = t.Cell(row2, m.TextCol())
+        if s.IsNull() {
+            const kind = DataSourcesKindForType(t.Cell(row2, m.TypeCol()) if m.TypeCol() >= 0 else "")
+            const e = ShapeLibraryFind(kind)
+            const b = page.ContentBounds()
+            s = NewShape(kind, 40.0 if b.IsEmpty() else b.X2() + 40.0, 40.0 if b.IsEmpty() else b.Y, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0)
+            ShapeLibraryApplyDefaults(s)
+            ThemeStyleNewItem(doc, s.base)
+            doc.AddItem(s.base, -1)
+            byId.Set(strings.Copy(id), s.Clone())
+            r.SetAdded(r.Added() + 1)
+        } else {
+            const kind = DataSourcesKindForType(t.Cell(row2, m.TypeCol()) if m.TypeCol() >= 0 else "")
+            if m.TypeCol() >= 0 && kind != s.Kind() {
+                s.SetKind(strings.Copy(kind))
+                ShapeLibraryApplyDefaults(s)
+                ThemeStyleNewItem(doc, s.base)
+            }
+        }
+        s.base.SetText(strings.Copy(text))
+        DataSourcesLinkItem(s.base, d, row2)
+    }
+    doc.DeleteItems(doomed)
+    const items = cells.Handles<Item>()
+    DataSourcesConnectProcess(doc, d, m, byId, items)
+}
+
+fn DataSourcesSyncOrg(doc Document, page Page, d DataSource, r RefreshResult) void {
+    const t = d.Table()
+    const keyCol = t.Column(d.KeyColumn())
+    var parentCol = -1
+    for i in range(0, t.Header().Size(), 1) {
+        const h = platform.CaseFold(t.Header().At(i))
+        if strings.Contains(h, "manager") || strings.Contains(h, "parent") || strings.Contains(h, "reports") || strings.Contains(h, "boss") {
+            parentCol = i
+        }
+    }
+    const byId = cells.TextMap<Shape>(fn(value Shape) Shape { value.Clone() })
+    const keys = cells.TextSet()
+    for row in t.Rows().Items() {
+        discard keys.Add(cells.Strip(t.Cell(row, keyCol)))
+    }
+    const doomed = cells.Handles<Item>()
+    for it in DataSourcesSourceItems(page, d).Items() {
+        const s = it.AsShape()
+        if it.IsConnector() {
+            doomed.Add(it.Clone())
+        } else {
+            if !s.IsNull() {
+                if !keys.Has(cells.Strip(s.base.DataKey())) {
+                    doomed.Add(s.base.Clone())
+                    r.SetRemoved(r.Removed() + 1)
+                } else {
+                    byId.Set(cells.Strip(s.base.DataKey()), s.Clone())
+                }
+            }
+        }
+    }
+    if byId.Size() == 0 && doomed.Size() == 0 return
+    var template = ""
+    for s in byId.Values().Items() {
+        template = s.base.Text()
+        break
+    }
+    for row2 in t.Rows().Items() {
+        const key = cells.Strip(t.Cell(row2, keyCol))
+        if byId.Has(key) continue
+        const s2 = NewShape("org-person", 40.0, 40.0, 180.0, 64.0)
+        ShapeLibraryApplyDefaults(s2)
+        s2.base.SetText(strings.Copy(template) if template != "" else strings.Copy(key))
+        doc.AddItem(s2.base, -1)
+        DataSourcesLinkItem(s2.base, d, row2)
+        byId.Set(strings.Copy(key), s2.Clone())
+        r.SetAdded(r.Added() + 1)
+    }
+    doc.DeleteItems(doomed)
+    const all = cells.Handles<Item>()
+    for entry in byId.Values().Items() {
+        all.Add(entry.base.Clone())
+    }
+    if parentCol >= 0 {
+        for row3 in t.Rows().Items() {
+            const child = values.ValueOr<Shape>(byId.Get(cells.Strip(t.Cell(row3, keyCol))), NoShape())
+            const parent = values.ValueOr<Shape>(byId.Get(cells.Strip(t.Cell(row3, parentCol))), NoShape())
+            if child.IsNull() || parent.IsNull() continue
+            const c = NewConnector()
+            c.Src().SetItemId(parent.base.IdValue())
+            c.Dst().SetItemId(child.base.IdValue())
+            c.Src().SetPort(2)
+            c.Dst().SetPort(0)
+            c.base.Style().SetArrowEnd(ArrowKind.None)
+            c.base.SetDataSource(d.IdValue())
+            doc.AddItem(c.base, 0)
+            all.Add(c.base.Clone())
+        }
+    }
+    if r.Added() > 0 || r.Removed() > 0 {
+        discard AutoLayoutApply(page, all, LayoutKind.TreeDown, 30.0, 50.0)
+    }
+}

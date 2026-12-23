@@ -1,0 +1,691 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+fn modelNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn modelTestPathParse() void {
+    const p = PathDataParseSvg("M10 20 L30 40 h10 v-5 C1 2 3 4 5 6 s1 1 2 2 Q 0 0 10 10 t5 5 A5 5 0 0 1 20 20 z")
+    values.Assert(p.Segs().At(0).Kind() == SegKind.Move && modelNear(p.Segs().At(0).X(), 10.0, 0.01) && modelNear(p.Segs().At(0).Y(), 20.0, 0.01))
+    values.Assert(p.Segs().At(1).Kind() == SegKind.Line && modelNear(p.Segs().At(1).X(), 30.0, 0.01))
+    values.Assert(modelNear(p.Segs().At(2).X(), 40.0, 0.01) && modelNear(p.Segs().At(2).Y(), 40.0, 0.01))
+    values.Assert(modelNear(p.Segs().At(3).X(), 40.0, 0.01) && modelNear(p.Segs().At(3).Y(), 35.0, 0.01))
+    values.Assert(p.Segs().At(4).Kind() == SegKind.Curve && modelNear(p.Segs().At(4).X(), 5.0, 0.01) && modelNear(p.Segs().At(4).Y(), 6.0, 0.01))
+    values.Assert(p.Segs().At(p.Segs().Size() - 1).Kind() == SegKind.Close)
+    const arcEnd = p.Segs().At(p.Segs().Size() - 2)
+    values.Assert(modelNear(arcEnd.X(), 20.0, 0.01) && modelNear(arcEnd.Y(), 20.0, 0.01))
+    const q = PathDataParseSvg(p.ToSvg(4))
+    values.Assert(q.Segs().Size() == p.Segs().Size())
+    for i in range(0, q.Segs().Size(), 1) {
+        values.Assert(q.Segs().At(i).Kind() == p.Segs().At(i).Kind())
+        values.Assert(modelNear(q.Segs().At(i).X(), p.Segs().At(i).X(), 0.001) && modelNear(q.Segs().At(i).Y(), p.Segs().At(i).Y(), 0.001))
+    }
+    const implicit = PathDataParseSvg("M0 0 10 0 10 10z m5 5 1 1")
+    values.Assert(implicit.Segs().At(1).Kind() == SegKind.Line && modelNear(implicit.Segs().At(1).X(), 10.0, 0.01))
+    values.Assert(implicit.Segs().At(4).Kind() == SegKind.Move && modelNear(implicit.Segs().At(4).X(), 5.0, 0.01))
+    values.Assert(implicit.Segs().At(5).Kind() == SegKind.Line && modelNear(implicit.Segs().At(5).X(), 6.0, 0.01))
+    const compact = PathDataParseSvg("M.5.5l1-1e1")
+    values.Assert(modelNear(compact.Segs().At(0).X(), 0.5, 0.01) && modelNear(compact.Segs().At(0).Y(), 0.5, 0.01))
+    values.Assert(modelNear(compact.Segs().At(1).X(), 1.5, 0.01) && modelNear(compact.Segs().At(1).Y(), -9.5, 0.01))
+}
+
+fn modelTestPathGeometry() void {
+    const r = NewPathDataRect(0.0, 0.0, 100.0, 50.0)
+    values.Assert(r.Contains(10.0, 10.0, false))
+    values.Assert(!r.Contains(110.0, 10.0, false))
+    const b = r.Bounds()
+    values.Assert(modelNear(b.W, 100.0, 0.01) && modelNear(b.H, 50.0, 0.01))
+    const e = NewPathDataEllipse(50.0, 50.0, 50.0, 25.0)
+    const eb = e.Bounds()
+    values.Assert(modelNear(eb.X, 0.0, 0.1) && modelNear(eb.W, 100.0, 0.2) && modelNear(eb.H, 50.0, 0.2))
+    values.Assert(e.Contains(50.0, 50.0, false))
+    values.Assert(!e.Contains(2.0, 2.0, false))
+    var area = 0.0
+    for poly in e.Flatten(0.1).Items() {
+        area += numeric.Abs(poly.Area())
+    }
+    values.Assert(modelNear(area, numeric.Pi() * 50.0 * 25.0, 30.0))
+    values.Assert(modelNear(r.DistanceTo(50.0, -10.0), 10.0, 0.01))
+    const ring = NewPathDataEllipse(0.0, 0.0, 10.0, 10.0)
+    const hole = NewPathDataEllipse(0.0, 0.0, 5.0, 5.0)
+    hole.Reverse()
+    ring.Append(hole)
+    values.Assert(!ring.Contains(0.0, 0.0, false))
+    values.Assert(ring.Contains(7.0, 0.0, false))
+    var m = sit.IdentityMatrix()
+    m.Translate(5.0, 5.0)
+    const t = r.Transformed(m)
+    values.Assert(modelNear(t.Segs().At(0).X(), 5.0, 0.01) && modelNear(t.Segs().At(2).Y(), 55.0, 0.01))
+    values.Assert(PathDataFmt(1.50, 2) == "1.5")
+    values.Assert(PathDataFmt(-0.0001, 2) == "0")
+    values.Assert(PathDataFmt(12.0, 2) == "12")
+    values.Assert(modelNear(ParseLength(.Some("2.54cm"), 0.0), 96.0, 0.01))
+    values.Assert(modelNear(ParseLength(.Some("1in"), 0.0), 96.0, 0.01))
+    values.Assert(modelNear(ParseLength(.Some("72pt"), 0.0), 96.0, 0.01))
+    values.Assert(modelNear(ParseLength(.Some("15"), 0.0), 15.0, 0.01))
+}
+
+fn modelTestColorsAndStyle() void {
+    var c = ZeroRgba()
+    values.Assert(ColorsParse(.Some("#ff8000"), &c) && modelNear(c.R, 1.0, 0.01) && modelNear(c.G, 128.0 / 255.0, 0.01) && modelNear(c.B, 0.0, 0.01))
+    values.Assert(ColorsParse(.Some("#f80"), &c) && modelNear(c.G, 136.0 / 255.0, 0.01))
+    values.Assert(ColorsParse(.Some("#ff000080"), &c) && modelNear(c.A, 128.0 / 255.0, 0.01))
+    values.Assert(ColorsParse(.Some("rgb(0, 255, 0)"), &c) && modelNear(c.G, 1.0, 0.01))
+    values.Assert(ColorsParse(.Some("rgba(0,0,255,0.5)"), &c) && modelNear(c.A, 0.5, 0.01))
+    values.Assert(ColorsParse(.Some("steelblue"), &c))
+    values.Assert(!ColorsParse(.Some("none"), &c))
+    values.Assert(IsNone(.Some("transparent")))
+    values.Assert(ToHex(NewRgba(1.0, 0.0, 0.0, 1.0), false) == "#ff0000")
+    const s = NewStyle()
+    s.SetFill("#123456")
+    s.SetFillKind(FillKind.Linear)
+    s.SetDash(DashKind.DashDot)
+    s.SetArrowEnd(ArrowKind.DiamondOpen)
+    s.SetFontFamily("Serif;odd\\name")
+    s.SetBold(true)
+    s.SetShadow(true)
+    s.SetValign(TextVAlign.Bottom)
+    const s2 = StyleDeserialize(s.Serialize())
+    values.Assert(s2.Fill() == "#123456" && s2.FillKind() == FillKind.Linear && s2.Dash() == DashKind.DashDot)
+    values.Assert(s2.ArrowEnd() == ArrowKind.DiamondOpen && s2.FontFamily() == "Serif;odd\\name")
+    values.Assert(s2.Bold() && s2.Shadow() && s2.Valign() == TextVAlign.Bottom)
+    values.Assert(s.Equals(s2))
+    for k in ArrowKindAll().Items() {
+        values.Assert(ArrowKindFromId(k.ToId()) == k)
+    }
+}
+
+fn modelTestLibrary() void {
+    const st = NewStyle()
+    var count = 0
+    for e in ShapeLibraryEntries().Items() {
+        const g = ShapeLibraryBuild(e.Kind(), e.W(), numeric.Max(e.H(), 1.0), st)
+        if e.Kind() != "text" {
+            values.Assert(g.Parts().Size() > 0)
+        }
+        for part in g.Parts().Items() {
+            const b = part.Path().ControlBounds()
+            values.Assert(!b.IsEmpty())
+            values.Assert(b.X >= -e.W() && b.X2() <= e.W() * 2.0 + 1.0)
+        }
+        const s = NewShape(e.Kind(), 0.0, 0.0, e.W(), numeric.Max(e.H(), 1.0))
+        ShapeLibraryApplyDefaults(s)
+        values.Assert(s.Ports().Size() >= (1 if !StencilsFind(e.Kind()).IsNull() else 3))
+        count += 1
+    }
+    values.Assert(count > 100)
+    const cats = cells.TextSet()
+    for e in ShapeLibraryEntries().Items() {
+        discard cats.Add(e.Category())
+    }
+    for cat in ShapeLibraryCategories().Items() {
+        values.Assert(cats.Contains(cat.IdValue()))
+    }
+    values.Assert(ShapeLibraryIsContainer("swimlane-h"))
+    values.Assert(!ShapeLibraryIsContainer("process"))
+}
+
+fn modelTestShapeTransform() void {
+    const s = NewShape("rectangle", 100.0, 100.0, 100.0, 50.0)
+    var p = s.ToPage(0.0, 0.0)
+    values.Assert(modelNear(p.X, 100.0, 0.01) && modelNear(p.Y, 100.0, 0.01))
+    s.SetRotation(90.0)
+    p = s.ToPage(0.0, 0.0)
+    values.Assert(modelNear(p.X, 175.0, 0.01) && modelNear(p.Y, 75.0, 0.01))
+    const b = s.Bounds()
+    values.Assert(modelNear(b.W, 50.0, 0.01) && modelNear(b.H, 100.0, 0.01))
+    const l = s.ToLocal(175.0, 75.0)
+    values.Assert(modelNear(l.X, 0.0, 0.01) && modelNear(l.Y, 0.0, 0.01))
+    s.SetRotation(0.0)
+    s.SetFlipH(true)
+    p = s.ToPage(0.0, 0.0)
+    values.Assert(modelNear(p.X, 200.0, 0.01))
+    values.Assert(s.Hit(150.0, 125.0, 2.0))
+    values.Assert(!s.Hit(90.0, 90.0, 2.0))
+    const ps = NewPathShape()
+    const path = NewPathData()
+    path.MoveTo(10.0, 10.0)
+    path.LineTo(110.0, 60.0)
+    ps.SetPagePath(path)
+    values.Assert(modelNear(ps.base.X(), 10.0, 0.01) && modelNear(ps.base.W(), 100.0, 0.01) && modelNear(ps.base.H(), 50.0, 0.01))
+    ps.base.SetW(200.0)
+    const pp = ps.PagePath()
+    values.Assert(modelNear(pp.Segs().At(1).X(), 210.0, 0.01))
+    const d = NewDocument()
+    const items = cells.Handles<Item>()
+    items.Add(ps.base.base.Clone())
+    const dup = d.CloneWithNewIds(items)
+    values.Assert(dup.At(0).IdValue() != ps.base.base.IdValue())
+    const ps2 = dup.At(0).AsPathShape()
+    values.Assert(!ps2.IsNull() && ps2.Path().Segs().Size() == 2)
+}
+
+fn modelTestDisplayText() void {
+    const s = NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)
+    s.base.SetText("{Name}\n{Title} {Missing}")
+    s.base.SetField("Name", "Ada")
+    s.base.SetField("Title", "CEO")
+    values.Assert(s.base.DisplayText() == "Ada\nCEO {Missing}")
+    s.base.SetField("Name", "Bob")
+    values.Assert(cells.IsText(s.base.GetField("Name"), "Bob"))
+    s.base.RemoveField("Name")
+    values.Assert(s.base.GetField("Name").IsNone())
+}
+
+fn modelSampleDoc(&a Shape, &b Shape, &c Connector) Document {
+    const d = NewDocument()
+    a = NewShape("process", 0.0, 0.0, 100.0, 60.0)
+    b = NewShape("process", 300.0, 200.0, 100.0, 60.0)
+    d.AddItem(a.base, -1)
+    d.AddItem(b.base, -1)
+    c = NewConnector()
+    c.Src().SetItemId(a.base.IdValue())
+    c.Dst().SetItemId(b.base.IdValue())
+    d.AddItem(c.base, -1)
+    RouterRouteAll(d.Page())
+    return d
+}
+
+fn modelTestDocumentUndo() void {
+    var a = NoShape()
+    var b = NoShape()
+    var c = NoConnector()
+    const d = modelSampleDoc(&a, &b, &c)
+    values.Assert(d.Page().Items().Size() == 3)
+    values.Assert(a.base.IdValue() != b.base.IdValue() && b.base.IdValue() != c.base.IdValue())
+    d.Begin("Move")
+    const sel = cells.Handles<Item>()
+    sel.Add(a.base.Clone())
+    d.MoveItems(sel, 10.0, 20.0)
+    d.Commit()
+    values.Assert(d.CanUndo() && d.UndoLabel() == "Move")
+    var a2 = d.Page().Find(a.base.IdValue()).AsShape()
+    values.Assert(modelNear(a2.X(), 10.0, 0.01) && modelNear(a2.Y(), 20.0, 0.01))
+    d.Undo()
+    a2 = d.Page().Find(a.base.IdValue()).AsShape()
+    values.Assert(modelNear(a2.X(), 0.0, 0.01) && modelNear(a2.Y(), 0.0, 0.01))
+    values.Assert(d.CanRedo())
+    d.Redo()
+    a2 = d.Page().Find(a.base.IdValue()).AsShape()
+    values.Assert(modelNear(a2.X(), 10.0, 0.01))
+    d.Begin("Delete")
+    const items = cells.Handles<Item>()
+    items.Add(d.Page().Find(a.base.IdValue()))
+    d.DeleteItems(items)
+    d.Commit()
+    var c2 = d.Page().Find(c.base.IdValue()).AsConnector()
+    values.Assert(!c2.IsNull() && !c2.Src().Attached())
+    d.Undo()
+    c2 = d.Page().Find(c.base.IdValue()).AsConnector()
+    values.Assert(c2.Src().ItemId() == a.base.IdValue())
+    const p2 = d.AddPage(-1, .None)
+    values.Assert(d.Pages().Size() == 2 && p2.IdValue() != d.Pages().At(0).IdValue())
+    const dup = d.DuplicatePage(d.Pages().At(0))
+    values.Assert(d.Pages().Size() == 3 && dup.Items().Size() == 3)
+    const dc = dup.Connectors().At(0)
+    values.Assert(!dup.Find(dc.Src().ItemId()).IsNull())
+    values.Assert(d.Pages().At(0).Find(dc.Src().ItemId()).IsNull())
+}
+
+fn modelTestArrange() void {
+    const d = NewDocument()
+    const s1 = NewShape("rectangle", 0.0, 0.0, 50.0, 50.0)
+    const s2 = NewShape("rectangle", 100.0, 30.0, 50.0, 20.0)
+    const s3 = NewShape("rectangle", 400.0, 60.0, 50.0, 80.0)
+    d.AddItem(s1.base, -1)
+    d.AddItem(s2.base, -1)
+    d.AddItem(s3.base, -1)
+    const items = cells.Handles<Item>()
+    items.Add(s1.base.Clone())
+    items.Add(s2.base.Clone())
+    items.Add(s3.base.Clone())
+    const sel = items.Clone()
+    d.Align(sel, AlignKind.Top, .None)
+    values.Assert(modelNear(s1.Y(), 0.0, 0.01) && modelNear(s2.Y(), 0.0, 0.01) && modelNear(s3.Y(), 0.0, 0.01))
+    d.Align(sel, AlignKind.Right, .None)
+    values.Assert(modelNear(s1.X(), 400.0, 0.01) && modelNear(s2.X(), 400.0, 0.01))
+    s1.SetX(0.0)
+    s2.SetX(10.0)
+    s3.SetX(400.0)
+    d.Distribute(sel, true)
+    values.Assert(modelNear(s2.X(), 200.0, 0.01))
+    const items2 = cells.Handles<Item>()
+    items2.Add(s1.base.Clone())
+    d.Reorder(items2, 2)
+    values.Assert(d.Page().Items().At(2).Same(s1.base))
+    const items3 = cells.Handles<Item>()
+    items3.Add(s1.base.Clone())
+    d.Reorder(items3, -2)
+    values.Assert(d.Page().Items().At(0).Same(s1.base))
+    const items4 = cells.Handles<Item>()
+    items4.Add(s1.base.Clone())
+    d.Reorder(items4, 1)
+    values.Assert(d.Page().Items().At(1).Same(s1.base))
+    const items5 = cells.Handles<Item>()
+    items5.Add(s1.base.Clone())
+    d.Reorder(items5, -1)
+    values.Assert(d.Page().Items().At(0).Same(s1.base))
+    const items6 = cells.Handles<Item>()
+    items6.Add(s1.base.Clone())
+    items6.Add(s2.base.Clone())
+    const g = d.Group(items6)
+    values.Assert(!g.IsNull() && d.Page().Items().Size() == 2 && g.Children().Size() == 2)
+    values.Assert(d.Page().ParentOf(s1.base).Same(g))
+    values.Assert(d.Page().Find(s2.base.IdValue()).Same(s2.base))
+    const gb = g.Bounds()
+    const items7 = cells.Handles<Item>()
+    items7.Add(g.base.Clone())
+    d.MoveItems(items7, 5.0, 5.0)
+    values.Assert(modelNear(g.Bounds().X, gb.X + 5.0, 0.01))
+    const items8 = cells.Handles<Item>()
+    items8.Add(g.base.Clone())
+    const released = d.Ungroup(items8)
+    values.Assert(released.Size() == 2 && d.Page().Items().Size() == 3)
+    const r = NewShape("rectangle", 0.0, 0.0, 100.0, 50.0)
+    d.AddItem(r.base, -1)
+    const items9 = cells.Handles<Item>()
+    items9.Add(r.base.Clone())
+    d.RotateItems(items9, 90.0)
+    values.Assert(modelNear(r.Rotation(), 90.0, 0.01))
+    const items10 = cells.Handles<Item>()
+    items10.Add(r.base.Clone())
+    d.RotateItems(items10, -180.0)
+    values.Assert(modelNear(r.Rotation(), 270.0, 0.01))
+    const items11 = cells.Handles<Item>()
+    items11.Add(r.base.Clone())
+    d.FlipItems(items11, true)
+    values.Assert(r.FlipH())
+    const a = NewShape("rectangle", 0.0, 0.0, 10.0, 10.0)
+    const b = NewShape("rectangle", 90.0, 0.0, 10.0, 10.0)
+    d.AddItem(a.base, -1)
+    d.AddItem(b.base, -1)
+    const items12 = cells.Handles<Item>()
+    items12.Add(a.base.Clone())
+    items12.Add(b.base.Clone())
+    d.FlipItems(items12, true)
+    values.Assert(modelNear(a.X(), 90.0, 0.01) && modelNear(b.X(), 0.0, 0.01))
+    const items13 = cells.Handles<Item>()
+    items13.Add(a.base.Clone())
+    items13.Add(b.base.Clone())
+    d.ScaleItems(items13, NewRect(0.0, 0.0, 100.0, 10.0), NewRect(0.0, 0.0, 200.0, 20.0))
+    values.Assert(modelNear(b.W(), 20.0, 0.01) && modelNear(a.X(), 180.0, 0.01))
+}
+
+fn modelTestContainers() void {
+    const d = NewDocument()
+    const pool = NewShape("pool", 0.0, 0.0, 500.0, 200.0)
+    d.AddItem(pool.base, -1)
+    const taskValue = NewShape("process", 100.0, 50.0, 80.0, 40.0)
+    d.AddItem(taskValue.base, -1)
+    values.Assert(taskValue.base.ContainerId() == pool.base.IdValue())
+    const outside = NewShape("process", 600.0, 50.0, 80.0, 40.0)
+    d.AddItem(outside.base, -1)
+    values.Assert(outside.base.ContainerId() == "")
+    const items = cells.Handles<Item>()
+    items.Add(pool.base.Clone())
+    d.MoveItems(items, 30.0, 10.0)
+    values.Assert(modelNear(taskValue.X(), 130.0, 0.01) && modelNear(taskValue.Y(), 60.0, 0.01))
+    values.Assert(modelNear(outside.X(), 600.0, 0.01))
+    const lane = NewShape("swimlane-h", 0.0, 0.0, 480.0, 100.0)
+    lane.SetX(40.0)
+    lane.SetY(20.0)
+    d.AddItem(lane.base, -1)
+    values.Assert(lane.base.ContainerId() == pool.base.IdValue())
+    const items2 = cells.Handles<Item>()
+    items2.Add(pool.base.Clone())
+    d.DeleteItems(items2)
+    values.Assert(lane.base.ContainerId() == "")
+}
+
+fn modelTestRouter() void {
+    var a = NoShape()
+    var b = NoShape()
+    var c = NoConnector()
+    const d = modelSampleDoc(&a, &b, &c)
+    values.Assert(c.Points().Size() >= 2)
+    const first = c.Points().At(0)
+    const last = c.Points().At(c.Points().Size() - 1)
+    values.Assert(a.Box().Inflate(0.5).Contains(first.X, first.Y))
+    values.Assert(b.Box().Inflate(0.5).Contains(last.X, last.Y))
+    for i in range(1, c.Points().Size(), 1) {
+        const ortho = modelNear(c.Points().At(i).X, c.Points().At(i - 1).X, 0.01) || modelNear(c.Points().At(i).Y, c.Points().At(i - 1).Y, 0.01)
+        values.Assert(ortho)
+    }
+    const wall = NewShape("rectangle", 160.0, -200.0, 60.0, 600.0)
+    d.AddItem(wall.base, -1)
+    RouterRouteAll(d.Page())
+    for poly in c.Path().Flatten(1.0).Items() {
+        for p in poly.Pts().Items() {
+            values.Assert(!(p.X > wall.X() + 1.0 && p.X < wall.X() + wall.W() - 1.0 && p.Y > wall.Y() + 1.0 && p.Y < wall.Y() + wall.H() - 1.0))
+        }
+    }
+    for i in range(1, c.Points().Size(), 1) {
+        const p = c.Points().At(i - 1)
+        const q = c.Points().At(i)
+        for k in range(1, 20, 1) {
+            const x = p.X + (q.X - p.X) * f64.From(k) / 20.0
+            const y = p.Y + (q.Y - p.Y) * f64.From(k) / 20.0
+            values.Assert(!(x > wall.X() + 1.0 && x < wall.X() + wall.W() - 1.0 && y > wall.Y() + 1.0 && y < wall.Y() + wall.H() - 1.0))
+        }
+    }
+    c.SetRoute(RouteKind.Straight)
+    RouterRoute(d.Page(), c)
+    values.Assert(c.Points().Size() == 2)
+    const sp = c.Points().At(0)
+    values.Assert(modelNear(sp.X, 100.0, 0.6) || modelNear(sp.Y, 60.0, 0.6))
+    c.SetRoute(RouteKind.Curved)
+    RouterRoute(d.Page(), c)
+    const cp = c.Path()
+    values.Assert(cp.Segs().Size() >= 2)
+    c.Src().SetPort(1)
+    c.SetRoute(RouteKind.Orthogonal)
+    discard d.Page().Items().Remove(wall.base)
+    RouterRoute(d.Page(), c)
+    values.Assert(modelNear(c.Points().At(0).X, 100.0, 0.01) && modelNear(c.Points().At(0).Y, 30.0, 0.01))
+    const lp = c.LabelPoint()
+    values.Assert(d.Page().ContentBounds().Inflate(1.0).Contains(lp.X, lp.Y))
+    c.Src().SetItemId("")
+    c.Src().SetX(-50.0)
+    c.Src().SetY(-50.0)
+    RouterRoute(d.Page(), c)
+    values.Assert(modelNear(c.Points().At(0).X, -50.0, 0.01) && modelNear(c.Points().At(0).Y, -50.0, 0.01))
+}
+
+fn modelTestFindReplace() void {
+    var a = NoShape()
+    var b = NoShape()
+    var c = NoConnector()
+    const d = modelSampleDoc(&a, &b, &c)
+    a.base.SetText("Start process")
+    b.base.SetText("End Process")
+    c.base.SetText("yes")
+    var pages = cells.NullList<Page>()
+    var hits = d.FindText("process", false, false, &pages)
+    values.Assert(hits.Size() == 2)
+    hits = d.FindText("Process", true, false, &pages)
+    values.Assert(hits.Size() == 1 && hits.At(0).Same(b.base))
+    const n = d.ReplaceText("process", "step", false, true)
+    values.Assert(n == 2)
+    values.Assert(a.base.Text() == "Start step" && b.base.Text() == "End step")
+}
+
+fn modelTestRenderSmoke() void {
+    var a = NoShape()
+    var b = NoShape()
+    var c = NoConnector()
+    const d = modelSampleDoc(&a, &b, &c)
+    a.base.SetText("Hello")
+    a.base.Style().SetShadow(true)
+    a.base.Style().SetFillKind(FillKind.Linear)
+    c.base.SetText("label")
+    c.base.Style().SetArrowStart(ArrowKind.Diamond)
+    for e in ShapeLibraryEntries().Items() {
+        const s = NewShape(e.Kind(), 500.0, 0.0, e.W(), numeric.Max(e.H(), 1.0))
+        ShapeLibraryApplyDefaults(s)
+        s.base.SetText(ShapeLibraryDefaultText(e.Kind()) if ShapeLibraryDefaultText(e.Kind()) != "" else "Text")
+        d.AddItem(s.base, -1)
+    }
+    const t = NewTableShape(3, 2)
+    t.SetCell(0, 0, "Head")
+    d.AddItem(t.base.base, -1)
+    const surf = drawing.NewPicture(400, 300)
+    const cr = surf.Canvas()
+    RendererDrawPage(cr, d.Page(), NewRenderOptions())
+    values.Assert(0 == 0)
+    const data = surf.Load().Octets()
+    const stride = surf.Width() * 4
+    var nonWhite = false
+    var y = 0
+    while y < 60 && !nonWhite {
+        for x in range(0, 100, 1) {
+            const bb = data.At(y * stride + x * 4)
+            if i32.From(bb) < 250 {
+                nonWhite = true
+                break
+            }
+        }
+        y += 1
+    }
+    values.Assert(nonWhite)
+}
+
+fn modelTestBoolean() void {
+    const a = NewPathDataRect(0.0, 0.0, 100.0, 100.0)
+    const b = NewPathDataRect(50.0, 50.0, 100.0, 100.0)
+    const u = PathBooleanApply(a, b, BoolOp.Union)
+    values.Assert(modelNear(PathBooleanArea(u), 17500.0, 1.0))
+    const i = PathBooleanApply(a, b, BoolOp.Intersect)
+    values.Assert(modelNear(PathBooleanArea(i), 2500.0, 1.0))
+    const s = PathBooleanApply(a, b, BoolOp.Subtract)
+    values.Assert(modelNear(PathBooleanArea(s), 7500.0, 1.0))
+    values.Assert(s.Contains(10.0, 10.0, false) && !s.Contains(75.0, 75.0, false))
+    const x = PathBooleanApply(a, b, BoolOp.Exclude)
+    values.Assert(modelNear(PathBooleanArea(x), 15000.0, 1.0))
+    values.Assert(x.Contains(10.0, 10.0, false) && !x.Contains(75.0, 75.0, false) && x.Contains(120.0, 120.0, false))
+    const inner = NewPathDataRect(25.0, 25.0, 50.0, 50.0)
+    const hole = PathBooleanApply(a, inner, BoolOp.Subtract)
+    values.Assert(modelNear(PathBooleanArea(hole), 7500.0, 1.0))
+    values.Assert(!hole.Contains(50.0, 50.0, false) && hole.Contains(10.0, 50.0, false))
+    const c1 = NewPathDataEllipse(0.0, 0.0, 50.0, 50.0)
+    const c2 = NewPathDataEllipse(60.0, 0.0, 50.0, 50.0)
+    const cu = PathBooleanApply(c1, c2, BoolOp.Union)
+    const ca = PathBooleanArea(c1)
+    const lens = PathBooleanArea(PathBooleanApply(c1, c2, BoolOp.Intersect))
+    values.Assert(modelNear(PathBooleanArea(cu), 2.0 * ca - lens, 20.0))
+    values.Assert(lens > 100.0)
+    const far = NewPathDataRect(500.0, 500.0, 10.0, 10.0)
+    const disjoint = PathBooleanApply(a, far, BoolOp.Union)
+    values.Assert(modelNear(PathBooleanArea(disjoint), 10100.0, 1.0))
+    values.Assert(PathBooleanApply(a, far, BoolOp.Intersect).IsEmpty())
+    const touching = NewPathDataRect(100.0, 0.0, 100.0, 100.0)
+    values.Assert(modelNear(PathBooleanArea(PathBooleanApply(a, touching, BoolOp.Union)), 20000.0, 1.0))
+}
+
+fn modelTestLayout() void {
+    const d = NewDocument()
+    const root = NewShape("process", 0.0, 0.0, 100.0, 50.0)
+    d.AddItem(root.base, -1)
+    const kids = cells.Handles<Shape>()
+    for i in range(0, 3, 1) {
+        const k = NewShape("process", 500.0, 500.0, 100.0, 50.0)
+        d.AddItem(k.base, -1)
+        kids.Add(k.Clone())
+        const c = NewConnector()
+        c.Src().SetItemId(root.base.IdValue())
+        c.Dst().SetItemId(k.base.IdValue())
+        d.AddItem(c.base, -1)
+    }
+    const g = NewShape("process", 500.0, 500.0, 100.0, 50.0)
+    d.AddItem(g.base, -1)
+    const c2 = NewConnector()
+    c2.Src().SetItemId(kids.At(0).base.IdValue())
+    c2.Dst().SetItemId(g.base.IdValue())
+    d.AddItem(c2.base, -1)
+    const all = cells.Handles<Item>()
+    all.AddAll(d.Page().Items())
+    values.Assert(AutoLayoutApply(d.Page(), all, LayoutKind.TreeDown, 40.0, 60.0))
+    for k in kids.Items() {
+        values.Assert(k.Y() > root.Y() + root.H())
+    }
+    values.Assert(g.Y() > kids.At(0).Y() + kids.At(0).H())
+    values.Assert(modelNear(kids.At(0).Y(), kids.At(1).Y(), 0.01) && modelNear(kids.At(1).Y(), kids.At(2).Y(), 0.01))
+    values.Assert(kids.At(0).X() + kids.At(0).W() <= kids.At(1).X() && kids.At(1).X() + kids.At(1).W() <= kids.At(2).X())
+    const mid = (kids.At(0).Cx() + kids.At(2).Cx()) / 2.0
+    values.Assert(numeric.Abs(root.Cx() - mid) < 60.0)
+    values.Assert(AutoLayoutApply(d.Page(), all, LayoutKind.TreeRight, 40.0, 60.0))
+    for k in kids.Items() {
+        values.Assert(k.X() > root.X() + root.W())
+    }
+    values.Assert(AutoLayoutApply(d.Page(), all, LayoutKind.Hierarchical, 40.0, 60.0))
+    for k in kids.Items() {
+        values.Assert(k.Y() > root.Y() + root.H())
+    }
+    values.Assert(g.Y() > kids.At(0).Y())
+    const cyc = NewConnector()
+    cyc.Src().SetItemId(g.base.IdValue())
+    cyc.Dst().SetItemId(root.base.IdValue())
+    d.AddItem(cyc.base, -1)
+    all.Add(cyc.base.Clone())
+    values.Assert(AutoLayoutApply(d.Page(), all, LayoutKind.Hierarchical, 40.0, 60.0))
+    values.Assert(AutoLayoutApply(d.Page(), all, LayoutKind.Force, 40.0, 60.0))
+    const items = cells.Handles<Shape>()
+    items.Add(root.Clone())
+    items.Add(kids.At(0))
+    items.Add(kids.At(1))
+    items.Add(kids.At(2))
+    items.Add(g.Clone())
+    const shapes = items.Clone()
+    for i in range(0, shapes.Size(), 1) {
+        for j in range(i + 1, shapes.Size(), 1) {
+            values.Assert(!shapes.At(i).Box().Inflate(-1.0).Intersects(shapes.At(j).Box().Inflate(-1.0)))
+        }
+    }
+    values.Assert(AutoLayoutApply(d.Page(), all, LayoutKind.Circle, 40.0, 60.0))
+    values.Assert(AutoLayoutApply(d.Page(), all, LayoutKind.Grid, 40.0, 60.0))
+    for i in range(0, shapes.Size(), 1) {
+        for j in range(i + 1, shapes.Size(), 1) {
+            values.Assert(!shapes.At(i).Box().Inflate(-1.0).Intersects(shapes.At(j).Box().Inflate(-1.0)))
+        }
+    }
+}
+
+fn modelTestCsv() void {
+    const t = CsvTableParse("Name,Title,Manager\r\nAda,\"CEO, founder\",\nBob,\"CTO \"\"tech\"\"\",Ada\n\nEve,Dev,Bob\n", true)
+    values.Assert(t.Header().Size() == 3 && t.Header().At(1) == "Title")
+    values.Assert(t.Rows().Size() == 3)
+    values.Assert(t.Rows().At(0).At(1) == "CEO, founder")
+    values.Assert(t.Rows().At(1).At(1) == "CTO \"tech\"")
+    values.Assert(t.Column("manager") == 2)
+    const semi = CsvTableParse("a;b\n1;2\n", true)
+    values.Assert(semi.Header().At(1) == "b" && semi.Rows().At(0).At(1) == "2")
+    const tab = CsvTableParse("a\tb\n1\t2", true)
+    values.Assert(tab.Rows().At(0).At(1) == "2")
+    const d = NewDocument()
+    const items = DataImportOrgChart(d, t, 0, 2, 0, 1, 0.0, 0.0)
+    var shapes = 0
+    var conns = 0
+    for it in items.Items() {
+        if it.IsConnector() {
+            conns += 1
+        } else {
+            shapes += 1
+        }
+    }
+    values.Assert(shapes == 3 && conns == 2)
+    var ada = NoShape()
+    for it in items.Items() {
+        if it.IsShape() && cells.IsText(it.GetField("Name"), "Ada") {
+            ada = it.AsShape()
+        }
+    }
+    values.Assert(!ada.IsNull() && ada.base.DisplayText() == "Ada\nCEO, founder")
+    const d2 = NewDocument()
+    const created = DataImportShapesFromTable(d2, t, "process", "{Name}", 0.0, 0.0)
+    values.Assert(created.Size() == 3 && created.At(2).DisplayText() == "Eve")
+    const plain = NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)
+    plain.base.SetText("Bob")
+    d2.AddItem(plain.base, -1)
+    values.Assert(DataImportLinkTable(d2.Page(), t, 0) >= 1)
+    values.Assert(cells.IsText(plain.base.GetField("Title"), "CTO \"tech\""))
+    const csv = DataImportToCsv(created)
+    values.Assert(strings.Contains(csv, "\"CEO, founder\""))
+}
+
+fn modelTestTemplates() void {
+    for info in TemplatesList().Items() {
+        const d = TemplatesBuild(info.IdValue())
+        values.Assert(d.Page().Items().Size() > (1 if info.IdValue() == "gantt" else 3))
+        values.Assert(!d.Modified() && !d.CanUndo())
+        for c in d.Page().Connectors().Items() {
+            values.Assert(c.Points().Size() >= 2)
+        }
+    }
+}
+
+
+test "model path parse" {
+    values.UseLocale()
+    modelTestPathParse()
+}
+
+test "model path geometry" {
+    values.UseLocale()
+    modelTestPathGeometry()
+}
+
+test "model colors and style" {
+    values.UseLocale()
+    modelTestColorsAndStyle()
+}
+
+test "model library" {
+    values.UseLocale()
+    modelTestLibrary()
+}
+
+test "model shape transform" {
+    values.UseLocale()
+    modelTestShapeTransform()
+}
+
+test "model display text" {
+    values.UseLocale()
+    modelTestDisplayText()
+}
+
+test "model document undo" {
+    values.UseLocale()
+    modelTestDocumentUndo()
+}
+
+test "model arrange" {
+    values.UseLocale()
+    modelTestArrange()
+}
+
+test "model containers" {
+    values.UseLocale()
+    modelTestContainers()
+}
+
+test "model router" {
+    values.UseLocale()
+    modelTestRouter()
+}
+
+test "model find replace" {
+    values.UseLocale()
+    modelTestFindReplace()
+}
+
+test "model render smoke" {
+    values.UseLocale()
+    modelTestRenderSmoke()
+}
+
+test "model boolean" {
+    values.UseLocale()
+    modelTestBoolean()
+}
+
+test "model layout" {
+    values.UseLocale()
+    modelTestLayout()
+}
+
+test "model csv" {
+    values.UseLocale()
+    modelTestCsv()
+}
+
+test "model templates" {
+    values.UseLocale()
+    modelTestTemplates()
+}

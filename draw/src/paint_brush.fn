@@ -1,0 +1,824 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+
+enum BrushKind {
+    Pencil
+    Brush
+    Airbrush
+    Marker
+    Eraser
+}
+
+methods BrushKind {
+    fn Value(self) i32 {
+        match self {
+            Pencil: 0
+            Brush: 1
+            Airbrush: 2
+            Marker: 3
+            Eraser: 4
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Pencil: {
+                return i18n.Tr("Pencil")
+            }
+            Airbrush: {
+                return i18n.Tr("Airbrush")
+            }
+            Marker: {
+                return i18n.Tr("Marker")
+            }
+            Eraser: {
+                return i18n.Tr("Eraser")
+            }
+            _: {
+                return i18n.Tr("Brush")
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn BrushKindOf(value i32) BrushKind {
+    if value == 1 return BrushKind.Brush
+    if value == 2 return BrushKind.Airbrush
+    if value == 3 return BrushKind.Marker
+    if value == 4 return BrushKind.Eraser
+    BrushKind.Pencil
+}
+
+enum DabMode {
+    Max
+    Accumulate
+}
+
+methods DabMode {
+    fn Value(self) i32 {
+        match self {
+            Max: 0
+            Accumulate: 1
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DabModeOf(value i32) DabMode {
+    if value == 1 return DabMode.Accumulate
+    DabMode.Max
+}
+
+struct Dab {
+    X f64
+    Y f64
+    Radius f64
+    Alpha f64
+
+}
+
+fn ZeroDab() Dab {
+    Dab { X = 0.0 Y = 0.0 Radius = 0.0 Alpha = 0.0 }
+}
+
+fn valueDab(from Option<Dab>) Dab {
+    match from {
+        Some(held): held
+        None: panic("no value")
+    }
+}
+
+fn NewDab(x f64, y f64, radius f64, alpha f64) Dab {
+    var made = ZeroDab()
+    made.X = x
+    made.Y = y
+    made.Radius = radius
+    made.Alpha = alpha
+    made
+}
+
+struct brushSettingsData {
+    kind BrushKind
+    size f64
+    opacity f64
+    hardness f64
+    spacing f64
+    flow f64
+    smoothing f64
+    pressureSize bool
+    pressureOpacity bool
+    minSize f64
+    minOpacity f64
+    gamma f64
+}
+
+struct BrushSettings implements cells.Handle<BrushSettings> {
+    cell cells.Cell<brushSettingsData>
+
+    fn Clone(self) BrushSettings { BrushSettings { cell = self.cell.Clone() } }
+
+    fn Same(self, other BrushSettings) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) BrushKind { cells.Read(self.cell, fn(data brushSettingsData) BrushKind { data.kind }) }
+
+    fn SetKind(self, value BrushKind) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.kind = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.size = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.opacity = value }) }
+
+    fn Hardness(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.hardness }) }
+
+    fn SetHardness(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.hardness = value }) }
+
+    fn Spacing(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.spacing }) }
+
+    fn SetSpacing(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.spacing = value }) }
+
+    fn Flow(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.flow }) }
+
+    fn SetFlow(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.flow = value }) }
+
+    fn Smoothing(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.smoothing }) }
+
+    fn SetSmoothing(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.smoothing = value }) }
+
+    fn PressureSize(self) bool { cells.Read(self.cell, fn(data brushSettingsData) bool { data.pressureSize }) }
+
+    fn SetPressureSize(self, value bool) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.pressureSize = value }) }
+
+    fn PressureOpacity(self) bool { cells.Read(self.cell, fn(data brushSettingsData) bool { data.pressureOpacity }) }
+
+    fn SetPressureOpacity(self, value bool) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.pressureOpacity = value }) }
+
+    fn MinSize(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.minSize }) }
+
+    fn SetMinSize(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.minSize = value }) }
+
+    fn MinOpacity(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.minOpacity }) }
+
+    fn SetMinOpacity(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.minOpacity = value }) }
+
+    fn Gamma(self) f64 { cells.Read(self.cell, fn(data brushSettingsData) f64 { data.gamma }) }
+
+    fn SetGamma(self, value f64) void { self.cell.Edit(fn(&data brushSettingsData) void capture(value) { data.gamma = value }) }
+
+    fn Copy(self) BrushSettings {
+        const b = NewBrushSettings(self.Kind())
+        b.SetSize(self.Size())
+        b.SetOpacity(self.Opacity())
+        b.SetHardness(self.Hardness())
+        b.SetSpacing(self.Spacing())
+        b.SetFlow(self.Flow())
+        b.SetSmoothing(self.Smoothing())
+        b.SetPressureSize(self.PressureSize())
+        b.SetPressureOpacity(self.PressureOpacity())
+        b.SetMinSize(self.MinSize())
+        b.SetMinOpacity(self.MinOpacity())
+        b.SetGamma(self.Gamma())
+        return b
+    }
+
+    fn DabMode(self) DabMode {
+        return DabMode.Accumulate if self.Kind() == BrushKind.Airbrush else DabMode.Max
+    }
+
+    fn Composite(self) sit.CanvasOperator {
+        const subject = self.Kind()
+        match subject {
+            Eraser: {
+                return sit.CanvasOperator.DestOut
+            }
+            Marker: {
+                return sit.CanvasOperator.Multiply
+            }
+            _: {
+                return sit.CanvasOperator.Over
+            }
+        }
+    }
+
+    fn SizeAt(self, pressure f64) f64 {
+        const p = numeric.Clamp(pressure, 0.0, 1.0)
+        if !self.PressureSize() return self.Size()
+        const f = self.MinSize() + (1.0 - self.MinSize()) * numeric.Pow(p, self.Gamma())
+        return numeric.Max(self.Size() * f, 0.5)
+    }
+
+    fn AlphaAt(self, pressure f64) f64 {
+        const p = numeric.Clamp(pressure, 0.0, 1.0)
+        const baseAlpha = self.Flow() if self.Kind() == BrushKind.Airbrush else 1.0
+        if !self.PressureOpacity() return baseAlpha
+        return baseAlpha * (self.MinOpacity() + (1.0 - self.MinOpacity()) * numeric.Pow(p, self.Gamma()))
+    }
+
+    fn StepAt(self, pressure f64) f64 {
+        return numeric.Max(0.5, self.Spacing() * self.SizeAt(pressure))
+    }
+}
+
+fn NoBrushSettings() BrushSettings { BrushSettings { cell = cells.NullCell<brushSettingsData>() } }
+
+fn brushSettingsFields() brushSettingsData {
+
+    brushSettingsData {
+        kind = BrushKind.Brush
+        size = 12.0
+        opacity = 1.0
+        hardness = 0.6
+        spacing = 0.12
+        flow = 1.0
+        smoothing = 0.4
+        pressureSize = true
+        pressureOpacity = true
+        minSize = 0.15
+        minOpacity = 0.1
+        gamma = 1.0
+    }
+}
+
+fn freshBrushSettings() BrushSettings {
+
+    BrushSettings { cell = cells.NewCell(brushSettingsFields()) }
+}
+
+fn NewBrushSettings(kind BrushKind) BrushSettings {
+    const made = freshBrushSettings()
+    made.SetKind(kind)
+    match kind {
+        Pencil: {
+            made.SetSize(3.0)
+            made.SetHardness(1.0)
+            made.SetSpacing(0.25)
+            made.SetPressureSize(false)
+            made.SetPressureOpacity(true)
+            made.SetMinOpacity(0.25)
+            made.SetSmoothing(0.2)
+        }
+        Airbrush: {
+            made.SetSize(48.0)
+            made.SetHardness(0.0)
+            made.SetSpacing(0.1)
+            made.SetFlow(0.08)
+            made.SetPressureSize(false)
+            made.SetPressureOpacity(true)
+            made.SetSmoothing(0.3)
+        }
+        Marker: {
+            made.SetSize(18.0)
+            made.SetHardness(0.9)
+            made.SetSpacing(0.08)
+            made.SetOpacity(0.55)
+            made.SetPressureSize(false)
+            made.SetPressureOpacity(false)
+            made.SetSmoothing(0.5)
+        }
+        Eraser: {
+            made.SetSize(24.0)
+            made.SetHardness(0.8)
+            made.SetSpacing(0.1)
+            made.SetPressureSize(true)
+            made.SetPressureOpacity(false)
+            made.SetSmoothing(0.3)
+        }
+        _: {
+        }
+    }
+    made
+}
+
+struct stabilizerData {
+    strength f64
+    started bool
+    sx f64
+    sy f64
+    sp f64
+    rx f64
+    ry f64
+    rp f64
+}
+
+struct Stabilizer implements cells.Handle<Stabilizer> {
+    cell cells.Cell<stabilizerData>
+
+    fn Clone(self) Stabilizer { Stabilizer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Stabilizer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Strength(self) f64 { cells.Read(self.cell, fn(data stabilizerData) f64 { data.strength }) }
+
+    fn SetStrength(self, value f64) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.strength = value }) }
+
+    fn Started(self) bool { cells.Read(self.cell, fn(data stabilizerData) bool { data.started }) }
+
+    fn SetStarted(self, value bool) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.started = value }) }
+
+    fn Sx(self) f64 { cells.Read(self.cell, fn(data stabilizerData) f64 { data.sx }) }
+
+    fn SetSx(self, value f64) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.sx = value }) }
+
+    fn Sy(self) f64 { cells.Read(self.cell, fn(data stabilizerData) f64 { data.sy }) }
+
+    fn SetSy(self, value f64) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.sy = value }) }
+
+    fn Sp(self) f64 { cells.Read(self.cell, fn(data stabilizerData) f64 { data.sp }) }
+
+    fn SetSp(self, value f64) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.sp = value }) }
+
+    fn Rx(self) f64 { cells.Read(self.cell, fn(data stabilizerData) f64 { data.rx }) }
+
+    fn SetRx(self, value f64) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.rx = value }) }
+
+    fn Ry(self) f64 { cells.Read(self.cell, fn(data stabilizerData) f64 { data.ry }) }
+
+    fn SetRy(self, value f64) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.ry = value }) }
+
+    fn Rp(self) f64 { cells.Read(self.cell, fn(data stabilizerData) f64 { data.rp }) }
+
+    fn SetRp(self, value f64) void { self.cell.Edit(fn(&data stabilizerData) void capture(value) { data.rp = value }) }
+
+    fn Pressure(self) f64 {
+        return self.Sp()
+    }
+
+    fn Factor(self) f64 {
+        return 1.0 - self.Strength() * 0.92
+    }
+
+    fn Push(self, x f64, y f64, p f64, &ox f64, &oy f64, &op f64) void {
+        self.SetRx(x)
+        self.SetRy(y)
+        self.SetRp(p)
+        if !self.Started() {
+            self.SetStarted(true)
+            self.SetSx(x)
+            self.SetSy(y)
+            self.SetSp(p)
+        } else {
+            const k = self.Factor()
+            self.SetSx(self.Sx() + (x - self.Sx()) * k)
+            self.SetSy(self.Sy() + (y - self.Sy()) * k)
+            self.SetSp(self.Sp() + (p - self.Sp()) * k)
+        }
+        ox = self.Sx()
+        oy = self.Sy()
+        op = self.Sp()
+    }
+
+    fn Finish(self) cells.List<Point> {
+        const list = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+        if !self.Started() return list
+        const k = self.Factor()
+        var i = 0
+        while i < 64 && numeric.Hypot(self.Rx() - self.Sx(), self.Ry() - self.Sy()) > 0.5 {
+            self.SetSx(self.Sx() + (self.Rx() - self.Sx()) * k)
+            self.SetSy(self.Sy() + (self.Ry() - self.Sy()) * k)
+            list.Add(NewPoint(self.Sx(), self.Sy()))
+            i += 1
+        }
+        if numeric.Hypot(self.Rx() - self.Sx(), self.Ry() - self.Sy()) > 1e-6 {
+            self.SetSx(self.Rx())
+            self.SetSy(self.Ry())
+            list.Add(NewPoint(self.Sx(), self.Sy()))
+        }
+        return list
+    }
+}
+
+fn NoStabilizer() Stabilizer { Stabilizer { cell = cells.NullCell<stabilizerData>() } }
+
+fn stabilizerFields() stabilizerData {
+
+    stabilizerData {
+        strength = 0.0
+        started = false
+        sx = 0.0
+        sy = 0.0
+        sp = 0.0
+        rx = 0.0
+        ry = 0.0
+        rp = 0.0
+    }
+}
+
+fn freshStabilizer() Stabilizer {
+
+    Stabilizer { cell = cells.NewCell(stabilizerFields()) }
+}
+
+fn NewStabilizer(strength f64) Stabilizer {
+    const made = freshStabilizer()
+    made.SetStrength(numeric.Clamp(strength, 0.0, 0.95))
+    made
+}
+
+struct strokeEngineData {
+    brush BrushSettings
+    color Rgba
+    record bool
+    dabs cells.List<Dab>
+    dabCount i32
+    target drawing.Picture
+    basePixels drawing.Picture
+    mask drawing.Picture
+    alpha values.Octets
+    selection values.Octets
+    w i32
+    h i32
+    started bool
+    lx f64
+    ly f64
+    lp f64
+    residual f64
+    dx0 i32
+    dy0 i32
+    dx1 i32
+    dy1 i32
+    bx0 i32
+    by0 i32
+    bx1 i32
+    by1 i32
+}
+
+struct StrokeEngine implements cells.Handle<StrokeEngine> {
+    cell cells.Cell<strokeEngineData>
+
+    fn Clone(self) StrokeEngine { StrokeEngine { cell = self.cell.Clone() } }
+
+    fn Same(self, other StrokeEngine) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Brush(self) BrushSettings { cells.Read(self.cell, fn(data strokeEngineData) BrushSettings { data.brush.Clone() }) }
+
+    fn SetBrush(self, value BrushSettings) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.brush = value.Clone() }) }
+
+    fn Color(self) Rgba { cells.Read(self.cell, fn(data strokeEngineData) Rgba { data.color }) }
+
+    fn SetColor(self, value Rgba) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.color = value }) }
+
+    fn Record(self) bool { cells.Read(self.cell, fn(data strokeEngineData) bool { data.record }) }
+
+    fn SetRecord(self, value bool) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.record = value }) }
+
+    fn Dabs(self) cells.List<Dab> { cells.Read(self.cell, fn(data strokeEngineData) cells.List<Dab> { data.dabs.Clone() }) }
+
+    fn SetDabs(self, value cells.List<Dab>) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.dabs = value.Clone() }) }
+
+    fn DabCount(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.dabCount }) }
+
+    fn SetDabCount(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.dabCount = value }) }
+
+    fn Target(self) drawing.Picture { cells.Read(self.cell, fn(data strokeEngineData) drawing.Picture { data.target.Clone() }) }
+
+    fn SetTarget(self, value drawing.Picture) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.target = value.Clone() }) }
+
+    fn BasePixels(self) drawing.Picture { cells.Read(self.cell, fn(data strokeEngineData) drawing.Picture { data.basePixels.Clone() }) }
+
+    fn SetBasePixels(self, value drawing.Picture) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.basePixels = value.Clone() }) }
+
+    fn Mask(self) drawing.Picture { cells.Read(self.cell, fn(data strokeEngineData) drawing.Picture { data.mask.Clone() }) }
+
+    fn SetMask(self, value drawing.Picture) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.mask = value.Clone() }) }
+
+    fn Alpha(self) values.Octets { cells.Read(self.cell, fn(data strokeEngineData) values.Octets { data.alpha.Clone() }) }
+
+    fn SetAlpha(self, value values.Octets) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.alpha = value.Clone() }) }
+
+    fn Selection(self) values.Octets { cells.Read(self.cell, fn(data strokeEngineData) values.Octets { data.selection.Clone() }) }
+
+    fn SetSelection(self, value values.Octets) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.selection = value.Clone() }) }
+
+    fn W(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.w }) }
+
+    fn SetW(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.w = value }) }
+
+    fn H(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.h }) }
+
+    fn SetH(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.h = value }) }
+
+    fn Started(self) bool { cells.Read(self.cell, fn(data strokeEngineData) bool { data.started }) }
+
+    fn SetStarted(self, value bool) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.started = value }) }
+
+    fn Lx(self) f64 { cells.Read(self.cell, fn(data strokeEngineData) f64 { data.lx }) }
+
+    fn SetLx(self, value f64) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.lx = value }) }
+
+    fn Ly(self) f64 { cells.Read(self.cell, fn(data strokeEngineData) f64 { data.ly }) }
+
+    fn SetLy(self, value f64) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.ly = value }) }
+
+    fn Lp(self) f64 { cells.Read(self.cell, fn(data strokeEngineData) f64 { data.lp }) }
+
+    fn SetLp(self, value f64) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.lp = value }) }
+
+    fn Residual(self) f64 { cells.Read(self.cell, fn(data strokeEngineData) f64 { data.residual }) }
+
+    fn SetResidual(self, value f64) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.residual = value }) }
+
+    fn Dx0(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.dx0 }) }
+
+    fn SetDx0(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.dx0 = value }) }
+
+    fn Dy0(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.dy0 }) }
+
+    fn SetDy0(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.dy0 = value }) }
+
+    fn Dx1(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.dx1 }) }
+
+    fn SetDx1(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.dx1 = value }) }
+
+    fn Dy1(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.dy1 }) }
+
+    fn SetDy1(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.dy1 = value }) }
+
+    fn Bx0(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.bx0 }) }
+
+    fn SetBx0(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.bx0 = value }) }
+
+    fn By0(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.by0 }) }
+
+    fn SetBy0(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.by0 = value }) }
+
+    fn Bx1(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.bx1 }) }
+
+    fn SetBx1(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.bx1 = value }) }
+
+    fn By1(self) i32 { cells.Read(self.cell, fn(data strokeEngineData) i32 { data.by1 }) }
+
+    fn SetBy1(self, value i32) void { self.cell.Edit(fn(&data strokeEngineData) void capture(value) { data.by1 = value }) }
+
+    fn ResetDirty(self) void {
+        self.SetDx0(self.W())
+        self.SetDy0(self.H())
+        self.SetDx1(-1)
+        self.SetDy1(-1)
+    }
+
+    fn MaskAt(self, x i32, y i32) f64 {
+        if x < 0 || y < 0 || x >= self.W() || y >= self.H() return 0.0
+        return levelAt(self.Alpha(), y * self.W() + x)
+    }
+
+    fn Stamp(self, cx f64, cy f64, radius f64, a f64) void {
+        self.SetDabCount(self.DabCount() + 1)
+        if self.Record() {
+            self.Dabs().Add(NewDab(cx, cy, radius, a))
+        }
+        const aliased = self.Brush().Kind() == BrushKind.Pencil
+        const hardness = self.Brush().Hardness()
+        const mode = self.Brush().DabMode()
+        const w = self.W()
+        const x0 = numeric.MaxInt(0, values.IntOfF64(numeric.Floor(cx - radius - 1.0)))
+        const y0 = numeric.MaxInt(0, values.IntOfF64(numeric.Floor(cy - radius - 1.0)))
+        const x1 = numeric.MinInt(w - 1, values.IntOfF64(numeric.Ceil(cx + radius + 1.0)))
+        const y1 = numeric.MinInt(self.H() - 1, values.IntOfF64(numeric.Ceil(cy + radius + 1.0)))
+        if x1 < x0 || y1 < y0 return
+        const alpha = self.Alpha()
+        const selection = self.Selection()
+        const chosen = !selection.IsNull()
+        for y in range(y0, y1 + 1, 1) {
+            const py = f64.From(y) + 0.5 - cy
+            for x in range(x0, x1 + 1, 1) {
+                const px = f64.From(x) + 0.5 - cx
+                const c = StrokeEngineCoverage(numeric.Sqrt(px * px + py * py), radius, hardness, aliased)
+                if c <= 0.0 continue
+                const i = y * w + x
+                var v = a * c
+                if chosen {
+                    v *= f64.From(selection.At(i)) / 255.0
+                }
+                if v <= 0.0 continue
+                const old = levelAt(alpha, i)
+                if mode == DabMode.Max {
+                    if v > old {
+                        setLevel(alpha, i, v)
+                    }
+                } else {
+                    setLevel(alpha, i, old + v * (1.0 - old))
+                }
+            }
+        }
+        self.SetDx0(numeric.MinInt(self.Dx0(), x0))
+        self.SetDy0(numeric.MinInt(self.Dy0(), y0))
+        self.SetDx1(numeric.MaxInt(self.Dx1(), x1))
+        self.SetDy1(numeric.MaxInt(self.Dy1(), y1))
+    }
+
+    fn DabAt(self, x f64, y f64, p f64) void {
+        self.Stamp(x, y, self.Brush().SizeAt(p) / 2.0, self.Brush().AlphaAt(p))
+    }
+
+    fn Begin(self, x f64, y f64, pressure f64) void {
+        self.SetStarted(true)
+        self.SetLx(x)
+        self.SetLy(y)
+        self.SetLp(pressure)
+        self.SetResidual(0.0)
+        self.DabAt(x, y, pressure)
+    }
+
+    fn LineTo(self, x f64, y f64, pressure f64) void {
+        if !self.Started() {
+            self.Begin(x, y, pressure)
+            return
+        }
+        const len = numeric.Hypot(x - self.Lx(), y - self.Ly())
+        if len < 1e-9 {
+            self.SetLp(pressure)
+            return
+        }
+        var pos = self.Brush().StepAt(self.Lp()) - self.Residual()
+        var last = 0.0
+        var any = false
+        var guard = 0
+        while true {
+            var holds = pos <= len + 1e-9
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 100000
+            }
+            if !holds break
+            const t = pos / len
+            const p = self.Lp() + (pressure - self.Lp()) * t
+            self.DabAt(self.Lx() + (x - self.Lx()) * t, self.Ly() + (y - self.Ly()) * t, p)
+            last = pos
+            any = true
+            pos += self.Brush().StepAt(p)
+        }
+        self.SetResidual(len - last if any else self.Residual() + len)
+        self.SetLx(x)
+        self.SetLy(y)
+        self.SetLp(pressure)
+    }
+
+    fn Tick(self, seconds f64) void {
+        if !self.Started() || self.Brush().Kind() != BrushKind.Airbrush return
+        const n = numeric.MaxInt(1, values.IntOfF64(numeric.Round(seconds * 60.0)))
+        for i in range(0, n, 1) {
+            self.DabAt(self.Lx(), self.Ly(), self.Lp())
+        }
+    }
+
+    fn HasDirty(self) bool {
+        return self.Dx1() >= self.Dx0() && self.Dy1() >= self.Dy0()
+    }
+
+    fn Compose(self) void {
+        if !self.HasDirty() return
+        const x0 = self.Dx0()
+        const y0 = self.Dy0()
+        const x1 = self.Dx1()
+        const y1 = self.Dy1()
+        self.SetBx0(numeric.MinInt(self.Bx0(), x0))
+        self.SetBy0(numeric.MinInt(self.By0(), y0))
+        self.SetBx1(numeric.MaxInt(self.Bx1(), x1))
+        self.SetBy1(numeric.MaxInt(self.By1(), y1))
+        self.ResetDirty()
+        const mask = self.Mask().Load()
+        const alpha = self.Alpha()
+        const w = self.W()
+        for y in range(y0, y1 + 1, 1) {
+            for x in range(x0, x1 + 1, 1) {
+                mask.Set(x, y, values.UintOfF64(numeric.Round(numeric.Clamp(levelAt(alpha, y * w + x), 0.0, 1.0) * 255.0)) << 24)
+            }
+        }
+        self.Mask().Store(mask)
+        const cr = self.Target().Canvas()
+        cr.Rectangle(f64.From(x0), f64.From(y0), f64.From(x1 - x0 + 1), f64.From(y1 - y0 + 1))
+        cr.Clip()
+        cr.SetOperator(sit.CanvasOperator.Source)
+        cr.SetSourceSurface(self.BasePixels().Surface(), 0.0, 0.0)
+        cr.Paint()
+        cr.SetOperator(self.Brush().Composite())
+        if self.Brush().Kind() == BrushKind.Eraser {
+            cr.SetSourceRgba(0.0, 0.0, 0.0, numeric.Clamp(self.Brush().Opacity(), 0.0, 1.0))
+        } else {
+            cr.SetSourceRgba(self.Color().R, self.Color().G, self.Color().B, numeric.Clamp(self.Color().A * self.Brush().Opacity(), 0.0, 1.0))
+        }
+        cr.MaskSurface(self.Mask().Surface(), 0.0, 0.0)
+    }
+
+    fn Finish(self) void {
+        self.Compose()
+    }
+
+    fn Bounds(self, &x i32, &y i32, &bw i32, &bh i32) bool {
+        x = self.Bx0()
+        y = self.By0()
+        bw = self.Bx1() - self.Bx0() + 1
+        bh = self.By1() - self.By0() + 1
+        return self.Bx1() >= self.Bx0() && self.By1() >= self.By0()
+    }
+}
+
+fn NoStrokeEngine() StrokeEngine { StrokeEngine { cell = cells.NullCell<strokeEngineData>() } }
+
+fn strokeEngineFields() strokeEngineData {
+
+    strokeEngineData {
+        brush = NoBrushSettings()
+        color = ZeroRgba()
+        record = false
+        dabs = cells.NewList<Dab>(fn(value Dab) Dab { value }, fn(left Dab, right Dab) bool { false })
+        dabCount = 0
+        target = drawing.NoPicture()
+        basePixels = drawing.NoPicture()
+        mask = drawing.NoPicture()
+        alpha = values.NoOctets()
+        selection = values.NoOctets()
+        w = 0
+        h = 0
+        started = false
+        lx = 0.0
+        ly = 0.0
+        lp = 0.0
+        residual = 0.0
+        dx0 = 0
+        dy0 = 0
+        dx1 = 0
+        dy1 = 0
+        bx0 = 0
+        by0 = 0
+        bx1 = 0
+        by1 = 0
+    }
+}
+
+fn freshStrokeEngine() StrokeEngine {
+
+    StrokeEngine { cell = cells.NewCell(strokeEngineFields()) }
+}
+
+fn NewStrokeEngine(target drawing.Picture, brush BrushSettings, color Rgba, selection values.Octets) StrokeEngine {
+    const made = freshStrokeEngine()
+    made.SetTarget(target.Clone())
+    made.SetBrush(brush.Clone())
+    made.SetColor(color)
+    made.SetSelection(selection.Copy())
+    made.SetW(target.Width())
+    made.SetH(target.Height())
+    made.SetBasePixels(PixelsCopy(target))
+    made.SetMask(drawing.NewPictureOf(sit.SurfaceFormat.A8, made.W(), made.H()))
+    made.SetAlpha(values.NewOctets(made.W() * made.H() * 4))
+    made.ResetDirty()
+    made.SetBx0(made.W())
+    made.SetBy0(made.H())
+    made.SetBx1(-1)
+    made.SetBy1(-1)
+    made
+}
+
+fn StrokeEngineCoverage(d f64, radius f64, hardness f64, aliased bool) f64 {
+    if aliased {
+        return 1.0 if d <= numeric.Max(radius, 0.5) else 0.0
+    }
+    if d >= radius + 0.5 return 0.0
+    const hard = numeric.Clamp(hardness, 0.0, 1.0)
+    const inner = radius * hard
+    if hard >= 0.999 || radius - inner < 0.75 return numeric.Clamp(radius + 0.5 - d, 0.0, 1.0)
+    if d <= inner return 1.0
+    const t = numeric.Clamp((d - inner) / (radius - inner), 0.0, 1.0)
+    return 1.0 - t * t * (3.0 - 2.0 * t)
+}
+
+fn levelAt(levels values.Octets, index i32) f64 {
+    const at = usize.From(index) else { return 0.0 }
+    // SAFETY: callers keep the index inside the width by height floats that levels holds.
+    unsafe {
+        return f64.From(*(pointerCast<*const f32>(levels.Data()) + at))
+    }
+}
+
+fn setLevel(levels values.Octets, index i32, value f64) void {
+    const at = usize.From(index) else { return }
+    const split = value * 536870913.0
+    const level = f32.From(split - (split - value)) else { return }
+    // SAFETY: callers keep the index inside the width by height floats that levels holds.
+    unsafe {
+        *(pointerCast<*f32>(levels.Data()) + at) = level
+    }
+}

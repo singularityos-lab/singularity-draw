@@ -1,0 +1,430 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import std.format
+import std.text as strings
+
+enum ConflictPolicy {
+    KeepLocal
+    TakeRemote
+    KeepBoth
+}
+
+methods ConflictPolicy {
+    fn Value(self) i32 {
+        match self {
+            KeepLocal: 0
+            TakeRemote: 1
+            KeepBoth: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ConflictPolicyOf(value i32) ConflictPolicy {
+    if value == 1 return ConflictPolicy.TakeRemote
+    if value == 2 return ConflictPolicy.KeepBoth
+    ConflictPolicy.KeepLocal
+}
+
+struct syncConflictData {
+    page String
+    itemId String
+    label String
+}
+
+struct SyncConflict implements cells.Handle<SyncConflict> {
+    cell cells.Cell<syncConflictData>
+
+    fn Clone(self) SyncConflict { SyncConflict { cell = self.cell.Clone() } }
+
+    fn Same(self, other SyncConflict) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Page(self) String { cells.Read(self.cell, fn(data syncConflictData) String { strings.Copy(data.page) }) }
+
+    fn SetPage(self, value String) void { self.cell.Edit(fn(&data syncConflictData) void capture(value) { data.page = strings.Copy(value) }) }
+
+    fn ItemId(self) String { cells.Read(self.cell, fn(data syncConflictData) String { strings.Copy(data.itemId) }) }
+
+    fn SetItemId(self, value String) void { self.cell.Edit(fn(&data syncConflictData) void capture(value) { data.itemId = strings.Copy(value) }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data syncConflictData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data syncConflictData) void capture(value) { data.label = strings.Copy(value) }) }
+}
+
+fn NoSyncConflict() SyncConflict { SyncConflict { cell = cells.NullCell<syncConflictData>() } }
+
+fn syncConflictFields() syncConflictData {
+
+    syncConflictData {
+        page = ""
+        itemId = ""
+        label = ""
+    }
+}
+
+fn freshSyncConflict() SyncConflict {
+
+    SyncConflict { cell = cells.NewCell(syncConflictFields()) }
+}
+
+fn NewSyncConflict(page String, itemId String, label String) SyncConflict {
+    const made = freshSyncConflict()
+    made.SetPage(strings.Copy(page))
+    made.SetItemId(strings.Copy(itemId))
+    made.SetLabel(strings.Copy(label))
+    made
+}
+
+struct syncReportData {
+    added i32
+    changed i32
+    removed i32
+    pages i32
+    comments i32
+    remoteChanged bool
+    uploaded bool
+    conflicts cells.List<SyncConflict>
+}
+
+struct SyncReport implements cells.Handle<SyncReport> {
+    cell cells.Cell<syncReportData>
+
+    fn Clone(self) SyncReport { SyncReport { cell = self.cell.Clone() } }
+
+    fn Same(self, other SyncReport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Added(self) i32 { cells.Read(self.cell, fn(data syncReportData) i32 { data.added }) }
+
+    fn SetAdded(self, value i32) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.added = value }) }
+
+    fn Changed(self) i32 { cells.Read(self.cell, fn(data syncReportData) i32 { data.changed }) }
+
+    fn SetChanged(self, value i32) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.changed = value }) }
+
+    fn Removed(self) i32 { cells.Read(self.cell, fn(data syncReportData) i32 { data.removed }) }
+
+    fn SetRemoved(self, value i32) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.removed = value }) }
+
+    fn Pages(self) i32 { cells.Read(self.cell, fn(data syncReportData) i32 { data.pages }) }
+
+    fn SetPages(self, value i32) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.pages = value }) }
+
+    fn Comments(self) i32 { cells.Read(self.cell, fn(data syncReportData) i32 { data.comments }) }
+
+    fn SetComments(self, value i32) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.comments = value }) }
+
+    fn RemoteChanged(self) bool { cells.Read(self.cell, fn(data syncReportData) bool { data.remoteChanged }) }
+
+    fn SetRemoteChanged(self, value bool) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.remoteChanged = value }) }
+
+    fn Uploaded(self) bool { cells.Read(self.cell, fn(data syncReportData) bool { data.uploaded }) }
+
+    fn SetUploaded(self, value bool) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.uploaded = value }) }
+
+    fn Conflicts(self) cells.List<SyncConflict> { cells.Read(self.cell, fn(data syncReportData) cells.List<SyncConflict> { data.conflicts.Clone() }) }
+
+    fn SetConflicts(self, value cells.List<SyncConflict>) void { self.cell.Edit(fn(&data syncReportData) void capture(value) { data.conflicts = value.Clone() }) }
+
+    fn Pulled(self) i32 {
+        return self.Added() + self.Changed() + self.Removed() + self.Pages() + self.Comments()
+    }
+}
+
+fn NoSyncReport() SyncReport { SyncReport { cell = cells.NullCell<syncReportData>() } }
+
+fn syncReportFields() syncReportData {
+
+    syncReportData {
+        added = 0
+        changed = 0
+        removed = 0
+        pages = 0
+        comments = 0
+        remoteChanged = false
+        uploaded = false
+        conflicts = cells.Handles<SyncConflict>()
+    }
+}
+
+fn freshSyncReport() SyncReport {
+
+    SyncReport { cell = cells.NewCell(syncReportFields()) }
+}
+
+fn NewSyncReport() SyncReport {
+    const made = freshSyncReport()
+    made
+}
+
+struct threeWayMergeData {
+    made bool
+}
+
+struct ThreeWayMerge implements cells.Handle<ThreeWayMerge> {
+    cell cells.Cell<threeWayMergeData>
+
+    fn Clone(self) ThreeWayMerge { ThreeWayMerge { cell = self.cell.Clone() } }
+
+    fn Same(self, other ThreeWayMerge) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoThreeWayMerge() ThreeWayMerge { ThreeWayMerge { cell = cells.NullCell<threeWayMergeData>() } }
+
+fn threeWayMergeFields() threeWayMergeData {
+
+    threeWayMergeData {
+        made = true
+    }
+}
+
+fn freshThreeWayMerge() ThreeWayMerge {
+
+    ThreeWayMerge { cell = cells.NewCell(threeWayMergeFields()) }
+}
+
+fn NewThreeWayMerge() ThreeWayMerge {
+    const made = freshThreeWayMerge()
+    made
+}
+
+fn ThreeWayMergeSig(it Item) String {
+    if it.IsNull() return ""
+    const list = cells.Handles<Item>()
+    list.Add(it.Clone())
+    return NativeFormatSerializeItems(list)
+}
+
+fn ThreeWayMergePageSig(p Page) String {
+    return p.Name() + "|" + PathDataFmt(p.Width(), 3) + "|" + PathDataFmt(p.Height(), 3) + "|" + p.Background() + "|" + format.I32(1 if p.IsBackground() else 0)
+}
+
+fn ThreeWayMergeFindPage(d Document, id String) Page {
+    for p in d.Pages().Items() {
+        if p.IdValue() == id return p
+    }
+    return NoPage()
+}
+
+fn ThreeWayMergeLabelOf(it Item) String {
+    const t = cells.Strip(it.DisplayText())
+    if t != "" {
+        return cells.Substring(t, 0, cells.CharOffset(t, 40)) if cells.Length(t) > 40 else strings.Copy(t)
+    }
+    if it.Name() != "" return it.Name()
+    const s = it.AsShape()
+    return s.Kind() if !s.IsNull() else it.IdValue()
+}
+
+fn ThreeWayMergeMerge(baseDoc Document, ours Document, theirs Document, policy ConflictPolicy) SyncReport {
+    const r = NewSyncReport()
+    const found = baseDoc.Clone()
+    const baseEff = found.Clone() if !found.IsNull() else NewDocument()
+    if baseDoc.IsNull() {
+        baseEff.Pages().Clear()
+    }
+    for tp in theirs.Pages().Items() {
+        const op = ThreeWayMergeFindPage(ours, tp.IdValue())
+        const bp = ThreeWayMergeFindPage(baseEff, tp.IdValue())
+        if op.IsNull() {
+            if bp.IsNull() {
+                ours.Pages().Add(tp.Duplicate())
+                r.SetPages(r.Pages() + 1)
+            } else {
+                if !bp.IsNull() && ThreeWayMergePageSig(bp) != ThreeWayMergePageSig(tp) {
+                    if policy != ConflictPolicy.KeepLocal {
+                        ours.Pages().Add(tp.Duplicate())
+                        r.SetPages(r.Pages() + 1)
+                    }
+                    r.Conflicts().Add(NewSyncConflict(tp.Name(), "", tp.Name()))
+                }
+            }
+            continue
+        }
+        ThreeWayMergeMergePage(bp, op, tp, policy, r)
+    }
+    const drop = cells.Handles<Page>()
+    for op in ours.Pages().Items() {
+        if !ThreeWayMergeFindPage(theirs, op.IdValue()).IsNull() continue
+        const bp = ThreeWayMergeFindPage(baseEff, op.IdValue())
+        if bp.IsNull() continue
+        var untouched = ThreeWayMergePageSig(bp) == ThreeWayMergePageSig(op) && bp.Items().Size() == op.Items().Size()
+        if untouched {
+            for it in op.Items().Items() {
+                if ThreeWayMergeSig(it) != ThreeWayMergeSig(bp.Find(it.IdValue())) {
+                    untouched = false
+                }
+            }
+        }
+        if untouched && ours.Pages().Size() - drop.Size() > 1 {
+            drop.Add(op.Clone())
+            r.SetPages(r.Pages() + 1)
+        } else {
+            if !untouched {
+                r.Conflicts().Add(NewSyncConflict(op.Name(), "", op.Name()))
+            }
+        }
+    }
+    for p in drop.Items() {
+        discard ours.Pages().Remove(p)
+    }
+    if ours.PageIndex() >= ours.Pages().Size() {
+        ours.SetPageIndex(0)
+    }
+    ours.SyncIds()
+    return r
+}
+
+fn ThreeWayMergeMergePage(bp Page, op Page, tp Page, policy ConflictPolicy, r SyncReport) void {
+    if !bp.IsNull() && ThreeWayMergePageSig(bp) == ThreeWayMergePageSig(op) && ThreeWayMergePageSig(bp) != ThreeWayMergePageSig(tp) {
+        op.SetName(tp.Name())
+        op.SetWidth(tp.Width())
+        op.SetHeight(tp.Height())
+        op.SetBackground(tp.Background())
+        r.SetChanged(r.Changed() + 1)
+    }
+    const ids = cells.Texts()
+    for it in tp.Items().Items() {
+        ids.Add(it.IdValue())
+    }
+    for it2 in op.Items().Items() {
+        if !ids.Contains(it2.IdValue()) {
+            ids.Add(it2.IdValue())
+        }
+    }
+    if !bp.IsNull() {
+        for it3 in bp.Items().Items() {
+            if !ids.Contains(it3.IdValue()) {
+                ids.Add(it3.IdValue())
+            }
+        }
+    }
+    for id in ids.Items() {
+        const b = ThreeWayMergeFindTop(bp, id) if !bp.IsNull() else NoItem()
+        const o = ThreeWayMergeFindTop(op, id)
+        const t = ThreeWayMergeFindTop(tp, id)
+        const sb = ThreeWayMergeSig(b)
+        const so = ThreeWayMergeSig(o)
+        const st = ThreeWayMergeSig(t)
+        if so == st continue
+        if sb == so {
+            ThreeWayMergeApplyTheirs(op, tp, o, t, r)
+            continue
+        }
+        if sb == st continue
+        const found = o.Clone()
+        const any = found.Clone() if !found.IsNull() else t.Clone()
+        r.Conflicts().Add(NewSyncConflict(op.Name(), id, ThreeWayMergeLabelOf(any)))
+        match policy {
+            TakeRemote: {
+                ThreeWayMergeApplyTheirs(op, tp, o, t, r)
+            }
+            KeepBoth: {
+                if o.IsNull() && !t.IsNull() {
+                    ThreeWayMergeApplyTheirs(op, tp, o, t, r)
+                } else {
+                    if !o.IsNull() && !t.IsNull() {
+                        const copy = t.Duplicate()
+                        copy.SetIdValue(id + "-online")
+                        var n = 2
+                        while !op.Find(copy.IdValue()).IsNull() {
+                            const before = n
+                            n += 1
+                            copy.SetIdValue(id + "-online" + format.I32(before))
+                        }
+                        copy.MoveBy(24.0, 24.0)
+                        if copy.Name() == "" {
+                            copy.SetName(i18n.Tr("Online version"))
+                        }
+                        op.Items().Add(copy.Clone())
+                        r.SetAdded(r.Added() + 1)
+                    }
+                }
+            }
+            _: {
+            }
+        }
+    }
+    for c in tp.Comments().Items() {
+        var found = false
+        for oc in op.Comments().Items() {
+            if oc.IdValue() != c.IdValue() continue
+            found = true
+            for rep in c.Replies().Items() {
+                var have = false
+                for orep in oc.Replies().Items() {
+                    if orep.IdValue() == rep.IdValue() {
+                        have = true
+                    }
+                }
+                if !have {
+                    oc.Replies().Add(rep.Copy())
+                    r.SetComments(r.Comments() + 1)
+                }
+            }
+        }
+        if found continue
+        var wasDeleted = false
+        if !bp.IsNull() {
+            for bc in bp.Comments().Items() {
+                if bc.IdValue() == c.IdValue() {
+                    wasDeleted = true
+                }
+            }
+        }
+        if !wasDeleted {
+            op.Comments().Add(c.Copy())
+            r.SetComments(r.Comments() + 1)
+        }
+    }
+}
+
+fn ThreeWayMergeFindTop(p Page, id String) Item {
+    for it in p.Items().Items() {
+        if it.IdValue() == id return it
+    }
+    return NoItem()
+}
+
+fn ThreeWayMergeApplyTheirs(op Page, tp Page, o Item, t Item, r SyncReport) void {
+    if t.IsNull() {
+        if !o.IsNull() {
+            discard op.Items().Remove(o)
+            r.SetRemoved(r.Removed() + 1)
+        }
+        return
+    }
+    if !o.IsNull() {
+        const idx = op.Items().IndexOf(o)
+        op.Items().Set(idx, t.Duplicate())
+        r.SetChanged(r.Changed() + 1)
+        return
+    }
+    const ti = tp.Items().IndexOf(t)
+    var at = op.Items().Size()
+    var i = ti + 1
+    while i < tp.Items().Size() {
+        const next = ThreeWayMergeFindTop(op, tp.Items().At(i).IdValue())
+        if !next.IsNull() {
+            at = op.Items().IndexOf(next)
+            break
+        }
+        i += 1
+    }
+    op.Items().Insert(at, t.Duplicate())
+    r.SetAdded(r.Added() + 1)
+}

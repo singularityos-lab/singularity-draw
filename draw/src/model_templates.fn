@@ -1,0 +1,929 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct templateInfoData {
+    id String
+    name String
+    description String
+}
+
+struct TemplateInfo implements cells.Handle<TemplateInfo> {
+    cell cells.Cell<templateInfoData>
+
+    fn Clone(self) TemplateInfo { TemplateInfo { cell = self.cell.Clone() } }
+
+    fn Same(self, other TemplateInfo) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data templateInfoData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data templateInfoData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data templateInfoData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data templateInfoData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Description(self) String { cells.Read(self.cell, fn(data templateInfoData) String { strings.Copy(data.description) }) }
+
+    fn SetDescription(self, value String) void { self.cell.Edit(fn(&data templateInfoData) void capture(value) { data.description = strings.Copy(value) }) }
+}
+
+fn NoTemplateInfo() TemplateInfo { TemplateInfo { cell = cells.NullCell<templateInfoData>() } }
+
+fn templateInfoFields() templateInfoData {
+
+    templateInfoData {
+        id = ""
+        name = ""
+        description = ""
+    }
+}
+
+fn freshTemplateInfo() TemplateInfo {
+
+    TemplateInfo { cell = cells.NewCell(templateInfoFields()) }
+}
+
+fn NewTemplateInfo(id String, name String, description String) TemplateInfo {
+    const made = freshTemplateInfo()
+    made.SetIdValue(strings.Copy(id))
+    made.SetName(strings.Copy(name))
+    made.SetDescription(strings.Copy(description))
+    made
+}
+
+struct templatesData {
+    made bool
+}
+
+struct Templates implements cells.Handle<Templates> {
+    cell cells.Cell<templatesData>
+
+    fn Clone(self) Templates { Templates { cell = self.cell.Clone() } }
+
+    fn Same(self, other Templates) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTemplates() Templates { Templates { cell = cells.NullCell<templatesData>() } }
+
+fn templatesFields() templatesData {
+
+    templatesData {
+        made = true
+    }
+}
+
+fn freshTemplates() Templates {
+
+    Templates { cell = cells.NewCell(templatesFields()) }
+}
+
+fn NewTemplates() Templates {
+    const made = freshTemplates()
+    made
+}
+
+fn TemplatesList() cells.List<TemplateInfo> {
+    const l = cells.Handles<TemplateInfo>()
+    l.Add(NewTemplateInfo("flowchart", i18n.Tr("Flowchart"), i18n.Tr("Steps, decisions and outcomes of a process")))
+    l.Add(NewTemplateInfo("swimlanes", i18n.Tr("Cross-Functional Flowchart"), i18n.Tr("A process split into lanes by team")))
+    l.Add(NewTemplateInfo("org", i18n.Tr("Org Chart"), i18n.Tr("Teams and reporting lines")))
+    l.Add(NewTemplateInfo("network", i18n.Tr("Network Diagram"), i18n.Tr("Devices, servers and connections")))
+    l.Add(NewTemplateInfo("uml", i18n.Tr("UML Class Diagram"), i18n.Tr("Classes, interfaces and relations")))
+    l.Add(NewTemplateInfo("bpmn", i18n.Tr("BPMN Process"), i18n.Tr("Events, tasks and gateways in a pool")))
+    l.Add(NewTemplateInfo("mindmap", i18n.Tr("Mind Map"), i18n.Tr("Ideas branching from a central topic")))
+    l.Add(NewTemplateInfo("er", i18n.Tr("Database Diagram"), i18n.Tr("Tables and their relationships")))
+    l.Add(NewTemplateInfo("sequence", i18n.Tr("Sequence Diagram"), i18n.Tr("Messages between participants over time")))
+    l.Add(NewTemplateInfo("cff-vertical", i18n.Tr("Vertical Cross-Functional Flowchart"), i18n.Tr("A process with functions as columns and phases as rows")))
+    l.Add(NewTemplateInfo("cloud-aws", i18n.Tr("AWS Style Architecture"), i18n.Tr("A web application in a region with two availability zones")))
+    l.Add(NewTemplateInfo("cloud-azure", i18n.Tr("Azure Style Architecture"), i18n.Tr("An app service with database, cache and monitoring")))
+    l.Add(NewTemplateInfo("cloud-gcp", i18n.Tr("Google Cloud Style Architecture"), i18n.Tr("A data pipeline from ingestion to analytics")))
+    l.Add(NewTemplateInfo("network-detail", i18n.Tr("Detailed Network"), i18n.Tr("Branch office, datacenter and internet links")))
+    l.Add(NewTemplateInfo("rack", i18n.Tr("Rack Diagram"), i18n.Tr("Servers, switches and power in a 42U rack")))
+    l.Add(NewTemplateInfo("floor-plan", i18n.Tr("Office Floor Plan"), i18n.Tr("Rooms, doors and furniture at 1:50 scale")))
+    l.Add(NewTemplateInfo("circuit", i18n.Tr("Electrical Circuit"), i18n.Tr("A powered LED circuit with a switch")))
+    l.Add(NewTemplateInfo("logic", i18n.Tr("Logic Circuit"), i18n.Tr("Gates wired into a half adder")))
+    l.Add(NewTemplateInfo("pid", i18n.Tr("Process and Instrumentation"), i18n.Tr("Tank, pump, valves and instruments")))
+    l.Add(NewTemplateInfo("wireframe", i18n.Tr("Wireframe"), i18n.Tr("A sign-in screen mockup")))
+    l.Add(NewTemplateInfo("fault-tree", i18n.Tr("Fault Tree"), i18n.Tr("Events combined through logic gates")))
+    l.Add(NewTemplateInfo("gantt", i18n.Tr("Project Schedule"), i18n.Tr("Tasks, durations and dependencies on a timeline")))
+    return l
+}
+
+fn TemplatesAdd(d Document, kind String, x f64, y f64, text String, fill Option<String>, w f64, h f64) Shape {
+    const e = ShapeLibraryFind(kind)
+    const s = NewShape(kind, x, y, w if w > 0.0 else (e.W() if !e.IsNull() else 120.0), h if h > 0.0 else (e.H() if !e.IsNull() else 60.0))
+    ShapeLibraryApplyDefaults(s)
+    s.base.SetText(strings.Copy(text))
+    if !fill.IsNone() {
+        s.base.Style().SetFill(cells.OrEmpty(fill))
+    }
+    d.AddItem(s.base, -1)
+    return s
+}
+
+fn TemplatesLink(d Document, a Item, b Item, label String, route RouteKind, srcPort i32, dstPort i32) Connector {
+    const c = NewConnector()
+    c.Src().SetItemId(a.IdValue())
+    c.Dst().SetItemId(b.IdValue())
+    c.Src().SetPort(srcPort)
+    c.Dst().SetPort(dstPort)
+    c.SetRoute(route)
+    c.base.SetText(strings.Copy(label))
+    c.base.Style().SetStroke("#4a5561")
+    d.AddItem(c.base, -1)
+    return c
+}
+
+fn TemplatesFinish(d Document, title String) Document {
+    d.SetTitle(strings.Copy(title))
+    for p in d.Pages().Items() {
+        RouterRouteAll(p)
+    }
+    d.SetModified(false)
+    d.ClearHistory()
+    return d.Clone()
+}
+
+fn TemplatesBuild(id String) Document {
+    if id == "flowchart" return TemplatesFlowchart()
+    if id == "swimlanes" return TemplatesSwimlanes()
+    if id == "org" return TemplatesOrg()
+    if id == "network" return TemplatesNetwork()
+    if id == "uml" return TemplatesUml()
+    if id == "bpmn" return TemplatesBpmn()
+    if id == "mindmap" return TemplatesMindmap()
+    if id == "er" return TemplatesEr()
+    if id == "sequence" return TemplatesSequence()
+    if id == "cff-vertical" return TemplatesCffVertical()
+    if id == "cloud-aws" return TemplatesCloud("aws-")
+    if id == "cloud-azure" return TemplatesCloud("az-")
+    if id == "cloud-gcp" return TemplatesCloudPipeline()
+    if id == "network-detail" return TemplatesNetworkDetail()
+    if id == "rack" return TemplatesRack()
+    if id == "floor-plan" return TemplatesFloorPlan()
+    if id == "circuit" return TemplatesCircuit()
+    if id == "logic" return TemplatesLogic()
+    if id == "pid" return TemplatesPid()
+    if id == "wireframe" return TemplatesWireframe()
+    if id == "fault-tree" return TemplatesFaultTree()
+    if id == "gantt" return TemplatesGantt()
+    return NewDocument()
+}
+
+fn TemplatesFlowchart() Document {
+    const d = NewDocument()
+    const start = TemplatesAdd(d, "terminator", 380.0, 40.0, i18n.Tr("Order received"), .Some("#d7f0e0"), 0.0, 0.0)
+    const check = TemplatesAdd(d, "process", 380.0, 130.0, i18n.Tr("Check stock"), .None, 0.0, 0.0)
+    const dec = TemplatesAdd(d, "decision", 380.0, 230.0, i18n.Tr("In stock?"), .Some("#fff1cc"), 120.0, 90.0)
+    const ship = TemplatesAdd(d, "process", 380.0, 370.0, i18n.Tr("Pack and ship"), .None, 0.0, 0.0)
+    const inv = TemplatesAdd(d, "document", 380.0, 470.0, i18n.Tr("Send invoice"), .None, 0.0, 0.0)
+    const end = TemplatesAdd(d, "terminator", 380.0, 580.0, i18n.Tr("Done"), .Some("#d7f0e0"), 0.0, 0.0)
+    const order = TemplatesAdd(d, "process", 620.0, 245.0, i18n.Tr("Order from supplier"), .None, 0.0, 0.0)
+    const wait = TemplatesAdd(d, "delay", 630.0, 360.0, i18n.Tr("Wait for delivery"), .None, 100.0, 60.0)
+    const db = TemplatesAdd(d, "database", 170.0, 120.0, i18n.Tr("Inventory"), .Some("#e6e0f5"), 100.0, 90.0)
+    discard TemplatesLink(d, start.base, check.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, check.base, dec.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, dec.base, ship.base, i18n.Tr("Yes"), RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, dec.base, order.base, i18n.Tr("No"), RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, order.base, wait.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, wait.base, ship.base, "", RouteKind.Orthogonal, 3, 1)
+    discard TemplatesLink(d, ship.base, inv.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, inv.base, end.base, "", RouteKind.Orthogonal, -1, -1)
+    const q = TemplatesLink(d, check.base, db.base, "", RouteKind.Orthogonal, -1, -1)
+    q.base.Style().SetDash(DashKind.Dash)
+    q.base.Style().SetArrowEnd(ArrowKind.Open)
+    const title = TemplatesAdd(d, "text", 60.0, 30.0, i18n.Tr("Order Fulfilment"), .None, 260.0, 40.0)
+    title.base.Style().SetFontSize(20.0)
+    title.base.Style().SetBold(true)
+    title.base.Style().SetHalign(TextHAlign.Left)
+    return TemplatesFinish(d, i18n.Tr("Flowchart"))
+}
+
+fn TemplatesSwimlanes() Document {
+    const d = NewDocument()
+    discard TemplatesAdd(d, "pool", 40.0, 40.0, i18n.Tr("Customer Support"), .None, 1000.0, 480.0)
+    const lanes = cells.TextsOf([i18n.Tr("Customer"), i18n.Tr("Support"), i18n.Tr("Engineering")])
+    const fills = cells.TextsOf(["#eef5fc", "#f1f8ee", "#fdf4e8"])
+    for i in range(0, 3, 1) {
+        const lane = TemplatesAdd(d, "swimlane-h", 70.0, f64.From(40 + i * 160), lanes.At(i), .Some(fills.At(i)), 970.0, 160.0)
+        lane.base.Style().SetBold(false)
+    }
+    const a = TemplatesAdd(d, "terminator", 130.0, 95.0, i18n.Tr("Report issue"), .Some("#d7f0e0"), 0.0, 0.0)
+    const b = TemplatesAdd(d, "process", 330.0, 250.0, i18n.Tr("Triage ticket"), .None, 0.0, 0.0)
+    const c = TemplatesAdd(d, "decision", 530.0, 240.0, i18n.Tr("Bug?"), .Some("#fff1cc"), 110.0, 80.0)
+    const e = TemplatesAdd(d, "process", 700.0, 410.0, i18n.Tr("Fix and release"), .None, 0.0, 0.0)
+    const f = TemplatesAdd(d, "process", 700.0, 250.0, i18n.Tr("Answer customer"), .None, 0.0, 0.0)
+    const g = TemplatesAdd(d, "terminator", 880.0, 95.0, i18n.Tr("Issue closed"), .Some("#d7f0e0"), 0.0, 0.0)
+    discard TemplatesLink(d, a.base, b.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, b.base, c.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, c.base, e.base, i18n.Tr("Yes"), RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, c.base, f.base, i18n.Tr("No"), RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, e.base, f.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, f.base, g.base, "", RouteKind.Orthogonal, -1, -1)
+    d.Page().SetWidth(1122.52)
+    return TemplatesFinish(d, i18n.Tr("Cross-Functional Flowchart"))
+}
+
+fn TemplatesOrg() Document {
+    const d = NewDocument()
+    const ceo = TemplatesAdd(d, "org-manager", 0.0, 0.0, i18n.Tr("Ada Rossi\nChief Executive"), .None, 0.0, 0.0)
+    const asst = TemplatesAdd(d, "org-assistant", 0.0, 0.0, i18n.Tr("Luca Bianchi\nExecutive Assistant"), .None, 0.0, 0.0)
+    const heads = cells.TextsOf([i18n.Tr("Sara Conti\nEngineering"), i18n.Tr("Marco Galli\nSales"), i18n.Tr("Giulia Ferri\nOperations")])
+    const staff = values.GridOf<String>(cells.TextsOf([i18n.Tr("Paolo Neri\nBackend"), i18n.Tr("Elena Riva\nFrontend"), i18n.Tr("Anna Costa\nAccounts"), i18n.Tr("Diego Serra\nPartners"), i18n.Tr("Irene Fontana\nLogistics"), i18n.Tr("Omar Villa\nFacilities")]), 2)
+    const items = cells.Handles<Item>()
+    items.Add(ceo.base.Clone())
+    for i in range(0, 3, 1) {
+        const h = TemplatesAdd(d, "org-person", 0.0, 0.0, heads.At(i), .None, 0.0, 0.0)
+        items.Add(h.base.Clone())
+        const l = TemplatesLink(d, ceo.base, h.base, "", RouteKind.Orthogonal, 2, 0)
+        l.base.Style().SetArrowEnd(ArrowKind.None)
+        for j in range(0, 2, 1) {
+            const s = TemplatesAdd(d, "org-person", 0.0, 0.0, staff.At(i, j), .None, 0.0, 0.0)
+            s.base.Style().SetFill("#f7f9fb")
+            items.Add(s.base.Clone())
+            const sl = TemplatesLink(d, h.base, s.base, "", RouteKind.Orthogonal, 2, 0)
+            sl.base.Style().SetArrowEnd(ArrowKind.None)
+        }
+    }
+    for it in items.Items() {
+        const s = it.AsShape()
+        s.SetX(200.0)
+        s.SetY(80.0)
+        s.SetW(160.0)
+        s.SetH(56.0)
+        s.base.Style().SetFontSize(10.0)
+    }
+    discard AutoLayoutApply(d.Page(), items, LayoutKind.TreeDown, 20.0, 50.0)
+    var cb = DocumentSelectionBounds(items)
+    const dx = (d.Page().Width() - cb.W) / 2.0 - cb.X
+    const dy = 60.0 - cb.Y
+    d.MoveItems(items, dx, dy)
+    asst.SetW(160.0)
+    asst.SetH(50.0)
+    asst.base.Style().SetFontSize(10.0)
+    asst.SetX(ceo.X() + ceo.W() + 60.0)
+    asst.SetY(ceo.Y() + 3.0)
+    const al = TemplatesLink(d, ceo.base, asst.base, "", RouteKind.Orthogonal, 1, 3)
+    al.base.Style().SetArrowEnd(ArrowKind.None)
+    al.base.Style().SetDash(DashKind.Dash)
+    cb = DocumentSelectionBounds(d.Page().Items())
+    if cb.X2() + 40.0 > d.Page().Width() {
+        d.Page().SetWidth(cb.X2() + 40.0)
+    }
+    return TemplatesFinish(d, i18n.Tr("Org Chart"))
+}
+
+fn TemplatesNetwork() Document {
+    const d = NewDocument()
+    const cloud = TemplatesAdd(d, "net-cloud", 460.0, 30.0, i18n.Tr("Internet"), .None, 150.0, 90.0)
+    const fw = TemplatesAdd(d, "net-firewall", 500.0, 170.0, i18n.Tr("Firewall"), .None, 0.0, 0.0)
+    const router = TemplatesAdd(d, "net-router", 500.0, 280.0, i18n.Tr("Router"), .None, 0.0, 0.0)
+    const sw = TemplatesAdd(d, "net-switch", 490.0, 390.0, i18n.Tr("Core Switch"), .None, 0.0, 0.0)
+    const web = TemplatesAdd(d, "net-server", 220.0, 500.0, i18n.Tr("Web Server"), .None, 0.0, 0.0)
+    const dbs = TemplatesAdd(d, "net-database", 330.0, 500.0, i18n.Tr("Database"), .None, 0.0, 0.0)
+    const nas = TemplatesAdd(d, "net-storage", 440.0, 500.0, i18n.Tr("Storage"), .None, 0.0, 0.0)
+    const pc1 = TemplatesAdd(d, "net-desktop", 600.0, 505.0, i18n.Tr("Office PC"), .None, 0.0, 0.0)
+    const lap = TemplatesAdd(d, "net-laptop", 720.0, 510.0, i18n.Tr("Laptop"), .None, 0.0, 0.0)
+    const ap = TemplatesAdd(d, "net-wireless", 850.0, 390.0, i18n.Tr("Wi-Fi"), .None, 0.0, 0.0)
+    const ph = TemplatesAdd(d, "net-phone", 870.0, 520.0, i18n.Tr("Phone"), .None, 0.0, 0.0)
+    const pr = TemplatesAdd(d, "net-printer", 820.0, 250.0, i18n.Tr("Printer"), .None, 0.0, 0.0)
+    const dmz = TemplatesAdd(d, "container", 190.0, 470.0, i18n.Tr("Server Room"), .Some("#f3f6f9"), 330.0, 150.0)
+    discard d.Page().Items().Remove(dmz.base)
+    d.Page().Items().Insert(0, dmz.base.Clone())
+    const items = cells.Handles<Shape>()
+    items.Add(web.Clone())
+    items.Add(dbs.Clone())
+    items.Add(nas.Clone())
+    for s in items.Items() {
+        s.base.SetContainerId(dmz.base.IdValue())
+    }
+    const items2 = cells.Handles<Shape>()
+    items2.Add(cloud.Clone())
+    items2.Add(fw.Clone())
+    items2.Add(router.Clone())
+    items2.Add(sw.Clone())
+    items2.Add(sw.Clone())
+    items2.Add(sw.Clone())
+    items2.Add(sw.Clone())
+    items2.Add(sw.Clone())
+    items2.Add(sw.Clone())
+    items2.Add(ap.Clone())
+    items2.Add(sw.Clone())
+    const from = items2.Clone()
+    const items3 = cells.Handles<Shape>()
+    items3.Add(fw.Clone())
+    items3.Add(router.Clone())
+    items3.Add(sw.Clone())
+    items3.Add(web.Clone())
+    items3.Add(dbs.Clone())
+    items3.Add(nas.Clone())
+    items3.Add(pc1.Clone())
+    items3.Add(lap.Clone())
+    items3.Add(ap.Clone())
+    items3.Add(ph.Clone())
+    items3.Add(pr.Clone())
+    const to = items3.Clone()
+    for i in range(0, from.Size(), 1) {
+        const c = TemplatesLink(d, from.At(i).base, to.At(i).base, "", RouteKind.Straight, -1, -1)
+        c.base.Style().SetArrowEnd(ArrowKind.None)
+        c.base.Style().SetStroke("#2f5f8f")
+        c.base.Style().SetStrokeWidth(2.0)
+        if to.At(i).Same(ph) {
+            c.base.Style().SetDash(DashKind.Dash)
+        }
+    }
+    return TemplatesFinish(d, i18n.Tr("Network Diagram"))
+}
+
+fn TemplatesUml() Document {
+    const d = NewDocument()
+    const shape = TemplatesAdd(d, "uml-interface", 420.0, 40.0, "«interface»\nShape\n--\n+ area(): double\n+ draw(canvas: Canvas)", .Some("#eef5fc"), 200.0, 100.0)
+    const circle = TemplatesAdd(d, "uml-class", 220.0, 240.0, "Circle\n--\n- radius: double\n--\n+ area(): double", .Some("#ffffff"), 180.0, 110.0)
+    const rect = TemplatesAdd(d, "uml-class", 460.0, 240.0, "Rectangle\n--\n- width: double\n- height: double\n--\n+ area(): double", .Some("#ffffff"), 180.0, 130.0)
+    const square = TemplatesAdd(d, "uml-class", 460.0, 440.0, "Square\n--\n+ Square(side: double)", .Some("#ffffff"), 180.0, 80.0)
+    const canvas = TemplatesAdd(d, "uml-class", 760.0, 40.0, "Canvas\n--\n- shapes: List<Shape>\n--\n+ add(s: Shape)\n+ render()", .Some("#ffffff"), 200.0, 120.0)
+    const note = TemplatesAdd(d, "uml-note", 760.0, 260.0, i18n.Tr("Shapes are drawn in the order they were added."), .None, 190.0, 70.0)
+    const r1 = TemplatesLink(d, circle.base, shape.base, "", RouteKind.Orthogonal, -1, -1)
+    r1.base.Style().SetArrowEnd(ArrowKind.TriangleOpen)
+    r1.base.Style().SetDash(DashKind.Dash)
+    const r2 = TemplatesLink(d, rect.base, shape.base, "", RouteKind.Orthogonal, -1, -1)
+    r2.base.Style().SetArrowEnd(ArrowKind.TriangleOpen)
+    r2.base.Style().SetDash(DashKind.Dash)
+    const r3 = TemplatesLink(d, square.base, rect.base, "", RouteKind.Orthogonal, -1, -1)
+    r3.base.Style().SetArrowEnd(ArrowKind.TriangleOpen)
+    const r4 = TemplatesLink(d, canvas.base, shape.base, "0..*", RouteKind.Orthogonal, -1, -1)
+    r4.base.Style().SetArrowStart(ArrowKind.DiamondOpen)
+    r4.base.Style().SetArrowEnd(ArrowKind.Open)
+    const r5 = TemplatesLink(d, note.base, canvas.base, "", RouteKind.Straight, -1, -1)
+    r5.base.Style().SetDash(DashKind.Dot)
+    r5.base.Style().SetArrowEnd(ArrowKind.None)
+    return TemplatesFinish(d, i18n.Tr("UML Class Diagram"))
+}
+
+fn TemplatesBpmn() Document {
+    const d = NewDocument()
+    discard TemplatesAdd(d, "bpmn-pool", 40.0, 60.0, i18n.Tr("Online Shop"), .Some("#f7f9fb"), 1020.0, 260.0)
+    const start = TemplatesAdd(d, "bpmn-start", 110.0, 170.0, i18n.Tr("Order placed"), .None, 0.0, 0.0)
+    const t1 = TemplatesAdd(d, "bpmn-task", 200.0, 150.0, i18n.Tr("Check payment"), .Some("#eef5fc"), 0.0, 0.0)
+    const gw = TemplatesAdd(d, "bpmn-gateway", 370.0, 165.0, i18n.Tr("Paid?"), .None, 0.0, 0.0)
+    const t2 = TemplatesAdd(d, "bpmn-task", 480.0, 150.0, i18n.Tr("Prepare parcel"), .Some("#eef5fc"), 0.0, 0.0)
+    const t3 = TemplatesAdd(d, "bpmn-subprocess", 480.0, 240.0, i18n.Tr("Send reminder"), .Some("#fdf4e8"), 120.0, 64.0)
+    const timer = TemplatesAdd(d, "bpmn-timer", 660.0, 256.0, i18n.Tr("3 days"), .None, 0.0, 0.0)
+    const t4 = TemplatesAdd(d, "bpmn-task", 650.0, 150.0, i18n.Tr("Ship order"), .Some("#eef5fc"), 0.0, 0.0)
+    const msg = TemplatesAdd(d, "bpmn-message", 830.0, 170.0, i18n.Tr("Notify customer"), .None, 0.0, 0.0)
+    const end = TemplatesAdd(d, "bpmn-end", 950.0, 170.0, i18n.Tr("Order done"), .None, 0.0, 0.0)
+    const store = TemplatesAdd(d, "bpmn-data-store", 220.0, 20.0, i18n.Tr("Orders"), .None, 0.0, 0.0)
+    discard d.Page().Items().Remove(store.base)
+    d.Page().Items().Add(store.base.Clone())
+    store.SetY(250.0)
+    discard TemplatesLink(d, start.base, t1.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, t1.base, gw.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, gw.base, t2.base, i18n.Tr("Yes"), RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, gw.base, t3.base, i18n.Tr("No"), RouteKind.Orthogonal, 2, 3)
+    discard TemplatesLink(d, t3.base, timer.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, timer.base, t1.base, "", RouteKind.Orthogonal, 2, 2)
+    discard TemplatesLink(d, t2.base, t4.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, t4.base, msg.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, msg.base, end.base, "", RouteKind.Orthogonal, -1, -1)
+    const assoc = TemplatesLink(d, t1.base, store.base, "", RouteKind.Straight, -1, -1)
+    assoc.base.Style().SetDash(DashKind.Dot)
+    assoc.base.Style().SetArrowEnd(ArrowKind.None)
+    return TemplatesFinish(d, i18n.Tr("BPMN Process"))
+}
+
+fn TemplatesMindmap() Document {
+    const d = NewDocument()
+    const center = TemplatesAdd(d, "ellipse", 470.0, 330.0, i18n.Tr("Product Launch"), .Some("#3a6ea5"), 190.0, 90.0)
+    center.base.Style().SetTextColor("#ffffff")
+    center.base.Style().SetBold(true)
+    center.base.Style().SetFontSize(15.0)
+    center.base.Style().SetStroke("#2a5585")
+    const topics = cells.TextsOf([i18n.Tr("Marketing"), i18n.Tr("Design"), i18n.Tr("Engineering"), i18n.Tr("Support"), i18n.Tr("Sales"), i18n.Tr("Legal")])
+    const colors = cells.TextsOf(["#e8f3e0", "#fdebd9", "#e3eefb", "#f4e3f4", "#fff4cc", "#e6e6e6"])
+    const strokes = cells.TextsOf(["#5b9a3b", "#d9822b", "#3a6ea5", "#9b4f9b", "#c9a227", "#777777"])
+    const leaves = values.GridOf<String>(cells.TextsOf([i18n.Tr("Campaign"), i18n.Tr("Press kit"), i18n.Tr("Brand"), i18n.Tr("Website"), i18n.Tr("Beta"), i18n.Tr("Release"), i18n.Tr("FAQ"), i18n.Tr("Training"), i18n.Tr("Pricing"), i18n.Tr("Partners"), i18n.Tr("Terms"), i18n.Tr("Privacy")]), 2)
+    for i in range(0, topics.Size(), 1) {
+        const a = -numeric.Pi() / 2.0 + f64.From(i * 2) * numeric.Pi() / f64.From(topics.Size())
+        const tx = 565.0 + numeric.Cos(a) * 290.0 - 70.0
+        const ty = 375.0 + numeric.Sin(a) * 220.0 - 24.0
+        const t = TemplatesAdd(d, "rounded-rectangle", tx, ty, topics.At(i), .Some(colors.At(i)), 140.0, 48.0)
+        t.base.Style().SetStroke(strokes.At(i))
+        t.base.Style().SetCornerRadius(24.0)
+        t.base.Style().SetBold(true)
+        const c = TemplatesLink(d, center.base, t.base, "", RouteKind.Curved, -1, -1)
+        c.base.Style().SetArrowEnd(ArrowKind.None)
+        c.base.Style().SetStroke(strokes.At(i))
+        c.base.Style().SetStrokeWidth(3.0)
+        for j in range(0, 2, 1) {
+            const b = a + (-0.28 if j == 0 else 0.28)
+            const lx = 565.0 + numeric.Cos(b) * 440.0 - 50.0
+            const ly = 375.0 + numeric.Sin(b) * 320.0 - 16.0
+            const leaf = TemplatesAdd(d, "rounded-rectangle", lx, ly, leaves.At(i, j), .Some("#ffffff"), 100.0, 32.0)
+            leaf.base.Style().SetStroke(strokes.At(i))
+            leaf.base.Style().SetCornerRadius(16.0)
+            const lc = TemplatesLink(d, t.base, leaf.base, "", RouteKind.Curved, -1, -1)
+            lc.base.Style().SetArrowEnd(ArrowKind.None)
+            lc.base.Style().SetStroke(strokes.At(i))
+        }
+    }
+    d.Page().SetWidth(1122.52)
+    d.Page().SetHeight(793.7)
+    const all = cells.Handles<Item>()
+    all.AddAll(d.Page().Items())
+    const b0 = DocumentSelectionBounds(all)
+    d.MoveItems(all, (d.Page().Width() - b0.W) / 2.0 - b0.X, (d.Page().Height() - b0.H) / 2.0 - b0.Y)
+    return TemplatesFinish(d, i18n.Tr("Mind Map"))
+}
+
+fn TemplatesTable(d Document, x f64, y f64, title String, rows cells.List<String>) TableShape {
+    const t = NewTableShape(rows.Size() + 1, 2)
+    t.base.SetX(x)
+    t.base.SetY(y)
+    t.base.SetW(220.0)
+    t.base.SetH(f64.From(26 * (rows.Size() + 1)))
+    t.SetCell(0, 0, title)
+    t.SetCell(0, 1, "")
+    for i in range(0, rows.Size(), 1) {
+        const parts = cells.Split(rows.At(i), " ", 2)
+        t.SetCell(i + 1, 0, parts.At(0))
+        t.SetCell(i + 1, 1, parts.At(1) if parts.Size() > 1 else "")
+    }
+    t.SetColFracs(cells.RealsOf([0.55, 0.45]))
+    t.SetHeaderFill("#cfe0f3")
+    t.base.base.Style().SetTextColor("#1e1e1e")
+    d.AddItem(t.base.base, -1)
+    return t
+}
+
+fn TemplatesEr() Document {
+    const d = NewDocument()
+    const cust = TemplatesTable(d, 80.0, 80.0, "customer", cells.TextsOf(["id INTEGER", "name TEXT", "email TEXT"]))
+    const ord = TemplatesTable(d, 420.0, 80.0, "order", cells.TextsOf(["id INTEGER", "customer_id INTEGER", "created DATE", "total DECIMAL"]))
+    const item = TemplatesTable(d, 420.0, 330.0, "order_item", cells.TextsOf(["order_id INTEGER", "product_id INTEGER", "quantity INTEGER"]))
+    const prod = TemplatesTable(d, 760.0, 330.0, "product", cells.TextsOf(["id INTEGER", "name TEXT", "price DECIMAL"]))
+    const items = cells.Handles<TableShape>()
+    items.Add(cust.Clone())
+    items.Add(ord.Clone())
+    items.Add(item.Clone())
+    items.Add(prod.Clone())
+    for t in items.Items() {
+        t.base.base.Style().SetBold(false)
+    }
+    const r1 = TemplatesLink(d, cust.base.base, ord.base.base, "", RouteKind.Orthogonal, -1, -1)
+    r1.base.Style().SetArrowStart(ArrowKind.One)
+    r1.base.Style().SetArrowEnd(ArrowKind.CrowsFoot)
+    const r2 = TemplatesLink(d, ord.base.base, item.base.base, "", RouteKind.Orthogonal, -1, -1)
+    r2.base.Style().SetArrowStart(ArrowKind.One)
+    r2.base.Style().SetArrowEnd(ArrowKind.CrowsFoot)
+    const r3 = TemplatesLink(d, prod.base.base, item.base.base, "", RouteKind.Orthogonal, -1, -1)
+    r3.base.Style().SetArrowStart(ArrowKind.One)
+    r3.base.Style().SetArrowEnd(ArrowKind.CrowsFoot)
+    return TemplatesFinish(d, i18n.Tr("Database Diagram"))
+}
+
+fn TemplatesSequence() Document {
+    const d = NewDocument()
+    const names = cells.TextsOf([":Browser", ":Web Server", ":Auth Service", ":Database"])
+    const lines = cells.Handles<Shape>()
+    for i in range(0, names.Size(), 1) {
+        const l = TemplatesAdd(d, "uml-lifeline", f64.From(90 + i * 230), 40.0, names.At(i), .Some("#eef5fc"), 130.0, 520.0)
+        lines.Add(l.Clone())
+    }
+    const msgs = cells.TextsOf([i18n.Tr("POST /login"), i18n.Tr("verify(user, password)"), i18n.Tr("SELECT user"), i18n.Tr("row"), i18n.Tr("token"), i18n.Tr("200 OK")])
+    const from = cells.IntsOf([0, 1, 2, 3, 2, 1])
+    const to = cells.IntsOf([1, 2, 3, 2, 1, 0])
+    for i in range(0, msgs.Size(), 1) {
+        const y = f64.From(130 + i * 60)
+        const a = lines.At(from.At(i))
+        const b = lines.At(to.At(i))
+        const c = NewConnector()
+        c.SetRoute(RouteKind.Straight)
+        c.Src().SetX(a.Cx())
+        c.Src().SetY(y)
+        c.Dst().SetX(b.Cx())
+        c.Dst().SetY(y)
+        c.base.SetText(msgs.At(i))
+        c.base.Style().SetStroke("#4a5561")
+        if i >= 3 {
+            c.base.Style().SetDash(DashKind.Dash)
+            c.base.Style().SetArrowEnd(ArrowKind.Open)
+        }
+        d.AddItem(c.base, -1)
+    }
+    for i in range(1, 4, 1) {
+        const act = TemplatesAdd(d, "uml-activation", lines.At(i).Cx() - 7.0, f64.From(120 + (i - 1) * 60), "", .Some("#ffffff"), 14.0, f64.From(60 * (7 - 2 * i) + 20))
+        act.SetY(f64.From(120 + (i - 1) * 60))
+    }
+    return TemplatesFinish(d, i18n.Tr("Sequence Diagram"))
+}
+
+fn TemplatesPut(d Document, kind String, x f64, y f64, text String) Shape {
+    const e = ShapeLibraryFind(kind)
+    return TemplatesAdd(d, kind, x, y, text, .None, e.W() if !e.IsNull() else 0.0, e.H() if !e.IsNull() else 0.0)
+}
+
+fn TemplatesToBack(d Document, s Shape) void {
+    discard d.Page().Items().Remove(s.base)
+    d.Page().Items().Insert(0, s.base.Clone())
+}
+
+fn TemplatesContain(d Document, box Shape, members cells.List<Shape>) void {
+    for m in members.Items() {
+        m.base.SetContainerId(box.base.IdValue())
+    }
+}
+
+fn TemplatesCffVertical() Document {
+    const d = NewDocument()
+    const pool = SwimlanesInsert(d, 60.0, 40.0, true, 3, i18n.Tr("Hiring"))
+    const ls = SwimlanesLanes(d.Page(), pool)
+    const names = cells.TextsOf([i18n.Tr("Manager"), i18n.Tr("Recruiting"), i18n.Tr("Candidate")])
+    for i in range(0, 3, 1) {
+        ls.At(i).base.SetText(names.At(i))
+    }
+    discard SwimlanesAddPhase(d, pool, i18n.Tr("Selection"))
+    const ph = SwimlanesPhases(d.Page(), pool)
+    if ph.Size() > 0 {
+        ph.At(0).base.SetText(i18n.Tr("Request"))
+    }
+    const a = TemplatesPut(d, "terminator", ls.At(0).X() + 50.0, pool.Y() + 90.0, i18n.Tr("Need a role"))
+    const b = TemplatesPut(d, "process", ls.At(1).X() + 50.0, pool.Y() + 190.0, i18n.Tr("Publish job"))
+    const c = TemplatesPut(d, "process", ls.At(2).X() + 50.0, pool.Y() + 300.0, i18n.Tr("Apply"))
+    const e = TemplatesPut(d, "decision", ls.At(1).X() + 50.0, pool.Y() + 430.0, i18n.Tr("Good fit?"))
+    const f = TemplatesPut(d, "terminator", ls.At(0).X() + 50.0, pool.Y() + 580.0, i18n.Tr("Hire"))
+    const items = cells.Handles<Shape>()
+    items.Add(a.Clone())
+    items.Add(b.Clone())
+    items.Add(c.Clone())
+    items.Add(e.Clone())
+    items.Add(f.Clone())
+    for s in items.Items() {
+        d.AssignContainer(s)
+    }
+    discard TemplatesLink(d, a.base, b.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, b.base, c.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, c.base, e.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, e.base, f.base, i18n.Tr("Yes"), RouteKind.Orthogonal, -1, -1)
+    d.Page().SetWidth(numeric.Max(d.Page().Width(), pool.X() + pool.W() + 60.0))
+    d.Page().SetHeight(numeric.Max(d.Page().Height(), pool.Y() + pool.H() + 60.0))
+    return TemplatesFinish(d, i18n.Tr("Vertical Cross-Functional Flowchart"))
+}
+
+fn TemplatesCloud(p String) Document {
+    const d = NewDocument()
+    const region = TemplatesPut(d, p + "region", 40.0, 40.0, i18n.Tr("Region"))
+    region.SetW(1000.0)
+    region.SetH(620.0)
+    const vpc = TemplatesPut(d, p + "vpc", 220.0, 90.0, i18n.Tr("Virtual Network"))
+    vpc.SetW(800.0)
+    vpc.SetH(540.0)
+    const za = TemplatesPut(d, p + "zone", 250.0, 140.0, i18n.Tr("Zone A"))
+    za.SetW(360.0)
+    za.SetH(460.0)
+    const zb = TemplatesPut(d, p + "zone", 630.0, 140.0, i18n.Tr("Zone B"))
+    zb.SetW(360.0)
+    zb.SetH(460.0)
+    const user = TemplatesPut(d, p + "user", 80.0, 110.0, i18n.Tr("Users"))
+    const cdn = TemplatesPut(d, p + "cdn", 80.0, 260.0, i18n.Tr("CDN"))
+    const dns = TemplatesPut(d, p + "dns", 80.0, 420.0, i18n.Tr("DNS"))
+    const lb = TemplatesPut(d, p + "load-balancer", 590.0, 170.0, i18n.Tr("Load Balancer"))
+    const app1 = TemplatesPut(d, p + "vm", 390.0, 300.0, i18n.Tr("App Server"))
+    const app2 = TemplatesPut(d, p + "vm", 770.0, 300.0, i18n.Tr("App Server"))
+    const db1 = TemplatesPut(d, p + "sql-db", 390.0, 450.0, i18n.Tr("Primary Database"))
+    const db2 = TemplatesPut(d, p + "sql-db", 770.0, 450.0, i18n.Tr("Replica"))
+    const bucket = TemplatesPut(d, p + "object-storage", 80.0, 560.0, i18n.Tr("Static Files"))
+    const mon = TemplatesPut(d, p + "monitoring", 880.0, 60.0, i18n.Tr("Monitoring"))
+    const items = cells.Handles<Shape>()
+    items.Add(vpc.Clone())
+    items.Add(cdn.Clone())
+    items.Add(dns.Clone())
+    items.Add(bucket.Clone())
+    items.Add(mon.Clone())
+    TemplatesContain(d, region, items)
+    const items2 = cells.Handles<Shape>()
+    items2.Add(za.Clone())
+    items2.Add(zb.Clone())
+    items2.Add(lb.Clone())
+    TemplatesContain(d, vpc, items2)
+    const items3 = cells.Handles<Shape>()
+    items3.Add(app1.Clone())
+    items3.Add(db1.Clone())
+    TemplatesContain(d, za, items3)
+    const items4 = cells.Handles<Shape>()
+    items4.Add(app2.Clone())
+    items4.Add(db2.Clone())
+    TemplatesContain(d, zb, items4)
+    TemplatesToBack(d, za)
+    TemplatesToBack(d, zb)
+    TemplatesToBack(d, vpc)
+    TemplatesToBack(d, region)
+    discard TemplatesLink(d, user.base, cdn.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, cdn.base, lb.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, lb.base, app1.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, lb.base, app2.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, app1.base, db1.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, app2.base, db2.base, "", RouteKind.Orthogonal, -1, -1)
+    const rep = TemplatesLink(d, db1.base, db2.base, i18n.Tr("replication"), RouteKind.Orthogonal, -1, -1)
+    rep.base.Style().SetDash(DashKind.Dash)
+    discard TemplatesLink(d, cdn.base, bucket.base, "", RouteKind.Orthogonal, -1, -1)
+    d.Page().SetWidth(1122.52)
+    d.Page().SetHeight(740.0)
+    return TemplatesFinish(d, i18n.Tr("Cloud Architecture"))
+}
+
+fn TemplatesCloudPipeline() Document {
+    const d = NewDocument()
+    const p = "gcp-"
+    const kinds = cells.TextsOf(["iot-device", "pubsub", "function", "etl", "data-lake", "warehouse", "analytics"])
+    const names = cells.TextsOf([i18n.Tr("Devices"), i18n.Tr("Ingestion Topic"), i18n.Tr("Validate"), i18n.Tr("Transform"), i18n.Tr("Raw Data"), i18n.Tr("Warehouse"), i18n.Tr("Dashboards")])
+    var prev = NoShape()
+    var store = NoShape()
+    const project = TemplatesPut(d, p + "vpc", 180.0, 120.0, i18n.Tr("Project"))
+    project.SetW(860.0)
+    project.SetH(300.0)
+    for i in range(0, kinds.Size(), 1) {
+        const s = TemplatesPut(d, p + kinds.At(i), f64.From(60 + i * 150), 220.0, names.At(i))
+        if i > 0 {
+            s.base.SetContainerId(project.base.IdValue())
+        }
+        if !prev.IsNull() {
+            discard TemplatesLink(d, prev.base, s.base, "", RouteKind.Orthogonal, -1, -1)
+        }
+        if i == 5 {
+            store = s.Clone()
+        }
+        prev = s.Clone()
+    }
+    TemplatesToBack(d, project)
+    const ml = TemplatesPut(d, p + "ml", 810.0, 470.0, i18n.Tr("Forecast Model"))
+    if !store.IsNull() {
+        discard TemplatesLink(d, store.base, ml.base, "", RouteKind.Orthogonal, -1, -1)
+    }
+    return TemplatesFinish(d, i18n.Tr("Data Pipeline"))
+}
+
+fn TemplatesNetworkDetail() Document {
+    const d = NewDocument()
+    const inet = TemplatesPut(d, "net2-internet-globe", 500.0, 40.0, i18n.Tr("Internet"))
+    const dc = TemplatesAdd(d, "container", 40.0, 200.0, i18n.Tr("Datacenter"), .Some("#f3f6f9"), 560.0, 400.0)
+    const br = TemplatesAdd(d, "container", 660.0, 200.0, i18n.Tr("Branch Office"), .Some("#f6f3f9"), 420.0, 400.0)
+    const fw = TemplatesPut(d, "net2-firewall-box", 290.0, 240.0, i18n.Tr("Firewall"))
+    const core = TemplatesPut(d, "net2-switch-core", 280.0, 340.0, i18n.Tr("Core Switch"))
+    const web = TemplatesPut(d, "net2-server-web", 80.0, 470.0, i18n.Tr("Web"))
+    const app = TemplatesPut(d, "net2-server-app", 200.0, 470.0, i18n.Tr("App"))
+    const db = TemplatesPut(d, "net2-server-db", 320.0, 470.0, i18n.Tr("Database"))
+    const san = TemplatesPut(d, "net2-san", 460.0, 470.0, i18n.Tr("SAN"))
+    const vpn = TemplatesPut(d, "net2-vpn", 840.0, 240.0, i18n.Tr("VPN Gateway"))
+    const sw = TemplatesPut(d, "net2-switch-l2", 840.0, 340.0, i18n.Tr("Access Switch"))
+    const ws = TemplatesPut(d, "net2-workstation", 700.0, 470.0, i18n.Tr("Workstations"))
+    const ph = TemplatesPut(d, "net2-ip-phone", 840.0, 470.0, i18n.Tr("IP Phones"))
+    const ap = TemplatesPut(d, "net2-access-point", 960.0, 470.0, i18n.Tr("Wi-Fi"))
+    const items = cells.Handles<Shape>()
+    items.Add(fw.Clone())
+    items.Add(core.Clone())
+    items.Add(web.Clone())
+    items.Add(app.Clone())
+    items.Add(db.Clone())
+    items.Add(san.Clone())
+    TemplatesContain(d, dc, items)
+    const items2 = cells.Handles<Shape>()
+    items2.Add(vpn.Clone())
+    items2.Add(sw.Clone())
+    items2.Add(ws.Clone())
+    items2.Add(ph.Clone())
+    items2.Add(ap.Clone())
+    TemplatesContain(d, br, items2)
+    TemplatesToBack(d, br)
+    TemplatesToBack(d, dc)
+    discard TemplatesLink(d, inet.base, fw.base, "", RouteKind.Orthogonal, -1, -1)
+    const tunnel = TemplatesLink(d, inet.base, vpn.base, i18n.Tr("site-to-site VPN"), RouteKind.Orthogonal, -1, -1)
+    tunnel.base.Style().SetDash(DashKind.Dash)
+    discard TemplatesLink(d, fw.base, core.base, "", RouteKind.Orthogonal, -1, -1)
+    const items3 = cells.Handles<Shape>()
+    items3.Add(web.Clone())
+    items3.Add(app.Clone())
+    items3.Add(db.Clone())
+    items3.Add(san.Clone())
+    for s in items3.Items() {
+        discard TemplatesLink(d, core.base, s.base, "", RouteKind.Orthogonal, -1, -1)
+    }
+    discard TemplatesLink(d, vpn.base, sw.base, "", RouteKind.Orthogonal, -1, -1)
+    const items4 = cells.Handles<Shape>()
+    items4.Add(ws.Clone())
+    items4.Add(ph.Clone())
+    items4.Add(ap.Clone())
+    for s2 in items4.Items() {
+        discard TemplatesLink(d, sw.base, s2.base, "", RouteKind.Orthogonal, -1, -1)
+    }
+    return TemplatesFinish(d, i18n.Tr("Detailed Network"))
+}
+
+fn TemplatesRack() Document {
+    const d = NewDocument()
+    d.Page().SetWidth(793.7)
+    d.Page().SetHeight(1122.52)
+    const r = TemplatesPut(d, "rack-42u", 300.0, 60.0, i18n.Tr("Rack A01"))
+    const kinds = cells.TextsOf(["rack-patch-24", "rack-switch-1u", "rack-switch-1u", "rack-cable-manager", "rack-firewall-1u", "rack-router-1u", "rack-blank-1u", "rack-server-2u", "rack-server-2u", "rack-server-1u", "rack-server-1u", "rack-storage-4u", "rack-blank-2u", "rack-kvm", "rack-ups-2u"])
+    const names = cells.TextsOf([i18n.Tr("Patch Panel"), i18n.Tr("Switch 1"), i18n.Tr("Switch 2"), "", i18n.Tr("Firewall"), i18n.Tr("Router"), "", i18n.Tr("Hypervisor 1"), i18n.Tr("Hypervisor 2"), i18n.Tr("Web 1"), i18n.Tr("Web 2"), i18n.Tr("Storage Array"), "", i18n.Tr("KVM"), i18n.Tr("UPS")])
+    var y = r.Y() + 30.0
+    const inner = r.W() * 0.84
+    for i in cells.IntsOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]).Items() {
+        const e = ShapeLibraryFind(kinds.At(i))
+        if e.IsNull() continue
+        const s = TemplatesPut(d, kinds.At(i), r.X() + (r.W() - inner) / 2.0, y, names.At(i))
+        s.SetW(inner)
+        y += s.H()
+        s.base.SetContainerId(r.base.IdValue())
+    }
+    const pdu = TemplatesPut(d, "rack-pdu-vertical", r.X() + r.W() + 20.0, r.Y() + 30.0, i18n.Tr("PDU"))
+    pdu.SetH(numeric.Max(pdu.H(), r.H() - 60.0))
+    return TemplatesFinish(d, i18n.Tr("Rack Diagram"))
+}
+
+fn TemplatesFloorPlan() Document {
+    const d = NewDocument()
+    const pg = d.Page()
+    pg.SetScalePaper(1.0)
+    pg.SetScalePaperUnits("cm")
+    pg.SetScaleWorld(0.5)
+    pg.SetScaleUnits("m")
+    const m = pg.FromWorld(1.0)
+    const room = TemplatesPut(d, "fp-room", 60.0, 60.0, i18n.Tr("Open Office"))
+    room.SetW(12.0 * m)
+    room.SetH(7.0 * m)
+    const meet = TemplatesPut(d, "fp-room", 60.0 + 12.0 * m, 60.0, i18n.Tr("Meeting Room"))
+    meet.SetW(5.0 * m)
+    meet.SetH(7.0 * m)
+    const door = TemplatesPut(d, "fp-door", 60.0 + 5.0 * m, 60.0 + 7.0 * m - 0.2 * m, "")
+    door.SetW(0.9 * m)
+    door.SetH(0.9 * m)
+    const mdoor = TemplatesPut(d, "fp-door", 60.0 + 12.0 * m - 0.45 * m, 60.0 + 3.0 * m, "")
+    mdoor.SetW(0.9 * m)
+    mdoor.SetH(0.9 * m)
+    mdoor.SetRotation(90.0)
+    for i in range(0, 4, 1) {
+        for j in range(0, 2, 1) {
+            const desk = TemplatesPut(d, "fp-desk", 60.0 + (1.0 + f64.From(i) * 2.7) * m, 60.0 + f64.From(1 + j * 3) * m, "")
+            desk.SetW(1.6 * m)
+            desk.SetH(0.8 * m)
+            const ch = TemplatesPut(d, "fp-office-chair", 60.0 + (1.5 + f64.From(i) * 2.7) * m, 60.0 + (1.9 + f64.From(j * 3)) * m, "")
+            ch.SetW(0.6 * m)
+            ch.SetH(0.6 * m)
+        }
+    }
+    const table = TemplatesPut(d, "fp-conference", 60.0 + 13.0 * m, 60.0 + 2.0 * m, "")
+    table.SetW(3.0 * m)
+    table.SetH(1.4 * m)
+    const plant = TemplatesPut(d, "fp-plant", 60.0 + 11.0 * m, 60.0 + 6.0 * m, "")
+    plant.SetW(0.6 * m)
+    plant.SetH(0.6 * m)
+    discard TemplatesPut(d, "fp-north-arrow", 60.0 + 17.5 * m, 60.0 + 7.5 * m, "")
+    const dim = TemplatesPut(d, "fp-dimension", 60.0, 60.0 + 7.4 * m, i18n.Tr("12 m"))
+    dim.SetW(12.0 * m)
+    TemplatesToBack(d, meet)
+    TemplatesToBack(d, room)
+    pg.SetWidth(numeric.Max(pg.Width(), 60.0 + 19.0 * m))
+    return TemplatesFinish(d, i18n.Tr("Office Floor Plan"))
+}
+
+fn TemplatesCircuit() Document {
+    const d = NewDocument()
+    const bat = TemplatesPut(d, "elec-battery", 120.0, 260.0, i18n.Tr("9 V"))
+    const sw = TemplatesPut(d, "elec-switch-spst", 300.0, 120.0, i18n.Tr("S1"))
+    const res = TemplatesPut(d, "elec-resistor-iec", 520.0, 120.0, i18n.Tr("470 Ω"))
+    const led = TemplatesPut(d, "elec-led", 700.0, 260.0, i18n.Tr("LED1"))
+    const gnd = TemplatesPut(d, "elec-ground", 420.0, 420.0, "")
+    const c1 = TemplatesLink(d, bat.base, sw.base, "", RouteKind.Orthogonal, -1, -1)
+    const c2 = TemplatesLink(d, sw.base, res.base, "", RouteKind.Orthogonal, -1, -1)
+    const c3 = TemplatesLink(d, res.base, led.base, "", RouteKind.Orthogonal, -1, -1)
+    const c4 = TemplatesLink(d, led.base, gnd.base, "", RouteKind.Orthogonal, -1, -1)
+    const c5 = TemplatesLink(d, gnd.base, bat.base, "", RouteKind.Orthogonal, -1, -1)
+    const items = cells.Handles<Connector>()
+    items.Add(c1.Clone())
+    items.Add(c2.Clone())
+    items.Add(c3.Clone())
+    items.Add(c4.Clone())
+    items.Add(c5.Clone())
+    for c in items.Items() {
+        c.base.Style().SetArrowEnd(ArrowKind.None)
+        c.base.Style().SetStroke("#1e1e1e")
+    }
+    return TemplatesFinish(d, i18n.Tr("Electrical Circuit"))
+}
+
+fn TemplatesLogic() Document {
+    const d = NewDocument()
+    const a = TemplatesPut(d, "elec-terminal", 80.0, 160.0, "A")
+    const b = TemplatesPut(d, "elec-terminal", 80.0, 320.0, "B")
+    const xor = TemplatesPut(d, "logic-xor", 300.0, 140.0, "")
+    const andValue = TemplatesPut(d, "logic-and", 300.0, 320.0, "")
+    const s = TemplatesPut(d, "elec-terminal", 560.0, 160.0, i18n.Tr("Sum"))
+    const c = TemplatesPut(d, "elec-terminal", 560.0, 340.0, i18n.Tr("Carry"))
+    const items = cells.Handles<Shape>()
+    items.Add(a.Clone())
+    items.Add(b.Clone())
+    for pair in items.Items() {
+        const l1 = TemplatesLink(d, pair.base, xor.base, "", RouteKind.Orthogonal, -1, -1)
+        const l2 = TemplatesLink(d, pair.base, andValue.base, "", RouteKind.Orthogonal, -1, -1)
+        l1.base.Style().SetArrowEnd(ArrowKind.None)
+        l2.base.Style().SetArrowEnd(ArrowKind.None)
+    }
+    TemplatesLink(d, xor.base, s.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    TemplatesLink(d, andValue.base, c.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    return TemplatesFinish(d, i18n.Tr("Half Adder"))
+}
+
+fn TemplatesPid() Document {
+    const d = NewDocument()
+    const tank = TemplatesPut(d, "pid-tank-vertical", 100.0, 140.0, i18n.Tr("T-101"))
+    const v1 = TemplatesPut(d, "pid-gate-valve", 300.0, 330.0, "")
+    const pump = TemplatesPut(d, "pid-pump", 440.0, 310.0, i18n.Tr("P-101"))
+    const fv = TemplatesPut(d, "pid-control-valve", 620.0, 320.0, i18n.Tr("FV-101"))
+    const hx = TemplatesPut(d, "pid-hx-shell", 780.0, 300.0, i18n.Tr("E-101"))
+    const ft = TemplatesPut(d, "pid-flow-transmitter", 560.0, 170.0, i18n.Tr("FT"))
+    const fic = TemplatesPut(d, "pid-instrument-dcs", 700.0, 110.0, i18n.Tr("FIC"))
+    const lt = TemplatesPut(d, "pid-level-transmitter", 240.0, 120.0, i18n.Tr("LT"))
+    discard TemplatesLink(d, tank.base, v1.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, v1.base, pump.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, pump.base, fv.base, "", RouteKind.Orthogonal, -1, -1)
+    discard TemplatesLink(d, fv.base, hx.base, "", RouteKind.Orthogonal, -1, -1)
+    const items = cells.Handles<Connector>()
+    items.Add(TemplatesLink(d, ft.base, fic.base, "", RouteKind.Orthogonal, -1, -1))
+    items.Add(TemplatesLink(d, fic.base, fv.base, "", RouteKind.Orthogonal, -1, -1))
+    items.Add(TemplatesLink(d, lt.base, tank.base, "", RouteKind.Orthogonal, -1, -1))
+    for c in items.Items() {
+        c.base.Style().SetDash(DashKind.Dash)
+        c.base.Style().SetArrowEnd(ArrowKind.None)
+    }
+    return TemplatesFinish(d, i18n.Tr("Process and Instrumentation"))
+}
+
+fn TemplatesWireframe() Document {
+    const d = NewDocument()
+    const win = TemplatesPut(d, "ui-browser", 200.0, 40.0, i18n.Tr("Sign In"))
+    win.SetW(720.0)
+    win.SetH(520.0)
+    const head = TemplatesPut(d, "ui-heading", 420.0, 140.0, i18n.Tr("Welcome back"))
+    const user = TemplatesPut(d, "ui-text-field", 420.0, 210.0, i18n.Tr("Email"))
+    const pass = TemplatesPut(d, "ui-text-field", 420.0, 270.0, i18n.Tr("Password"))
+    const rem = TemplatesPut(d, "ui-checkbox", 420.0, 330.0, i18n.Tr("Remember me"))
+    const btn = TemplatesPut(d, "ui-button", 420.0, 380.0, i18n.Tr("Sign In"))
+    const lnk = TemplatesPut(d, "ui-link", 420.0, 440.0, i18n.Tr("Forgot password?"))
+    const items = cells.Handles<Shape>()
+    items.Add(head.Clone())
+    items.Add(user.Clone())
+    items.Add(pass.Clone())
+    items.Add(rem.Clone())
+    items.Add(btn.Clone())
+    items.Add(lnk.Clone())
+    for s in items.Items() {
+        s.base.SetContainerId(win.base.IdValue())
+    }
+    TemplatesToBack(d, win)
+    return TemplatesFinish(d, i18n.Tr("Wireframe"))
+}
+
+fn TemplatesFaultTree() Document {
+    const d = NewDocument()
+    const top = TemplatesPut(d, "ft-intermediate", 420.0, 40.0, i18n.Tr("Server outage"))
+    const orValue = TemplatesPut(d, "ft-or", 460.0, 150.0, "")
+    const power = TemplatesPut(d, "ft-intermediate", 220.0, 250.0, i18n.Tr("Power lost"))
+    const hw = TemplatesPut(d, "ft-basic", 640.0, 250.0, i18n.Tr("Disk failure"))
+    const andValue = TemplatesPut(d, "ft-and", 260.0, 360.0, "")
+    const grid = TemplatesPut(d, "ft-basic", 120.0, 460.0, i18n.Tr("Grid failure"))
+    const ups = TemplatesPut(d, "ft-basic", 360.0, 460.0, i18n.Tr("UPS failure"))
+    TemplatesLink(d, top.base, orValue.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    TemplatesLink(d, orValue.base, power.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    TemplatesLink(d, orValue.base, hw.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    TemplatesLink(d, power.base, andValue.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    TemplatesLink(d, andValue.base, grid.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    TemplatesLink(d, andValue.base, ups.base, "", RouteKind.Orthogonal, -1, -1).base.Style().SetArrowEnd(ArrowKind.None)
+    return TemplatesFinish(d, i18n.Tr("Fault Tree"))
+}
+
+fn TemplatesGantt() Document {
+    const d = NewDocument()
+    const g = GanttShapeSample()
+    g.base.SetX(60.0)
+    g.base.SetY(80.0)
+    g.base.SetW(980.0)
+    d.AddItem(g.base.base, -1)
+    const title = TemplatesAdd(d, "text", 60.0, 30.0, i18n.Tr("Project Schedule"), .None, 400.0, 36.0)
+    title.base.Style().SetFontSize(18.0)
+    title.base.Style().SetBold(true)
+    title.base.Style().SetHalign(TextHAlign.Left)
+    return TemplatesFinish(d, i18n.Tr("Project Schedule"))
+}

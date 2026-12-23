@@ -1,0 +1,485 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+@threadlocal
+var drawioChecksKept i32 = 0
+
+fn drawioChecks() i32 { drawioChecksKept.With(fn(value i32) i32 { value }) }
+
+fn drawioSetChecks(fresh i32) void {
+    drawioChecksKept.Edit(fn(&value i32) void capture(fresh) { value = fresh })
+}
+
+fn drawioCheck(cond bool, what String) void {
+    drawioSetChecks(drawioChecks() + 1)
+    if !cond {
+        panic(what)
+    }
+}
+
+fn drawioNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn drawioFixture(name String) String {
+    const root = cells.Or(values.EnvironmentText("DRAW_FIXTURES"), "../tests/fixtures")
+    return values.JoinPath([strings.Copy(root), "drawio", strings.Copy(name)])
+}
+
+fn drawioTinyPng() values.Octets {
+    const surf = drawing.NewPicture(4, 3)
+    const cr = surf.Canvas()
+    cr.SetSourceRgb(0.2, 0.4, 0.9)
+    cr.Paint()
+    const path = values.JoinPath([values.TemporaryDirectory(), "drawio-tiny.png"])
+    discard drawing.StatusOf(surf.WritePng(path))
+    var data = values.NoOctets()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(path) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        break
+    }
+    match failure {
+        Some(e): {
+            data = values.NewOctets(0)
+        }
+        None: {}
+    }
+    discard values.RemoveFile(path)
+    return data
+}
+
+fn drawioRich(&png values.Octets) Document {
+    const d = NewDocument()
+    const p = d.Page()
+    p.SetName("Main")
+    p.SetWidth(1400.0)
+    p.SetHeight(900.0)
+    p.SetBackground("#fdf6e3")
+    const l2 = NewLayer("layer2", "Annotations")
+    l2.SetVisible(false)
+    l2.SetLocked(true)
+    p.Layers().Add(l2.Clone())
+    const a = NewShape("process", 40.0, 40.0, 140.0, 70.0)
+    a.base.SetText("Receive\norder")
+    a.base.Style().SetFill("#dae8fc")
+    a.base.Style().SetStroke("#6c8ebf")
+    a.base.Style().SetStrokeWidth(2.5)
+    a.base.Style().SetDash(DashKind.DashDot)
+    a.base.Style().SetShadow(true)
+    a.base.Style().SetBold(true)
+    a.base.Style().SetItalic(true)
+    a.base.Style().SetUnderline(true)
+    a.base.Style().SetFontSize(14.0)
+    a.base.Style().SetFontFamily("Serif")
+    a.base.Style().SetTextColor("#112233")
+    a.base.Style().SetHalign(TextHAlign.Left)
+    a.base.Style().SetValign(TextVAlign.Top)
+    a.SetRotation(30.0)
+    a.SetFlipH(true)
+    a.base.SetField("Owner", "Ada")
+    a.base.SetField("Cost Center", "42")
+    a.base.SetLink("https://example.org")
+    d.AddItem(a.base, -1)
+    const b = NewShape("decision", 300.0, 40.0, 120.0, 80.0)
+    b.base.SetText("OK?")
+    d.AddItem(b.base, -1)
+    const r = NewShape("rounded-rectangle", 500.0, 40.0, 120.0, 60.0)
+    r.base.Style().SetCornerRadius(6.0)
+    r.base.Style().SetFillKind(FillKind.Linear)
+    r.base.Style().SetFill("#ffffff")
+    r.base.Style().SetFill2("#7ea6e0")
+    r.base.Style().SetGradientAngle(45.0)
+    r.base.Style().SetOpacity(0.8)
+    d.AddItem(r.base, -1)
+    const t = NewShape("triangle", 700.0, 40.0, 80.0, 60.0)
+    t.SetFlipV(true)
+    d.AddItem(t.base, -1)
+    const e = NewShape("ellipse", 820.0, 40.0, 90.0, 50.0)
+    e.base.Style().SetFill("#ff000080")
+    e.base.Style().SetStroke("none")
+    d.AddItem(e.base, -1)
+    const txt = NewShape("text", 40.0, 200.0, 160.0, 30.0)
+    ShapeLibraryApplyDefaults(txt)
+    txt.base.SetText("Free text")
+    d.AddItem(txt.base, -1)
+    const uml = NewShape("uml-class", 1000.0, 40.0, 160.0, 110.0)
+    ShapeLibraryApplyDefaults(uml)
+    uml.base.SetText(ShapeLibraryDefaultText("uml-class"))
+    d.AddItem(uml.base, -1)
+    const c1 = NewConnector()
+    c1.Src().SetItemId(a.base.IdValue())
+    c1.Src().SetPort(1)
+    c1.Dst().SetItemId(b.base.IdValue())
+    c1.Dst().SetPort(3)
+    c1.base.SetText("next")
+    c1.SetLabelPos(0.25)
+    c1.base.Style().SetArrowStart(ArrowKind.DiamondOpen)
+    c1.base.Style().SetArrowEnd(ArrowKind.Triangle)
+    c1.base.Style().SetDash(DashKind.Dash)
+    c1.base.Style().SetStroke("#aa0000")
+    c1.base.Style().SetStrokeWidth(2.0)
+    d.AddItem(c1.base, -1)
+    const c2 = NewConnector()
+    c2.SetRoute(RouteKind.Straight)
+    c2.Src().SetX(100.0)
+    c2.Src().SetY(400.0)
+    c2.Dst().SetX(300.0)
+    c2.Dst().SetY(450.0)
+    const items = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
+    items.Add(NewPoint(200.0, 380.0))
+    items.Add(NewPoint(250.0, 420.0))
+    c2.SetWaypoints(items.Clone())
+    c2.base.Style().SetArrowEnd(ArrowKind.CrowsFoot)
+    c2.base.Style().SetArrowStart(ArrowKind.One)
+    d.AddItem(c2.base, -1)
+    const c3 = NewConnector()
+    c3.SetRoute(RouteKind.Curved)
+    c3.Src().SetItemId(b.base.IdValue())
+    c3.Dst().SetItemId(r.base.IdValue())
+    c3.base.Style().SetArrowEnd(ArrowKind.Stealth)
+    c3.base.Style().SetFillKind(FillKind.Solid)
+    c3.base.Style().SetFill("#ffffcc")
+    d.AddItem(c3.base, -1)
+    const g1 = NewShape("rectangle", 400.0, 300.0, 60.0, 40.0)
+    const g2 = NewShape("star", 480.0, 320.0, 50.0, 50.0)
+    d.AddItem(g1.base, -1)
+    d.AddItem(g2.base, -1)
+    const items2 = cells.Handles<Item>()
+    items2.Add(g1.base.Clone())
+    items2.Add(g2.base.Clone())
+    const grp = d.Group(items2)
+    drawioCheck(!grp.IsNull(), "group created")
+    png = drawioTinyPng()
+    const img = NewImageShape()
+    img.SetBytes(png.Clone())
+    img.SetMime("image/png")
+    img.base.SetX(600.0)
+    img.base.SetY(300.0)
+    img.base.SetW(40.0)
+    img.base.SetH(30.0)
+    d.AddItem(img.base.base, -1)
+    const tb = NewTableShape(2, 3)
+    tb.base.SetX(40.0)
+    tb.base.SetY(500.0)
+    tb.base.SetW(300.0)
+    tb.base.SetH(80.0)
+    tb.SetCell(0, 0, "Item")
+    tb.SetCell(0, 1, "Qty")
+    tb.SetCell(1, 2, "9.50")
+    tb.SetColFracs(cells.RealsOf([0.5, 0.25, 0.25]))
+    tb.SetHeaderFill("#ccddee")
+    d.AddItem(tb.base.base, -1)
+    const ps = NewPathShape()
+    const path = NewPathData()
+    path.MoveTo(700.0, 300.0)
+    path.CurveTo(720.0, 260.0, 760.0, 260.0, 780.0, 300.0)
+    path.LineTo(740.0, 340.0)
+    path.Close()
+    ps.SetPagePath(path)
+    ps.base.base.Style().SetFill("#00ff00")
+    d.AddItem(ps.base.base, -1)
+    const hidden = NewShape("note", 1000.0, 300.0, 100.0, 60.0)
+    hidden.base.SetText("secret")
+    d.AddItem(hidden.base, -1)
+    hidden.base.SetLayerId("layer2")
+    const p2 = d.AddPage(-1, .Some("Lanes"))
+    d.SetPageIndex(1)
+    const pool = NewShape("pool", 0.0, 0.0, 500.0, 200.0)
+    pool.base.SetText("Pool")
+    d.AddItem(pool.base, -1)
+    const taskValue = NewShape("bpmn-task", 100.0, 50.0, 100.0, 60.0)
+    taskValue.base.SetText("Task")
+    d.AddItem(taskValue.base, -1)
+    const gw = NewShape("bpmn-gateway-parallel", 300.0, 60.0, 50.0, 50.0)
+    d.AddItem(gw.base, -1)
+    d.SetPageIndex(0)
+    RouterRouteAll(d.Pages().At(0))
+    RouterRouteAll(p2)
+    return d
+}
+
+fn drawioTestRoundTrip() Result<bool, values.Fault> {
+    var png = values.NoOctets()
+    const d = drawioRich(&png)
+    const got = DrawioSave(d) else fault { return .Err(fault) }
+    const xml = strings.Copy(got)
+    drawioCheck(strings.StartsWith(xml, "<?xml") && strings.Contains(xml, "<mxfile host=\"Singularity\""), "mxfile header")
+    drawioCheck(strings.Contains(xml, "shape=mxgraph.flowchart.decision"), "flowchart shape name")
+    drawioCheck(strings.Contains(xml, "<object "), "object wrapper")
+    const path = values.JoinPath([values.TemporaryDirectory(), "roundtrip.drawio"])
+    const done = values.WriteFile(path, values.OctetsOfText(xml)) else fault { return .Err(fault) }
+    discard done
+    const got2 = FormatsLoad(path) else fault { return .Err(fault) }
+    const back = got2.Clone()
+    discard values.RemoveFile(path)
+    drawioCheck(back.Pages().Size() == 2, "pages")
+    const p = back.Pages().At(0)
+    drawioCheck(p.Name() == "Main" && drawioNear(p.Width(), 1400.0, 0.05) && drawioNear(p.Height(), 900.0, 0.05), "page props")
+    drawioCheck(p.Background() == "#fdf6e3", "background")
+    drawioCheck(p.Layers().Size() == 2 && p.Layers().At(1).Name() == "Annotations" && !p.Layers().At(1).Visible() && p.Layers().At(1).Locked(), "layers")
+    const orig = d.Pages().At(0)
+    for it in orig.AllItems().Items() {
+        const got3 = p.Find(it.IdValue())
+        drawioCheck(!got3.IsNull(), "item " + it.IdValue() + " present")
+        drawioCheck(got3.LayerId() == it.LayerId() || it.LayerId() == "" && got3.LayerId() == p.Layers().At(0).IdValue(), "layer of " + it.IdValue())
+        drawioCheck(got3.Text() == it.Text(), "text of " + it.IdValue() + ": '" + got3.Text() + "' vs '" + it.Text() + "'")
+        const s = it.AsShape()
+        if !s.IsNull() {
+            const gs = got3.AsShape()
+            drawioCheck(!gs.IsNull() && gs.Kind() == s.Kind(), "kind of " + it.IdValue() + ": " + (gs.Kind() if !gs.IsNull() else "?"))
+            drawioCheck(drawioNear(gs.X(), s.X(), 0.05) && drawioNear(gs.Y(), s.Y(), 0.05) && drawioNear(gs.W(), s.W(), 0.05) && drawioNear(gs.H(), s.H(), 0.05), "geometry of " + it.IdValue())
+            drawioCheck(drawioNear(gs.Rotation(), s.Rotation(), 0.05) && gs.FlipH() == s.FlipH() && gs.FlipV() == s.FlipV(), "transform of " + it.IdValue())
+            if !s.base.IsImageShape() && !s.base.IsTableShape() {
+                drawioCheck(gs.base.Style().HasFill() == s.base.Style().HasFill(), "fill presence " + it.IdValue())
+                if s.base.Style().HasFill() {
+                    drawioCheck(gs.base.Style().Fill() == ToHex(drawioParse(s.base.Style().Fill()), true), "fill of " + it.IdValue() + ": " + gs.base.Style().Fill() + " vs " + s.base.Style().Fill())
+                }
+                drawioCheck(gs.base.Style().FillKind() == s.base.Style().FillKind(), "fill kind of " + it.IdValue())
+                drawioCheck(gs.base.Style().HasStroke() == s.base.Style().HasStroke(), "stroke presence " + it.IdValue())
+                if s.base.Style().HasStroke() {
+                    drawioCheck(gs.base.Style().Stroke() == s.base.Style().Stroke(), "stroke of " + it.IdValue())
+                }
+                drawioCheck(drawioNear(gs.base.Style().StrokeWidth(), s.base.Style().StrokeWidth(), 0.05), "stroke width " + it.IdValue())
+                drawioCheck(gs.base.Style().Dash() == s.base.Style().Dash(), "dash " + it.IdValue())
+                drawioCheck(drawioNear(gs.base.Style().FontSize(), s.base.Style().FontSize(), 0.05), "font size " + it.IdValue())
+                drawioCheck(gs.base.Style().FontFamily() == s.base.Style().FontFamily(), "font family " + it.IdValue())
+                drawioCheck(gs.base.Style().Bold() == s.base.Style().Bold() && gs.base.Style().Italic() == s.base.Style().Italic() && gs.base.Style().Underline() == s.base.Style().Underline(), "font flags " + it.IdValue())
+                drawioCheck(gs.base.Style().Halign() == s.base.Style().Halign() && gs.base.Style().Valign() == s.base.Style().Valign(), "align " + it.IdValue())
+                drawioCheck(gs.base.Style().TextColor() == s.base.Style().TextColor(), "text color " + it.IdValue())
+                drawioCheck(gs.base.Style().Shadow() == s.base.Style().Shadow(), "shadow " + it.IdValue())
+                drawioCheck(drawioNear(gs.base.Style().CornerRadius(), s.base.Style().CornerRadius(), 0.05), "radius " + it.IdValue())
+                drawioCheck(drawioNear(gs.base.Style().Opacity(), s.base.Style().Opacity(), 0.01), "opacity " + it.IdValue())
+            }
+        }
+        drawioCheck(got3.Fields().Size() == it.Fields().Size(), "field count " + it.IdValue())
+        for f in it.Fields().Items() {
+            const key = values.Replaced(f.Key(), " ", "_")
+            drawioCheck(cells.IsText(got3.GetField(key), f.Value()), "field " + f.Key() + " of " + it.IdValue())
+        }
+        drawioCheck(got3.Link() == it.Link(), "link " + it.IdValue())
+        const c = it.AsConnector()
+        if !c.IsNull() {
+            const gc = got3.AsConnector()
+            drawioCheck(!gc.IsNull(), "connector type")
+            drawioCheck(gc.Route() == c.Route(), "route of " + it.IdValue())
+            drawioCheck(gc.Src().ItemId() == c.Src().ItemId() && gc.Dst().ItemId() == c.Dst().ItemId(), "attachment " + it.IdValue())
+            drawioCheck(gc.Src().Port() == c.Src().Port() && gc.Dst().Port() == c.Dst().Port(), "ports " + it.IdValue() + ": " + format.I32(gc.Src().Port()) + "/" + format.I32(gc.Dst().Port()))
+            drawioCheck(gc.base.Style().ArrowStart() == c.base.Style().ArrowStart() && gc.base.Style().ArrowEnd() == c.base.Style().ArrowEnd(), "arrows " + it.IdValue())
+            drawioCheck(gc.base.Style().Dash() == c.base.Style().Dash() && gc.base.Style().Stroke() == c.base.Style().Stroke() && drawioNear(gc.base.Style().StrokeWidth(), c.base.Style().StrokeWidth(), 0.05), "edge stroke " + it.IdValue())
+            drawioCheck(drawioNear(gc.LabelPos(), c.LabelPos(), 0.001), "label pos " + it.IdValue())
+            drawioCheck(gc.Waypoints().Size() == c.Waypoints().Size(), "waypoints " + it.IdValue())
+            for i in range(0, c.Waypoints().Size(), 1) {
+                drawioCheck(drawioNear(gc.Waypoints().At(i).X, c.Waypoints().At(i).X, 0.05) && drawioNear(gc.Waypoints().At(i).Y, c.Waypoints().At(i).Y, 0.05), "waypoint pos")
+            }
+            if !c.Src().Attached() {
+                drawioCheck(drawioNear(gc.Src().X(), c.Src().X(), 0.05) && drawioNear(gc.Src().Y(), c.Src().Y(), 0.05), "free source")
+            }
+            drawioCheck((gc.base.Style().FillKind() == FillKind.None) == (c.base.Style().FillKind() == FillKind.None), "label background " + it.IdValue())
+        }
+    }
+    const grp = p.Items().At(drawioFirstGroup(orig.Items())).AsGroup()
+    drawioCheck(!grp.IsNull() && grp.Children().Size() == 2, "group preserved in order")
+    var img = NoImageShape()
+    var tb = NoTableShape()
+    var ps = NoPathShape()
+    for it in p.AllItems().Items() {
+        if it.IsImageShape() {
+            img = it.AsImageShape()
+        }
+        if it.IsTableShape() {
+            tb = it.AsTableShape()
+        }
+        if it.IsPathShape() {
+            ps = it.AsPathShape()
+        }
+    }
+    drawioCheck(!img.IsNull() && img.Bytes().Size() == png.Size() && img.Mime() == "image/png", "image bytes")
+    for i in range(0, png.Size(), 1) {
+        drawioCheck(i32.From(img.Bytes().At(i)) == i32.From(png.At(i)), "image byte")
+    }
+    drawioCheck(!tb.IsNull() && tb.Rows() == 2 && tb.Cols() == 3 && tb.GetCell(0, 1) == "Qty" && tb.GetCell(1, 2) == "9.50", "table cells")
+    drawioCheck(drawioNear(tb.ColFracs().At(0), 0.5, 0.001) && tb.HeaderRow() && tb.HeaderFill() == "#ccddee", "table layout")
+    drawioCheck(!ps.IsNull() && ps.IsClosed() && ps.Path().Segs().Size() == 4 && ps.Path().Segs().At(1).Kind() == SegKind.Curve, "path shape")
+    const uml = drawioFirstOf(p.AllItems(), "uml-class").AsShape()
+    drawioCheck(!uml.IsNull() && uml.base.Text() == ShapeLibraryDefaultText("uml-class"), "uml class sections")
+    const p2 = back.Pages().At(1)
+    drawioCheck(p2.Name() == "Lanes" && p2.Items().Size() == 3, "second page")
+    const taskValue = p2.Items().At(1).AsShape()
+    drawioCheck(taskValue.Kind() == "bpmn-task" && taskValue.base.ContainerId() == p2.Items().At(0).IdValue(), "container membership")
+    drawioCheck(p2.Items().At(2).AsShape().Kind() == "bpmn-gateway-parallel", "gateway kind")
+    const got3 = DrawioSave(back) else fault { return .Err(fault) }
+    const again = strings.Copy(got3)
+    const got4 = DrawioLoad(again) else fault { return .Err(fault) }
+    const back2 = got4.Clone()
+    drawioCheck(back2.Pages().At(0).AllItems().Size() == p.AllItems().Size(), "second round trip stable")
+    .Ok(true)
+}
+
+fn drawioParse(s String) Rgba {
+    var c = ZeroRgba()
+    discard ColorsParse(.Some(strings.Copy(s)), &c)
+    return c
+}
+
+fn drawioTestFixture() Result<bool, values.Fault> {
+    const got = FormatsLoad(drawioFixture("flow.drawio")) else fault { return .Err(fault) }
+    const d = got.Clone()
+    drawioCheck(d.Pages().Size() == 2, "fixture pages")
+    const p = d.Pages().At(0)
+    drawioCheck(p.Name() == "Order Flow" && drawioNear(p.Width(), 1169.0, 0.05) && drawioNear(p.Height(), 827.0, 0.05), "fixture page size")
+    drawioCheck(p.Background() == "#fafafa", "fixture background")
+    drawioCheck(p.Layers().Size() == 2 && p.Layers().At(0).Name() == "Main" && p.Layers().At(1).IdValue() == "notes" && !p.Layers().At(1).Visible() && p.Layers().At(1).Locked(), "fixture layers")
+    const start = p.Find("start").AsShape()
+    drawioCheck(!start.IsNull() && start.Kind() == "terminator" && start.base.Text() == "Start", "terminator")
+    drawioCheck(start.base.Style().Fill() == "#d5e8d4" && start.base.Style().Stroke() == "#82b366" && start.base.Style().Bold() && drawioNear(start.base.Style().FontSize(), 12.0, 0.05), "terminator style")
+    const chk = p.Find("check").AsShape()
+    drawioCheck(chk.Kind() == "diamond" && drawioNear(chk.W(), 120.0, 0.05) && drawioNear(chk.H(), 80.0, 0.05), "rhombus")
+    const ship = p.Find("ship").AsShape()
+    drawioCheck(ship.Kind() == "rounded-rectangle" && drawioNear(ship.base.Style().CornerRadius(), 12.0, 0.05), "rounded arc size")
+    drawioCheck(ship.base.Text() == "Ship\norder now", "html label stripped: '" + ship.base.Text() + "'")
+    drawioCheck(ship.base.Style().FillKind() == FillKind.Linear && ship.base.Style().Fill2() == "#7ea6e0" && drawioNear(ship.base.Style().GradientAngle(), 90.0, 0.05), "gradient")
+    drawioCheck(ship.base.Style().Dash() == DashKind.Dash && ship.base.Style().Shadow() && drawioNear(ship.Rotation(), 15.0, 0.05), "dash shadow rotation")
+    drawioCheck(ship.base.Style().Halign() == TextHAlign.Left && ship.base.Style().Valign() == TextVAlign.Top && ship.base.Style().TextColor() == "#333333", "text align")
+    drawioCheck(p.Find("db").AsShape().Kind() == "cylinder", "cylinder")
+    const docShape = p.Find("doc").AsShape()
+    drawioCheck(docShape.Kind() == "document" && docShape.FlipH(), "document flip")
+    const tri = p.Find("tri").AsShape()
+    drawioCheck(tri.Kind() == "triangle" && drawioNear(tri.Rotation(), 90.0, 0.05) && drawioNear(tri.W(), 80.0, 0.05) && drawioNear(tri.H(), 60.0, 0.05) && drawioNear(tri.Cx(), 630.0, 0.05) && drawioNear(tri.Cy(), 80.0, 0.05), "triangle direction")
+    const person = p.Find("person").AsShape()
+    drawioCheck(!person.IsNull() && person.base.Text() == "Ada Lovelace" && cells.IsText(person.base.GetField("Department"), "Research") && cells.IsText(person.base.GetField("Phone"), "555-0100"), "object fields")
+    drawioCheck(person.base.Link() == "https://example.org/ada" && person.base.Fields().Size() == 2, "object link")
+    const e1 = p.Find("e1").AsConnector()
+    drawioCheck(!e1.IsNull() && e1.Route() == RouteKind.Orthogonal && e1.Src().ItemId() == "start" && e1.Dst().ItemId() == "check", "edge e1")
+    drawioCheck(e1.Src().Port() == 2 && e1.Dst().Port() == 0, "exit entry ports")
+    drawioCheck(e1.base.Style().ArrowEnd() == ArrowKind.Stealth && e1.base.Style().ArrowStart() == ArrowKind.None, "default arrows")
+    const e2 = p.Find("e2").AsConnector()
+    drawioCheck(e2.base.Text() == "yes" && e2.base.Style().ArrowEnd() == ArrowKind.TriangleOpen && e2.base.Style().ArrowStart() == ArrowKind.Circle, "e2 arrows")
+    drawioCheck(e2.base.Style().Dash() == DashKind.Dot && drawioNear(e2.base.Style().StrokeWidth(), 2.0, 0.05) && e2.base.Style().Stroke() == "#ff0000", "e2 stroke")
+    drawioCheck(e2.Waypoints().Size() == 1 && drawioNear(e2.Waypoints().At(0).X, 210.0, 0.05) && e2.Src().Port() == 1 && e2.Dst().Port() == 3, "e2 points")
+    const e3 = p.Find("e3").AsConnector()
+    drawioCheck(e3.Route() == RouteKind.Curved && e3.base.Style().ArrowEnd() == ArrowKind.Diamond && e3.base.Text() == "query stock" && drawioNear(e3.LabelPos(), 0.25, 0.05), "edge label child")
+    drawioCheck(p.Find("e3label").IsNull(), "label cell consumed")
+    const e4 = p.Find("e4").AsConnector()
+    drawioCheck(e4.Route() == RouteKind.Straight && !e4.Src().Attached() && drawioNear(e4.Src().X(), 40.0, 0.05) && drawioNear(e4.Dst().Y(), 440.0, 0.05) && e4.base.Style().ArrowEnd() == ArrowKind.None, "free edge")
+    const lane = p.Find("lane").AsShape()
+    drawioCheck(lane.Kind() == "swimlane-h", "swimlane horizontal=0")
+    const pick = p.Find("pick").AsShape()
+    drawioCheck(drawioNear(pick.X(), 100.0, 0.05) && drawioNear(pick.Y(), 540.0, 0.05) && pick.base.ContainerId() == "lane", "container child absolute")
+    const e5 = p.Find("e5").AsConnector()
+    drawioCheck(e5.Src().ItemId() == "pick" && e5.Dst().ItemId() == "pack", "edge in container")
+    const grp = p.Find("grp").AsGroup()
+    drawioCheck(!grp.IsNull() && grp.Children().Size() == 2, "group")
+    const g1 = p.Find("g1").AsShape()
+    drawioCheck(g1.Kind() == "circle" && drawioNear(g1.X(), 700.0, 0.05) && drawioNear(g1.Y(), 300.0, 0.05), "group child absolute")
+    const g2 = p.Find("g2").AsShape()
+    drawioCheck(g2.Kind() == "data" && drawioNear(g2.X(), 800.0, 0.05) && drawioNear(g2.Y(), 340.0, 0.05), "group child 2")
+    const hidden = p.Find("hidden").AsShape()
+    drawioCheck(hidden.base.LayerId() == "notes" && hidden.Kind() == "note" && !p.ItemVisible(hidden.base), "hidden layer item")
+    const cls = p.Find("cls").AsShape()
+    drawioCheck(cls.Kind() == "uml-class" && cls.base.Text() == "Order\n--\n+ id: int\n--\n+ total(): float", "uml stack: '" + cls.base.Text() + "'")
+    drawioCheck(p.Find("cls-a").IsNull(), "stack children consumed")
+    drawioCheck(p.Find("gw").AsShape().Kind() == "bpmn-gateway-parallel", "bpmn gateway2")
+    const lbl = p.Find("lbl").AsShape()
+    drawioCheck(lbl.Kind() == "text" && !lbl.base.Style().HasFill() && !lbl.base.Style().HasStroke() && lbl.base.Style().FontFamily() == "Courier New" && drawioNear(lbl.base.Style().FontSize(), 9.0, 0.05), "text cell")
+    const p2 = d.Pages().At(1)
+    drawioCheck(p2.Name() == "Second" && p2.Find("start").IsNull() && !p2.Find("p2_start").IsNull(), "duplicate ids renamed: " + p2.Items().At(0).IdValue())
+    const other = p2.Items().At(0).AsShape()
+    drawioCheck(other.Kind() == "ellipse" && !other.base.Style().HasFill(), "fill none")
+    const pic = p2.Find("pic").AsImageShape()
+    drawioCheck(!pic.IsNull() && pic.Mime() == "image/svg+xml" && strings.Contains(FormatsAsText(pic.Bytes()), "<svg"), "svg image")
+    const tbl = p2.Find("tbl").AsTableShape()
+    drawioCheck(!tbl.IsNull() && tbl.Rows() == 2 && tbl.Cols() == 2 && tbl.GetCell(0, 0) == "Name" && tbl.GetCell(1, 1) == "3", "table import")
+    drawioCheck(drawioNear(tbl.ColFracs().At(1), 2.0 / 3.0, 0.01) && tbl.HeaderRow() && tbl.HeaderFill() == "#e6e6e6", "table widths")
+    RouterRouteAll(p)
+    drawioCheck(e1.Points().Size() >= 2, "routes after load")
+    .Ok(true)
+}
+
+fn drawioTestCompressed() Result<bool, values.Fault> {
+    const got = FormatsLoad(drawioFixture("compressed.drawio")) else fault { return .Err(fault) }
+    const d = got.Clone()
+    drawioCheck(d.Pages().Size() == 1 && d.Pages().At(0).Name() == "Compressed", "compressed page")
+    const p = d.Pages().At(0)
+    drawioCheck(drawioNear(p.Width(), 600.0, 0.05) && drawioNear(p.Height(), 400.0, 0.05), "compressed size")
+    const a = p.Find("a").AsShape()
+    drawioCheck(!a.IsNull() && a.base.Text() == "Café & Crème" && a.Kind() == "ellipse" && a.base.Style().Fill() == "#f8cecc", "compressed shape: " + (a.base.Text() if !a.IsNull() else "null"))
+    const b = p.Find("b").AsShape()
+    drawioCheck(b.Kind() == "terminator", "compressed terminator")
+    const c = p.Find("c").AsConnector()
+    drawioCheck(c.base.Text() == "100% sure" && c.Src().ItemId() == "a" && c.Dst().ItemId() == "b", "compressed edge")
+    const got2 = DrawioDeflate("<mxGraphModel><root><mxCell id=\"0\"/></root></mxGraphModel>") else fault { return .Err(fault) }
+    const packed = strings.Copy(got2)
+    const got3 = DrawioInflate(packed) else fault { return .Err(fault) }
+    drawioCheck(strings.StartsWith(got3, "<mxGraphModel>"), "deflate inflate")
+    const got4 = DrawioLoad("<mxGraphModel><root><mxCell id=\"0\"/><mxCell id=\"1\" parent=\"0\"/><mxCell id=\"x\" value=\"Hi\" vertex=\"1\" parent=\"1\"><mxGeometry x=\"1\" y=\"2\" width=\"3\" height=\"4\" as=\"geometry\"/></mxCell></root></mxGraphModel>") else fault { return .Err(fault) }
+    const bare = got4.Clone()
+    drawioCheck(bare.Pages().Size() == 1 && bare.Pages().At(0).Items().Size() == 1 && bare.Pages().At(0).Items().At(0).AsShape().Kind() == "rectangle", "bare model")
+    drawioCheck(DrawioStripHtml("a&lt;b&gt;<br/>c&#233;&#x41;") == "a<b>\ncéA", "entities")
+    var failed = false
+    var failure Option<values.Fault> = .None
+    while true {
+        const got5 = DrawioLoad("<html/>") else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            failed = true
+        }
+        None: {}
+    }
+    drawioCheck(failed, "rejects non drawio")
+    .Ok(true)
+}
+
+
+fn drawioFirstGroup(items cells.List<Item>) i32 {
+    for i in range(0, items.Size(), 1) {
+        if items.At(i).IsGroup() return i
+    }
+    -1
+}
+
+fn drawioFirstOf(items cells.List<Item>, kind String) Item {
+    for it in items.Items() {
+        if it.IsShape() && it.AsShape().Kind() == kind return it
+    }
+    NoItem()
+}
+
+test "drawio round trip" {
+    values.UseLocale()
+    match drawioTestRoundTrip() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "drawio fixture" {
+    values.UseLocale()
+    match drawioTestFixture() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "drawio compressed" {
+    values.UseLocale()
+    match drawioTestCompressed() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}

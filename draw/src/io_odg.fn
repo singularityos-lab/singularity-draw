@@ -1,0 +1,3580 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+import std.text as strings
+
+struct odgData {
+    made bool
+}
+
+struct Odg implements cells.Handle<Odg> {
+    cell cells.Cell<odgData>
+
+    fn Clone(self) Odg { Odg { cell = self.cell.Clone() } }
+
+    fn Same(self, other Odg) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoOdg() Odg { Odg { cell = cells.NullCell<odgData>() } }
+
+fn odgFields() odgData {
+
+    odgData {
+        made = true
+    }
+}
+
+fn freshOdg() Odg {
+
+    Odg { cell = cells.NewCell(odgFields()) }
+}
+
+fn NewOdg() Odg {
+    const made = freshOdg()
+    made
+}
+
+fn OdgLoad(data values.Octets) Result<Document, values.Fault> {
+    const got = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got.Clone()
+    const got2 = zip.ReadText("content.xml") else fault { return .Err(fault) }
+    const content = cells.CopyOption(got2)
+    if content.IsNone() {
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The drawing has no content.")))
+    }
+    const got3 = zip.ReadText("styles.xml") else fault { return .Err(fault) }
+    const styles = cells.CopyOption(got3)
+    const r = NewOdgReader()
+    r.SetZip(zip.Clone())
+    const got4 = r.Read(cells.OrEmpty(content), styles) else fault { return .Err(fault) }
+    return .Ok(got4.Clone())
+}
+
+fn OdgLoadFlat(text String) Result<Document, values.Fault> {
+    const r = NewOdgReader()
+    const got = r.Read(text, .None) else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn OdgSave(doc Document) Result<values.Octets, values.Fault> {
+    const w = NewOdgWriter(doc, false)
+    w.Build()
+    const zip = NewZipWriter()
+    const done = zip.AddText("mimetype", Mime(), false) else fault { return .Err(fault) }
+    discard done
+    const done2 = zip.AddText("content.xml", w.ContentXml(), true) else fault { return .Err(fault) }
+    discard done2
+    const done3 = zip.AddText("styles.xml", w.StylesXml(), true) else fault { return .Err(fault) }
+    discard done3
+    const done4 = zip.AddText("meta.xml", w.MetaXml(), true) else fault { return .Err(fault) }
+    discard done4
+    for pic in w.Pictures().Items() {
+        const done5 = zip.Add(pic.Path(), pic.Bytes(), false) else fault { return .Err(fault) }
+        discard done5
+    }
+    const done5 = zip.AddText("META-INF/manifest.xml", w.ManifestXml(), true) else fault { return .Err(fault) }
+    discard done5
+    return .Ok(zip.Finish())
+}
+
+fn OdgSaveFlat(doc Document) Result<String, values.Fault> {
+    const w = NewOdgWriter(doc, true)
+    w.Build()
+    return .Ok(w.FlatXml())
+}
+
+fn OdgParseTransform(t String) sit.Matrix {
+    return OdgReaderParseTransform(t)
+}
+
+fn OdgKindToOdf(kind String) String {
+    if kind == "rectangle" return "rectangle"
+    if kind == "rounded-rectangle" return "round-rectangle"
+    if kind == "ellipse" return "ellipse"
+    if kind == "circle" return "circle"
+    if kind == "triangle" return "isosceles-triangle"
+    if kind == "right-triangle" return "right-triangle"
+    if kind == "diamond" return "diamond"
+    if kind == "parallelogram" return "parallelogram"
+    if kind == "trapezoid" return "trapezoid"
+    if kind == "pentagon" return "pentagon"
+    if kind == "hexagon" return "hexagon"
+    if kind == "octagon" return "octagon"
+    if kind == "star" return "star5"
+    if kind == "star4" return "star4"
+    if kind == "cross" return "cross"
+    if kind == "heart" return "heart"
+    if kind == "cloud" return "cloud"
+    if kind == "cube" return "cube"
+    if kind == "cylinder" return "can"
+    if kind == "donut" return "ring"
+    if kind == "frame" return "frame"
+    if kind == "callout" return "round-rectangular-callout"
+    if kind == "arrow-right" return "right-arrow"
+    if kind == "arrow-left" return "left-arrow"
+    if kind == "arrow-up" return "up-arrow"
+    if kind == "arrow-down" return "down-arrow"
+    if kind == "arrow-left-right" return "left-right-arrow"
+    if kind == "arrow-up-down" return "up-down-arrow"
+    if kind == "arrow-quad" return "quad-arrow"
+    if kind == "arrow-notched" return "notched-right-arrow"
+    if kind == "chevron" return "chevron"
+    if kind == "arrow-pentagon" return "pentagon-right"
+    if kind == "process" return "flowchart-process"
+    if kind == "decision" return "flowchart-decision"
+    if kind == "terminator" return "flowchart-terminator"
+    if kind == "data" return "flowchart-data"
+    if kind == "predefined-process" return "flowchart-predefined-process"
+    if kind == "document" return "flowchart-document"
+    if kind == "multi-document" return "flowchart-multidocument"
+    if kind == "manual-input" return "flowchart-manual-input"
+    if kind == "manual-operation" return "flowchart-manual-operation"
+    if kind == "preparation" return "flowchart-preparation"
+    if kind == "delay" return "flowchart-delay"
+    if kind == "display" return "flowchart-display"
+    if kind == "database" return "flowchart-magnetic-disk"
+    if kind == "direct-access" return "flowchart-direct-access-storage"
+    if kind == "stored-data" return "flowchart-stored-data"
+    if kind == "internal-storage" return "flowchart-internal-storage"
+    if kind == "card" return "flowchart-card"
+    if kind == "punched-tape" return "flowchart-punched-tape"
+    if kind == "on-page" return "flowchart-connector"
+    if kind == "off-page" return "flowchart-off-page-connector"
+    if kind == "summing-junction" return "flowchart-summing-junction"
+    if kind == "or" return "flowchart-or"
+    if kind == "collate" return "flowchart-collate"
+    if kind == "sort" return "flowchart-sort"
+    if kind == "merge" return "flowchart-merge"
+    if kind == "extract" return "flowchart-extract"
+    return "non-primitive"
+}
+
+fn OdgOdfToKind(typeValue String) Option<String> {
+    if typeValue == "rectangle" || typeValue == "mso-spt1" return .Some("rectangle")
+    if typeValue == "round-rectangle" || typeValue == "mso-spt2" return .Some("rounded-rectangle")
+    if typeValue == "ellipse" return .Some("ellipse")
+    if typeValue == "circle" return .Some("circle")
+    if typeValue == "isosceles-triangle" return .Some("triangle")
+    if typeValue == "right-triangle" return .Some("right-triangle")
+    if typeValue == "diamond" return .Some("diamond")
+    if typeValue == "parallelogram" return .Some("parallelogram")
+    if typeValue == "trapezoid" return .Some("trapezoid")
+    if typeValue == "pentagon" return .Some("pentagon")
+    if typeValue == "hexagon" return .Some("hexagon")
+    if typeValue == "octagon" return .Some("octagon")
+    if typeValue == "star5" return .Some("star")
+    if typeValue == "star4" return .Some("star4")
+    if typeValue == "cross" return .Some("cross")
+    if typeValue == "heart" return .Some("heart")
+    if typeValue == "cloud" return .Some("cloud")
+    if typeValue == "cube" return .Some("cube")
+    if typeValue == "can" return .Some("cylinder")
+    if typeValue == "ring" return .Some("donut")
+    if typeValue == "frame" return .Some("frame")
+    if typeValue == "rectangular-callout" || typeValue == "round-rectangular-callout" {
+        return .Some("callout")
+    }
+    if typeValue == "right-arrow" return .Some("arrow-right")
+    if typeValue == "left-arrow" return .Some("arrow-left")
+    if typeValue == "up-arrow" return .Some("arrow-up")
+    if typeValue == "down-arrow" return .Some("arrow-down")
+    if typeValue == "left-right-arrow" return .Some("arrow-left-right")
+    if typeValue == "up-down-arrow" return .Some("arrow-up-down")
+    if typeValue == "quad-arrow" return .Some("arrow-quad")
+    if typeValue == "notched-right-arrow" return .Some("arrow-notched")
+    if typeValue == "chevron" return .Some("chevron")
+    if typeValue == "pentagon-right" return .Some("arrow-pentagon")
+    if typeValue == "flowchart-process" return .Some("process")
+    if typeValue == "flowchart-decision" return .Some("decision")
+    if typeValue == "flowchart-terminator" return .Some("terminator")
+    if typeValue == "flowchart-data" return .Some("data")
+    if typeValue == "flowchart-predefined-process" return .Some("predefined-process")
+    if typeValue == "flowchart-document" return .Some("document")
+    if typeValue == "flowchart-multidocument" return .Some("multi-document")
+    if typeValue == "flowchart-manual-input" return .Some("manual-input")
+    if typeValue == "flowchart-manual-operation" return .Some("manual-operation")
+    if typeValue == "flowchart-preparation" return .Some("preparation")
+    if typeValue == "flowchart-delay" return .Some("delay")
+    if typeValue == "flowchart-display" return .Some("display")
+    if typeValue == "flowchart-magnetic-disk" return .Some("database")
+    if typeValue == "flowchart-direct-access-storage" return .Some("direct-access")
+    if typeValue == "flowchart-stored-data" return .Some("stored-data")
+    if typeValue == "flowchart-internal-storage" return .Some("internal-storage")
+    if typeValue == "flowchart-card" return .Some("card")
+    if typeValue == "flowchart-punched-tape" return .Some("punched-tape")
+    if typeValue == "flowchart-connector" return .Some("on-page")
+    if typeValue == "flowchart-off-page-connector" return .Some("off-page")
+    if typeValue == "flowchart-summing-junction" return .Some("summing-junction")
+    if typeValue == "flowchart-or" return .Some("or")
+    if typeValue == "flowchart-collate" return .Some("collate")
+    if typeValue == "flowchart-sort" return .Some("sort")
+    if typeValue == "flowchart-merge" return .Some("merge")
+    if typeValue == "flowchart-extract" return .Some("extract")
+    return .None
+}
+
+fn OdgEnc(s String) String {
+    return platform.UriEscape(s, "", true)
+}
+
+fn OdgDec(s String) String {
+    return cells.Or(platform.UriUnescape(s, ""), s)
+}
+
+fn OdgEncodeFields(fields cells.List<DataField>) String {
+    const sb = cells.NewWriter()
+    for f in fields.Items() {
+        if sb.Len() > 0 {
+            sb.AppendChar(59)
+        }
+        sb.Append(OdgEnc(f.Key()))
+        sb.AppendChar(61)
+        sb.Append(OdgEnc(f.Value()))
+    }
+    return sb.Text()
+}
+
+fn OdgDecodeFields(s String, into cells.List<DataField>) void {
+    if s == "" return
+    for part in cells.Split(s, ";", 0).Items() {
+        const eq = cells.IndexOf(part, "=", 0)
+        if eq < 0 continue
+        into.Add(NewDataField(OdgDec(cells.Substring(part, 0, eq)), OdgDec(cells.Substring(part, eq + 1, -1))))
+    }
+}
+
+fn OdgEncodeLayers(layers cells.List<Layer>) String {
+    const sb = cells.NewWriter()
+    for l in layers.Items() {
+        if sb.Len() > 0 {
+            sb.AppendChar(59)
+        }
+        sb.Append(OdgEnc(l.IdValue()) + "," + OdgEnc(l.Name()) + "," + ("1" if l.Visible() else "0") + "," + ("1" if l.Locked() else "0") + "," + ("1" if l.Printable() else "0"))
+        if l.Raster() {
+            sb.Append(",raster," + PathDataFmt(l.Opacity(), 4) + "," + l.Blend().ToId())
+        }
+    }
+    return sb.Text()
+}
+
+fn OdgDecodeLayers(s String, into cells.List<Layer>) void {
+    for part in cells.Split(s, ";", 0).Items() {
+        const f = cells.Split(part, ",", 0)
+        if f.Size() < 5 continue
+        const l = NewLayer(OdgDec(f.At(0)), OdgDec(f.At(1)))
+        l.SetVisible(f.At(2) == "1")
+        l.SetLocked(f.At(3) == "1")
+        l.SetPrintable(f.At(4) == "1")
+        if f.Size() >= 8 && f.At(5) == "raster" {
+            l.SetRaster(true)
+            l.SetOpacity(numeric.Clamp(values.ParseReal(f.At(6)), 0.0, 1.0))
+            l.SetBlend(BlendModeFromId(.Some(f.At(7))))
+        }
+        into.Add(l.Clone())
+    }
+}
+
+fn OdgNcname(id String) String {
+    const sb = cells.NewWriter()
+    for i in range(0, cells.Length(id), 1) {
+        const c = cells.ByteAt(id, i)
+        if cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 45 || c == 46 {
+            sb.Append(values.ByteText(c))
+        } else {
+            sb.Append("_" + values.Hex(values.UlongOfI8(values.SmallOfU8(c)), 2))
+        }
+    }
+    var r = sb.Text()
+    if r == "" || !(cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(r, 0)))) || cells.ByteAt(r, 0) == 95) {
+        r = "id_" + r
+    }
+    return r
+}
+
+struct odgPictureData {
+    path String
+    bytes values.Octets
+    mime String
+}
+
+struct OdgPicture implements cells.Handle<OdgPicture> {
+    cell cells.Cell<odgPictureData>
+
+    fn Clone(self) OdgPicture { OdgPicture { cell = self.cell.Clone() } }
+
+    fn Same(self, other OdgPicture) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Path(self) String { cells.Read(self.cell, fn(data odgPictureData) String { strings.Copy(data.path) }) }
+
+    fn SetPath(self, value String) void { self.cell.Edit(fn(&data odgPictureData) void capture(value) { data.path = strings.Copy(value) }) }
+
+    fn Bytes(self) values.Octets { cells.Read(self.cell, fn(data odgPictureData) values.Octets { data.bytes.Clone() }) }
+
+    fn SetBytes(self, value values.Octets) void { self.cell.Edit(fn(&data odgPictureData) void capture(value) { data.bytes = value.Clone() }) }
+
+    fn Mime(self) String { cells.Read(self.cell, fn(data odgPictureData) String { strings.Copy(data.mime) }) }
+
+    fn SetMime(self, value String) void { self.cell.Edit(fn(&data odgPictureData) void capture(value) { data.mime = strings.Copy(value) }) }
+}
+
+fn NoOdgPicture() OdgPicture { OdgPicture { cell = cells.NullCell<odgPictureData>() } }
+
+fn odgPictureFields() odgPictureData {
+
+    odgPictureData {
+        path = ""
+        bytes = values.NoOctets()
+        mime = ""
+    }
+}
+
+fn freshOdgPicture() OdgPicture {
+
+    OdgPicture { cell = cells.NewCell(odgPictureFields()) }
+}
+
+fn NewOdgPicture() OdgPicture {
+    const made = freshOdgPicture()
+    made
+}
+
+struct odgWriterData {
+    doc Document
+    flat bool
+    body XmlWriter
+    autos cells.Writer
+    common cells.Writer
+    styleAutos cells.Writer
+    masters cells.Writer
+    graphicNames cells.Map<String, String>
+    paraNames cells.Map<String, String>
+    gradientNames cells.Map<String, String>
+    markers cells.Set<String>
+    dashes cells.Set<String>
+    layoutMasters cells.Map<String, String>
+    pageStyles cells.Map<String, String>
+    colStyles cells.Map<String, String>
+    rowStyles cells.Map<String, String>
+    layerNames cells.List<String>
+    pictures cells.List<OdgPicture>
+    picCount i32
+    spanNames cells.Map<String, String>
+}
+
+struct OdgWriter implements cells.Handle<OdgWriter> {
+    cell cells.Cell<odgWriterData>
+
+    fn Clone(self) OdgWriter { OdgWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other OdgWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) Document { cells.Read(self.cell, fn(data odgWriterData) Document { data.doc.Clone() }) }
+
+    fn SetDoc(self, value Document) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Flat(self) bool { cells.Read(self.cell, fn(data odgWriterData) bool { data.flat }) }
+
+    fn SetFlat(self, value bool) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.flat = value }) }
+
+    fn Body(self) XmlWriter { cells.Read(self.cell, fn(data odgWriterData) XmlWriter { data.body.Clone() }) }
+
+    fn SetBody(self, value XmlWriter) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.body = value.Clone() }) }
+
+    fn Autos(self) cells.Writer { cells.Read(self.cell, fn(data odgWriterData) cells.Writer { data.autos.Clone() }) }
+
+    fn SetAutos(self, value cells.Writer) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.autos = value.Clone() }) }
+
+    fn Common(self) cells.Writer { cells.Read(self.cell, fn(data odgWriterData) cells.Writer { data.common.Clone() }) }
+
+    fn SetCommon(self, value cells.Writer) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.common = value.Clone() }) }
+
+    fn StyleAutos(self) cells.Writer { cells.Read(self.cell, fn(data odgWriterData) cells.Writer { data.styleAutos.Clone() }) }
+
+    fn SetStyleAutos(self, value cells.Writer) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.styleAutos = value.Clone() }) }
+
+    fn Masters(self) cells.Writer { cells.Read(self.cell, fn(data odgWriterData) cells.Writer { data.masters.Clone() }) }
+
+    fn SetMasters(self, value cells.Writer) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.masters = value.Clone() }) }
+
+    fn GraphicNames(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.graphicNames.Clone() }) }
+
+    fn SetGraphicNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.graphicNames = value.Clone() }) }
+
+    fn ParaNames(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.paraNames.Clone() }) }
+
+    fn SetParaNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.paraNames = value.Clone() }) }
+
+    fn GradientNames(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.gradientNames.Clone() }) }
+
+    fn SetGradientNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.gradientNames = value.Clone() }) }
+
+    fn Markers(self) cells.Set<String> { cells.Read(self.cell, fn(data odgWriterData) cells.Set<String> { data.markers.Clone() }) }
+
+    fn SetMarkers(self, value cells.Set<String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.markers = value.Clone() }) }
+
+    fn Dashes(self) cells.Set<String> { cells.Read(self.cell, fn(data odgWriterData) cells.Set<String> { data.dashes.Clone() }) }
+
+    fn SetDashes(self, value cells.Set<String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.dashes = value.Clone() }) }
+
+    fn LayoutMasters(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.layoutMasters.Clone() }) }
+
+    fn SetLayoutMasters(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.layoutMasters = value.Clone() }) }
+
+    fn PageStyles(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.pageStyles.Clone() }) }
+
+    fn SetPageStyles(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.pageStyles = value.Clone() }) }
+
+    fn ColStyles(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.colStyles.Clone() }) }
+
+    fn SetColStyles(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.colStyles = value.Clone() }) }
+
+    fn RowStyles(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.rowStyles.Clone() }) }
+
+    fn SetRowStyles(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.rowStyles = value.Clone() }) }
+
+    fn LayerNames(self) cells.List<String> { cells.Read(self.cell, fn(data odgWriterData) cells.List<String> { data.layerNames.Clone() }) }
+
+    fn SetLayerNames(self, value cells.List<String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.layerNames = value.Clone() }) }
+
+    fn Pictures(self) cells.List<OdgPicture> { cells.Read(self.cell, fn(data odgWriterData) cells.List<OdgPicture> { data.pictures.Clone() }) }
+
+    fn SetPictures(self, value cells.List<OdgPicture>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.pictures = value.Clone() }) }
+
+    fn PicCount(self) i32 { cells.Read(self.cell, fn(data odgWriterData) i32 { data.picCount }) }
+
+    fn SetPicCount(self, value i32) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.picCount = value }) }
+
+    fn SpanNames(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgWriterData) cells.Map<String, String> { data.spanNames.Clone() }) }
+
+    fn SetSpanNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgWriterData) void capture(value) { data.spanNames = value.Clone() }) }
+
+    fn Build(self) void {
+        for p in self.Doc().Pages().Items() {
+            for l in p.Layers().Items() {
+                if !self.LayerNames().Contains(l.Name()) {
+                    self.LayerNames().Add(l.Name())
+                }
+            }
+        }
+        self.SetBody(NewXmlWriter(false, false))
+        discard self.Body().Start("office:body").Start("office:drawing")
+        discard self.Body().Attr("sdraw:grid", .Some(OdgWriterNum(self.Doc().GridSize(), 4))).Attr("sdraw:units", .Some(self.Doc().Units())).Attr("sdraw:title", .Some(self.Doc().Title())).Attr("sdraw:page-index", .Some(format.I32(self.Doc().PageIndex())))
+        for p2 in self.Doc().Pages().Items() {
+            self.WritePage(p2)
+        }
+        discard self.Body().End().End()
+        self.WriteCommonDefs()
+    }
+
+    fn MasterFor(self, p Page) String {
+        const key = OdgWriterNum(p.Width(), 3) + " " + OdgWriterNum(p.Height(), 3)
+        if self.LayoutMasters().Has(key) return cells.OrEmpty(self.LayoutMasters().Get(key))
+        const n = self.LayoutMasters().Size() + 1
+        const pm = "PM" + format.I32(n)
+        const master = "Default" if n == 1 else "Default_" + format.I32(n)
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:page-layout").Attr("style:name", .Some(strings.Copy(pm)))
+        discard w.Start("style:page-layout-properties").Attr("fo:margin-top", .Some("0cm")).Attr("fo:margin-bottom", .Some("0cm")).Attr("fo:margin-left", .Some("0cm")).Attr("fo:margin-right", .Some("0cm")).Attr("fo:page-width", .Some(OdgWriterCm(p.Width()))).Attr("fo:page-height", .Some(OdgWriterCm(p.Height()))).Attr("style:print-orientation", .Some("landscape") if p.Width() >= p.Height() else .Some("portrait")).End()
+        discard w.End()
+        self.StyleAutos().Append(w.Finish())
+        const m = NewXmlWriter(false, false)
+        discard m.Start("style:master-page").Attr("style:name", .Some(strings.Copy(master))).Attr("style:page-layout-name", .Some(strings.Copy(pm))).Attr("draw:style-name", .Some("Mdp1")).End()
+        self.Masters().Append(m.Finish())
+        self.LayoutMasters().Set(strings.Copy(key), strings.Copy(master))
+        return master
+    }
+
+    fn PageStyle(self, p Page) String {
+        const key = p.Background()
+        if self.PageStyles().Has(key) return cells.OrEmpty(self.PageStyles().Get(key))
+        const name = "dp" + format.I32(self.PageStyles().Size() + 1)
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:style").Attr("style:name", .Some(strings.Copy(name))).Attr("style:family", .Some("drawing-page"))
+        discard w.Start("style:drawing-page-properties").Attr("draw:background-size", .Some("full"))
+        var c = ZeroRgba()
+        if ColorsParse(.Some(p.Background()), &c) && c.A > 0.0 {
+            discard w.Attr("draw:fill", .Some("solid")).Attr("draw:fill-color", .Some(ToHex(c, false)))
+        } else {
+            discard w.Attr("draw:fill", .Some("none"))
+        }
+        discard w.End().End()
+        self.Autos().Append(w.Finish())
+        self.PageStyles().Set(strings.Copy(key), strings.Copy(name))
+        return name
+    }
+
+    fn WritePage(self, p Page) void {
+        const master = self.MasterFor(p)
+        const ps = self.PageStyle(p)
+        discard self.Body().Start("draw:page").Attr("draw:name", .Some(p.Name())).Attr("draw:style-name", .Some(strings.Copy(ps))).Attr("draw:master-page-name", .Some(strings.Copy(master)))
+        discard self.Body().Attr("sdraw:id", .Some(p.IdValue())).Attr("sdraw:width", .Some(OdgWriterNum(p.Width(), 4))).Attr("sdraw:height", .Some(OdgWriterNum(p.Height(), 4))).Attr("sdraw:background", .Some(p.Background())).Attr("sdraw:layers", .Some(OdgEncodeLayers(p.Layers()))).Attr("sdraw:active-layer", .Some(p.ActiveLayer()))
+        for it in p.Items().Items() {
+            self.WriteItem(p, it)
+        }
+        discard self.Body().End()
+    }
+
+    fn LayerName(self, p Page, it Item) String {
+        var l = p.FindLayer(it.LayerId())
+        if l.IsNull() && p.Layers().Size() > 0 {
+            l = p.Layers().At(0)
+        }
+        return l.Name() if !l.IsNull() else "layout"
+    }
+
+    fn CommonAttrs(self, p Page, it Item) void {
+        discard self.Body().Attr("draw:layer", .Some(self.LayerName(p, it)))
+        if it.Name() != "" {
+            discard self.Body().Attr("draw:name", .Some(it.Name()))
+        }
+        discard self.Body().Attr("sdraw:id", .Some(it.IdValue()))
+        if it.Name() != "" {
+            discard self.Body().Attr("sdraw:name", .Some(it.Name()))
+        }
+        if it.LayerId() != "" {
+            discard self.Body().Attr("sdraw:layer", .Some(it.LayerId()))
+        }
+        if it.Locked() {
+            discard self.Body().Attr("sdraw:locked", .Some("1"))
+        }
+        if it.ContainerId() != "" {
+            discard self.Body().Attr("sdraw:container", .Some(it.ContainerId()))
+        }
+        if it.Link() != "" {
+            discard self.Body().Attr("sdraw:link", .Some(it.Link()))
+        }
+        if it.Fields().Size() > 0 {
+            discard self.Body().Attr("sdraw:fields", .Some(OdgEncodeFields(it.Fields())))
+        }
+        discard self.Body().Attr("sdraw:style", .Some(it.Style().Serialize()))
+        if it.HasRichText() {
+            discard self.Body().Attr("sdraw:markup", .Some(it.Markup()))
+        }
+    }
+
+    fn IdAttrs(self, it Item) void {
+        const nc = OdgNcname(it.IdValue())
+        discard self.Body().Attr("draw:id", .Some(strings.Copy(nc))).Attr("xml:id", .Some(strings.Copy(nc)))
+    }
+
+    fn BoxAttrs(self, s Shape) void {
+        if s.Rotation() == 0.0 {
+            discard self.Body().Attr("svg:x", .Some(OdgWriterCm(s.X()))).Attr("svg:y", .Some(OdgWriterCm(s.Y())))
+            discard self.Body().Attr("svg:width", .Some(OdgWriterCm(s.W()))).Attr("svg:height", .Some(OdgWriterCm(s.H())))
+            return
+        }
+        discard self.Body().Attr("svg:width", .Some(OdgWriterCm(s.W()))).Attr("svg:height", .Some(OdgWriterCm(s.H())))
+        const r = s.Rotation() * numeric.Pi() / 180.0
+        const cx = s.X() + s.W() / 2.0
+        const cy = s.Y() + s.H() / 2.0
+        const ox = -s.W() / 2.0
+        const oy = -s.H() / 2.0
+        const tx = cx + ox * numeric.Cos(r) - oy * numeric.Sin(r)
+        const ty = cy + ox * numeric.Sin(r) + oy * numeric.Cos(r)
+        const a = DocumentNormalizeAngle(360.0 - s.Rotation()) * numeric.Pi() / 180.0
+        discard self.Body().Attr("draw:transform", .Some("rotate (" + OdgWriterNum(a, 8) + ") translate (" + OdgWriterCm(tx) + " " + OdgWriterCm(ty) + ")"))
+    }
+
+    fn ShapeNative(self, s Shape) void {
+        discard self.Body().Attr("sdraw:kind", .Some(s.Kind()))
+        discard self.Body().Attr("sdraw:box", .Some(OdgWriterNum(s.X(), 4) + " " + OdgWriterNum(s.Y(), 4) + " " + OdgWriterNum(s.W(), 4) + " " + OdgWriterNum(s.H(), 4)))
+        if s.Rotation() != 0.0 {
+            discard self.Body().Attr("sdraw:rotation", .Some(OdgWriterNum(s.Rotation(), 6)))
+        }
+        if s.FlipH() {
+            discard self.Body().Attr("sdraw:flip-h", .Some("1"))
+        }
+        if s.FlipV() {
+            discard self.Body().Attr("sdraw:flip-v", .Some("1"))
+        }
+    }
+
+    fn WriteItem(self, p Page, it Item) void {
+        const g = it.AsGroup()
+        if !g.IsNull() {
+            discard self.Body().Start("draw:g")
+            self.CommonAttrs(p, g.base)
+            if g.base.Text() != "" {
+                discard self.Body().Attr("sdraw:text", .Some(g.base.Text()))
+            }
+            for c in g.Children().Items() {
+                self.WriteItem(p, c)
+            }
+            discard self.Body().End()
+            return
+        }
+        const c = it.AsConnector()
+        if !c.IsNull() {
+            self.WriteConnector(p, c)
+            return
+        }
+        const img = it.AsImageShape()
+        if !img.IsNull() {
+            self.WriteImage(p, img)
+            return
+        }
+        const tb = it.AsTableShape()
+        if !tb.IsNull() {
+            self.WriteTable(p, tb)
+            return
+        }
+        const ps = it.AsPathShape()
+        if !ps.IsNull() {
+            self.WritePath(p, ps)
+            return
+        }
+        const s = it.AsShape()
+        if !s.IsNull() {
+            self.WriteCustom(p, s)
+        }
+    }
+
+    fn WriteCustom(self, p Page, s Shape) void {
+        discard self.Body().Start("draw:custom-shape")
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(s.base.Style(), false)))
+        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(s.base.Style())))
+        self.IdAttrs(s.base)
+        self.BoxAttrs(s)
+        self.CommonAttrs(p, s.base)
+        self.ShapeNative(s)
+        self.WriteText(s.base.Text(), s.base.Style(), true, false, s.base.RichRuns())
+        const geo = s.Geometry()
+        const vw = numeric.Max(numeric.Round(s.W() * 10.0), 1.0)
+        const vh = numeric.Max(numeric.Round(s.H() * 10.0), 1.0)
+        const kx = vw / s.W() if s.W() > 1e-6 else 10.0
+        const ky = vh / s.H() if s.H() > 1e-6 else 10.0
+        const sb = cells.NewWriter()
+        for part in geo.Parts().Items() {
+            for seg in part.Path().Segs().Items() {
+                if sb.Len() > 0 {
+                    sb.AppendChar(32)
+                }
+                const subject = seg.Kind()
+                match subject {
+                    Move: {
+                        sb.Append("M " + OdgWriterNum(seg.X() * kx, 1) + " " + OdgWriterNum(seg.Y() * ky, 1))
+                    }
+                    Line: {
+                        sb.Append("L " + OdgWriterNum(seg.X() * kx, 1) + " " + OdgWriterNum(seg.Y() * ky, 1))
+                    }
+                    Curve: {
+                        sb.Append("C " + OdgWriterNum(seg.X1() * kx, 1) + " " + OdgWriterNum(seg.Y1() * ky, 1) + " " + OdgWriterNum(seg.X2() * kx, 1) + " " + OdgWriterNum(seg.Y2() * ky, 1) + " " + OdgWriterNum(seg.X() * kx, 1) + " " + OdgWriterNum(seg.Y() * ky, 1))
+                    }
+                    Close: {
+                        sb.Append("Z")
+                    }
+                }
+            }
+            if part.Mode() == PartMode.Stroke {
+                sb.Append(" F")
+            } else {
+                if part.Mode() == PartMode.FillOnly {
+                    sb.Append(" S")
+                }
+            }
+            sb.Append(" N")
+        }
+        const tr = geo.TextRect()
+        discard self.Body().Start("draw:enhanced-geometry").Attr("svg:viewBox", .Some("0 0 " + OdgWriterNum(vw, 0) + " " + OdgWriterNum(vh, 0)))
+        discard self.Body().Attr("draw:type", .Some(OdgKindToOdf(s.Kind())))
+        discard self.Body().Attr("draw:text-areas", .Some(OdgWriterNum(tr.X * kx, 0) + " " + OdgWriterNum(tr.Y * ky, 0) + " " + OdgWriterNum((tr.X + tr.W) * kx, 0) + " " + OdgWriterNum((tr.Y + tr.H) * ky, 0)))
+        if s.FlipH() {
+            discard self.Body().Attr("draw:mirror-horizontal", .Some("true"))
+        }
+        if s.FlipV() {
+            discard self.Body().Attr("draw:mirror-vertical", .Some("true"))
+        }
+        if sb.Len() > 0 {
+            discard self.Body().Attr("draw:enhanced-path", .Some(sb.Text()))
+        }
+        discard self.Body().End()
+        discard self.Body().End()
+    }
+
+    fn WritePath(self, p Page, s PathShape) void {
+        const nw = numeric.Max(s.NaturalW(), 1e-3)
+        const nh = numeric.Max(s.NaturalH(), 1e-3)
+        const vw = numeric.Max(numeric.Round(nw * 100.0), 1.0)
+        const vh = numeric.Max(numeric.Round(nh * 100.0), 1.0)
+        const scaled = s.Path().Copy()
+        scaled.Scale(vw / nw, vh / nh)
+        discard self.Body().Start("draw:path")
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(s.base.base.Style(), !s.IsClosed())))
+        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(s.base.base.Style())))
+        self.IdAttrs(s.base.base)
+        self.BoxAttrs(s.base)
+        discard self.Body().Attr("svg:viewBox", .Some("0 0 " + OdgWriterNum(vw, 0) + " " + OdgWriterNum(vh, 0)))
+        discard self.Body().Attr("svg:d", .Some(scaled.ToSvg(0)))
+        self.CommonAttrs(p, s.base.base)
+        self.ShapeNative(s.base)
+        discard self.Body().Attr("sdraw:d", .Some(s.Path().ToSvg(4)))
+        discard self.Body().Attr("sdraw:natural", .Some(OdgWriterNum(s.NaturalW(), 4) + " " + OdgWriterNum(s.NaturalH(), 4)))
+        self.WriteText(s.base.base.Text(), s.base.base.Style(), true, false, s.base.base.RichRuns())
+        discard self.Body().End()
+    }
+
+    fn WriteImage(self, p Page, img ImageShape) void {
+        discard self.Body().Start("draw:frame")
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(img.base.base.Style(), false)))
+        self.IdAttrs(img.base.base)
+        self.BoxAttrs(img.base)
+        self.CommonAttrs(p, img.base.base)
+        self.ShapeNative(img.base)
+        discard self.Body().Attr("sdraw:mime", .Some(img.Mime()))
+        if img.base.base.Text() != "" {
+            discard self.Body().Attr("sdraw:text", .Some(img.base.base.Text()))
+        }
+        discard self.Body().Start("draw:image")
+        if self.Flat() {
+            discard self.Body().Start("office:binary-data").Text(values.EncodeBase64(img.Bytes())).End()
+        } else {
+            const pic = NewOdgPicture()
+            self.SetPicCount(self.PicCount() + 1)
+            pic.SetPath("Pictures/image" + format.I32(self.PicCount()) + "." + img.Extension())
+            pic.SetBytes(img.Bytes().Copy())
+            pic.SetMime(img.Mime())
+            self.Pictures().Add(pic.Clone())
+            discard self.Body().Attr("xlink:href", .Some(pic.Path())).Attr("xlink:type", .Some("simple")).Attr("xlink:show", .Some("embed")).Attr("xlink:actuate", .Some("onLoad"))
+            discard self.Body().Attr("draw:mime-type", .Some(img.Mime()))
+        }
+        discard self.Body().End()
+        discard self.Body().End()
+    }
+
+    fn ColStyle(self, width f64) String {
+        const key = OdgWriterNum(width, 4)
+        if self.ColStyles().Has(key) return cells.OrEmpty(self.ColStyles().Get(key))
+        const name = "co" + format.I32(self.ColStyles().Size() + 1)
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:style").Attr("style:name", .Some(strings.Copy(name))).Attr("style:family", .Some("table-column"))
+        discard w.Start("style:table-column-properties").Attr("style:column-width", .Some(OdgWriterCm(width))).End().End()
+        self.Autos().Append(w.Finish())
+        self.ColStyles().Set(strings.Copy(key), strings.Copy(name))
+        return name
+    }
+
+    fn RowStyle(self, height f64) String {
+        const key = OdgWriterNum(height, 4)
+        if self.RowStyles().Has(key) return cells.OrEmpty(self.RowStyles().Get(key))
+        const name = "ro" + format.I32(self.RowStyles().Size() + 1)
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:style").Attr("style:name", .Some(strings.Copy(name))).Attr("style:family", .Some("table-row"))
+        discard w.Start("style:table-row-properties").Attr("style:row-height", .Some(OdgWriterCm(height))).End().End()
+        self.Autos().Append(w.Finish())
+        self.RowStyles().Set(strings.Copy(key), strings.Copy(name))
+        return name
+    }
+
+    fn WriteTable(self, p Page, t TableShape) void {
+        discard self.Body().Start("draw:frame")
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(t.base.base.Style(), false)))
+        self.IdAttrs(t.base.base)
+        self.BoxAttrs(t.base)
+        self.CommonAttrs(p, t.base.base)
+        self.ShapeNative(t.base)
+        discard self.Body().Attr("sdraw:rows", .Some(format.I32(t.Rows()))).Attr("sdraw:cols", .Some(format.I32(t.Cols())))
+        discard self.Body().Attr("sdraw:header", .Some("1") if t.HeaderRow() else .Some("0")).Attr("sdraw:header-fill", .Some(t.HeaderFill()))
+        discard self.Body().Attr("sdraw:col-fracs", .Some(OdgWriterFracs(t.ColFracs()))).Attr("sdraw:row-fracs", .Some(OdgWriterFracs(t.RowFracs())))
+        if t.base.base.Text() != "" {
+            discard self.Body().Attr("sdraw:text", .Some(t.base.base.Text()))
+        }
+        discard self.Body().Start("table:table")
+        if t.HeaderRow() {
+            discard self.Body().Attr("table:use-first-row-styles", .Some("true"))
+        }
+        var c = 0
+        while c < t.Cols() {
+            discard self.Body().Start("table:table-column").Attr("table:style-name", .Some(self.ColStyle(t.ColX(c + 1) - t.ColX(c)))).End()
+            c += 1
+        }
+        var r = 0
+        while r < t.Rows() {
+            const header = r == 0 && t.HeaderRow()
+            if header {
+                discard self.Body().Start("table:table-header-rows")
+            }
+            discard self.Body().Start("table:table-row").Attr("table:style-name", .Some(self.RowStyle(t.RowY(r + 1) - t.RowY(r))))
+            var c2 = 0
+            while c2 < t.Cols() {
+                discard self.Body().Start("table:table-cell")
+                self.WriteText(t.GetCell(r, c2), t.base.base.Style(), false, true, cells.NullList<TextRun>())
+                discard self.Body().End()
+                c2 += 1
+            }
+            discard self.Body().End()
+            if header {
+                discard self.Body().End()
+            }
+            r += 1
+        }
+        discard self.Body().End()
+        discard self.Body().End()
+    }
+
+    fn WriteConnector(self, p Page, c Connector) void {
+        discard self.Body().Start("draw:connector")
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(c.base.Style(), true)))
+        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(c.base.Style())))
+        self.IdAttrs(c.base)
+        const typeValue = "line" if c.Route() == RouteKind.Straight else ("curve" if c.Route() == RouteKind.Curved else "standard")
+        discard self.Body().Attr("draw:type", .Some(strings.Copy(typeValue)))
+        const a = c.Points().At(0) if c.Points().Size() > 0 else NewPoint(c.Src().X(), c.Src().Y())
+        const b = c.Points().At(c.Points().Size() - 1) if c.Points().Size() > 0 else NewPoint(c.Dst().X(), c.Dst().Y())
+        discard self.Body().Attr("svg:x1", .Some(OdgWriterCm(a.X))).Attr("svg:y1", .Some(OdgWriterCm(a.Y))).Attr("svg:x2", .Some(OdgWriterCm(b.X))).Attr("svg:y2", .Some(OdgWriterCm(b.Y)))
+        if c.Src().Attached() && !p.Find(c.Src().ItemId()).IsNull() {
+            discard self.Body().Attr("draw:start-shape", .Some(OdgNcname(c.Src().ItemId())))
+            if c.Src().Port() >= 0 && c.Src().Port() < 4 {
+                discard self.Body().Attr("draw:start-glue-point", .Some(format.I32(c.Src().Port())))
+            }
+        }
+        if c.Dst().Attached() && !p.Find(c.Dst().ItemId()).IsNull() {
+            discard self.Body().Attr("draw:end-shape", .Some(OdgNcname(c.Dst().ItemId())))
+            if c.Dst().Port() >= 0 && c.Dst().Port() < 4 {
+                discard self.Body().Attr("draw:end-glue-point", .Some(format.I32(c.Dst().Port())))
+            }
+        }
+        self.CommonAttrs(p, c.base)
+        discard self.Body().Attr("sdraw:route", .Some(c.Route().ToId())).Attr("sdraw:label-pos", .Some(OdgWriterNum(c.LabelPos(), 6)))
+        if c.Jumps() {
+            discard self.Body().Attr("sdraw:jumps", .Some("1"))
+        }
+        discard self.Body().Attr("sdraw:src", .Some(c.Src().ItemId())).Attr("sdraw:src-port", .Some(format.I32(c.Src().Port()))).Attr("sdraw:src-pos", .Some(OdgWriterNum(c.Src().X(), 4) + " " + OdgWriterNum(c.Src().Y(), 4)))
+        discard self.Body().Attr("sdraw:dst", .Some(c.Dst().ItemId())).Attr("sdraw:dst-port", .Some(format.I32(c.Dst().Port()))).Attr("sdraw:dst-pos", .Some(OdgWriterNum(c.Dst().X(), 4) + " " + OdgWriterNum(c.Dst().Y(), 4)))
+        if c.Waypoints().Size() > 0 {
+            discard self.Body().Attr("sdraw:waypoints", .Some(NativeFormatPointsToString(c.Waypoints())))
+        }
+        self.WriteText(c.base.Text(), c.base.Style(), true, false, c.base.RichRuns())
+        discard self.Body().End()
+    }
+
+    fn WriteText(self, text String, st Style, withStyle bool, always bool, runs cells.List<TextRun>) void {
+        if text == "" && !always return
+        const ps Option<String> = .Some(self.ParaStyle(st)) if withStyle else .None
+        if !runs.IsNull() {
+            for line in SplitLines(runs).Items() {
+                discard self.Body().Start("text:p")
+                if !ps.IsNone() {
+                    discard self.Body().Attr("text:style-name", ps)
+                }
+                for r in line.Items() {
+                    if r.IsPlain() {
+                        self.WriteLine(r.Text())
+                        continue
+                    }
+                    discard self.Body().Start("text:span").Attr("text:style-name", .Some(self.SpanStyle(st, r)))
+                    self.WriteLine(r.Text())
+                    discard self.Body().End()
+                }
+                discard self.Body().End()
+            }
+            return
+        }
+        for line in cells.Split(text, "\n", 0).Items() {
+            discard self.Body().Start("text:p")
+            if !ps.IsNone() {
+                discard self.Body().Attr("text:style-name", ps)
+            }
+            self.WriteLine(line)
+            discard self.Body().End()
+        }
+    }
+
+    fn SpanStyle(self, st Style, r TextRun) String {
+        const key = r.FormatKey() + "|" + st.FontFamily() + "|" + OdgWriterNum(st.FontSize(), 3)
+        if self.SpanNames().Has(key) return cells.OrEmpty(self.SpanNames().Get(key))
+        const name = "T" + format.I32(self.SpanNames().Size() + 1)
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:style").Attr("style:name", .Some(strings.Copy(name))).Attr("style:family", .Some("text"))
+        discard w.Start("style:text-properties")
+        if r.Family() != "" {
+            discard w.Attr("fo:font-family", .Some(r.Family()))
+        }
+        if r.Size() > 0.0 || r.Big() {
+            discard w.Attr("fo:font-size", .Some(OdgWriterNum(r.EffSize(st), 3) + "pt"))
+        }
+        if r.Bold() {
+            discard w.Attr("fo:font-weight", .Some("bold"))
+        }
+        if r.Italic() {
+            discard w.Attr("fo:font-style", .Some("italic"))
+        }
+        if r.Color() != "" {
+            discard w.Attr("fo:color", .Some(RgbHex(r.Color())))
+        }
+        if r.Underline() {
+            discard w.Attr("style:text-underline-style", .Some("solid")).Attr("style:text-underline-width", .Some("auto")).Attr("style:text-underline-color", .Some("font-color"))
+        }
+        if r.Strike() {
+            discard w.Attr("style:text-line-through-style", .Some("solid"))
+        }
+        discard w.End().End()
+        self.Autos().Append(w.Finish())
+        self.SpanNames().Set(strings.Copy(key), strings.Copy(name))
+        return name
+    }
+
+    fn WriteLine(self, line String) void {
+        const buf = cells.NewWriter()
+        const n = cells.Length(line)
+        var i = 0
+        while i < n {
+            const c = cells.ByteAt(line, i)
+            if c == 9 {
+                if buf.Len() > 0 {
+                    discard self.Body().Text(buf.Text())
+                    buf.Truncate(0)
+                }
+                discard self.Body().Start("text:tab").End()
+                i += 1
+                continue
+            }
+            if c == 32 {
+                var j = i
+                while j < n && cells.ByteAt(line, j) == 32 {
+                    j += 1
+                }
+                const run = j - i
+                const literal = run == 1 && i > 0 && j < n && cells.ByteAt(line, i - 1) != 9 && cells.ByteAt(line, j) != 9
+                if literal {
+                    buf.AppendChar(32)
+                } else {
+                    if buf.Len() > 0 {
+                        discard self.Body().Text(buf.Text())
+                        buf.Truncate(0)
+                    }
+                    discard self.Body().Start("text:s")
+                    if run > 1 {
+                        discard self.Body().Attr("text:c", .Some(format.I32(run)))
+                    }
+                    discard self.Body().End()
+                }
+                i = j
+                continue
+            }
+            buf.Append(values.ByteText(c))
+            i += 1
+        }
+        if buf.Len() > 0 {
+            discard self.Body().Text(buf.Text())
+        }
+    }
+
+    fn ParaStyle(self, st Style) String {
+        const align = "start" if st.Halign() == TextHAlign.Left else ("end" if st.Halign() == TextHAlign.Right else "center")
+        if self.ParaNames().Has(align) return cells.OrEmpty(self.ParaNames().Get(align))
+        const name = "P" + format.I32(self.ParaNames().Size() + 1)
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:style").Attr("style:name", .Some(strings.Copy(name))).Attr("style:family", .Some("paragraph"))
+        discard w.Start("style:paragraph-properties").Attr("fo:text-align", .Some(strings.Copy(align))).End().End()
+        self.Autos().Append(w.Finish())
+        self.ParaNames().Set(strings.Copy(align), strings.Copy(name))
+        return name
+    }
+
+    fn GradientName(self, st Style) String {
+        const key = st.FillKind().ToId() + "|" + st.Fill() + "|" + st.Fill2() + "|" + OdgWriterNum(st.GradientAngle(), 3)
+        if self.GradientNames().Has(key) return cells.OrEmpty(self.GradientNames().Get(key))
+        const name = "Sd_gradient_" + format.I32(self.GradientNames().Size() + 1)
+        const w = NewXmlWriter(false, false)
+        discard w.Start("draw:gradient").Attr("draw:name", .Some(strings.Copy(name))).Attr("draw:display-name", .Some("Gradient " + format.I32(self.GradientNames().Size() + 1)))
+        discard w.Attr("draw:style", .Some("radial") if st.FillKind() == FillKind.Radial else .Some("linear"))
+        if st.FillKind() == FillKind.Radial {
+            discard w.Attr("draw:cx", .Some("50%")).Attr("draw:cy", .Some("50%"))
+        }
+        discard w.Attr("draw:start-color", .Some(RgbHex(st.Fill()))).Attr("draw:end-color", .Some(RgbHex(st.Fill2())))
+        discard w.Attr("draw:start-intensity", .Some("100%")).Attr("draw:end-intensity", .Some("100%"))
+        const tenths = values.IntOfF64(numeric.Round(DocumentNormalizeAngle(90.0 - st.GradientAngle()) * 10.0)) % 3600
+        discard w.Attr("draw:angle", .Some(format.I32(tenths))).Attr("draw:border", .Some("0%"))
+        discard w.End()
+        self.Common().Append(w.Finish())
+        self.GradientNames().Set(strings.Copy(key), strings.Copy(name))
+        return name
+    }
+
+    fn GraphicStyle(self, st Style, line bool) String {
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:style").Attr("style:name", .Some("@@")).Attr("style:family", .Some("graphic")).Attr("style:parent-style-name", .Some("standard"))
+        discard w.Start("style:graphic-properties")
+        var fc = ZeroRgba()
+        const hasFill = !line && st.FillKind() != FillKind.None && (st.FillKind() != FillKind.Solid || ColorsParse(.Some(st.Fill()), &fc) && fc.A > 0.0)
+        if !hasFill {
+            discard w.Attr("draw:fill", .Some("none"))
+        } else {
+            if st.FillKind() == FillKind.Solid {
+                discard ColorsParse(.Some(st.Fill()), &fc)
+                discard w.Attr("draw:fill", .Some("solid")).Attr("draw:fill-color", .Some(ToHex(fc, false)))
+                const op = fc.A * st.Opacity()
+                if op < 0.999 {
+                    discard w.Attr("draw:opacity", .Some(format.I32(values.IntOfF64(numeric.Round(op * 100.0))) + "%"))
+                }
+            } else {
+                discard w.Attr("draw:fill", .Some("gradient")).Attr("draw:fill-gradient-name", .Some(self.GradientName(st)))
+                if st.Opacity() < 0.999 {
+                    discard w.Attr("draw:opacity", .Some(format.I32(values.IntOfF64(numeric.Round(st.Opacity() * 100.0))) + "%"))
+                }
+            }
+        }
+        if !st.HasStroke() {
+            discard w.Attr("draw:stroke", .Some("none"))
+        } else {
+            if st.Dash() == DashKind.Solid {
+                discard w.Attr("draw:stroke", .Some("solid"))
+            } else {
+                discard self.Dashes().Add(st.Dash().ToId())
+                discard w.Attr("draw:stroke", .Some("dash")).Attr("draw:stroke-dash", .Some(OdgWriterDashName(st.Dash())))
+            }
+            var sc = ZeroRgba()
+            discard ColorsParse(.Some(st.Stroke()), &sc)
+            discard w.Attr("svg:stroke-color", .Some(ToHex(sc, false))).Attr("svg:stroke-width", .Some(OdgWriterCm(st.StrokeWidth())))
+            const sop = sc.A * st.Opacity()
+            if sop < 0.999 {
+                discard w.Attr("svg:stroke-opacity", .Some(format.I32(values.IntOfF64(numeric.Round(sop * 100.0))) + "%"))
+            }
+            discard w.Attr("draw:stroke-linejoin", .Some("round"))
+        }
+        const mw = (6.0 + st.StrokeWidth() * 2.2) * st.ArrowSize() * 0.9
+        if st.ArrowStart() != ArrowKind.None {
+            discard self.Markers().Add(st.ArrowStart().ToId())
+            discard w.Attr("draw:marker-start", .Some(OdgWriterMarkerName(st.ArrowStart()))).Attr("draw:marker-start-width", .Some(OdgWriterCm(mw)))
+        }
+        if st.ArrowEnd() != ArrowKind.None {
+            discard self.Markers().Add(st.ArrowEnd().ToId())
+            discard w.Attr("draw:marker-end", .Some(OdgWriterMarkerName(st.ArrowEnd()))).Attr("draw:marker-end-width", .Some(OdgWriterCm(mw)))
+        }
+        if st.Shadow() {
+            var shc = ZeroRgba()
+            if !ColorsParse(.Some(st.ShadowColor()), &shc) {
+                shc = NewRgba(0.0, 0.0, 0.0, 0.25)
+            }
+            discard w.Attr("draw:shadow", .Some("visible")).Attr("draw:shadow-offset-x", .Some(OdgWriterCm(st.ShadowDx()))).Attr("draw:shadow-offset-y", .Some(OdgWriterCm(st.ShadowDy())))
+            discard w.Attr("draw:shadow-color", .Some(ToHex(shc, false))).Attr("draw:shadow-opacity", .Some(format.I32(values.IntOfF64(numeric.Round(shc.A * 100.0))) + "%"))
+        } else {
+            discard w.Attr("draw:shadow", .Some("hidden"))
+        }
+        if !line {
+            discard w.Attr("draw:textarea-vertical-align", .Some(st.Valign().ToId()))
+            discard w.Attr("draw:textarea-horizontal-align", .Some("justify"))
+            discard w.Attr("draw:auto-grow-height", .Some("false")).Attr("draw:auto-grow-width", .Some("false"))
+            discard w.Attr("fo:wrap-option", .Some("wrap") if st.Wrap() else .Some("no-wrap"))
+            discard w.Attr("fo:padding-top", .Some("0.1cm")).Attr("fo:padding-bottom", .Some("0.1cm")).Attr("fo:padding-left", .Some("0.1cm")).Attr("fo:padding-right", .Some("0.1cm"))
+        }
+        discard w.End()
+        discard w.Start("style:paragraph-properties").Attr("fo:text-align", .Some("start") if st.Halign() == TextHAlign.Left else .Some("end" if st.Halign() == TextHAlign.Right else "center")).End()
+        discard w.Start("style:text-properties")
+        discard w.Attr("fo:font-family", .Some(st.FontFamily())).Attr("fo:font-size", .Some(OdgWriterNum(st.FontSize(), 3) + "pt"))
+        discard w.Attr("fo:font-weight", .Some("bold") if st.Bold() else .Some("normal")).Attr("fo:font-style", .Some("italic") if st.Italic() else .Some("normal"))
+        discard w.Attr("fo:color", .Some(RgbHex(st.TextColor())))
+        discard w.Attr("style:text-underline-style", .Some("solid") if st.Underline() else .Some("none"))
+        if st.Underline() {
+            discard w.Attr("style:text-underline-width", .Some("auto")).Attr("style:text-underline-color", .Some("font-color"))
+        }
+        discard w.Attr("style:text-line-through-style", .Some("solid") if st.Strike() else .Some("none"))
+        discard w.End()
+        discard w.End()
+        const frag = w.Finish()
+        if self.GraphicNames().Has(frag) return cells.OrEmpty(self.GraphicNames().Get(frag))
+        const name = "gr" + format.I32(self.GraphicNames().Size() + 1)
+        self.Autos().Append(values.Replaced(frag, "\"@@\"", "\"" + name + "\""))
+        self.GraphicNames().Set(strings.Copy(frag), strings.Copy(name))
+        return name
+    }
+
+    fn WriteCommonDefs(self) void {
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:default-style").Attr("style:family", .Some("graphic"))
+        discard w.Start("style:graphic-properties").Attr("svg:stroke-color", .Some("#2e3436")).Attr("draw:fill-color", .Some("#ffffff")).End()
+        discard w.Start("style:text-properties").Attr("fo:font-size", .Some("12pt")).End()
+        discard w.End()
+        discard w.Start("style:style").Attr("style:name", .Some("standard")).Attr("style:family", .Some("graphic"))
+        discard w.Start("style:graphic-properties").Attr("draw:stroke", .Some("solid")).Attr("svg:stroke-width", .Some("0cm")).Attr("svg:stroke-color", .Some("#2e3436")).Attr("draw:fill", .Some("solid")).Attr("draw:fill-color", .Some("#ffffff")).End()
+        discard w.End()
+        for d in self.Dashes().Keys().Items() {
+            const k = DashKindFromId(d)
+            discard w.Start("draw:stroke-dash").Attr("draw:name", .Some(OdgWriterDashName(k))).Attr("draw:style", .Some("rect"))
+            match k {
+                Dot: {
+                    discard w.Attr("draw:dots1", .Some("1")).Attr("draw:dots1-length", .Some("100%")).Attr("draw:distance", .Some("200%"))
+                }
+                DashDot: {
+                    discard w.Attr("draw:dots1", .Some("1")).Attr("draw:dots1-length", .Some("500%")).Attr("draw:dots2", .Some("1")).Attr("draw:dots2-length", .Some("100%")).Attr("draw:distance", .Some("200%"))
+                }
+                DashDotDot: {
+                    discard w.Attr("draw:dots1", .Some("1")).Attr("draw:dots1-length", .Some("500%")).Attr("draw:dots2", .Some("2")).Attr("draw:dots2-length", .Some("100%")).Attr("draw:distance", .Some("200%"))
+                }
+                LongDash: {
+                    discard w.Attr("draw:dots1", .Some("1")).Attr("draw:dots1-length", .Some("900%")).Attr("draw:distance", .Some("400%"))
+                }
+                _: {
+                    discard w.Attr("draw:dots1", .Some("1")).Attr("draw:dots1-length", .Some("400%")).Attr("draw:distance", .Some("300%"))
+                }
+            }
+            discard w.End()
+        }
+        for m in self.Markers().Keys().Items() {
+            const k = ArrowKindFromId(m)
+            var d2 Option<String> = .None
+            var vb = "0 0 20 30"
+            match k {
+                Open: {
+                    d2 = .Some("M10 0 L20 27 L17 30 L10 10 L3 30 L0 27 Z")
+                }
+                Stealth: {
+                    d2 = .Some("M10 0 L20 30 L10 22 L0 30 Z")
+                }
+                TriangleOpen: {
+                    d2 = .Some("M10 0 L20 30 L0 30 Z M10 8 L4 27 L16 27 Z")
+                }
+                Diamond: {
+                    d2 = .Some("M10 0 L20 15 L10 30 L0 15 Z")
+                }
+                DiamondOpen: {
+                    d2 = .Some("M10 0 L20 15 L10 30 L0 15 Z M10 6 L4 15 L10 24 L16 15 Z")
+                }
+                Circle: {
+                    d2 = .Some(NewPathDataEllipse(10.0, 10.0, 10.0, 10.0).ToSvg(2))
+                    vb = "0 0 20 20"
+                }
+                CircleOpen: {
+                    const ring = NewPathDataEllipse(10.0, 10.0, 10.0, 10.0)
+                    const hole = NewPathDataEllipse(10.0, 10.0, 6.0, 6.0)
+                    hole.Reverse()
+                    ring.Append(hole)
+                    d2 = .Some(ring.ToSvg(2))
+                    vb = "0 0 20 20"
+                }
+                Bar: {
+                    d2 = .Some("M0 0 L20 0 L20 4 L0 4 Z")
+                    vb = "0 0 20 4"
+                }
+                CrowsFoot: {
+                    d2 = .Some("M0 30 L10 0 L20 30 L18 30 L11 9 L11 30 L9 30 L9 9 L2 30 Z")
+                }
+                One: {
+                    d2 = .Some("M0 0 L20 0 L20 3 L0 3 Z M0 10 L20 10 L20 13 L0 13 Z M9 0 L11 0 L11 30 L9 30 Z")
+                }
+                _: {
+                    d2 = .Some("M10 0 L20 30 L0 30 Z")
+                }
+            }
+            discard w.Start("draw:marker").Attr("draw:name", .Some(OdgWriterMarkerName(k))).Attr("draw:display-name", .Some(k.ToId())).Attr("svg:viewBox", .Some(strings.Copy(vb))).Attr("svg:d", d2).End()
+        }
+        self.Common().Prepend(w.Finish())
+    }
+
+    fn LayerSet(self) String {
+        const w = NewXmlWriter(false, false)
+        discard w.Start("draw:layer-set")
+        const builtin = cells.TextsOf(["layout", "background", "backgroundobjects", "controls", "measurelines"])
+        for b in builtin.Items() {
+            discard w.Start("draw:layer").Attr("draw:name", .Some(strings.Copy(b))).End()
+        }
+        for n in self.LayerNames().Items() {
+            var dup = false
+            for b2 in builtin.Items() {
+                if b2 == n {
+                    dup = true
+                }
+            }
+            if dup continue
+            var found = NoLayer()
+            for p in self.Doc().Pages().Items() {
+                for l in p.Layers().Items() {
+                    if l.Name() == n && found.IsNull() {
+                        found = l.Clone()
+                    }
+                }
+            }
+            discard w.Start("draw:layer").Attr("draw:name", .Some(strings.Copy(n)))
+            if !found.IsNull() {
+                const display = ("always" if found.Printable() else "screen") if found.Visible() else ("printer" if found.Printable() else "none")
+                discard w.Attr("draw:display", .Some(strings.Copy(display)))
+                if found.Locked() {
+                    discard w.Attr("draw:protected", .Some("true"))
+                }
+            }
+            discard w.End()
+        }
+        discard w.End()
+        return w.Finish()
+    }
+
+    fn MasterStyles(self) String {
+        return "<office:master-styles>" + self.LayerSet() + self.Masters().Text() + "</office:master-styles>"
+    }
+
+    fn StylesBlock(self) String {
+        return "<office:styles>" + self.Common().Text() + "</office:styles>"
+    }
+
+    fn StyleAutosBlock(self) String {
+        const w = NewXmlWriter(false, false)
+        discard w.Start("style:style").Attr("style:name", .Some("Mdp1")).Attr("style:family", .Some("drawing-page"))
+        discard w.Start("style:drawing-page-properties").Attr("draw:background-size", .Some("full")).Attr("draw:fill", .Some("none")).End().End()
+        return self.StyleAutos().Text() + w.Finish()
+    }
+
+    fn ContentXml(self) String {
+        const sb = cells.NewWriterWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        sb.Append("<office:document-content" + OdgWriterNsDecl() + ">")
+        sb.Append("<office:automatic-styles>" + self.Autos().Text() + "</office:automatic-styles>")
+        sb.Append(self.Body().Finish())
+        sb.Append("</office:document-content>")
+        return sb.Text()
+    }
+
+    fn StylesXml(self) String {
+        const sb = cells.NewWriterWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        sb.Append("<office:document-styles" + OdgWriterNsDecl() + ">")
+        sb.Append(self.StylesBlock())
+        sb.Append("<office:automatic-styles>" + self.StyleAutosBlock() + "</office:automatic-styles>")
+        sb.Append(self.MasterStyles())
+        sb.Append("</office:document-styles>")
+        return sb.Text()
+    }
+
+    fn MetaInner(self) String {
+        const w = NewXmlWriter(false, false)
+        discard w.Start("office:meta")
+        discard w.Element("meta:generator", .Some("Singularity Draw"))
+        if self.Doc().Title() != "" {
+            discard w.Element("dc:title", .Some(self.Doc().Title()))
+        }
+        discard w.Element("dc:date", .Some(platform.DateTimeNowUtc().Format("%Y-%m-%dT%H:%M:%S")))
+        discard w.End()
+        return w.Finish()
+    }
+
+    fn MetaXml(self) String {
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-meta" + OdgWriterNsDecl() + ">" + self.MetaInner() + "</office:document-meta>"
+    }
+
+    fn ManifestXml(self) String {
+        const w = NewXmlWriter(true, false)
+        discard w.Start("manifest:manifest").Attr("xmlns:manifest", .Some(Manifest())).Attr("manifest:version", .Some("1.3"))
+        discard w.Start("manifest:file-entry").Attr("manifest:full-path", .Some("/")).Attr("manifest:version", .Some("1.3")).Attr("manifest:media-type", .Some(Mime())).End()
+        for part in cells.TextsOf(["content.xml", "styles.xml", "meta.xml"]).Items() {
+            discard w.Start("manifest:file-entry").Attr("manifest:full-path", .Some(strings.Copy(part))).Attr("manifest:media-type", .Some("text/xml")).End()
+        }
+        for pic in self.Pictures().Items() {
+            discard w.Start("manifest:file-entry").Attr("manifest:full-path", .Some(pic.Path())).Attr("manifest:media-type", .Some(pic.Mime())).End()
+        }
+        discard w.End()
+        return w.Finish()
+    }
+
+    fn FlatXml(self) String {
+        const sb = cells.NewWriterWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+        sb.Append("<office:document" + OdgWriterNsDecl() + " office:mimetype=\"" + Mime() + "\">")
+        sb.Append(self.MetaInner())
+        sb.Append(self.StylesBlock())
+        sb.Append("<office:automatic-styles>" + self.Autos().Text() + self.StyleAutosBlock() + "</office:automatic-styles>")
+        sb.Append(self.MasterStyles())
+        sb.Append(self.Body().Finish())
+        sb.Append("</office:document>")
+        return sb.Text()
+    }
+}
+
+fn NoOdgWriter() OdgWriter { OdgWriter { cell = cells.NullCell<odgWriterData>() } }
+
+fn odgWriterFields() odgWriterData {
+
+    odgWriterData {
+        doc = NoDocument()
+        flat = false
+        body = NoXmlWriter()
+        autos = cells.NewWriter()
+        common = cells.NewWriter()
+        styleAutos = cells.NewWriter()
+        masters = cells.NewWriter()
+        graphicNames = cells.TextTable()
+        paraNames = cells.TextTable()
+        gradientNames = cells.TextTable()
+        markers = cells.TextSet()
+        dashes = cells.TextSet()
+        layoutMasters = cells.TextTable()
+        pageStyles = cells.TextTable()
+        colStyles = cells.TextTable()
+        rowStyles = cells.TextTable()
+        layerNames = cells.Texts()
+        pictures = cells.Handles<OdgPicture>()
+        picCount = 0
+        spanNames = cells.TextTable()
+    }
+}
+
+fn freshOdgWriter() OdgWriter {
+
+    OdgWriter { cell = cells.NewCell(odgWriterFields()) }
+}
+
+fn NewOdgWriter(doc Document, flat bool) OdgWriter {
+    const made = freshOdgWriter()
+    made.SetDoc(doc.Clone())
+    made.SetFlat(flat)
+    made
+}
+
+fn OdgWriterNsDecl() String { " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:sdraw=\"urn:singularityos:draw:1\" office:version=\"1.3\"" }
+
+fn OdgWriterCm(px f64) String {
+    return Cm(px)
+}
+
+fn OdgWriterNum(v f64, d i32) String {
+    return PathDataFmt(v, d)
+}
+
+fn OdgWriterFracs(v cells.List<f64>) String {
+    const sb = cells.NewWriter()
+    for d in v.Items() {
+        if sb.Len() > 0 {
+            sb.AppendChar(32)
+        }
+        sb.Append(PathDataFmt(d, 8))
+    }
+    return sb.Text()
+}
+
+fn OdgWriterDashName(d DashKind) String {
+    return "Sd_" + values.Replaced(d.ToId(), "-", "_")
+}
+
+fn OdgWriterMarkerName(k ArrowKind) String {
+    return "Sd_" + values.Replaced(k.ToId(), "-", "_")
+}
+
+struct odfPendingData {
+    conn Connector
+    startRef String
+    endRef String
+    startGlue i32
+    endGlue i32
+}
+
+struct OdfPending implements cells.Handle<OdfPending> {
+    cell cells.Cell<odfPendingData>
+
+    fn Clone(self) OdfPending { OdfPending { cell = self.cell.Clone() } }
+
+    fn Same(self, other OdfPending) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Conn(self) Connector { cells.Read(self.cell, fn(data odfPendingData) Connector { data.conn.Clone() }) }
+
+    fn SetConn(self, value Connector) void { self.cell.Edit(fn(&data odfPendingData) void capture(value) { data.conn = value.Clone() }) }
+
+    fn StartRef(self) String { cells.Read(self.cell, fn(data odfPendingData) String { strings.Copy(data.startRef) }) }
+
+    fn SetStartRef(self, value String) void { self.cell.Edit(fn(&data odfPendingData) void capture(value) { data.startRef = strings.Copy(value) }) }
+
+    fn EndRef(self) String { cells.Read(self.cell, fn(data odfPendingData) String { strings.Copy(data.endRef) }) }
+
+    fn SetEndRef(self, value String) void { self.cell.Edit(fn(&data odfPendingData) void capture(value) { data.endRef = strings.Copy(value) }) }
+
+    fn StartGlue(self) i32 { cells.Read(self.cell, fn(data odfPendingData) i32 { data.startGlue }) }
+
+    fn SetStartGlue(self, value i32) void { self.cell.Edit(fn(&data odfPendingData) void capture(value) { data.startGlue = value }) }
+
+    fn EndGlue(self) i32 { cells.Read(self.cell, fn(data odfPendingData) i32 { data.endGlue }) }
+
+    fn SetEndGlue(self, value i32) void { self.cell.Edit(fn(&data odfPendingData) void capture(value) { data.endGlue = value }) }
+}
+
+fn NoOdfPending() OdfPending { OdfPending { cell = cells.NullCell<odfPendingData>() } }
+
+fn odfPendingFields() odfPendingData {
+
+    odfPendingData {
+        conn = NoConnector()
+        startRef = ""
+        endRef = ""
+        startGlue = 0
+        endGlue = 0
+    }
+}
+
+fn freshOdfPending() OdfPending {
+
+    OdfPending { cell = cells.NewCell(odfPendingFields()) }
+}
+
+fn NewOdfPending() OdfPending {
+    const made = freshOdfPending()
+    made
+}
+
+struct odgReaderData {
+    zip ZipReader
+    doc Document
+    graphicStyles cells.Map<String, xmldoc.Node>
+    paraStyles cells.Map<String, xmldoc.Node>
+    textStyles cells.Map<String, xmldoc.Node>
+    pageLayouts cells.Map<String, xmldoc.Node>
+    masterPages cells.Map<String, xmldoc.Node>
+    pageStyles cells.Map<String, xmldoc.Node>
+    colStyles cells.Map<String, xmldoc.Node>
+    rowStyles cells.Map<String, xmldoc.Node>
+    gradients cells.Map<String, xmldoc.Node>
+    dashes cells.Map<String, xmldoc.Node>
+    fontFaces cells.Map<String, String>
+    layerNodes cells.List<xmldoc.Node>
+    defaultGraphic xmldoc.Node
+    refIds cells.Map<String, String>
+    pending cells.List<OdfPending>
+    curPage Page
+    layerMap cells.Map<String, String>
+    spanFree bool
+    runSink cells.List<TextRun>
+    runProps cells.Map<String, String>
+    runBase Style
+}
+
+struct OdgReader implements cells.Handle<OdgReader> {
+    cell cells.Cell<odgReaderData>
+
+    fn Clone(self) OdgReader { OdgReader { cell = self.cell.Clone() } }
+
+    fn Same(self, other OdgReader) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Zip(self) ZipReader { cells.Read(self.cell, fn(data odgReaderData) ZipReader { data.zip.Clone() }) }
+
+    fn SetZip(self, value ZipReader) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.zip = value.Clone() }) }
+
+    fn Doc(self) Document { cells.Read(self.cell, fn(data odgReaderData) Document { data.doc.Clone() }) }
+
+    fn SetDoc(self, value Document) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn GraphicStyles(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.graphicStyles.Clone() }) }
+
+    fn SetGraphicStyles(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.graphicStyles = value.Clone() }) }
+
+    fn ParaStyles(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.paraStyles.Clone() }) }
+
+    fn SetParaStyles(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.paraStyles = value.Clone() }) }
+
+    fn TextStyles(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.textStyles.Clone() }) }
+
+    fn SetTextStyles(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.textStyles = value.Clone() }) }
+
+    fn PageLayouts(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.pageLayouts.Clone() }) }
+
+    fn SetPageLayouts(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.pageLayouts = value.Clone() }) }
+
+    fn MasterPages(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.masterPages.Clone() }) }
+
+    fn SetMasterPages(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.masterPages = value.Clone() }) }
+
+    fn PageStyles(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.pageStyles.Clone() }) }
+
+    fn SetPageStyles(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.pageStyles = value.Clone() }) }
+
+    fn ColStyles(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.colStyles.Clone() }) }
+
+    fn SetColStyles(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.colStyles = value.Clone() }) }
+
+    fn RowStyles(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.rowStyles.Clone() }) }
+
+    fn SetRowStyles(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.rowStyles = value.Clone() }) }
+
+    fn Gradients(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.gradients.Clone() }) }
+
+    fn SetGradients(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.gradients = value.Clone() }) }
+
+    fn Dashes(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, xmldoc.Node> { data.dashes.Clone() }) }
+
+    fn SetDashes(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.dashes = value.Clone() }) }
+
+    fn FontFaces(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, String> { data.fontFaces.Clone() }) }
+
+    fn SetFontFaces(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.fontFaces = value.Clone() }) }
+
+    fn LayerNodes(self) cells.List<xmldoc.Node> { cells.Read(self.cell, fn(data odgReaderData) cells.List<xmldoc.Node> { data.layerNodes.Clone() }) }
+
+    fn SetLayerNodes(self, value cells.List<xmldoc.Node>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.layerNodes = value.Clone() }) }
+
+    fn DefaultGraphic(self) xmldoc.Node { cells.Read(self.cell, fn(data odgReaderData) xmldoc.Node { data.defaultGraphic }) }
+
+    fn SetDefaultGraphic(self, value xmldoc.Node) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.defaultGraphic = value }) }
+
+    fn RefIds(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, String> { data.refIds.Clone() }) }
+
+    fn SetRefIds(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.refIds = value.Clone() }) }
+
+    fn Pending(self) cells.List<OdfPending> { cells.Read(self.cell, fn(data odgReaderData) cells.List<OdfPending> { data.pending.Clone() }) }
+
+    fn SetPending(self, value cells.List<OdfPending>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.pending = value.Clone() }) }
+
+    fn CurPage(self) Page { cells.Read(self.cell, fn(data odgReaderData) Page { data.curPage.Clone() }) }
+
+    fn SetCurPage(self, value Page) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.curPage = value.Clone() }) }
+
+    fn LayerMap(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, String> { data.layerMap.Clone() }) }
+
+    fn SetLayerMap(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.layerMap = value.Clone() }) }
+
+    fn SpanFree(self) bool { cells.Read(self.cell, fn(data odgReaderData) bool { data.spanFree }) }
+
+    fn SetSpanFree(self, value bool) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.spanFree = value }) }
+
+    fn RunSink(self) cells.List<TextRun> { cells.Read(self.cell, fn(data odgReaderData) cells.List<TextRun> { data.runSink.Clone() }) }
+
+    fn SetRunSink(self, value cells.List<TextRun>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.runSink = value.Clone() }) }
+
+    fn RunProps(self) cells.Map<String, String> { cells.Read(self.cell, fn(data odgReaderData) cells.Map<String, String> { data.runProps.Clone() }) }
+
+    fn SetRunProps(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.runProps = value.Clone() }) }
+
+    fn RunBase(self) Style { cells.Read(self.cell, fn(data odgReaderData) Style { data.runBase.Clone() }) }
+
+    fn SetRunBase(self, value Style) void { self.cell.Edit(fn(&data odgReaderData) void capture(value) { data.runBase = value.Clone() }) }
+
+    fn Read(self, content String, styles Option<String>) Result<Document, values.Fault> {
+        const got = XmlUtilParse(content) else fault { return .Err(fault) }
+        const cdoc = got
+        var sdoc = xmldoc.NoDocument()
+        var left Option<values.Fault> = .None
+        while true {
+            if !styles.IsNone() {
+                const got2 = XmlUtilParse(cells.OrEmpty(styles)) else fault {
+                    left = .Some(fault)
+                    break
+                }
+                sdoc = got2
+                self.IndexStyles(sdoc.Root())
+            }
+            const root = cdoc.Root()
+            self.IndexStyles(root)
+            self.SetDoc(NewDocument())
+            self.Doc().Pages().Clear()
+            const body = Child(root, "body", .Some(Office()))
+            var drawingNode = xmldoc.NoNode()
+            if !body.IsNull() {
+                drawingNode = Child(body, "drawing", .Some(Office()))
+                if drawingNode.IsNull() {
+                    drawingNode = Child(body, "presentation", .Some(Office()))
+                }
+            }
+            if drawingNode.IsNull() {
+                left = .Some(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The file is not an OpenDocument drawing.")))
+                break
+            }
+            const grid = OdgReaderA(drawingNode, NativeFormatNs(), "grid")
+            if !grid.IsNone() {
+                self.Doc().SetGridSize(values.ParseReal(cells.OrEmpty(grid)))
+            }
+            self.Doc().SetUnits(cells.Or(OdgReaderA(drawingNode, NativeFormatNs(), "units"), "px"))
+            self.Doc().SetTitle(cells.Or(OdgReaderA(drawingNode, NativeFormatNs(), "title"), ""))
+            var index = 0
+            for pn in Children(drawingNode, .Some("page"), .Some(Draw())).Items() {
+                index += 1
+                self.ReadPage(pn, index)
+            }
+            if self.Doc().Pages().Size() == 0 {
+                const p = NewPage(i18n.Tr("Page 1"))
+                p.SetIdValue("page1")
+                self.Doc().Pages().Add(p.Clone())
+            }
+            const pi = OdgReaderA(drawingNode, NativeFormatNs(), "page-index")
+            self.Doc().SetPageIndex(numeric.ClampInt(numeric.ParseInt(cells.OrEmpty(pi)), 0, self.Doc().Pages().Size() - 1) if !pi.IsNone() else 0)
+            if self.Doc().Title() == "" {
+                const meta = Find(root, "title", .Some(Dc()))
+                if !meta.IsNull() {
+                    self.Doc().SetTitle(XmlUtilText(meta))
+                }
+            }
+            break
+        }
+        if !sdoc.IsNull() {
+        }
+        match left {
+            Some(raised): {
+                return .Err(raised)
+            }
+            None: {}
+        }
+        self.Doc().SyncIds()
+        self.Doc().EnsureIds()
+        for p in self.Doc().Pages().Items() {
+            RouterRouteAll(p)
+        }
+        self.Doc().SetModified(false)
+        self.Doc().ClearHistory()
+        return .Ok(self.Doc())
+    }
+
+    fn IndexStyles(self, root xmldoc.Node) void {
+        for block in Children(root, .None, .None).Items() {
+            const name = block.Name()
+            if name == "font-face-decls" {
+                for ff in Children(block, .Some("font-face"), .Some(Style())).Items() {
+                    const n = OdgReaderA(ff, Style(), "name")
+                    const fam = OdgReaderA(ff, Svg(), "font-family")
+                    if !n.IsNone() && !fam.IsNone() {
+                        self.FontFaces().Set(cells.OrEmpty(n), values.Replaced(values.Replaced(cells.OrEmpty(fam), "'", ""), "\"", ""))
+                    }
+                }
+            } else {
+                if name == "styles" || name == "automatic-styles" {
+                    for st in Children(block, .None, .None).Items() {
+                        self.IndexStyle(st)
+                    }
+                } else {
+                    if name == "master-styles" {
+                        for mp in Children(block, .None, .None).Items() {
+                            if mp.Name() == "master-page" {
+                                const n = OdgReaderA(mp, Style(), "name")
+                                if !n.IsNone() {
+                                    self.MasterPages().Set(cells.OrEmpty(n), mp)
+                                }
+                            } else {
+                                if mp.Name() == "layer-set" {
+                                    for l in Children(mp, .Some("layer"), .Some(Draw())).Items() {
+                                        self.LayerNodes().Add(l)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if name == "body" {
+                            for dr in Children(block, .None, .None).Items() {
+                                const ls = Child(dr, "layer-set", .Some(Draw()))
+                                if !ls.IsNull() {
+                                    for l in Children(ls, .Some("layer"), .Some(Draw())).Items() {
+                                        self.LayerNodes().Add(l)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn IndexStyle(self, st xmldoc.Node) void {
+        const name = values.EitherText(OdgReaderA(st, Style(), "name"), OdgReaderA(st, Draw(), "name"))
+        const subject = st.Name()
+        if subject == "default-style" {
+            if cells.IsText(OdgReaderA(st, Style(), "family"), "graphic") {
+                self.SetDefaultGraphic(st)
+            }
+        }
+        if subject == "style" {
+            while true {
+                if name.IsNone() break
+                const fam = cells.Or(OdgReaderA(st, Style(), "family"), "")
+                if fam == "graphic" || fam == "presentation" {
+                    self.GraphicStyles().Set(cells.OrEmpty(name), st)
+                }
+                if fam == "paragraph" {
+                    self.ParaStyles().Set(cells.OrEmpty(name), st)
+                }
+                if fam == "text" {
+                    self.TextStyles().Set(cells.OrEmpty(name), st)
+                }
+                if fam == "drawing-page" {
+                    self.PageStyles().Set(cells.OrEmpty(name), st)
+                }
+                if fam == "table-column" {
+                    self.ColStyles().Set(cells.OrEmpty(name), st)
+                }
+                if fam == "table-row" {
+                    self.RowStyles().Set(cells.OrEmpty(name), st)
+                }
+                break
+            }
+        }
+        if subject == "page-layout" {
+            if !name.IsNone() {
+                self.PageLayouts().Set(cells.OrEmpty(name), st)
+            }
+        }
+        if subject == "gradient" {
+            if !name.IsNone() {
+                self.Gradients().Set(cells.OrEmpty(name), st)
+            }
+        }
+        if subject == "stroke-dash" {
+            if !name.IsNone() {
+                self.Dashes().Set(cells.OrEmpty(name), st)
+            }
+        }
+    }
+
+    fn CollectProps(self, st xmldoc.Node, into cells.Map<String, String>, family cells.Map<String, xmldoc.Node>, depth i32) void {
+        if st.IsNull() || depth > 12 return
+        const parent = OdgReaderA(st, Style(), "parent-style-name")
+        if !parent.IsNone() && family.Has(cells.OrEmpty(parent)) {
+            self.CollectProps(values.ValueOr<xmldoc.Node>(family.Get(cells.OrEmpty(parent)), xmldoc.NoNode()), into, family, depth + 1)
+        }
+        for pn in Children(st, .None, .None).Items() {
+            if !strings.EndsWith(pn.Name(), "-properties") continue
+            var at = pn.Properties()
+            while !at.IsNull() {
+                into.Set(at.Name(), at.Children().Content() if !at.Children().IsNull() else "")
+                at = at.Next()
+            }
+        }
+    }
+
+    fn GraphicProps(self, name Option<String>) cells.Map<String, String> {
+        const props = cells.TextTable()
+        if !self.DefaultGraphic().IsNull() {
+            self.CollectProps(self.DefaultGraphic(), props, self.GraphicStyles(), 0)
+        }
+        if !name.IsNone() && self.GraphicStyles().Has(cells.OrEmpty(name)) {
+            self.CollectProps(values.ValueOr<xmldoc.Node>(self.GraphicStyles().Get(cells.OrEmpty(name)), xmldoc.NoNode()), props, self.GraphicStyles(), 0)
+        }
+        return props
+    }
+
+    fn MergeStyle(self, props cells.Map<String, String>, family cells.Map<String, xmldoc.Node>, name Option<String>) void {
+        if !name.IsNone() && family.Has(cells.OrEmpty(name)) {
+            self.CollectProps(values.ValueOr<xmldoc.Node>(family.Get(cells.OrEmpty(name)), xmldoc.NoNode()), props, family, 0)
+        }
+    }
+
+    fn ArrowFor(self, name Option<String>) ArrowKind {
+        if name.IsNone() || cells.IsText(name, "") return ArrowKind.None
+        if strings.StartsWith(cells.OrEmpty(name), "Sd_") {
+            const k = ArrowKindFromId(values.Replaced(cells.Substring(cells.OrEmpty(name), 3, -1), "_", "-"))
+            if k != ArrowKind.None return k
+        }
+        const n = values.Down(values.Replaced(cells.OrEmpty(name), "_20_", " "))
+        if strings.Contains(n, "circle") || strings.Contains(n, "oval") {
+            return ArrowKind.CircleOpen if strings.Contains(n, "unfilled") else ArrowKind.Circle
+        }
+        if strings.Contains(n, "diamond") || strings.Contains(n, "square 45") {
+            return ArrowKind.DiamondOpen if strings.Contains(n, "unfilled") else ArrowKind.Diamond
+        }
+        if strings.Contains(n, "line arrow") || strings.Contains(n, "open") return ArrowKind.Open
+        if strings.Contains(n, "stealth") || strings.Contains(n, "concave") return ArrowKind.Stealth
+        if strings.Contains(n, "unfilled") return ArrowKind.TriangleOpen
+        if strings.Contains(n, "dimension") || strings.Contains(n, "line short") || n == "line" return ArrowKind.Bar
+        if strings.Contains(n, "crow") return ArrowKind.CrowsFoot
+        return ArrowKind.Triangle
+    }
+
+    fn DashFor(self, name Option<String>) DashKind {
+        if name.IsNone() return DashKind.Dash
+        if strings.StartsWith(cells.OrEmpty(name), "Sd_") return DashKindFromId(values.Replaced(cells.Substring(cells.OrEmpty(name), 3, -1), "_", "-"))
+        if !self.Dashes().Has(cells.OrEmpty(name)) return DashKind.Dash
+        const d = values.ValueOr<xmldoc.Node>(self.Dashes().Get(cells.OrEmpty(name)), xmldoc.NoNode())
+        const dots1 = numeric.ParseInt(cells.Or(OdgReaderA(d, Draw(), "dots1"), "0"))
+        const dots2 = numeric.ParseInt(cells.Or(OdgReaderA(d, Draw(), "dots2"), "0"))
+        const l1 = cells.Or(OdgReaderA(d, Draw(), "dots1-length"), "")
+        const len1 = OdgReaderPercent(l1) if strings.EndsWith(l1, "%") else ParseLength(.Some(strings.Copy(l1)), 0.0) / 2.0
+        if dots2 >= 2 return DashKind.DashDotDot
+        if dots2 == 1 && dots1 >= 1 return DashKind.DashDot
+        if dots1 >= 1 && len1 <= 1.5 return DashKind.Dot
+        if len1 >= 7.0 return DashKind.LongDash
+        return DashKind.Dash
+    }
+
+    fn ApplyProps(self, st Style, p cells.Map<String, String>, line bool) void {
+        var fill = cells.OrEmpty(values.EitherText(p.Get("fill"), .Some("solid") if p.Has("fill-color") else .Some("")))
+        if line {
+            fill = "none"
+        }
+        const subject = strings.Copy(fill)
+        if subject == "none" {
+            st.SetFillKind(FillKind.None)
+        }
+        if subject == "gradient" {
+            const gname = p.Get("fill-gradient-name")
+            if !gname.IsNone() && self.Gradients().Has(cells.OrEmpty(gname)) {
+                const g = values.ValueOr<xmldoc.Node>(self.Gradients().Get(cells.OrEmpty(gname)), xmldoc.NoNode())
+                const gs = cells.Or(OdgReaderA(g, Draw(), "style"), "linear")
+                st.SetFillKind(FillKind.Radial if gs == "radial" || gs == "ellipsoid" || gs == "square" || gs == "rectangular" else FillKind.Linear)
+                st.SetFill(cells.Or(OdgReaderA(g, Draw(), "start-color"), "#ffffff"))
+                st.SetFill2(cells.Or(OdgReaderA(g, Draw(), "end-color"), "#000000"))
+                const ang = cells.Or(OdgReaderA(g, Draw(), "angle"), "0")
+                var deg = 0.0
+                if strings.EndsWith(ang, "deg") {
+                    deg = values.ParseReal(cells.Substring(ang, 0, cells.Length(ang) - 3))
+                } else {
+                    if strings.EndsWith(ang, "rad") {
+                        deg = values.ParseReal(cells.Substring(ang, 0, cells.Length(ang) - 3)) * 180.0 / numeric.Pi()
+                    } else {
+                        if strings.EndsWith(ang, "grad") {
+                            deg = values.ParseReal(cells.Substring(ang, 0, cells.Length(ang) - 4)) * 0.9
+                        } else {
+                            deg = values.ParseReal(ang) / 10.0
+                        }
+                    }
+                }
+                st.SetGradientAngle(DocumentNormalizeAngle(90.0 - deg))
+            } else {
+                st.SetFillKind(FillKind.Solid)
+                st.SetFill(cells.Or(p.Get("fill-color"), st.Fill()))
+            }
+        }
+        if subject == "solid" || subject == "bitmap" || subject == "hatch" {
+            st.SetFillKind(FillKind.Solid)
+            if p.Has("fill-color") {
+                st.SetFill(cells.OrEmpty(p.Get("fill-color")))
+            }
+        }
+        if p.Has("opacity") && st.FillKind() == FillKind.Solid {
+            const op = OdgReaderPercent(cells.OrEmpty(p.Get("opacity")))
+            if op < 0.999 {
+                st.SetFill(OdgReaderWithAlpha(st.Fill(), op))
+            }
+        }
+        const stroke = cells.Or(p.Get("stroke"), "solid")
+        if stroke == "none" {
+            st.SetStroke("none")
+        } else {
+            if p.Has("stroke-color") {
+                st.SetStroke(cells.OrEmpty(p.Get("stroke-color")))
+            }
+            if p.Has("stroke-width") {
+                const sw = ParseLength(p.Get("stroke-width"), 1.0)
+                st.SetStrokeWidth(1.0 if sw < 0.5 else sw)
+            }
+            st.SetDash(self.DashFor(p.Get("stroke-dash")) if stroke == "dash" else DashKind.Solid)
+            if p.Has("stroke-opacity") {
+                const so = OdgReaderPercent(cells.OrEmpty(p.Get("stroke-opacity")))
+                if so < 0.999 {
+                    st.SetStroke(OdgReaderWithAlpha(st.Stroke(), so))
+                }
+            }
+        }
+        st.SetArrowStart(self.ArrowFor(p.Get("marker-start")))
+        st.SetArrowEnd(self.ArrowFor(p.Get("marker-end")))
+        if cells.IsText(p.Get("shadow"), "visible") {
+            st.SetShadow(true)
+            if p.Has("shadow-offset-x") {
+                st.SetShadowDx(ParseLength(p.Get("shadow-offset-x"), 3.0))
+            }
+            if p.Has("shadow-offset-y") {
+                st.SetShadowDy(ParseLength(p.Get("shadow-offset-y"), 3.0))
+            }
+            const colValue = cells.Or(p.Get("shadow-color"), "#000000")
+            const op = OdgReaderPercent(cells.OrEmpty(p.Get("shadow-opacity"))) if p.Has("shadow-opacity") else 0.4
+            st.SetShadowColor(OdgReaderWithAlpha(colValue, op))
+        } else {
+            st.SetShadow(false)
+        }
+        if p.Has("font-name") && self.FontFaces().Has(cells.OrEmpty(p.Get("font-name"))) {
+            st.SetFontFamily(cells.OrEmpty(self.FontFaces().Get(cells.OrEmpty(p.Get("font-name")))))
+        } else {
+            if p.Has("font-name") {
+                st.SetFontFamily(cells.OrEmpty(p.Get("font-name")))
+            }
+        }
+        if p.Has("font-family") {
+            st.SetFontFamily(values.Replaced(values.Replaced(cells.OrEmpty(p.Get("font-family")), "'", ""), "\"", ""))
+        }
+        if p.Has("font-size") {
+            const fs = p.Get("font-size")
+            if !strings.EndsWith(cells.OrEmpty(fs), "%") {
+                st.SetFontSize(ParseLength(fs, 16.0) / PxPerPt())
+            }
+        }
+        if p.Has("font-weight") {
+            st.SetBold(cells.IsText(p.Get("font-weight"), "bold") || numeric.ParseInt(cells.OrEmpty(p.Get("font-weight"))) >= 600)
+        }
+        if p.Has("font-style") {
+            st.SetItalic(cells.IsText(p.Get("font-style"), "italic") || cells.IsText(p.Get("font-style"), "oblique"))
+        }
+        if p.Has("color") {
+            st.SetTextColor(cells.OrEmpty(p.Get("color")))
+        }
+        if p.Has("text-underline-style") {
+            st.SetUnderline(!cells.IsText(p.Get("text-underline-style"), "none"))
+        }
+        if p.Has("text-line-through-style") {
+            st.SetStrike(!cells.IsText(p.Get("text-line-through-style"), "none"))
+        }
+        if p.Has("text-align") {
+            st.SetHalign(TextHAlignFromId(cells.OrEmpty(p.Get("text-align"))))
+        } else {
+            if p.Has("textarea-horizontal-align") && !cells.IsText(p.Get("textarea-horizontal-align"), "justify") {
+                st.SetHalign(TextHAlignFromId(cells.OrEmpty(p.Get("textarea-horizontal-align"))))
+            }
+        }
+        if p.Has("textarea-vertical-align") {
+            const va = p.Get("textarea-vertical-align")
+            st.SetValign(TextVAlignFromId(cells.OrEmpty(.Some("middle") if cells.IsText(va, "justify") else cells.CopyOption(va))))
+        }
+        if p.Has("wrap-option") {
+            st.SetWrap(!cells.IsText(p.Get("wrap-option"), "no-wrap"))
+        }
+    }
+
+    fn StyleFor(self, n xmldoc.Node, line bool) Style {
+        const native = OdgReaderA(n, NativeFormatNs(), "style")
+        if !native.IsNone() return StyleDeserialize(cells.OrEmpty(native))
+        const st = NewStyle()
+        const props = self.GraphicProps(values.EitherText(OdgReaderA(n, Draw(), "style-name"), OdgReaderA(n, "urn:oasis:names:tc:opendocument:xmlns:presentation:1.0", "style-name")))
+        const p1 = OdgReaderFirstDesc(n, "p", OdfNsText())
+        if !p1.IsNull() {
+            self.MergeStyle(props, self.ParaStyles(), OdgReaderA(p1, OdfNsText(), "style-name"))
+            const span = xmldoc.NoNode() if self.SpanFree() else OdgReaderFirstDesc(p1, "span", OdfNsText())
+            if !span.IsNull() {
+                self.MergeStyle(props, self.TextStyles(), OdgReaderA(span, OdfNsText(), "style-name"))
+            }
+        }
+        self.ApplyProps(st, props, line)
+        return st
+    }
+
+    fn ReadPage(self, pn xmldoc.Node, index i32) void {
+        const p = NewPage(cells.Or(OdgReaderA(pn, Draw(), "name"), i18n.Fill1(i18n.Tr("Page %d"), format.I32(index))))
+        self.SetCurPage(p.Clone())
+        p.SetIdValue(cells.Or(OdgReaderA(pn, NativeFormatNs(), "id"), "page" + format.I32(index)))
+        const master = OdgReaderA(pn, Draw(), "master-page-name")
+        if !master.IsNone() && self.MasterPages().Has(cells.OrEmpty(master)) {
+            const mp = values.ValueOr<xmldoc.Node>(self.MasterPages().Get(cells.OrEmpty(master)), xmldoc.NoNode())
+            const pl = OdgReaderA(mp, Style(), "page-layout-name")
+            if !pl.IsNone() && self.PageLayouts().Has(cells.OrEmpty(pl)) {
+                const props = Child(values.ValueOr<xmldoc.Node>(self.PageLayouts().Get(cells.OrEmpty(pl)), xmldoc.NoNode()), "page-layout-properties", .Some(Style()))
+                if !props.IsNull() {
+                    p.SetWidth(OdgReaderLen(props, Fo(), "page-width", p.Width()))
+                    p.SetHeight(OdgReaderLen(props, Fo(), "page-height", p.Height()))
+                }
+            }
+        }
+        const ps = OdgReaderA(pn, Draw(), "style-name")
+        if !ps.IsNone() && self.PageStyles().Has(cells.OrEmpty(ps)) {
+            const props = cells.TextTable()
+            self.CollectProps(values.ValueOr<xmldoc.Node>(self.PageStyles().Get(cells.OrEmpty(ps)), xmldoc.NoNode()), props, self.PageStyles(), 0)
+            if cells.IsText(props.Get("fill"), "solid") && props.Has("fill-color") {
+                p.SetBackground(cells.OrEmpty(props.Get("fill-color")))
+            } else {
+                if cells.IsText(props.Get("fill"), "none") {
+                    p.SetBackground("#ffffff")
+                }
+            }
+        }
+        const nw = OdgReaderA(pn, NativeFormatNs(), "width")
+        if !nw.IsNone() {
+            p.SetWidth(values.ParseReal(cells.OrEmpty(nw)))
+        }
+        const nh = OdgReaderA(pn, NativeFormatNs(), "height")
+        if !nh.IsNone() {
+            p.SetHeight(values.ParseReal(cells.OrEmpty(nh)))
+        }
+        const bg = OdgReaderA(pn, NativeFormatNs(), "background")
+        if !bg.IsNone() {
+            p.SetBackground(cells.OrEmpty(bg))
+        }
+        self.LayerMap().Clear()
+        const nl = OdgReaderA(pn, NativeFormatNs(), "layers")
+        if !nl.IsNone() {
+            p.Layers().Clear()
+            OdgDecodeLayers(cells.OrEmpty(nl), p.Layers())
+            if p.Layers().Size() == 0 {
+                p.Layers().Add(NewLayer("layer1", i18n.Tr("Layer 1")))
+            }
+            for l in p.Layers().Items() {
+                self.LayerMap().Set(l.Name(), l.IdValue())
+            }
+            p.SetActiveLayer(cells.Or(OdgReaderA(pn, NativeFormatNs(), "active-layer"), p.Layers().At(0).IdValue()))
+        } else {
+            p.Layers().Clear()
+            const def = NewLayer("layout", i18n.Tr("Layer 1"))
+            p.Layers().Add(def.Clone())
+            const internalLayers = cells.TextsOf(["layout", "background", "backgroundobjects", "controls", "measurelines"])
+            for lp in self.LayerNodes().Items() {
+                const ln = lp
+                const lname = cells.Or(OdgReaderA(ln, Draw(), "name"), "")
+                var internalLayer = false
+                for s in internalLayers.Items() {
+                    if s == lname {
+                        internalLayer = true
+                    }
+                }
+                if lname == "" || internalLayer || self.LayerMap().Has(lname) continue
+                const l = NewLayer(lname, lname)
+                const display = cells.Or(OdgReaderA(ln, Draw(), "display"), "always")
+                l.SetVisible(display == "always" || display == "screen")
+                l.SetPrintable(display == "always" || display == "printer")
+                l.SetLocked(cells.IsText(OdgReaderA(ln, Draw(), "protected"), "true"))
+                p.Layers().Add(l.Clone())
+                self.LayerMap().Set(strings.Copy(lname), l.IdValue())
+            }
+            p.SetActiveLayer(def.IdValue())
+        }
+        self.Doc().Pages().Add(p.Clone())
+        self.Pending().Clear()
+        self.RefIds().Clear()
+        for c in Children(pn, .None, .None).Items() {
+            const it = self.ReadElement(c)
+            if !it.IsNull() {
+                p.Items().Add(it.Clone())
+            }
+        }
+        for pc in self.Pending().Items() {
+            if pc.StartRef() != "" && self.RefIds().Has(pc.StartRef()) {
+                pc.Conn().Src().SetItemId(cells.OrEmpty(self.RefIds().Get(pc.StartRef())))
+                pc.Conn().Src().SetPort(pc.StartGlue() if pc.StartGlue() >= 0 && pc.StartGlue() < 4 else -1)
+            }
+            if pc.EndRef() != "" && self.RefIds().Has(pc.EndRef()) {
+                pc.Conn().Dst().SetItemId(cells.OrEmpty(self.RefIds().Get(pc.EndRef())))
+                pc.Conn().Dst().SetPort(pc.EndGlue() if pc.EndGlue() >= 0 && pc.EndGlue() < 4 else -1)
+            }
+        }
+    }
+
+    fn NewItemId(self) String {
+        return self.Doc().NewId("o")
+    }
+
+    fn ReadCommon(self, n xmldoc.Node, it Item, line bool) void {
+        const nid = OdgReaderA(n, NativeFormatNs(), "id")
+        it.SetIdValue(cells.Or(nid, self.NewItemId()))
+        const did = OdgReaderA(n, Draw(), "id")
+        const xid = OdgReaderA(n, Xml(), "id")
+        if !did.IsNone() {
+            self.RefIds().Set(cells.OrEmpty(did), it.IdValue())
+        }
+        if !xid.IsNone() {
+            self.RefIds().Set(cells.OrEmpty(xid), it.IdValue())
+        }
+        it.SetName(cells.Or(OdgReaderA(n, NativeFormatNs(), "name"), cells.Or(OdgReaderA(n, Draw(), "name"), "")))
+        const nl = OdgReaderA(n, NativeFormatNs(), "layer")
+        if !nl.IsNone() || !nid.IsNone() {
+            it.SetLayerId(cells.Or(nl, ""))
+        } else {
+            const lname = cells.Or(OdgReaderA(n, Draw(), "layer"), "layout")
+            it.SetLayerId(cells.OrEmpty(self.LayerMap().Get(lname) if self.LayerMap().Has(lname) else .Some(self.CurPage().Layers().At(0).IdValue())))
+        }
+        it.SetLocked(cells.IsText(OdgReaderA(n, NativeFormatNs(), "locked"), "1"))
+        it.SetContainerId(cells.Or(OdgReaderA(n, NativeFormatNs(), "container"), ""))
+        it.SetLink(cells.Or(OdgReaderA(n, NativeFormatNs(), "link"), ""))
+        const f = OdgReaderA(n, NativeFormatNs(), "fields")
+        if !f.IsNone() {
+            OdgDecodeFields(cells.OrEmpty(f), it.Fields())
+        }
+        it.SetStyle(self.StyleFor(n, line))
+        const t = OdgReaderA(n, NativeFormatNs(), "text")
+        it.SetText(cells.Or(t, self.ReadText(n)))
+        const nm = OdgReaderA(n, NativeFormatNs(), "markup")
+        if !nm.IsNone() {
+            it.SetMarkup(cells.OrEmpty(nm))
+            if !it.HasRichText() {
+                it.SetMarkup("")
+            }
+        } else {
+            if t.IsNone() && it.Text() != "" {
+                var runs = self.ReadRuns(n, it.Style())
+                if AnyFormat(runs) && OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
+                    self.SetSpanFree(true)
+                    it.SetStyle(self.StyleFor(n, line))
+                    self.SetSpanFree(false)
+                    runs = self.ReadRuns(n, it.Style())
+                }
+                it.SetMarkup(MarkupFrom(runs, it.Text()))
+            }
+        }
+    }
+
+    fn Emit(self, sb cells.Writer, t String) void {
+        sb.Append(t)
+        if self.RunSink().IsNull() || t == "" return
+        const r = NewTextRun(t)
+        if t != "\n" && !self.RunBase().IsNull() && self.RunProps().Size() > 0 {
+            const b = self.RunBase()
+            const tmp = b.Copy()
+            self.ApplyTextProps(tmp, self.RunProps())
+            r.SetBold(tmp.Bold() && !b.Bold())
+            r.SetItalic(tmp.Italic() && !b.Italic())
+            r.SetUnderline(tmp.Underline() && !b.Underline())
+            r.SetStrike(tmp.Strike() && !b.Strike())
+            if tmp.FontFamily() != b.FontFamily() {
+                r.SetFamily(tmp.FontFamily())
+            }
+            if numeric.Abs(tmp.FontSize() - b.FontSize()) > 0.05 {
+                r.SetSize(numeric.Round(tmp.FontSize() * 100.0) / 100.0)
+            }
+            if values.Down(RgbHex(tmp.TextColor())) != values.Down(RgbHex(b.TextColor())) {
+                r.SetColor(RgbHex(tmp.TextColor()))
+            }
+        }
+        self.RunSink().Add(r.Clone())
+    }
+
+    fn ApplyTextProps(self, st Style, p cells.Map<String, String>) void {
+        if p.Has("font-name") && self.FontFaces().Has(cells.OrEmpty(p.Get("font-name"))) {
+            st.SetFontFamily(cells.OrEmpty(self.FontFaces().Get(cells.OrEmpty(p.Get("font-name")))))
+        } else {
+            if p.Has("font-name") {
+                st.SetFontFamily(cells.OrEmpty(p.Get("font-name")))
+            }
+        }
+        if p.Has("font-family") {
+            st.SetFontFamily(values.Replaced(values.Replaced(cells.OrEmpty(p.Get("font-family")), "'", ""), "\"", ""))
+        }
+        if p.Has("font-size") {
+            const fs = p.Get("font-size")
+            if strings.EndsWith(cells.OrEmpty(fs), "%") {
+                st.SetFontSize(st.FontSize() * OdgReaderPercent(cells.OrEmpty(fs)))
+            } else {
+                st.SetFontSize(ParseLength(fs, 16.0) / PxPerPt())
+            }
+        }
+        if p.Has("font-weight") {
+            st.SetBold(cells.IsText(p.Get("font-weight"), "bold") || numeric.ParseInt(cells.OrEmpty(p.Get("font-weight"))) >= 600)
+        }
+        if p.Has("font-style") {
+            st.SetItalic(cells.IsText(p.Get("font-style"), "italic") || cells.IsText(p.Get("font-style"), "oblique"))
+        }
+        if p.Has("color") {
+            st.SetTextColor(cells.OrEmpty(p.Get("color")))
+        }
+        if p.Has("text-underline-style") {
+            st.SetUnderline(!cells.IsText(p.Get("text-underline-style"), "none"))
+        }
+        if p.Has("text-line-through-style") {
+            st.SetStrike(!cells.IsText(p.Get("text-line-through-style"), "none"))
+        }
+    }
+
+    fn ReadRuns(self, n xmldoc.Node, baseStyle Style) cells.List<TextRun> {
+        self.SetRunSink(cells.Handles<TextRun>())
+        self.SetRunBase(baseStyle.Clone())
+        self.SetRunProps(cells.TextTable())
+        discard self.ReadText(n)
+        const runs = self.RunSink()
+        self.SetRunSink(cells.NullList<TextRun>())
+        self.SetRunBase(NoStyle())
+        return runs
+    }
+
+    fn ReadText(self, n xmldoc.Node) String {
+        const sb = cells.NewWriter()
+        var first = true
+        self.CollectParagraphs(n, sb, &first)
+        return sb.Text()
+    }
+
+    fn CollectParagraphs(self, n xmldoc.Node, sb cells.Writer, &first bool) void {
+        var c = n.Children()
+        while !c.IsNull() {
+            if c.Kind() != xmldoc.ElementNode() {
+                c = c.Next()
+                continue
+            }
+            if !c.Ns().IsNull() && cells.IsText(c.Ns().Href(), OdfNsText()) && (c.Name() == "p" || c.Name() == "h") {
+                if !first {
+                    self.Emit(sb, "\n")
+                }
+                first = false
+                if !self.RunSink().IsNull() {
+                    self.SetRunProps(cells.TextTable())
+                    self.MergeStyle(self.RunProps(), self.ParaStyles(), OdgReaderA(c, OdfNsText(), "style-name"))
+                }
+                self.InlineText(c, sb)
+            } else {
+                if !c.Ns().IsNull() && cells.IsText(c.Ns().Href(), OdfNsText()) && (c.Name() == "list" || c.Name() == "list-item") {
+                    self.CollectParagraphs(c, sb, &first)
+                } else {
+                    if !c.Ns().IsNull() && cells.IsText(c.Ns().Href(), Draw()) && c.Name() == "text-box" {
+                        self.CollectParagraphs(c, sb, &first)
+                    }
+                }
+            }
+            c = c.Next()
+        }
+    }
+
+    fn InlineText(self, n xmldoc.Node, sb cells.Writer) void {
+        var c = n.Children()
+        while !c.IsNull() {
+            if c.Kind() == xmldoc.TextNode() || c.Kind() == xmldoc.CDataNode() {
+                const t = cells.Or(c.Text(), "")
+                const o = cells.NewWriter()
+                var space = false
+                for i in range(0, cells.Length(t), 1) {
+                    const ch = cells.ByteAt(t, i)
+                    if ch == 32 || ch == 10 || ch == 13 || ch == 9 {
+                        if !space {
+                            o.AppendChar(32)
+                        }
+                        space = true
+                    } else {
+                        o.Append(values.ByteText(ch))
+                        space = false
+                    }
+                }
+                self.Emit(sb, o.Text())
+            } else {
+                if c.Kind() == xmldoc.ElementNode() {
+                    const subject = c.Name()
+                    if subject == "s" {
+                        const count = numeric.ParseInt(cells.Or(OdgReaderA(c, OdfNsText(), "c"), "1"))
+                        self.Emit(sb, values.RepeatText(32, numeric.MaxInt(count, 1)))
+                    }
+                    if subject == "tab" {
+                        self.Emit(sb, "\t")
+                    }
+                    if subject == "line-break" {
+                        self.Emit(sb, "\n")
+                    }
+                    if subject == "span" {
+                        const saved = self.RunProps()
+                        if !self.RunSink().IsNull() {
+                            self.SetRunProps(cells.TextTable())
+                            values.SetAll(self.RunProps(), saved)
+                            self.MergeStyle(self.RunProps(), self.TextStyles(), OdgReaderA(c, OdfNsText(), "style-name"))
+                        }
+                        self.InlineText(c, sb)
+                        self.SetRunProps(saved.Clone())
+                    }
+                    if subject == "a" {
+                        self.InlineText(c, sb)
+                    }
+                    if subject != "s" && subject != "tab" && subject != "line-break" && subject != "span" && subject != "a" {
+                        if c.Name() != "note" && c.Name() != "annotation" {
+                            self.InlineText(c, sb)
+                        }
+                    }
+                }
+            }
+            c = c.Next()
+        }
+    }
+
+    fn ReadNativeBox(self, n xmldoc.Node, s Shape) bool {
+        const box = OdgReaderA(n, NativeFormatNs(), "box")
+        if box.IsNone() return false
+        const v = cells.Split(cells.OrEmpty(box), " ", 0)
+        if v.Size() < 4 return false
+        s.SetX(values.ParseReal(v.At(0)))
+        s.SetY(values.ParseReal(v.At(1)))
+        s.SetW(values.ParseReal(v.At(2)))
+        s.SetH(values.ParseReal(v.At(3)))
+        s.SetRotation(values.ParseReal(cells.Or(OdgReaderA(n, NativeFormatNs(), "rotation"), "0")))
+        s.SetFlipH(cells.IsText(OdgReaderA(n, NativeFormatNs(), "flip-h"), "1"))
+        s.SetFlipV(cells.IsText(OdgReaderA(n, NativeFormatNs(), "flip-v"), "1"))
+        return true
+    }
+
+    fn Place(self, n xmldoc.Node, s Shape, w f64, h f64) void {
+        const x = OdgReaderLen(n, Svg(), "x", 0.0)
+        const y = OdgReaderLen(n, Svg(), "y", 0.0)
+        const tr = OdgReaderA(n, Draw(), "transform")
+        if tr.IsNone() || cells.Strip(cells.OrEmpty(tr)) == "" {
+            s.SetX(x)
+            s.SetY(y)
+            s.SetW(w)
+            s.SetH(h)
+            s.SetRotation(0.0)
+            return
+        }
+        const m = OdgReaderParseTransform(cells.OrEmpty(tr))
+        const pre = sit.NewMatrix(1.0, 0.0, 0.0, 1.0, x, y)
+        var total = sit.IdentityMatrix()
+        total = pre.Then(m)
+        var cx = w / 2.0
+        var cy = h / 2.0
+        const moved = total.TransformPoint(cx, cy)
+        cx = moved[0]
+        cy = moved[1]
+        const sx = numeric.Hypot(total.Xx, total.Yx)
+        const det = total.Xx * total.Yy - total.Xy * total.Yx
+        const sy = det / sx if sx > 1e-12 else 1.0
+        const rot = numeric.Atan2(total.Yx, total.Xx) * 180.0 / numeric.Pi()
+        s.SetW(w * sx)
+        s.SetH(h * numeric.Abs(sy))
+        s.SetFlipV(sy < 0.0)
+        s.SetRotation(DocumentNormalizeAngle(numeric.Round(rot * 1e6) / 1e6))
+        s.SetX(cx - s.W() / 2.0)
+        s.SetY(cy - s.H() / 2.0)
+    }
+
+    fn ReadElement(self, n xmldoc.Node) Item {
+        if n.Ns().IsNull() return NoItem()
+        const ns = cells.OrEmpty(n.Ns().Href())
+        if ns == Draw() {
+            const subject = n.Name()
+            if subject == "custom-shape" return self.ReadCustom(n)
+            if subject == "rect" return self.ReadRect(n)
+            if subject == "ellipse" || subject == "circle" return self.ReadEllipse(n)
+            if subject == "line" return self.ReadLine(n)
+            if subject == "polyline" || subject == "polygon" return self.ReadPoly(n)
+            if subject == "path" return self.ReadPath(n)
+            if subject == "connector" return self.ReadConnector(n)
+            if subject == "g" return self.ReadGroup(n)
+            if subject == "frame" return self.ReadFrame(n)
+            if subject == "a" {
+                for c in Children(n, .None, .None).Items() {
+                    const it = self.ReadElement(c)
+                    if !it.IsNull() {
+                        const href = OdgReaderA(n, Xlink(), "href")
+                        if !href.IsNone() && it.Link() == "" {
+                            it.SetLink(cells.OrEmpty(href))
+                        }
+                        return it
+                    }
+                }
+                return NoItem()
+            }
+            return NoItem()
+        }
+        return NoItem()
+    }
+
+    fn ReadGroup(self, n xmldoc.Node) Item {
+        const g = NewGroup()
+        self.ReadCommon(n, g.base, false)
+        if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
+            g.base.SetStyle(NewStyle())
+        }
+        if OdgReaderA(n, NativeFormatNs(), "text").IsNone() {
+            g.base.SetText("")
+        }
+        for c in Children(n, .None, .None).Items() {
+            const it = self.ReadElement(c)
+            if !it.IsNull() {
+                g.Children().Add(it.Clone())
+            }
+        }
+        return g.base.Clone()
+    }
+
+    fn ReadCustom(self, n xmldoc.Node) Item {
+        const geo = Child(n, "enhanced-geometry", .Some(Draw()))
+        const nkind = OdgReaderA(n, NativeFormatNs(), "kind")
+        if !nkind.IsNone() {
+            const s = NewShape(cells.OrEmpty(nkind), 0.0, 0.0, 120.0, 60.0)
+            self.ReadCommon(n, s.base, false)
+            if !self.ReadNativeBox(n, s) {
+                self.Place(n, s, OdgReaderLen(n, Svg(), "width", 100.0), OdgReaderLen(n, Svg(), "height", 60.0))
+            }
+            return s.base.Clone()
+        }
+        const w = OdgReaderLen(n, Svg(), "width", 100.0)
+        const h = OdgReaderLen(n, Svg(), "height", 60.0)
+        const typeValue = cells.Or(OdgReaderA(geo, Draw(), "type"), "non-primitive") if !geo.IsNull() else "rectangle"
+        const kind = OdgOdfToKind(typeValue)
+        const epath = OdgReaderA(geo, Draw(), "enhanced-path") if !geo.IsNull() else .None
+        var s = NoShape()
+        if kind.IsNone() && !epath.IsNone() && cells.Strip(cells.OrEmpty(epath)) != "" {
+            const ps = NewPathShape()
+            const eg = NewEnhancedGeometry(geo)
+            ps.SetPath(eg.BuildPath(cells.OrEmpty(epath), w, h))
+            ps.SetNaturalW(w)
+            ps.SetNaturalH(h)
+            s = ps.base.Clone()
+        } else {
+            s = NewShape(cells.Or(kind, "rectangle"), 0.0, 0.0, 120.0, 60.0)
+        }
+        self.ReadCommon(n, s.base, false)
+        self.Place(n, s, w, h)
+        if !geo.IsNull() {
+            if cells.IsText(OdgReaderA(geo, Draw(), "mirror-horizontal"), "true") {
+                s.SetFlipH(!s.FlipH())
+            }
+            if cells.IsText(OdgReaderA(geo, Draw(), "mirror-vertical"), "true") {
+                s.SetFlipV(!s.FlipV())
+            }
+        }
+        if s.Kind() == "rounded-rectangle" && s.base.Style().CornerRadius() == 0.0 {
+            s.base.Style().SetCornerRadius(numeric.Min(s.W(), s.H()) * 0.15)
+        }
+        return s.base.Clone()
+    }
+
+    fn ReadRect(self, n xmldoc.Node) Item {
+        const s = NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)
+        self.ReadCommon(n, s.base, false)
+        if !self.ReadNativeBox(n, s) {
+            self.Place(n, s, OdgReaderLen(n, Svg(), "width", 100.0), OdgReaderLen(n, Svg(), "height", 60.0))
+        }
+        if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
+            const r = OdgReaderLen(n, Draw(), "corner-radius", 0.0)
+            if r > 0.0 {
+                s.base.Style().SetCornerRadius(r)
+            }
+        }
+        return s.base.Clone()
+    }
+
+    fn ReadEllipse(self, n xmldoc.Node) Item {
+        var w = 0.0
+        var h = 0.0
+        if n.Name() == "circle" && !OdgReaderA(n, Svg(), "r").IsNone() && OdgReaderA(n, Svg(), "width").IsNone() {
+            const r = OdgReaderLen(n, Svg(), "r", 50.0)
+            h = 2.0 * r
+            w = h
+        } else {
+            w = OdgReaderLen(n, Svg(), "width", 100.0)
+            h = OdgReaderLen(n, Svg(), "height", 100.0)
+        }
+        const k = cells.Or(OdgReaderA(n, Draw(), "kind"), "full")
+        var s = NoShape()
+        if k == "full" || !OdgReaderA(n, NativeFormatNs(), "kind").IsNone() {
+            s = NewShape(cells.OrEmpty(values.EitherText(OdgReaderA(n, NativeFormatNs(), "kind"), .Some("circle") if n.Name() == "circle" else .Some("ellipse"))), 0.0, 0.0, 120.0, 60.0)
+        } else {
+            const ps = NewPathShape()
+            const sa = values.ParseReal(cells.Or(OdgReaderA(n, Draw(), "start-angle"), "0"))
+            var ea = values.ParseReal(cells.Or(OdgReaderA(n, Draw(), "end-angle"), "360"))
+            if ea <= sa {
+                ea = ea + 360.0
+            }
+            const p = NewPathData()
+            const cx = w / 2.0
+            const cy = h / 2.0
+            if k == "section" {
+                p.MoveTo(cx, cy)
+            }
+            p.ArcTo(cx, cy, w / 2.0, h / 2.0, -sa * numeric.Pi() / 180.0, -ea * numeric.Pi() / 180.0, k == "section")
+            if k != "arc" {
+                p.Close()
+            }
+            ps.SetPath(p.Clone())
+            ps.SetNaturalW(w)
+            ps.SetNaturalH(h)
+            s = ps.base.Clone()
+        }
+        const isArc = k == "arc"
+        self.ReadCommon(n, s.base, isArc)
+        if !OdgReaderA(n, Svg(), "cx").IsNone() && OdgReaderA(n, Svg(), "x").IsNone() {
+            s.SetX(OdgReaderLen(n, Svg(), "cx", 0.0) - w / 2.0)
+            s.SetY(OdgReaderLen(n, Svg(), "cy", 0.0) - h / 2.0)
+            s.SetW(w)
+            s.SetH(h)
+        } else {
+            if !self.ReadNativeBox(n, s) {
+                self.Place(n, s, w, h)
+            }
+        }
+        return s.base.Clone()
+    }
+
+    fn ReadLine(self, n xmldoc.Node) Item {
+        const ps = NewPathShape()
+        var x1 = OdgReaderLen(n, Svg(), "x1", 0.0)
+        var y1 = OdgReaderLen(n, Svg(), "y1", 0.0)
+        var x2 = OdgReaderLen(n, Svg(), "x2", 0.0)
+        var y2 = OdgReaderLen(n, Svg(), "y2", 0.0)
+        const tr = OdgReaderA(n, Draw(), "transform")
+        if !tr.IsNone() {
+            const m = OdgReaderParseTransform(cells.OrEmpty(tr))
+            const moved = m.TransformPoint(x1, y1)
+            x1 = moved[0]
+            y1 = moved[1]
+            const moved2 = m.TransformPoint(x2, y2)
+            x2 = moved2[0]
+            y2 = moved2[1]
+        }
+        const p = NewPathData()
+        p.MoveTo(x1, y1)
+        p.LineTo(x2, y2)
+        ps.SetPagePath(p)
+        self.ReadCommon(n, ps.base.base, true)
+        if self.ReadNativePath(n, ps) {
+            discard self.ReadNativeBox(n, ps.base)
+        }
+        return ps.base.base.Clone()
+    }
+
+    fn ReadNativePath(self, n xmldoc.Node, ps PathShape) bool {
+        const d = OdgReaderA(n, NativeFormatNs(), "d")
+        if d.IsNone() return false
+        ps.SetPath(PathDataParseSvg(cells.OrEmpty(d)))
+        const nat = cells.Split(cells.Or(OdgReaderA(n, NativeFormatNs(), "natural"), "1 1"), " ", 0)
+        ps.SetNaturalW(values.ParseReal(nat.At(0)))
+        ps.SetNaturalH(values.ParseReal(nat.At(1)) if nat.Size() > 1 else 1.0)
+        return true
+    }
+
+    fn ViewBox(self, n xmldoc.Node, w f64, h f64) Rect {
+        const vb = OdgReaderA(n, Svg(), "viewBox")
+        if vb.IsNone() return NewRect(0.0, 0.0, w, h)
+        const sc = NewPathScanner(cells.OrEmpty(vb))
+        var x = 0.0
+        var y = 0.0
+        var vw = 0.0
+        var vh = 0.0
+        if !sc.Number(&x) || !sc.Number(&y) || !sc.Number(&vw) || !sc.Number(&vh) return NewRect(0.0, 0.0, w, h)
+        return NewRect(x, y, vw, vh)
+    }
+
+    fn ToLocal(self, p PathData, vb Rect, w f64, h f64) void {
+        const kx = w / vb.W if vb.W > 1e-9 else 1.0
+        const ky = h / vb.H if vb.H > 1e-9 else 1.0
+        const m = sit.NewMatrix(kx, 0.0, 0.0, ky, -vb.X * kx, -vb.Y * ky)
+        p.Transform(m)
+    }
+
+    fn ReadPoly(self, n xmldoc.Node) Item {
+        const ps = NewPathShape()
+        const w = OdgReaderLen(n, Svg(), "width", 100.0)
+        const h = OdgReaderLen(n, Svg(), "height", 100.0)
+        const p = NewPathData()
+        const pts = NativeFormatPointsFromString(OdgReaderA(n, Draw(), "points"))
+        p.AddPolygon(pts, n.Name() == "polygon")
+        self.ToLocal(p, self.ViewBox(n, w, h), w, h)
+        ps.SetPath(p.Clone())
+        ps.SetNaturalW(w)
+        ps.SetNaturalH(h)
+        self.ReadCommon(n, ps.base.base, n.Name() == "polyline")
+        if !self.ReadNativePath(n, ps) || !self.ReadNativeBox(n, ps.base) {
+            self.Place(n, ps.base, w, h)
+        }
+        return ps.base.base.Clone()
+    }
+
+    fn ReadPath(self, n xmldoc.Node) Item {
+        const ps = NewPathShape()
+        const w = OdgReaderLen(n, Svg(), "width", 100.0)
+        const h = OdgReaderLen(n, Svg(), "height", 100.0)
+        const p = PathDataParseSvg(cells.Or(OdgReaderA(n, Svg(), "d"), ""))
+        self.ToLocal(p, self.ViewBox(n, w, h), w, h)
+        ps.SetPath(p.Clone())
+        ps.SetNaturalW(w)
+        ps.SetNaturalH(h)
+        const native = self.ReadNativePath(n, ps)
+        self.ReadCommon(n, ps.base.base, !ps.IsClosed())
+        if !native || !self.ReadNativeBox(n, ps.base) {
+            self.Place(n, ps.base, w, h)
+        }
+        return ps.base.base.Clone()
+    }
+
+    fn ReadConnector(self, n xmldoc.Node) Item {
+        const c = NewConnector()
+        self.ReadCommon(n, c.base, true)
+        if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
+            c.base.Style().SetFillKind(FillKind.None)
+        }
+        const route = OdgReaderA(n, NativeFormatNs(), "route")
+        if !route.IsNone() {
+            c.SetRoute(RouteKindFromId(cells.OrEmpty(route)))
+        } else {
+            const subject = cells.Or(OdgReaderA(n, Draw(), "type"), "standard")
+            if subject == "curve" {
+                c.SetRoute(RouteKind.Curved)
+            }
+            if subject == "line" || subject == "lines" {
+                c.SetRoute(RouteKind.Straight)
+            }
+            if subject != "curve" && subject != "line" && subject != "lines" {
+                c.SetRoute(RouteKind.Orthogonal)
+            }
+        }
+        c.Src().SetX(OdgReaderLen(n, Svg(), "x1", 0.0))
+        c.Src().SetY(OdgReaderLen(n, Svg(), "y1", 0.0))
+        c.Dst().SetX(OdgReaderLen(n, Svg(), "x2", 0.0))
+        c.Dst().SetY(OdgReaderLen(n, Svg(), "y2", 0.0))
+        const nsrc = OdgReaderA(n, NativeFormatNs(), "src")
+        if !nsrc.IsNone() {
+            c.Src().SetItemId(cells.OrEmpty(nsrc))
+            c.Src().SetPort(numeric.ParseInt(cells.Or(OdgReaderA(n, NativeFormatNs(), "src-port"), "-1")))
+            const sp = NativeFormatPointsFromString(OdgReaderA(n, NativeFormatNs(), "src-pos"))
+            if sp.Size() > 0 {
+                c.Src().SetX(sp.At(0).X)
+                c.Src().SetY(sp.At(0).Y)
+            }
+            c.Dst().SetItemId(cells.Or(OdgReaderA(n, NativeFormatNs(), "dst"), ""))
+            c.Dst().SetPort(numeric.ParseInt(cells.Or(OdgReaderA(n, NativeFormatNs(), "dst-port"), "-1")))
+            const dp = NativeFormatPointsFromString(OdgReaderA(n, NativeFormatNs(), "dst-pos"))
+            if dp.Size() > 0 {
+                c.Dst().SetX(dp.At(0).X)
+                c.Dst().SetY(dp.At(0).Y)
+            }
+            c.SetWaypoints(NativeFormatPointsFromString(OdgReaderA(n, NativeFormatNs(), "waypoints")))
+            c.SetLabelPos(values.ParseReal(cells.Or(OdgReaderA(n, NativeFormatNs(), "label-pos"), "0.5")))
+            c.SetJumps(cells.IsText(OdgReaderA(n, NativeFormatNs(), "jumps"), "1"))
+        } else {
+            const pc = NewOdfPending()
+            pc.SetConn(c.Clone())
+            pc.SetStartRef(cells.Or(OdgReaderA(n, Draw(), "start-shape"), ""))
+            pc.SetEndRef(cells.Or(OdgReaderA(n, Draw(), "end-shape"), ""))
+            pc.SetStartGlue(numeric.ParseInt(cells.Or(OdgReaderA(n, Draw(), "start-glue-point"), "-1")))
+            pc.SetEndGlue(numeric.ParseInt(cells.Or(OdgReaderA(n, Draw(), "end-glue-point"), "-1")))
+            if OdgReaderA(n, Draw(), "start-glue-point").IsNone() {
+                pc.SetStartGlue(-1)
+            }
+            if OdgReaderA(n, Draw(), "end-glue-point").IsNone() {
+                pc.SetEndGlue(-1)
+            }
+            self.Pending().Add(pc.Clone())
+        }
+        return c.base.Clone()
+    }
+
+    fn ReadFrame(self, n xmldoc.Node) Item {
+        const w = OdgReaderLen(n, Svg(), "width", 100.0)
+        const h = OdgReaderLen(n, Svg(), "height", 60.0)
+        var img = Child(n, "image", .Some(Draw()))
+        const table = Child(n, "table", .Some(Table()))
+        const tbox = Child(n, "text-box", .Some(Draw()))
+        if !table.IsNull() return self.ReadTable(n, table, w, h)
+        if !img.IsNull() {
+            const shape = NewRasterItem().base.Clone() if cells.IsText(OdgReaderA(n, NativeFormatNs(), "kind"), "raster") else NewImageShape()
+            var bytes = values.NoOctets()
+            for im in Children(n, .Some("image"), .Some(Draw())).Items() {
+                bytes = self.ImageBytes(im)
+                if !bytes.IsNull() && bytes.Size() > 0 {
+                    img = im
+                    break
+                }
+            }
+            if !bytes.IsNull() {
+                shape.SetBytes(bytes.Copy())
+            }
+            self.ReadCommon(n, shape.base.base, false)
+            if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
+                shape.base.base.Style().SetFillKind(FillKind.None)
+                const props = self.GraphicProps(OdgReaderA(n, Draw(), "style-name"))
+                if !cells.IsText(props.Get("stroke"), "solid") && !cells.IsText(props.Get("stroke"), "dash") {
+                    shape.base.base.Style().SetStroke("none")
+                    shape.base.base.Style().SetStrokeWidth(0.0)
+                }
+            }
+            if OdgReaderA(n, NativeFormatNs(), "text").IsNone() {
+                shape.base.base.SetText("")
+            }
+            shape.SetMime(cells.Or(OdgReaderA(n, NativeFormatNs(), "mime"), cells.Or(OdgReaderA(img, Draw(), "mime-type"), ImageShapeSniffMime(shape.Bytes()))))
+            if shape.Mime() == "" || !strings.StartsWith(shape.Mime(), "image/") {
+                shape.SetMime(ImageShapeSniffMime(shape.Bytes()))
+            }
+            if !self.ReadNativeBox(self.ShapeNode(n), shape.base) {
+                self.Place(n, shape.base, w, h)
+            }
+            return shape.base.base.Clone()
+        }
+        const s = NewShape("text", 0.0, 0.0, 120.0, 60.0)
+        self.ReadCommon(n, s.base, false)
+        if OdgReaderA(n, NativeFormatNs(), "style").IsNone() && !tbox.IsNull() {
+            const props = self.GraphicProps(OdgReaderA(n, Draw(), "style-name"))
+            if !props.Has("fill") {
+                s.base.Style().SetFillKind(FillKind.None)
+            }
+            if !props.Has("stroke") {
+                s.base.Style().SetStroke("none")
+            }
+        }
+        if !self.ReadNativeBox(n, s) {
+            self.Place(n, s, w, h)
+        }
+        if !OdgReaderA(n, NativeFormatNs(), "kind").IsNone() {
+            s.SetKind(cells.OrEmpty(OdgReaderA(n, NativeFormatNs(), "kind")))
+        }
+        return s.base.Clone()
+    }
+
+    fn ShapeNode(self, n xmldoc.Node) xmldoc.Node {
+        return n
+    }
+
+    fn ImageBytes(self, im xmldoc.Node) values.Octets {
+        const bin = Child(im, "binary-data", .Some(Office()))
+        if !bin.IsNull() {
+            const b64 = XmlUtilText(bin)
+            const clean = cells.NewWriter()
+            for i in range(0, cells.Length(b64), 1) {
+                if !cells.IsSpace(values.UintOfI8(values.SmallOfU8(cells.ByteAt(b64, i)))) {
+                    clean.Append(values.ByteText(cells.ByteAt(b64, i)))
+                }
+            }
+            return values.DecodeBase64(clean.Text())
+        }
+        var href = OdgReaderA(im, Xlink(), "href")
+        if href.IsNone() || self.Zip().IsNull() return values.NoOctets()
+        if strings.StartsWith(cells.OrEmpty(href), "./") {
+            href = .Some(cells.Substring(cells.OrEmpty(href), 2, -1))
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Zip().Read(cells.OrEmpty(href)) else fault {
+                failure = .Some(fault)
+                break
+            }
+            return got.Clone()
+        }
+        match failure {
+            Some(e): {
+                return values.NoOctets()
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn ReadTable(self, frame xmldoc.Node, table xmldoc.Node, w f64, h f64) Item {
+        const rows = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+        var header = false
+        for c in Children(table, .None, .None).Items() {
+            if c.Name() == "table-row" {
+                rows.Add(c)
+            } else {
+                if c.Name() == "table-header-rows" {
+                    header = true
+                    for r in Children(c, .Some("table-row"), .Some(Table())).Items() {
+                        rows.Add(r)
+                    }
+                } else {
+                    if c.Name() == "table-rows" {
+                        for r in Children(c, .Some("table-row"), .Some(Table())).Items() {
+                            rows.Add(r)
+                        }
+                    }
+                }
+            }
+        }
+        const colsNodes = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+        for c2 in Children(table, .Some("table-column"), .Some(Table())).Items() {
+            const rep = numeric.ParseInt(cells.Or(OdgReaderA(c2, Table(), "number-columns-repeated"), "1"))
+            var i = 0
+            while i < numeric.MaxInt(rep, 1) && colsNodes.Size() < 100 {
+                colsNodes.Add(c2)
+                i += 1
+            }
+        }
+        var ncols = colsNodes.Size()
+        for r in rows.Items() {
+            var cnt = 0
+            for cell in Children(r, .None, .None).Items() {
+                if cell.Name() == "table-cell" || cell.Name() == "covered-table-cell" {
+                    cnt += numeric.MaxInt(numeric.ParseInt(cells.Or(OdgReaderA(cell, Table(), "number-columns-repeated"), "1")), 1)
+                }
+            }
+            ncols = numeric.MaxInt(ncols, cnt)
+        }
+        var nrows = numeric.MaxInt(rows.Size(), 1)
+        ncols = numeric.ClampInt(numeric.MaxInt(ncols, 1), 1, 100)
+        nrows = numeric.ClampInt(nrows, 1, 500)
+        const t = NewTableShape(nrows, ncols)
+        self.ReadCommon(frame, t.base.base, false)
+        if OdgReaderA(frame, NativeFormatNs(), "text").IsNone() {
+            t.base.base.SetText("")
+        }
+        if OdgReaderA(frame, NativeFormatNs(), "style").IsNone() {
+            t.base.base.Style().SetFill("#ffffff")
+            t.base.base.Style().SetFillKind(FillKind.Solid)
+            t.base.base.Style().SetHalign(TextHAlign.Left)
+            if IsNone(.Some(t.base.base.Style().Stroke())) {
+                t.base.base.Style().SetStroke("#2e3436")
+            }
+            t.base.base.Style().SetStrokeWidth(1.0)
+        }
+        var r2 = 0
+        while r2 < rows.Size() && r2 < nrows {
+            var c3 = 0
+            for cell in Children(rows.At(r2), .None, .None).Items() {
+                if cell.Name() != "table-cell" && cell.Name() != "covered-table-cell" continue
+                const rep = numeric.MaxInt(numeric.ParseInt(cells.Or(OdgReaderA(cell, Table(), "number-columns-repeated"), "1")), 1)
+                const txt = self.ReadText(cell)
+                var k = 0
+                while k < rep && c3 < ncols {
+                    const before = c3
+                    c3 += 1
+                    t.SetCell(r2, before, txt)
+                    k += 1
+                }
+            }
+            r2 += 1
+        }
+        t.SetHeaderRow(header || cells.IsText(OdgReaderA(table, Table(), "use-first-row-styles"), "true"))
+        const nh = OdgReaderA(frame, NativeFormatNs(), "header")
+        if !nh.IsNone() {
+            t.SetHeaderRow(cells.IsText(nh, "1"))
+        }
+        t.SetHeaderFill(cells.Or(OdgReaderA(frame, NativeFormatNs(), "header-fill"), t.HeaderFill()))
+        const cw = values.RealsFilled(ncols, 0.0)
+        var total = 0.0
+        for c3 in range(0, ncols, 1) {
+            var v = 0.0
+            if c3 < colsNodes.Size() {
+                const sn = OdgReaderA(colsNodes.At(c3), Table(), "style-name")
+                if !sn.IsNone() && self.ColStyles().Has(cells.OrEmpty(sn)) {
+                    const pp = Child(values.ValueOr<xmldoc.Node>(self.ColStyles().Get(cells.OrEmpty(sn)), xmldoc.NoNode()), "table-column-properties", .Some(Style()))
+                    if !pp.IsNull() {
+                        v = OdgReaderLen(pp, Style(), "column-width", 0.0)
+                    }
+                }
+            }
+            cw.Set(c3, v)
+            total += v
+        }
+        if total > 0.0 {
+            var all = true
+            for v in cw.Items() {
+                if v <= 0.0 {
+                    all = false
+                }
+            }
+            if all {
+                for c3 in range(0, ncols, 1) {
+                    t.ColFracs().Set(c3, cw.At(c3) / total)
+                }
+            }
+        }
+        const rh = values.RealsFilled(nrows, 0.0)
+        var rtotal = 0.0
+        var rall = true
+        var r3 = 0
+        while r3 < nrows && r3 < rows.Size() {
+            const sn = OdgReaderA(rows.At(r3), Table(), "style-name")
+            var v = 0.0
+            if !sn.IsNone() && self.RowStyles().Has(cells.OrEmpty(sn)) {
+                const pp = Child(values.ValueOr<xmldoc.Node>(self.RowStyles().Get(cells.OrEmpty(sn)), xmldoc.NoNode()), "table-row-properties", .Some(Style()))
+                if !pp.IsNull() {
+                    v = OdgReaderLen(pp, Style(), "row-height", 0.0)
+                }
+            }
+            rh.Set(r3, v)
+            rtotal += v
+            if v <= 0.0 {
+                rall = false
+            }
+            r3 += 1
+        }
+        if rall && rtotal > 0.0 && rows.Size() == nrows {
+            for r4 in range(0, nrows, 1) {
+                t.RowFracs().Set(r4, rh.At(r4) / rtotal)
+            }
+        }
+        const cf = OdgReaderA(frame, NativeFormatNs(), "col-fracs")
+        if !cf.IsNone() {
+            const parts = cells.Split(cells.OrEmpty(cf), " ", 0)
+            if parts.Size() == ncols {
+                for c3 in range(0, ncols, 1) {
+                    t.ColFracs().Set(c3, values.ParseReal(parts.At(c3)))
+                }
+            }
+        }
+        const rf = OdgReaderA(frame, NativeFormatNs(), "row-fracs")
+        if !rf.IsNone() {
+            const parts = cells.Split(cells.OrEmpty(rf), " ", 0)
+            if parts.Size() == nrows {
+                for r4 in range(0, nrows, 1) {
+                    t.RowFracs().Set(r4, values.ParseReal(parts.At(r4)))
+                }
+            }
+        }
+        if !self.ReadNativeBox(frame, t.base) {
+            self.Place(frame, t.base, w, h)
+        }
+        return t.base.base.Clone()
+    }
+}
+
+fn NoOdgReader() OdgReader { OdgReader { cell = cells.NullCell<odgReaderData>() } }
+
+fn odgReaderFields() odgReaderData {
+
+    odgReaderData {
+        zip = NoZipReader()
+        doc = NoDocument()
+        graphicStyles = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        paraStyles = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        textStyles = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        pageLayouts = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        masterPages = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        pageStyles = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        colStyles = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        rowStyles = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        gradients = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        dashes = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        fontFaces = cells.TextTable()
+        layerNodes = cells.NewList<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value }, fn(left xmldoc.Node, right xmldoc.Node) bool { false })
+        defaultGraphic = xmldoc.NoNode()
+        refIds = cells.TextTable()
+        pending = cells.Handles<OdfPending>()
+        curPage = NoPage()
+        layerMap = cells.TextTable()
+        spanFree = false
+        runSink = cells.NullList<TextRun>()
+        runProps = cells.TextTable()
+        runBase = NoStyle()
+    }
+}
+
+fn freshOdgReader() OdgReader {
+
+    OdgReader { cell = cells.NewCell(odgReaderFields()) }
+}
+
+fn NewOdgReader() OdgReader {
+    const made = freshOdgReader()
+    made
+}
+
+fn OdgReaderA(n xmldoc.Node, ns String, name String) Option<String> {
+    return Attr(n, name, .Some(strings.Copy(ns)))
+}
+
+fn OdgReaderLen(n xmldoc.Node, ns String, name String, fallback f64) f64 {
+    const v = Attr(n, name, .Some(strings.Copy(ns)))
+    return fallback if v.IsNone() else ParseLength(v, fallback)
+}
+
+fn OdgReaderPercent(v String) f64 {
+    const t = cells.Strip(v)
+    if strings.EndsWith(t, "%") return values.ParseReal(cells.Substring(t, 0, cells.Length(t) - 1)) / 100.0
+    return values.ParseReal(t)
+}
+
+fn OdgReaderWithAlpha(hex String, alpha f64) String {
+    var c = ZeroRgba()
+    if !ColorsParse(.Some(strings.Copy(hex)), &c) return strings.Copy(hex)
+    c.A = numeric.Clamp(alpha, 0.0, 1.0)
+    return ToHex(c, true)
+}
+
+fn OdgReaderFirstDesc(n xmldoc.Node, name String, ns String) xmldoc.Node {
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == "enhanced-geometry" {
+            c = c.Next()
+            continue
+        }
+        if c.Name() == name && !c.Ns().IsNull() && cells.IsText(c.Ns().Href(), ns) return c
+        const r = OdgReaderFirstDesc(c, name, ns)
+        if !r.IsNull() return r
+        c = c.Next()
+    }
+    return xmldoc.NoNode()
+}
+
+fn OdgReaderParseTransform(t String) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    var i = 0
+    while i < cells.Length(t) {
+        while i < cells.Length(t) && (cells.IsSpace(values.UintOfI8(values.SmallOfU8(cells.ByteAt(t, i)))) || cells.ByteAt(t, i) == 44) {
+            i += 1
+        }
+        const start = i
+        while i < cells.Length(t) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(t, i)))) {
+            i += 1
+        }
+        const op = cells.Substring(t, start, i - start)
+        while i < cells.Length(t) && cells.ByteAt(t, i) != 40 {
+            i += 1
+        }
+        const open = i
+        const close = cells.IndexOf(t, ")", open)
+        if open >= cells.Length(t) || close < 0 break
+        const args = cells.Substring(t, open + 1, close - open - 1)
+        i = close + 1
+        const vals = cells.Texts()
+        for part in cells.Split(values.Replaced(args, ",", " "), " ", 0).Items() {
+            if cells.Strip(part) != "" {
+                vals.Add(cells.Strip(part))
+            }
+        }
+        var opM = sit.IdentityMatrix()
+        if op == "rotate" {
+            if vals.Size() >= 1 {
+                const ang = -values.ParseReal(vals.At(0))
+                opM = sit.NewMatrix(numeric.Cos(ang), numeric.Sin(ang), -numeric.Sin(ang), numeric.Cos(ang), 0.0, 0.0)
+            }
+        }
+        if op == "translate" {
+            const tx = ParseLength(.Some(vals.At(0)), 0.0) if vals.Size() >= 1 else 0.0
+            const ty = ParseLength(.Some(vals.At(1)), 0.0) if vals.Size() >= 2 else 0.0
+            opM = sit.NewMatrix(1.0, 0.0, 0.0, 1.0, tx, ty)
+        }
+        if op == "scale" {
+            const sx = values.ParseReal(vals.At(0)) if vals.Size() >= 1 else 1.0
+            const sy = values.ParseReal(vals.At(1)) if vals.Size() >= 2 else sx
+            opM = sit.NewMatrix(sx, 0.0, 0.0, sy, 0.0, 0.0)
+        }
+        if op == "skewX" {
+            if vals.Size() >= 1 {
+                opM = sit.NewMatrix(1.0, 0.0, numeric.Tan(-values.ParseReal(vals.At(0))), 1.0, 0.0, 0.0)
+            }
+        }
+        if op == "skewY" {
+            if vals.Size() >= 1 {
+                opM = sit.NewMatrix(1.0, numeric.Tan(-values.ParseReal(vals.At(0))), 0.0, 1.0, 0.0, 0.0)
+            }
+        }
+        if op == "matrix" {
+            if vals.Size() >= 6 {
+                opM = sit.NewMatrix(values.ParseReal(vals.At(0)), values.ParseReal(vals.At(1)), values.ParseReal(vals.At(2)), values.ParseReal(vals.At(3)), ParseLength(.Some(vals.At(4)), 0.0), ParseLength(.Some(vals.At(5)), 0.0))
+            }
+        }
+        var res = sit.IdentityMatrix()
+        res = sit.IdentityMatrix()
+        res = m.Then(opM)
+        m = res
+    }
+    return m
+}
+
+struct enhancedGeometryData {
+    vb Rect
+    modifiers cells.List<f64>
+    equations cells.Map<String, String>
+    cache cells.Map<String, f64>
+    busy cells.Set<String>
+}
+
+struct EnhancedGeometry implements cells.Handle<EnhancedGeometry> {
+    cell cells.Cell<enhancedGeometryData>
+
+    fn Clone(self) EnhancedGeometry { EnhancedGeometry { cell = self.cell.Clone() } }
+
+    fn Same(self, other EnhancedGeometry) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Vb(self) Rect { cells.Read(self.cell, fn(data enhancedGeometryData) Rect { data.vb }) }
+
+    fn SetVb(self, value Rect) void { self.cell.Edit(fn(&data enhancedGeometryData) void capture(value) { data.vb = value }) }
+
+    fn Modifiers(self) cells.List<f64> { cells.Read(self.cell, fn(data enhancedGeometryData) cells.List<f64> { data.modifiers.Clone() }) }
+
+    fn SetModifiers(self, value cells.List<f64>) void { self.cell.Edit(fn(&data enhancedGeometryData) void capture(value) { data.modifiers = value.Clone() }) }
+
+    fn Equations(self) cells.Map<String, String> { cells.Read(self.cell, fn(data enhancedGeometryData) cells.Map<String, String> { data.equations.Clone() }) }
+
+    fn SetEquations(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data enhancedGeometryData) void capture(value) { data.equations = value.Clone() }) }
+
+    fn Cache(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data enhancedGeometryData) cells.Map<String, f64> { data.cache.Clone() }) }
+
+    fn SetCache(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data enhancedGeometryData) void capture(value) { data.cache = value.Clone() }) }
+
+    fn Busy(self) cells.Set<String> { cells.Read(self.cell, fn(data enhancedGeometryData) cells.Set<String> { data.busy.Clone() }) }
+
+    fn SetBusy(self, value cells.Set<String>) void { self.cell.Edit(fn(&data enhancedGeometryData) void capture(value) { data.busy = value.Clone() }) }
+
+    fn Equation(self, name String) f64 {
+        if self.Cache().Has(name) return values.ValueOr<f64>(self.Cache().Get(name), values.Gap())
+        if !self.Equations().Has(name) || self.Busy().Has(name) return 0.0
+        discard self.Busy().Add(strings.Copy(name))
+        const v = self.Eval(cells.OrEmpty(self.Equations().Get(name)))
+        discard self.Busy().Remove(name)
+        self.Cache().Set(strings.Copy(name), v)
+        return v
+    }
+
+    fn Eval(self, formula String) f64 {
+        const p = NewFormulaParser(formula, self)
+        return p.Parse()
+    }
+
+    fn Identifier(self, id String) f64 {
+        if id == "left" return self.Vb().X
+        if id == "top" return self.Vb().Y
+        if id == "right" return self.Vb().X + self.Vb().W
+        if id == "bottom" return self.Vb().Y + self.Vb().H
+        if id == "width" || id == "logwidth" return self.Vb().W
+        if id == "height" || id == "logheight" return self.Vb().H
+        if id == "xstretch" || id == "ystretch" return 0.0
+        if id == "hasstroke" || id == "hasfill" return 1.0
+        if id == "pi" return numeric.Pi()
+        return 0.0
+    }
+
+    fn Modifier(self, i i32) f64 {
+        return self.Modifiers().At(i) if i >= 0 && i < self.Modifiers().Size() else 0.0
+    }
+
+    fn Param(self, tok String) f64 {
+        if strings.StartsWith(tok, "?") return self.Equation(cells.Substring(tok, 1, -1))
+        if strings.StartsWith(tok, "$") return self.Modifier(numeric.ParseInt(cells.Substring(tok, 1, -1)))
+        if cells.Length(tok) > 0 && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(tok, 0)))) return self.Identifier(tok)
+        return values.ParseReal(tok)
+    }
+
+    fn BuildPath(self, epath String, w f64, h f64) PathData {
+        const tokens = cells.Texts()
+        const cur = cells.NewWriter()
+        for i in range(0, cells.Length(epath), 1) {
+            const c = cells.ByteAt(epath, i)
+            if cells.IsSpace(values.UintOfI8(values.SmallOfU8(c))) || c == 44 {
+                if cur.Len() > 0 {
+                    tokens.Add(cur.Text())
+                    cur.Truncate(0)
+                }
+            } else {
+                if cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) && cur.Len() == 0 && (i + 1 >= cells.Length(epath) || !cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(epath, i + 1))))) {
+                    tokens.Add(values.ByteText(c))
+                } else {
+                    cur.Append(values.ByteText(c))
+                }
+            }
+        }
+        if cur.Len() > 0 {
+            tokens.Add(cur.Text())
+        }
+        const kx = w / self.Vb().W if self.Vb().W > 1e-9 else 1.0
+        const ky = h / self.Vb().H if self.Vb().H > 1e-9 else 1.0
+        const p = NewPathData()
+        var cmd u8 = 77
+        var idx = 0
+        var cx = 0.0
+        var cy = 0.0
+        var xfirst = true
+        while idx < tokens.Size() {
+            const t = tokens.At(idx)
+            if cells.Length(t) == 1 && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(t, 0)))) && t != "e" {
+                cmd = cells.ByteAt(t, 0)
+                idx += 1
+                if cmd == 90 {
+                    p.Close()
+                }
+                if cmd == 88 {
+                    xfirst = true
+                }
+                if cmd == 89 {
+                    xfirst = false
+                }
+                if cmd == 90 || cmd == 78 || cmd == 70 || cmd == 83 continue
+                continue
+            }
+            var need = 0
+            if cmd == 77 || cmd == 76 || cmd == 88 || cmd == 89 {
+                need = 2
+            }
+            if cmd == 67 {
+                need = 6
+            }
+            if cmd == 81 {
+                need = 4
+            }
+            if cmd == 65 || cmd == 66 || cmd == 87 || cmd == 86 {
+                need = 8
+            }
+            if cmd == 84 || cmd == 85 {
+                need = 6
+            }
+            if cmd == 71 {
+                need = 4
+            }
+            if cmd != 77 && cmd != 76 && cmd != 88 && cmd != 89 && cmd != 67 && cmd != 81 && cmd != 65 && cmd != 66 && cmd != 87 && cmd != 86 && cmd != 84 && cmd != 85 && cmd != 71 {
+                need = 1
+            }
+            if idx + need > tokens.Size() break
+            const v = values.RealsFilled(need, 0.0)
+            for k in range(0, need, 1) {
+                v.Set(k, self.Param(tokens.At(idx + k)))
+            }
+            idx += need
+            const subject = cmd
+            if subject == 77 {
+                cx = self.X(v.At(0), kx)
+                cy = self.Y(v.At(1), ky)
+                p.MoveTo(cx, cy)
+                cmd = 76
+            }
+            if subject == 76 {
+                cx = self.X(v.At(0), kx)
+                cy = self.Y(v.At(1), ky)
+                p.LineTo(cx, cy)
+            }
+            if subject == 67 {
+                p.CurveTo(self.X(v.At(0), kx), self.Y(v.At(1), ky), self.X(v.At(2), kx), self.Y(v.At(3), ky), self.X(v.At(4), kx), self.Y(v.At(5), ky))
+                cx = self.X(v.At(4), kx)
+                cy = self.Y(v.At(5), ky)
+            }
+            if subject == 81 {
+                const qx = self.X(v.At(0), kx)
+                const qy = self.Y(v.At(1), ky)
+                const ex = self.X(v.At(2), kx)
+                const ey = self.Y(v.At(3), ky)
+                p.CurveTo(cx + 2.0 / 3.0 * (qx - cx), cy + 2.0 / 3.0 * (qy - cy), ex + 2.0 / 3.0 * (qx - ex), ey + 2.0 / 3.0 * (qy - ey), ex, ey)
+                cx = ex
+                cy = ey
+            }
+            if subject == 88 || subject == 89 {
+                const tx = self.X(v.At(0), kx)
+                const ty = self.Y(v.At(1), ky)
+                const k = PathDataKappa()
+                if xfirst {
+                    p.CurveTo(cx + k * (tx - cx), cy, tx, ty - k * (ty - cy), tx, ty)
+                } else {
+                    p.CurveTo(cx, cy + k * (ty - cy), tx - k * (tx - cx), ty, tx, ty)
+                }
+                xfirst = !xfirst
+                cx = tx
+                cy = ty
+            }
+            if subject == 65 || subject == 66 || subject == 87 || subject == 86 {
+                while true {
+                    const x1 = self.X(v.At(0), kx)
+                    const y1 = self.Y(v.At(1), ky)
+                    const x2 = self.X(v.At(2), kx)
+                    const y2 = self.Y(v.At(3), ky)
+                    const ocx = (x1 + x2) / 2.0
+                    const ocy = (y1 + y2) / 2.0
+                    const rx = numeric.Abs(x2 - x1) / 2.0
+                    const ry = numeric.Abs(y2 - y1) / 2.0
+                    if rx < 1e-9 || ry < 1e-9 break
+                    const a1 = numeric.Atan2((self.Y(v.At(5), ky) - ocy) / ry, (self.X(v.At(4), kx) - ocx) / rx)
+                    var a2 = numeric.Atan2((self.Y(v.At(7), ky) - ocy) / ry, (self.X(v.At(6), kx) - ocx) / rx)
+                    const clockwise = cmd == 87 || cmd == 86
+                    if clockwise {
+                        if a2 <= a1 {
+                            a2 += 2.0 * numeric.Pi()
+                        }
+                    } else {
+                        if a2 >= a1 {
+                            a2 -= 2.0 * numeric.Pi()
+                        }
+                    }
+                    const connect = (cmd == 65 || cmd == 87) && p.Segs().Size() > 0
+                    p.ArcTo(ocx, ocy, rx, ry, a1, a2, connect)
+                    cx = ocx + rx * numeric.Cos(a2)
+                    cy = ocy + ry * numeric.Sin(a2)
+                    break
+                }
+            }
+            if subject == 84 || subject == 85 {
+                const ecx = self.X(v.At(0), kx)
+                const ecy = self.Y(v.At(1), ky)
+                const erx = v.At(2) * kx
+                const ery = v.At(3) * ky
+                const t0 = v.At(4)
+                var t1 = v.At(5)
+                if t1 <= t0 {
+                    t1 = t1 + 360.0
+                }
+                const b1 = -t0 * numeric.Pi() / 180.0
+                const b2 = -t1 * numeric.Pi() / 180.0
+                p.ArcTo(ecx, ecy, erx, ery, b1, b2, cmd == 84 && p.Segs().Size() > 0)
+                cx = ecx + erx * numeric.Cos(b2)
+                cy = ecy + ery * numeric.Sin(b2)
+            }
+        }
+        return p
+    }
+
+    fn X(self, v f64, k f64) f64 {
+        return (v - self.Vb().X) * k
+    }
+
+    fn Y(self, v f64, k f64) f64 {
+        return (v - self.Vb().Y) * k
+    }
+}
+
+fn NoEnhancedGeometry() EnhancedGeometry { EnhancedGeometry { cell = cells.NullCell<enhancedGeometryData>() } }
+
+fn enhancedGeometryFields() enhancedGeometryData {
+
+    enhancedGeometryData {
+        vb = ZeroRect()
+        modifiers = cells.Reals()
+        equations = cells.TextTable()
+        cache = cells.TextMap<f64>(fn(value f64) f64 { value })
+        busy = cells.TextSet()
+    }
+}
+
+fn freshEnhancedGeometry() EnhancedGeometry {
+
+    EnhancedGeometry { cell = cells.NewCell(enhancedGeometryFields()) }
+}
+
+fn NewEnhancedGeometry(geo xmldoc.Node) EnhancedGeometry {
+    const made = freshEnhancedGeometry()
+    made.SetVb(NewRect(0.0, 0.0, 21600.0, 21600.0))
+    const v = Attr(geo, "viewBox", .Some(Svg()))
+    if !v.IsNone() {
+        const sc = NewPathScanner(cells.OrEmpty(v))
+        var x = 0.0
+        var y = 0.0
+        var w = 0.0
+        var h = 0.0
+        if sc.Number(&x) && sc.Number(&y) && sc.Number(&w) && sc.Number(&h) {
+            made.SetVb(NewRect(x, y, w, h))
+        }
+    }
+    const mods = Attr(geo, "modifiers", .Some(Draw()))
+    if !mods.IsNone() {
+        const sc = NewPathScanner(cells.OrEmpty(mods))
+        var m = 0.0
+        var list = cells.Reals()
+        while sc.Number(&m) {
+            list.Add(m)
+        }
+        made.SetModifiers(list.Copy())
+    }
+    for eq in Children(geo, .Some("equation"), .Some(Draw())).Items() {
+        const name = Attr(eq, "name", .Some(Draw()))
+        const formula = Attr(eq, "formula", .Some(Draw()))
+        if !name.IsNone() && !formula.IsNone() {
+            made.Equations().Set(cells.OrEmpty(name), cells.OrEmpty(formula))
+        }
+    }
+    made
+}
+
+fn NewEnhancedGeometrySimple(viewBox Rect, mods cells.List<f64>, eqs cells.Map<String, String>) EnhancedGeometry {
+    const made = freshEnhancedGeometry()
+    made.SetVb(viewBox)
+    made.SetModifiers(mods.Copy())
+    for key in eqs.Keys().Items() {
+        const entry = eqs.At(key)
+        made.Equations().Set(strings.Copy(key), strings.Copy(entry))
+    }
+    made
+}
+
+struct formulaParserData {
+    s String
+    pos i32
+    geo EnhancedGeometry
+}
+
+struct FormulaParser implements cells.Handle<FormulaParser> {
+    cell cells.Cell<formulaParserData>
+
+    fn Clone(self) FormulaParser { FormulaParser { cell = self.cell.Clone() } }
+
+    fn Same(self, other FormulaParser) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn S(self) String { cells.Read(self.cell, fn(data formulaParserData) String { strings.Copy(data.s) }) }
+
+    fn SetS(self, value String) void { self.cell.Edit(fn(&data formulaParserData) void capture(value) { data.s = strings.Copy(value) }) }
+
+    fn Pos(self) i32 { cells.Read(self.cell, fn(data formulaParserData) i32 { data.pos }) }
+
+    fn SetPos(self, value i32) void { self.cell.Edit(fn(&data formulaParserData) void capture(value) { data.pos = value }) }
+
+    fn Geo(self) EnhancedGeometry { cells.Read(self.cell, fn(data formulaParserData) EnhancedGeometry { data.geo.Clone() }) }
+
+    fn SetGeo(self, value EnhancedGeometry) void { self.cell.Edit(fn(&data formulaParserData) void capture(value) { data.geo = value.Clone() }) }
+
+    fn Ws(self) void {
+        while self.Pos() < cells.Length(self.S()) && cells.IsSpace(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+            self.SetPos(self.Pos() + 1)
+        }
+    }
+
+    fn Parse(self) f64 {
+        const v = self.Expr()
+        return 0.0 if numeric.IsNaN(v) || values.InfinitySign(v) != 0 else v
+    }
+
+    fn Expr(self) f64 {
+        var v = self.Term()
+        while true {
+            self.Ws()
+            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 43 {
+                self.SetPos(self.Pos() + 1)
+                v += self.Term()
+            } else {
+                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 45 {
+                    self.SetPos(self.Pos() + 1)
+                    v -= self.Term()
+                } else {
+                    return v
+                }
+            }
+        }
+        panic("not reached")
+    }
+
+    fn Term(self) f64 {
+        var v = self.Factor()
+        while true {
+            self.Ws()
+            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 42 {
+                self.SetPos(self.Pos() + 1)
+                v *= self.Factor()
+            } else {
+                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 47 {
+                    self.SetPos(self.Pos() + 1)
+                    const d = self.Factor()
+                    v = v / d if d != 0.0 else 0.0
+                } else {
+                    return v
+                }
+            }
+        }
+        panic("not reached")
+    }
+
+    fn Factor(self) f64 {
+        self.Ws()
+        if self.Pos() >= cells.Length(self.S()) return 0.0
+        const c = cells.ByteAt(self.S(), self.Pos())
+        if c == 45 {
+            self.SetPos(self.Pos() + 1)
+            return -self.Factor()
+        }
+        if c == 43 {
+            self.SetPos(self.Pos() + 1)
+            return self.Factor()
+        }
+        if c == 40 {
+            self.SetPos(self.Pos() + 1)
+            const v = self.Expr()
+            self.Ws()
+            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 41 {
+                self.SetPos(self.Pos() + 1)
+            }
+            return v
+        }
+        if c == 63 || c == 36 {
+            const start = self.Pos()
+            self.SetPos(self.Pos() + 1)
+            while self.Pos() < cells.Length(self.S()) && (cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 95) {
+                self.SetPos(self.Pos() + 1)
+            }
+            return self.Geo().Param(cells.Substring(self.S(), start, self.Pos() - start))
+        }
+        if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) || c == 46 {
+            const start = self.Pos()
+            while self.Pos() < cells.Length(self.S()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 46) {
+                self.SetPos(self.Pos() + 1)
+            }
+            if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 101 || cells.ByteAt(self.S(), self.Pos()) == 69) {
+                const save = self.Pos()
+                self.SetPos(self.Pos() + 1)
+                if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 45 || cells.ByteAt(self.S(), self.Pos()) == 43) {
+                    self.SetPos(self.Pos() + 1)
+                }
+                if self.Pos() < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+                    while self.Pos() < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+                        self.SetPos(self.Pos() + 1)
+                    }
+                } else {
+                    self.SetPos(save)
+                }
+            }
+            return values.ParseReal(cells.Substring(self.S(), start, self.Pos() - start))
+        }
+        if cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) {
+            const start = self.Pos()
+            while self.Pos() < cells.Length(self.S()) && (cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 95) {
+                self.SetPos(self.Pos() + 1)
+            }
+            const id = cells.Substring(self.S(), start, self.Pos() - start)
+            self.Ws()
+            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 40 {
+                self.SetPos(self.Pos() + 1)
+                var args = cells.Reals()
+                self.Ws()
+                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 41 {
+                    self.SetPos(self.Pos() + 1)
+                } else {
+                    while true {
+                        args.Add(self.Expr())
+                        self.Ws()
+                        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 44 {
+                            self.SetPos(self.Pos() + 1)
+                            continue
+                        }
+                        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 41 {
+                            self.SetPos(self.Pos() + 1)
+                        }
+                        break
+                    }
+                }
+                return self.Call(id, args)
+            }
+            return self.Geo().Identifier(id)
+        }
+        self.SetPos(self.Pos() + 1)
+        return 0.0
+    }
+
+    fn Call(self, f String, a cells.List<f64>) f64 {
+        if f == "abs" return numeric.Abs(FormulaParserArg(a, 0))
+        if f == "sqrt" return numeric.Sqrt(numeric.Max(FormulaParserArg(a, 0), 0.0))
+        if f == "sin" return numeric.Sin(FormulaParserArg(a, 0))
+        if f == "cos" return numeric.Cos(FormulaParserArg(a, 0))
+        if f == "tan" return numeric.Tan(FormulaParserArg(a, 0))
+        if f == "atan" return numeric.Atan(FormulaParserArg(a, 0))
+        if f == "atan2" return numeric.Atan2(FormulaParserArg(a, 0), FormulaParserArg(a, 1))
+        if f == "min" return numeric.Min(FormulaParserArg(a, 0), FormulaParserArg(a, 1))
+        if f == "max" return numeric.Max(FormulaParserArg(a, 0), FormulaParserArg(a, 1))
+        if f == "if" {
+            return FormulaParserArg(a, 1) if FormulaParserArg(a, 0) > 0.0 else FormulaParserArg(a, 2)
+        }
+        return 0.0
+    }
+}
+
+fn NoFormulaParser() FormulaParser { FormulaParser { cell = cells.NullCell<formulaParserData>() } }
+
+fn formulaParserFields() formulaParserData {
+
+    formulaParserData {
+        s = ""
+        pos = 0
+        geo = NoEnhancedGeometry()
+    }
+}
+
+fn freshFormulaParser() FormulaParser {
+
+    FormulaParser { cell = cells.NewCell(formulaParserFields()) }
+}
+
+fn NewFormulaParser(s String, geo EnhancedGeometry) FormulaParser {
+    const made = freshFormulaParser()
+    made.SetS(strings.Copy(s))
+    made.SetGeo(geo.Clone())
+    made
+}
+
+fn FormulaParserArg(a cells.List<f64>, i i32) f64 {
+    return a.At(i) if i < a.Size() else 0.0
+}
+
+fn Office() String { "urn:oasis:names:tc:opendocument:xmlns:office:1.0" }
+
+fn Style() String { "urn:oasis:names:tc:opendocument:xmlns:style:1.0" }
+
+fn OdfNsText() String { "urn:oasis:names:tc:opendocument:xmlns:text:1.0" }
+
+fn Table() String { "urn:oasis:names:tc:opendocument:xmlns:table:1.0" }
+
+fn Draw() String { "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" }
+
+fn Fo() String { "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" }
+
+fn Xlink() String { "http://www.w3.org/1999/xlink" }
+
+fn Svg() String { "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" }
+
+fn Meta() String { "urn:oasis:names:tc:opendocument:xmlns:meta:1.0" }
+
+fn Dc() String { "http://purl.org/dc/elements/1.1/" }
+
+fn Manifest() String { "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" }
+
+fn Xml() String { "http://www.w3.org/XML/1998/namespace" }
+
+fn Mime() String { "application/vnd.oasis.opendocument.graphics" }

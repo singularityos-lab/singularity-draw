@@ -1,0 +1,778 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import std.format
+import std.text as strings
+
+enum LayoutKind {
+    TreeDown
+    TreeRight
+    Hierarchical
+    HierarchicalRight
+    Force
+    Circle
+    Grid
+}
+
+methods LayoutKind {
+    fn Value(self) i32 {
+        match self {
+            TreeDown: 0
+            TreeRight: 1
+            Hierarchical: 2
+            HierarchicalRight: 3
+            Force: 4
+            Circle: 5
+            Grid: 6
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn LayoutKindOf(value i32) LayoutKind {
+    if value == 1 return LayoutKind.TreeRight
+    if value == 2 return LayoutKind.Hierarchical
+    if value == 3 return LayoutKind.HierarchicalRight
+    if value == 4 return LayoutKind.Force
+    if value == 5 return LayoutKind.Circle
+    if value == 6 return LayoutKind.Grid
+    LayoutKind.TreeDown
+}
+
+struct autoLayoutNodeData {
+    shape Shape
+    index i32
+    w f64
+    h f64
+    x f64
+    y f64
+    layer i32
+    order f64
+    outs cells.List<AutoLayoutNode>
+    ins cells.List<AutoLayoutNode>
+    children cells.List<AutoLayoutNode>
+    subtree f64
+}
+
+struct AutoLayoutNode implements cells.Handle<AutoLayoutNode> {
+    cell cells.Cell<autoLayoutNodeData>
+
+    fn Clone(self) AutoLayoutNode { AutoLayoutNode { cell = self.cell.Clone() } }
+
+    fn Same(self, other AutoLayoutNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Shape(self) Shape { cells.Read(self.cell, fn(data autoLayoutNodeData) Shape { data.shape.Clone() }) }
+
+    fn SetShape(self, value Shape) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.shape = value.Clone() }) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data autoLayoutNodeData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.index = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data autoLayoutNodeData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data autoLayoutNodeData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.h = value }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data autoLayoutNodeData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data autoLayoutNodeData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.y = value }) }
+
+    fn Layer(self) i32 { cells.Read(self.cell, fn(data autoLayoutNodeData) i32 { data.layer }) }
+
+    fn SetLayer(self, value i32) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.layer = value }) }
+
+    fn Order(self) f64 { cells.Read(self.cell, fn(data autoLayoutNodeData) f64 { data.order }) }
+
+    fn SetOrder(self, value f64) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.order = value }) }
+
+    fn Outs(self) cells.List<AutoLayoutNode> { cells.Read(self.cell, fn(data autoLayoutNodeData) cells.List<AutoLayoutNode> { data.outs.Clone() }) }
+
+    fn SetOuts(self, value cells.List<AutoLayoutNode>) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.outs = value.Clone() }) }
+
+    fn Ins(self) cells.List<AutoLayoutNode> { cells.Read(self.cell, fn(data autoLayoutNodeData) cells.List<AutoLayoutNode> { data.ins.Clone() }) }
+
+    fn SetIns(self, value cells.List<AutoLayoutNode>) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.ins = value.Clone() }) }
+
+    fn Children(self) cells.List<AutoLayoutNode> { cells.Read(self.cell, fn(data autoLayoutNodeData) cells.List<AutoLayoutNode> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<AutoLayoutNode>) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.children = value.Clone() }) }
+
+    fn Subtree(self) f64 { cells.Read(self.cell, fn(data autoLayoutNodeData) f64 { data.subtree }) }
+
+    fn SetSubtree(self, value f64) void { self.cell.Edit(fn(&data autoLayoutNodeData) void capture(value) { data.subtree = value }) }
+}
+
+fn NoAutoLayoutNode() AutoLayoutNode { AutoLayoutNode { cell = cells.NullCell<autoLayoutNodeData>() } }
+
+fn autoLayoutNodeFields() autoLayoutNodeData {
+
+    autoLayoutNodeData {
+        shape = NoShape()
+        index = 0
+        w = 0.0
+        h = 0.0
+        x = 0.0
+        y = 0.0
+        layer = 0
+        order = 0.0
+        outs = cells.Handles<AutoLayoutNode>()
+        ins = cells.Handles<AutoLayoutNode>()
+        children = cells.Handles<AutoLayoutNode>()
+        subtree = 0.0
+    }
+}
+
+fn freshAutoLayoutNode() AutoLayoutNode {
+
+    AutoLayoutNode { cell = cells.NewCell(autoLayoutNodeFields()) }
+}
+
+fn NewAutoLayoutNode() AutoLayoutNode {
+    const made = freshAutoLayoutNode()
+    made
+}
+
+struct autoLayoutData {
+    hgap f64
+    vgap f64
+    nodes cells.List<AutoLayoutNode>
+    byId cells.Map<String, AutoLayoutNode>
+}
+
+struct AutoLayout implements cells.Handle<AutoLayout> {
+    cell cells.Cell<autoLayoutData>
+
+    fn Clone(self) AutoLayout { AutoLayout { cell = self.cell.Clone() } }
+
+    fn Same(self, other AutoLayout) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Hgap(self) f64 { cells.Read(self.cell, fn(data autoLayoutData) f64 { data.hgap }) }
+
+    fn SetHgap(self, value f64) void { self.cell.Edit(fn(&data autoLayoutData) void capture(value) { data.hgap = value }) }
+
+    fn Vgap(self) f64 { cells.Read(self.cell, fn(data autoLayoutData) f64 { data.vgap }) }
+
+    fn SetVgap(self, value f64) void { self.cell.Edit(fn(&data autoLayoutData) void capture(value) { data.vgap = value }) }
+
+    fn Nodes(self) cells.List<AutoLayoutNode> { cells.Read(self.cell, fn(data autoLayoutData) cells.List<AutoLayoutNode> { data.nodes.Clone() }) }
+
+    fn SetNodes(self, value cells.List<AutoLayoutNode>) void { self.cell.Edit(fn(&data autoLayoutData) void capture(value) { data.nodes = value.Clone() }) }
+
+    fn ById(self) cells.Map<String, AutoLayoutNode> { cells.Read(self.cell, fn(data autoLayoutData) cells.Map<String, AutoLayoutNode> { data.byId.Clone() }) }
+
+    fn SetById(self, value cells.Map<String, AutoLayoutNode>) void { self.cell.Edit(fn(&data autoLayoutData) void capture(value) { data.byId = value.Clone() }) }
+
+    fn Run(self, page Page, selection cells.List<Item>, kind LayoutKind) bool {
+        const shapes = cells.Handles<Shape>()
+        for it in selection.Items() {
+            const s = it.AsShape()
+            if !s.IsNull() && !s.IsContainer() && !page.ItemLocked(s.base) {
+                shapes.Add(s.Clone())
+            }
+        }
+        if shapes.Size() == 0 {
+            for it2 in page.Items().Items() {
+                const s = it2.AsShape()
+                if !s.IsNull() && !s.IsContainer() && !page.ItemLocked(s.base) {
+                    shapes.Add(s.Clone())
+                }
+            }
+        }
+        if shapes.Size() < 2 return false
+        var origin = NewRectEmpty()
+        for s in shapes.Items() {
+            origin = origin.Union(s.Bounds())
+        }
+        for s2 in shapes.Items() {
+            const n = NewAutoLayoutNode()
+            n.SetShape(s2.Clone())
+            n.SetIndex(self.Nodes().Size())
+            const b = s2.Bounds()
+            n.SetW(b.W)
+            n.SetH(b.H)
+            n.SetX(b.Cx())
+            n.SetY(b.Cy())
+            self.Nodes().Add(n.Clone())
+            self.ById().Set(s2.base.IdValue(), n.Clone())
+        }
+        const edgeKeys = cells.TextSet()
+        for c in page.Connectors().Items() {
+            if !self.ById().Has(c.Src().ItemId()) || !self.ById().Has(c.Dst().ItemId()) continue
+            if c.Src().ItemId() == c.Dst().ItemId() continue
+            const key = c.Src().ItemId() + ">" + c.Dst().ItemId()
+            if edgeKeys.Has(key) continue
+            discard edgeKeys.Add(strings.Copy(key))
+            const a = values.ValueOr<AutoLayoutNode>(self.ById().Get(c.Src().ItemId()), NoAutoLayoutNode())
+            const b = values.ValueOr<AutoLayoutNode>(self.ById().Get(c.Dst().ItemId()), NoAutoLayoutNode())
+            a.Outs().Add(b.Clone())
+            b.Ins().Add(a.Clone())
+        }
+        match kind {
+            TreeDown: {
+                self.Tree(false)
+            }
+            TreeRight: {
+                self.Tree(true)
+            }
+            Hierarchical: {
+                self.Hierarchical(false)
+            }
+            HierarchicalRight: {
+                self.Hierarchical(true)
+            }
+            Force: {
+                self.Force()
+            }
+            Circle: {
+                self.Circle()
+            }
+            Grid: {
+                self.Grid()
+            }
+        }
+        var nb = NewRectEmpty()
+        for n in self.Nodes().Items() {
+            nb = nb.Union(NewRect(n.X() - n.W() / 2.0, n.Y() - n.H() / 2.0, n.W(), n.H()))
+        }
+        const dx = origin.X - nb.X
+        const dy = origin.Y - nb.Y
+        for n2 in self.Nodes().Items() {
+            const s3 = n2.Shape()
+            const b = s3.Bounds()
+            const tx = n2.X() + dx - b.Cx()
+            const ty = n2.Y() + dy - b.Cy()
+            s3.SetX(s3.X() + tx)
+            s3.SetY(s3.Y() + ty)
+        }
+        return true
+    }
+
+    fn Roots(self) cells.List<AutoLayoutNode> {
+        const list = cells.Handles<AutoLayoutNode>()
+        for n in self.Nodes().Items() {
+            if n.Ins().Size() == 0 {
+                list.Add(n.Clone())
+            }
+        }
+        if list.Size() == 0 {
+            var best = self.Nodes().At(0)
+            for n2 in self.Nodes().Items() {
+                if n2.Outs().Size() > best.Outs().Size() {
+                    best = n2.Clone()
+                }
+            }
+            list.Add(best.Clone())
+        }
+        return list
+    }
+
+    fn Tree(self, horizontal bool) void {
+        const visited = cells.NewSet<AutoLayoutNode>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() })
+        const rs = self.Roots()
+        const forest = cells.Handles<AutoLayoutNode>()
+        for r in rs.Items() {
+            if visited.Has(r) continue
+            forest.Add(r.Clone())
+            self.BuildTree(r, visited)
+        }
+        for n in self.Nodes().Items() {
+            if !visited.Has(n) {
+                forest.Add(n.Clone())
+                self.BuildTree(n, visited)
+            }
+        }
+        var cursor = 0.0
+        for r2 in forest.Items() {
+            self.Measure(r2, horizontal)
+            self.Place(r2, cursor, 0.0, horizontal)
+            cursor += r2.Subtree() + self.Hgap() * 1.5
+        }
+    }
+
+    fn BuildTree(self, root AutoLayoutNode, visited cells.Set<AutoLayoutNode>) void {
+        const queue = cells.Handles<AutoLayoutNode>()
+        queue.Add(root.Clone())
+        discard visited.Add(root.Clone())
+        while queue.Size() > 0 {
+            const n = queue.RemoveAt(0)
+            const outs = cells.Handles<AutoLayoutNode>()
+            outs.AddAll(n.Outs())
+            outs.Sort(fn(a AutoLayoutNode, b AutoLayoutNode) i32 {
+                const ka = a.Shape().X()
+                const kb = b.Shape().X()
+                return -1 if ka < kb else (1 if ka > kb else 0)
+            })
+            for c in outs.Items() {
+                if visited.Has(c) continue
+                discard visited.Add(c.Clone())
+                n.Children().Add(c.Clone())
+                queue.Add(c.Clone())
+            }
+        }
+    }
+
+    fn Breadth(self, n AutoLayoutNode, horizontal bool) f64 {
+        return n.H() if horizontal else n.W()
+    }
+
+    fn DepthSize(self, n AutoLayoutNode, horizontal bool) f64 {
+        return n.W() if horizontal else n.H()
+    }
+
+    fn Measure(self, n AutoLayoutNode, horizontal bool) void {
+        var sum = 0.0
+        for c in n.Children().Items() {
+            self.Measure(c, horizontal)
+            sum += c.Subtree()
+        }
+        if n.Children().Size() > 1 {
+            sum += self.Hgap() * f64.From(n.Children().Size() - 1)
+        }
+        n.SetSubtree(numeric.Max(self.Breadth(n, horizontal), sum))
+    }
+
+    fn Place(self, n AutoLayoutNode, start f64, levelPos f64, horizontal bool) void {
+        const center = start + n.Subtree() / 2.0
+        const childLevel = levelPos + self.DepthSize(n, horizontal) / 2.0 + self.Vgap()
+        var maxChildDepth = 0.0
+        for c in n.Children().Items() {
+            maxChildDepth = numeric.Max(maxChildDepth, self.DepthSize(c, horizontal))
+        }
+        if horizontal {
+            n.SetX(levelPos)
+            n.SetY(center)
+        } else {
+            n.SetX(center)
+            n.SetY(levelPos)
+        }
+        var total = 0.0
+        for c2 in n.Children().Items() {
+            total += c2.Subtree()
+        }
+        if n.Children().Size() > 1 {
+            total += self.Hgap() * f64.From(n.Children().Size() - 1)
+        }
+        var cur = center - total / 2.0
+        for c3 in n.Children().Items() {
+            self.Place(c3, cur, childLevel + maxChildDepth / 2.0, horizontal)
+            cur += c3.Subtree() + self.Hgap()
+        }
+    }
+
+    fn Hierarchical(self, horizontal bool) void {
+        const stateValue = cells.NewMap<AutoLayoutNode, i32>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() }, fn(value i32) i32 { value })
+        const reversed = cells.TextSet()
+        for n in self.Nodes().Items() {
+            stateValue.Set(n.Clone(), 0)
+        }
+        for n2 in self.Nodes().Items() {
+            if values.ValueOr<i32>(stateValue.Get(n2), 0) == 0 {
+                self.DfsCycles(n2, stateValue, reversed)
+            }
+        }
+        const outs = cells.NewMap<AutoLayoutNode, cells.List<AutoLayoutNode>>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() }, fn(value cells.List<AutoLayoutNode>) cells.List<AutoLayoutNode> { value.Clone() })
+        const ins = cells.NewMap<AutoLayoutNode, cells.List<AutoLayoutNode>>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() }, fn(value cells.List<AutoLayoutNode>) cells.List<AutoLayoutNode> { value.Clone() })
+        for n3 in self.Nodes().Items() {
+            outs.Set(n3.Clone(), cells.Handles<AutoLayoutNode>())
+            ins.Set(n3.Clone(), cells.Handles<AutoLayoutNode>())
+        }
+        for n4 in self.Nodes().Items() {
+            for m in n4.Outs().Items() {
+                const key = format.I32(n4.Index()) + ">" + format.I32(m.Index())
+                if reversed.Has(key) {
+                    values.ValueOr<cells.List<AutoLayoutNode>>(outs.Get(m), cells.NullList<AutoLayoutNode>()).Add(n4.Clone())
+                    values.ValueOr<cells.List<AutoLayoutNode>>(ins.Get(n4), cells.NullList<AutoLayoutNode>()).Add(m.Clone())
+                } else {
+                    values.ValueOr<cells.List<AutoLayoutNode>>(outs.Get(n4), cells.NullList<AutoLayoutNode>()).Add(m.Clone())
+                    values.ValueOr<cells.List<AutoLayoutNode>>(ins.Get(m), cells.NullList<AutoLayoutNode>()).Add(n4.Clone())
+                }
+            }
+        }
+        const order = self.Topo(outs, ins)
+        for n5 in order.Items() {
+            var l = 0
+            for p in values.ValueOr<cells.List<AutoLayoutNode>>(ins.Get(n5), cells.NullList<AutoLayoutNode>()).Items() {
+                l = numeric.MaxInt(l, p.Layer() + 1)
+            }
+            n5.SetLayer(l)
+        }
+        var maxLayer = 0
+        for n6 in self.Nodes().Items() {
+            maxLayer = numeric.MaxInt(maxLayer, n6.Layer())
+        }
+        const layers = cells.Handles<cells.List<AutoLayoutNode>>()
+        for i in range(0, maxLayer + 1, 1) {
+            layers.Add(cells.Handles<AutoLayoutNode>())
+        }
+        const allNodes = cells.Handles<AutoLayoutNode>()
+        allNodes.AddAll(self.Nodes())
+        const down = cells.NewMap<AutoLayoutNode, cells.List<AutoLayoutNode>>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() }, fn(value cells.List<AutoLayoutNode>) cells.List<AutoLayoutNode> { value.Clone() })
+        const up = cells.NewMap<AutoLayoutNode, cells.List<AutoLayoutNode>>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() }, fn(value cells.List<AutoLayoutNode>) cells.List<AutoLayoutNode> { value.Clone() })
+        for n7 in self.Nodes().Items() {
+            down.Set(n7.Clone(), cells.Handles<AutoLayoutNode>())
+            up.Set(n7.Clone(), cells.Handles<AutoLayoutNode>())
+        }
+        for n8 in self.Nodes().Items() {
+            for m in values.ValueOr<cells.List<AutoLayoutNode>>(outs.Get(n8), cells.NullList<AutoLayoutNode>()).Items() {
+                var prev = n8.Clone()
+                var l = n8.Layer() + 1
+                while l < m.Layer() {
+                    const dummy = NewAutoLayoutNode()
+                    dummy.SetLayer(l)
+                    dummy.SetW(0.0)
+                    dummy.SetH(0.0)
+                    dummy.SetIndex(-1)
+                    down.Set(dummy.Clone(), cells.Handles<AutoLayoutNode>())
+                    up.Set(dummy.Clone(), cells.Handles<AutoLayoutNode>())
+                    values.ValueOr<cells.List<AutoLayoutNode>>(down.Get(prev), cells.NullList<AutoLayoutNode>()).Add(dummy.Clone())
+                    values.ValueOr<cells.List<AutoLayoutNode>>(up.Get(dummy), cells.NullList<AutoLayoutNode>()).Add(prev.Clone())
+                    allNodes.Add(dummy.Clone())
+                    prev = dummy.Clone()
+                    l += 1
+                }
+                values.ValueOr<cells.List<AutoLayoutNode>>(down.Get(prev), cells.NullList<AutoLayoutNode>()).Add(m.Clone())
+                values.ValueOr<cells.List<AutoLayoutNode>>(up.Get(m), cells.NullList<AutoLayoutNode>()).Add(prev.Clone())
+            }
+        }
+        for n9 in allNodes.Items() {
+            layers.At(n9.Layer()).Add(n9.Clone())
+        }
+        for layer in layers.Items() {
+            layer.Sort(fn(a AutoLayoutNode, b AutoLayoutNode) i32 capture(horizontal) {
+                const ka = a.Y() if horizontal else a.X()
+                const kb = b.Y() if horizontal else b.X()
+                return -1 if ka < kb else (1 if ka > kb else 0)
+            })
+            for i in range(0, layer.Size(), 1) {
+                layer.At(i).SetOrder(f64.From(i))
+            }
+        }
+        for sweep in range(0, 12, 1) {
+            const downward = sweep % 2 == 0
+            if downward {
+                for l in range(1, layers.Size(), 1) {
+                    self.Reorder(layers.At(l), up)
+                }
+            } else {
+                for l in range(layers.Size() - 2, 0 - 1, -1) {
+                    self.Reorder(layers.At(l), down)
+                }
+            }
+        }
+        var level = 0.0
+        const pos = cells.NewMap<AutoLayoutNode, f64>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() }, fn(value f64) f64 { value })
+        for layer2 in layers.Items() {
+            var cur = 0.0
+            for n10 in layer2.Items() {
+                const b = n10.H() if horizontal else n10.W()
+                pos.Set(n10.Clone(), cur + b / 2.0)
+                cur += b + (self.Hgap() / 3.0 if n10.Index() < 0 else self.Hgap())
+            }
+        }
+        for pass in range(0, 8, 1) {
+            for l in range(0, layers.Size(), 1) {
+                const layer3 = layers.At(l)
+                for i in range(0, layer3.Size(), 1) {
+                    const n10 = layer3.At(i)
+                    const nb = cells.Handles<AutoLayoutNode>()
+                    nb.AddAll(values.ValueOr<cells.List<AutoLayoutNode>>(up.Get(n10), cells.NullList<AutoLayoutNode>()))
+                    nb.AddAll(values.ValueOr<cells.List<AutoLayoutNode>>(down.Get(n10), cells.NullList<AutoLayoutNode>()))
+                    if nb.Size() == 0 continue
+                    var target = 0.0
+                    for m in nb.Items() {
+                        target = target + values.ValueOr<f64>(pos.Get(m), values.Gap())
+                    }
+                    target = target / f64.From(nb.Size())
+                    pos.Set(n10.Clone(), target)
+                }
+                for i in range(1, layer3.Size(), 1) {
+                    const a = layer3.At(i - 1)
+                    const b = layer3.At(i)
+                    const minGap = ((a.H() if horizontal else a.W()) + (b.H() if horizontal else b.W())) / 2.0 + (self.Hgap() / 3.0 if a.Index() < 0 || b.Index() < 0 else self.Hgap())
+                    if values.ValueOr<f64>(pos.Get(b), values.Gap()) - values.ValueOr<f64>(pos.Get(a), values.Gap()) < minGap {
+                        pos.Set(b.Clone(), values.ValueOr<f64>(pos.Get(a), values.Gap()) + minGap)
+                    }
+                }
+                for i in range(layer3.Size() - 2, 0 - 1, -1) {
+                    const a = layer3.At(i)
+                    const b = layer3.At(i + 1)
+                    const minGap = ((a.H() if horizontal else a.W()) + (b.H() if horizontal else b.W())) / 2.0 + (self.Hgap() / 3.0 if a.Index() < 0 || b.Index() < 0 else self.Hgap())
+                    if values.ValueOr<f64>(pos.Get(b), values.Gap()) - values.ValueOr<f64>(pos.Get(a), values.Gap()) < minGap {
+                        pos.Set(a.Clone(), values.ValueOr<f64>(pos.Get(b), values.Gap()) - minGap)
+                    }
+                }
+            }
+        }
+        for layer3 in layers.Items() {
+            var depth = 0.0
+            for n10 in layer3.Items() {
+                depth = numeric.Max(depth, n10.W() if horizontal else n10.H())
+            }
+            for n11 in layer3.Items() {
+                if n11.Index() < 0 continue
+                if horizontal {
+                    n11.SetX(level + depth / 2.0)
+                    n11.SetY(values.ValueOr<f64>(pos.Get(n11), values.Gap()))
+                } else {
+                    n11.SetX(values.ValueOr<f64>(pos.Get(n11), values.Gap()))
+                    n11.SetY(level + depth / 2.0)
+                }
+            }
+            level += depth + self.Vgap()
+        }
+    }
+
+    fn Reorder(self, layer cells.List<AutoLayoutNode>, adj cells.Map<AutoLayoutNode, cells.List<AutoLayoutNode>>) void {
+        for n in layer.Items() {
+            const nb = values.ValueOr<cells.List<AutoLayoutNode>>(adj.Get(n), cells.NullList<AutoLayoutNode>())
+            if nb.Size() == 0 continue
+            var sum = 0.0
+            for m in nb.Items() {
+                sum += m.Order()
+            }
+            n.SetOrder(sum / f64.From(nb.Size()) + n.Order() * 0.001)
+        }
+        layer.Sort(fn(a AutoLayoutNode, b AutoLayoutNode) i32 {
+            -1 if a.Order() < b.Order() else (1 if a.Order() > b.Order() else 0)
+        })
+        for i in range(0, layer.Size(), 1) {
+            layer.At(i).SetOrder(f64.From(i))
+        }
+    }
+
+    fn DfsCycles(self, n AutoLayoutNode, stateValue cells.Map<AutoLayoutNode, i32>, reversed cells.Set<String>) void {
+        stateValue.Set(n.Clone(), 1)
+        for m in n.Outs().Items() {
+            if values.ValueOr<i32>(stateValue.Get(m), 0) == 1 {
+                discard reversed.Add(format.I32(n.Index()) + ">" + format.I32(m.Index()))
+            } else {
+                if values.ValueOr<i32>(stateValue.Get(m), 0) == 0 {
+                    self.DfsCycles(m, stateValue, reversed)
+                }
+            }
+        }
+        stateValue.Set(n.Clone(), 2)
+    }
+
+    fn Topo(self, outs cells.Map<AutoLayoutNode, cells.List<AutoLayoutNode>>, ins cells.Map<AutoLayoutNode, cells.List<AutoLayoutNode>>) cells.List<AutoLayoutNode> {
+        const indeg = cells.NewMap<AutoLayoutNode, i32>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() }, fn(value i32) i32 { value })
+        for n in self.Nodes().Items() {
+            indeg.Set(n.Clone(), values.ValueOr<cells.List<AutoLayoutNode>>(ins.Get(n), cells.NullList<AutoLayoutNode>()).Size())
+        }
+        const queue = cells.Handles<AutoLayoutNode>()
+        for n2 in self.Nodes().Items() {
+            if values.ValueOr<i32>(indeg.Get(n2), 0) == 0 {
+                queue.Add(n2.Clone())
+            }
+        }
+        const result = cells.Handles<AutoLayoutNode>()
+        while queue.Size() > 0 {
+            const n3 = queue.RemoveAt(0)
+            result.Add(n3.Clone())
+            for m in values.ValueOr<cells.List<AutoLayoutNode>>(outs.Get(n3), cells.NullList<AutoLayoutNode>()).Items() {
+                indeg.Set(m.Clone(), values.ValueOr<i32>(indeg.Get(m), 0) - 1)
+                if values.ValueOr<i32>(indeg.Get(m), 0) == 0 {
+                    queue.Add(m.Clone())
+                }
+            }
+        }
+        for n3 in self.Nodes().Items() {
+            if !result.Contains(n3) {
+                result.Add(n3.Clone())
+            }
+        }
+        return result
+    }
+
+    fn Force(self) void {
+        const n = self.Nodes().Size()
+        var avg = 0.0
+        for nd in self.Nodes().Items() {
+            avg += numeric.Hypot(nd.W(), nd.H())
+        }
+        avg = avg / f64.From(n)
+        const k = avg + self.Hgap()
+        const rnd = platform.NewRandWithSeed(42)
+        for i in range(0, n, 1) {
+            for j in range(0, i, 1) {
+                if numeric.Abs(self.Nodes().At(i).X() - self.Nodes().At(j).X()) < 1.0 && numeric.Abs(self.Nodes().At(i).Y() - self.Nodes().At(j).Y()) < 1.0 {
+                    const held = self.Nodes().At(i)
+                    held.SetX(held.X() + rnd.DoubleRange(-k, k))
+                    const held2 = self.Nodes().At(i)
+                    held2.SetY(held2.Y() + rnd.DoubleRange(-k, k))
+                }
+            }
+        }
+        var temp = k * numeric.Sqrt(f64.From(n))
+        const dx = values.RealsFilled(n, 0.0)
+        const dy = values.RealsFilled(n, 0.0)
+        for iter in range(0, 400, 1) {
+            for i in range(0, n, 1) {
+                dx.Set(i, 0.0)
+                dy.Set(i, 0.0)
+            }
+            for i in range(0, n, 1) {
+                for j in range(i + 1, n, 1) {
+                    const ex = self.Nodes().At(i).X() - self.Nodes().At(j).X()
+                    const ey = self.Nodes().At(i).Y() - self.Nodes().At(j).Y()
+                    const d = numeric.Max(numeric.Hypot(ex, ey), 0.01)
+                    const f = k * k / d
+                    dx.Set(i, dx.At(i) + ex / d * f)
+                    dy.Set(i, dy.At(i) + ey / d * f)
+                    dx.Set(j, dx.At(j) - ex / d * f)
+                    dy.Set(j, dy.At(j) - ey / d * f)
+                }
+            }
+            for a in self.Nodes().Items() {
+                for b in a.Outs().Items() {
+                    const ex = a.X() - b.X()
+                    const ey = a.Y() - b.Y()
+                    const d = numeric.Max(numeric.Hypot(ex, ey), 0.01)
+                    const f = d * d / k
+                    dx.Set(a.Index(), dx.At(a.Index()) - ex / d * f)
+                    dy.Set(a.Index(), dy.At(a.Index()) - ey / d * f)
+                    dx.Set(b.Index(), dx.At(b.Index()) + ex / d * f)
+                    dy.Set(b.Index(), dy.At(b.Index()) + ey / d * f)
+                }
+            }
+            for i in range(0, n, 1) {
+                const d = numeric.Max(numeric.Hypot(dx.At(i), dy.At(i)), 0.01)
+                const step = numeric.Min(d, temp)
+                const held = self.Nodes().At(i)
+                held.SetX(held.X() + dx.At(i) / d * step)
+                const held2 = self.Nodes().At(i)
+                held2.SetY(held2.Y() + dy.At(i) / d * step)
+            }
+            temp = numeric.Max(temp * 0.985, 0.5)
+        }
+        self.RemoveOverlaps()
+    }
+
+    fn RemoveOverlaps(self) void {
+        for iter in range(0, 60, 1) {
+            var moved = false
+            for i in range(0, self.Nodes().Size(), 1) {
+                for j in range(i + 1, self.Nodes().Size(), 1) {
+                    const a = self.Nodes().At(i)
+                    const b = self.Nodes().At(j)
+                    const ox = (a.W() + b.W()) / 2.0 + self.Hgap() / 2.0 - numeric.Abs(a.X() - b.X())
+                    const oy = (a.H() + b.H()) / 2.0 + self.Hgap() / 2.0 - numeric.Abs(a.Y() - b.Y())
+                    if ox > 0.0 && oy > 0.0 {
+                        moved = true
+                        if ox < oy {
+                            const s = f64.From(-1 if a.X() < b.X() else 1) * ox / 2.0
+                            a.SetX(a.X() + s)
+                            b.SetX(b.X() - s)
+                        } else {
+                            const s = f64.From(-1 if a.Y() < b.Y() else 1) * oy / 2.0
+                            a.SetY(a.Y() + s)
+                            b.SetY(b.Y() - s)
+                        }
+                    }
+                }
+            }
+            if !moved break
+        }
+    }
+
+    fn Circle(self) void {
+        var perim = 0.0
+        for n in self.Nodes().Items() {
+            perim += numeric.Hypot(n.W(), n.H()) + self.Hgap()
+        }
+        const r = numeric.Max(perim / (2.0 * numeric.Pi()), 60.0)
+        const order = cells.Handles<AutoLayoutNode>()
+        const seen = cells.NewSet<AutoLayoutNode>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() }, fn(left AutoLayoutNode, right AutoLayoutNode) bool { left.Same(right) }, fn(value AutoLayoutNode) u64 { value.Id() })
+        for root in self.Roots().Items() {
+            self.WalkOrder(root, order, seen)
+        }
+        for n2 in self.Nodes().Items() {
+            if !seen.Has(n2) {
+                self.WalkOrder(n2, order, seen)
+            }
+        }
+        for i in range(0, order.Size(), 1) {
+            const a = -numeric.Pi() / 2.0 + f64.From(i * 2) * numeric.Pi() / f64.From(order.Size())
+            order.At(i).SetX(r * numeric.Cos(a))
+            order.At(i).SetY(r * numeric.Sin(a))
+        }
+    }
+
+    fn WalkOrder(self, n AutoLayoutNode, order cells.List<AutoLayoutNode>, seen cells.Set<AutoLayoutNode>) void {
+        if seen.Has(n) return
+        discard seen.Add(n.Clone())
+        order.Add(n.Clone())
+        for m in n.Outs().Items() {
+            self.WalkOrder(m, order, seen)
+        }
+    }
+
+    fn Grid(self) void {
+        const cols = values.IntOfF64(numeric.Ceil(numeric.Sqrt(f64.From(self.Nodes().Size()))))
+        var cw = 0.0
+        var ch = 0.0
+        for n in self.Nodes().Items() {
+            cw = numeric.Max(cw, n.W())
+            ch = numeric.Max(ch, n.H())
+        }
+        const sorted = cells.Handles<AutoLayoutNode>()
+        sorted.AddAll(self.Nodes())
+        sorted.Sort(fn(a AutoLayoutNode, b AutoLayoutNode) i32 {
+            const ka = a.Y() * 10000.0 + a.X()
+            const kb = b.Y() * 10000.0 + b.X()
+            return -1 if ka < kb else (1 if ka > kb else 0)
+        })
+        for i in range(0, sorted.Size(), 1) {
+            sorted.At(i).SetX(f64.From(i % cols) * (cw + self.Hgap()) + cw / 2.0)
+            sorted.At(i).SetY(f64.From(i / cols) * (ch + self.Vgap() / 1.5) + ch / 2.0)
+        }
+    }
+}
+
+fn NoAutoLayout() AutoLayout { AutoLayout { cell = cells.NullCell<autoLayoutData>() } }
+
+fn autoLayoutFields() autoLayoutData {
+
+    autoLayoutData {
+        hgap = 40.0
+        vgap = 60.0
+        nodes = cells.Handles<AutoLayoutNode>()
+        byId = cells.TextMap<AutoLayoutNode>(fn(value AutoLayoutNode) AutoLayoutNode { value.Clone() })
+    }
+}
+
+fn freshAutoLayout() AutoLayout {
+
+    AutoLayout { cell = cells.NewCell(autoLayoutFields()) }
+}
+
+fn NewAutoLayout() AutoLayout {
+    const made = freshAutoLayout()
+    made
+}
+
+fn AutoLayoutApply(page Page, selection cells.List<Item>, kind LayoutKind, hgap f64, vgap f64) bool {
+    const l = NewAutoLayout()
+    l.SetHgap(hgap)
+    l.SetVgap(vgap)
+    return l.Run(page, selection, kind)
+}

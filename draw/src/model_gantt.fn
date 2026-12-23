@@ -1,0 +1,576 @@
+package draw
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+import std.text as strings
+
+struct ganttTaskData {
+    name String
+    start String
+    duration i32
+    progress f64
+    depends String
+    level i32
+    resource String
+}
+
+struct GanttTask implements cells.Handle<GanttTask> {
+    cell cells.Cell<ganttTaskData>
+
+    fn Clone(self) GanttTask { GanttTask { cell = self.cell.Clone() } }
+
+    fn Same(self, other GanttTask) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data ganttTaskData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data ganttTaskData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Start(self) String { cells.Read(self.cell, fn(data ganttTaskData) String { strings.Copy(data.start) }) }
+
+    fn SetStart(self, value String) void { self.cell.Edit(fn(&data ganttTaskData) void capture(value) { data.start = strings.Copy(value) }) }
+
+    fn Duration(self) i32 { cells.Read(self.cell, fn(data ganttTaskData) i32 { data.duration }) }
+
+    fn SetDuration(self, value i32) void { self.cell.Edit(fn(&data ganttTaskData) void capture(value) { data.duration = value }) }
+
+    fn Progress(self) f64 { cells.Read(self.cell, fn(data ganttTaskData) f64 { data.progress }) }
+
+    fn SetProgress(self, value f64) void { self.cell.Edit(fn(&data ganttTaskData) void capture(value) { data.progress = value }) }
+
+    fn Depends(self) String { cells.Read(self.cell, fn(data ganttTaskData) String { strings.Copy(data.depends) }) }
+
+    fn SetDepends(self, value String) void { self.cell.Edit(fn(&data ganttTaskData) void capture(value) { data.depends = strings.Copy(value) }) }
+
+    fn Level(self) i32 { cells.Read(self.cell, fn(data ganttTaskData) i32 { data.level }) }
+
+    fn SetLevel(self, value i32) void { self.cell.Edit(fn(&data ganttTaskData) void capture(value) { data.level = value }) }
+
+    fn Resource(self) String { cells.Read(self.cell, fn(data ganttTaskData) String { strings.Copy(data.resource) }) }
+
+    fn SetResource(self, value String) void { self.cell.Edit(fn(&data ganttTaskData) void capture(value) { data.resource = strings.Copy(value) }) }
+
+    fn Copy(self) GanttTask {
+        const t = NewGanttTask()
+        t.SetName(self.Name())
+        t.SetStart(self.Start())
+        t.SetDuration(self.Duration())
+        t.SetProgress(self.Progress())
+        t.SetDepends(self.Depends())
+        t.SetLevel(self.Level())
+        t.SetResource(self.Resource())
+        return t
+    }
+
+    fn Milestone(self) bool {
+        return self.Duration() <= 0
+    }
+
+    fn StartDate(self) platform.Date {
+        return GanttShapeParseDate(self.Start())
+    }
+
+    fn FinishDate(self) platform.Date {
+        var d = self.StartDate()
+        if d.IsNull() return platform.NoDate()
+        if self.Duration() > 1 {
+            d = d.AddDays(values.UintOfI32(self.Duration() - 1))
+        }
+        return d
+    }
+
+    fn Dependencies(self) cells.List<i32> {
+        var list = cells.Ints()
+        for p in cells.Split(self.Depends(), ",", 0).Items() {
+            const t = cells.Strip(p)
+            if t == "" continue
+            const v = numeric.ParseInt(t)
+            if v > 0 {
+                list.Add(v - 1)
+            }
+        }
+        return list.Copy()
+    }
+}
+
+fn NoGanttTask() GanttTask { GanttTask { cell = cells.NullCell<ganttTaskData>() } }
+
+fn ganttTaskFields() ganttTaskData {
+
+    ganttTaskData {
+        name = ""
+        start = ""
+        duration = 1
+        progress = 0.0
+        depends = ""
+        level = 0
+        resource = ""
+    }
+}
+
+fn freshGanttTask() GanttTask {
+
+    GanttTask { cell = cells.NewCell(ganttTaskFields()) }
+}
+
+fn NewGanttTask() GanttTask {
+    const made = freshGanttTask()
+    made
+}
+
+struct ganttShapeData {
+    tasks cells.List<GanttTask>
+    scale String
+    nameWidth f64
+    rowHeight f64
+    headerHeight f64
+    barColor String
+    doneColor String
+    milestoneColor String
+}
+
+struct GanttShape implements cells.Handle<GanttShape> {
+    base Shape
+    cell cells.Cell<ganttShapeData>
+
+    fn Clone(self) GanttShape { GanttShape { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other GanttShape) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Tasks(self) cells.List<GanttTask> { cells.Read(self.cell, fn(data ganttShapeData) cells.List<GanttTask> { data.tasks.Clone() }) }
+
+    fn SetTasks(self, value cells.List<GanttTask>) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.tasks = value.Clone() }) }
+
+    fn Scale(self) String { cells.Read(self.cell, fn(data ganttShapeData) String { strings.Copy(data.scale) }) }
+
+    fn SetScale(self, value String) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.scale = strings.Copy(value) }) }
+
+    fn NameWidth(self) f64 { cells.Read(self.cell, fn(data ganttShapeData) f64 { data.nameWidth }) }
+
+    fn SetNameWidth(self, value f64) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.nameWidth = value }) }
+
+    fn RowHeight(self) f64 { cells.Read(self.cell, fn(data ganttShapeData) f64 { data.rowHeight }) }
+
+    fn SetRowHeight(self, value f64) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.rowHeight = value }) }
+
+    fn HeaderHeight(self) f64 { cells.Read(self.cell, fn(data ganttShapeData) f64 { data.headerHeight }) }
+
+    fn SetHeaderHeight(self, value f64) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.headerHeight = value }) }
+
+    fn BarColor(self) String { cells.Read(self.cell, fn(data ganttShapeData) String { strings.Copy(data.barColor) }) }
+
+    fn SetBarColor(self, value String) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.barColor = strings.Copy(value) }) }
+
+    fn DoneColor(self) String { cells.Read(self.cell, fn(data ganttShapeData) String { strings.Copy(data.doneColor) }) }
+
+    fn SetDoneColor(self, value String) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.doneColor = strings.Copy(value) }) }
+
+    fn MilestoneColor(self) String { cells.Read(self.cell, fn(data ganttShapeData) String { strings.Copy(data.milestoneColor) }) }
+
+    fn SetMilestoneColor(self, value String) void { self.cell.Edit(fn(&data ganttShapeData) void capture(value) { data.milestoneColor = strings.Copy(value) }) }
+
+    fn Duplicate(self) Item {
+        const g = NewGanttShape()
+        self.base.CopyShape(g.base)
+        for t in self.Tasks().Items() {
+            g.Tasks().Add(t.Copy())
+        }
+        g.SetScale(self.Scale())
+        g.SetNameWidth(self.NameWidth())
+        g.SetRowHeight(self.RowHeight())
+        g.SetHeaderHeight(self.HeaderHeight())
+        g.SetBarColor(self.BarColor())
+        g.SetDoneColor(self.DoneColor())
+        g.SetMilestoneColor(self.MilestoneColor())
+        return g.base.base.Clone()
+    }
+
+    fn Geometry(self) Geometry {
+        const g = NewGeometry()
+        g.Parts().Add(NewGeomPart(NewPathDataRect(0.0, 0.0, self.base.W(), self.base.H()), PartMode.FillStroke, .None))
+        g.SetTextRect(NewRect(0.0, -24.0, self.base.W(), 20.0))
+        return g
+    }
+
+    fn Range(self, &first platform.Date, &last platform.Date) bool {
+        first = platform.NoDate()
+        last = platform.NoDate()
+        var any = false
+        for t in self.Tasks().Items() {
+            const s = t.StartDate()
+            const f = t.FinishDate()
+            if s.IsNull() || f.IsNull() continue
+            if !any || s.Compare(first) < 0 {
+                first = s
+            }
+            if !any || f.Compare(last) > 0 {
+                last = f
+            }
+            any = true
+        }
+        return any
+    }
+
+    fn TotalDays(self) i32 {
+        var a = platform.NoDate()
+        var b = platform.NoDate()
+        if !self.Range(&a, &b) return 0
+        return a.DaysBetween(b) + 1
+    }
+
+    fn FitHeight(self) void {
+        self.base.SetH(self.HeaderHeight() + self.RowHeight() * f64.From(numeric.MaxInt(self.Tasks().Size(), 1)))
+    }
+
+    fn Schedule(self) void {
+        var pass = 0
+        while pass < self.Tasks().Size() {
+            var changed = false
+            var i = 0
+            while i < self.Tasks().Size() {
+                const t = self.Tasks().At(i)
+                for d in t.Dependencies().Items() {
+                    if d < 0 || d >= self.Tasks().Size() || d == i continue
+                    const pf = self.Tasks().At(d).FinishDate()
+                    if pf.IsNull() continue
+                    var earliest = pf
+                    earliest = earliest.AddDays(0 if self.Tasks().At(d).Milestone() else 1)
+                    const s = t.StartDate()
+                    if s.IsNull() || s.Compare(earliest) < 0 {
+                        t.SetStart(GanttShapeFormatDate(earliest))
+                        changed = true
+                    }
+                }
+                i += 1
+            }
+            if !changed break
+            pass += 1
+        }
+    }
+
+    fn DayWidth(self, days i32) f64 {
+        const avail = numeric.Max(self.base.W() - self.NameWidth(), 40.0)
+        return avail / numeric.Max(f64.From(days), 1.0)
+    }
+
+    fn Text(self, cr sit.Canvas, t String, x f64, y f64, maxw f64, bold bool, size f64) void {
+        const st = self.base.base.Style().Copy()
+        st.SetBold(bold)
+        st.SetFontSize(size)
+        st.SetHalign(TextHAlign.Left)
+        const layout = RendererMakeLayout(cr, st, t, 0.0, false)
+        layout.SetWidth(values.IntOfF64(numeric.Max(maxw, 4.0) * f64.From(1024)))
+        layout.SetEllipsize(sit.EllipsizeMode.End)
+        var lw = 0
+        var lh = 0
+        const size2 = layout.PixelSize()
+        lw = size2.Width
+        lh = size2.Height
+        var tc = ZeroRgba()
+        if !ColorsParse(.Some(self.base.base.Style().TextColor()), &tc) {
+            tc = NewRgba(0.0, 0.0, 0.0, 1.0)
+        }
+        tc.Apply(cr, self.base.base.Style().Opacity())
+        cr.MoveTo(x, y - f64.From(lh) / 2.0)
+        layout.Show(cr)
+    }
+
+    fn DrawContent(self, cr sit.Canvas) void {
+        var first = platform.NoDate()
+        var last = platform.NoDate()
+        const has = self.Range(&first, &last)
+        var days = first.DaysBetween(last) + 1 if has else 7
+        if has && self.Scale() == "week" {
+            while first.GetWeekday() != 1 {
+                first = first.SubtractDays(1)
+                days += 1
+            }
+        }
+        const dw = self.DayWidth(days)
+        var grid = ZeroRgba()
+        if !ColorsParse(.Some(self.base.base.Style().Stroke()), &grid) {
+            grid = NewRgba(0.5, 0.5, 0.5, 1.0)
+        }
+        cr.Save()
+        cr.SetLineWidth(0.6)
+        grid.Apply(cr, 0.5)
+        cr.MoveTo(self.NameWidth(), 0.0)
+        cr.LineTo(self.NameWidth(), self.base.H())
+        cr.MoveTo(0.0, self.HeaderHeight())
+        cr.LineTo(self.base.W(), self.HeaderHeight())
+        cr.MoveTo(self.NameWidth(), self.HeaderHeight() / 2.0)
+        cr.LineTo(self.base.W(), self.HeaderHeight() / 2.0)
+        cr.Stroke()
+        self.Text(cr, i18n.Tr("Task"), 6.0, self.HeaderHeight() / 2.0, self.NameWidth() - 12.0, true, self.base.base.Style().FontSize() + 1.0)
+        if has {
+            var d = first
+            const step = 1 if self.Scale() == "day" else (0 if self.Scale() == "month" else 7)
+            var i = 0
+            var lastTop = ""
+            while i < days {
+                const x = self.NameWidth() + f64.From(i) * dw
+                const top = GanttShapeMonthName(d.GetMonth()) + " " + format.I32(d.GetYear())
+                if top != lastTop {
+                    grid.Apply(cr, 0.5)
+                    cr.MoveTo(x, 0.0)
+                    cr.LineTo(x, self.HeaderHeight() / 2.0)
+                    cr.Stroke()
+                    self.Text(cr, top, x + 4.0, self.HeaderHeight() / 4.0, numeric.Max(self.base.W() - x - 8.0, 10.0), true, self.base.base.Style().FontSize())
+                    lastTop = strings.Copy(top)
+                }
+                var span = step
+                if step == 0 {
+                    span = platform.DaysInMonth(d.GetMonth(), d.GetYear()) - d.GetDay() + 1
+                }
+                grid.Apply(cr, 0.25)
+                cr.MoveTo(x, self.HeaderHeight() / 2.0)
+                cr.LineTo(x, self.base.H())
+                cr.Stroke()
+                const lbl = GanttShapeMonthName(d.GetMonth()) if step == 0 else format.I32(d.GetDay())
+                if f64.From(span) * dw > 14.0 {
+                    self.Text(cr, lbl, x + 3.0, self.HeaderHeight() * 0.75, f64.From(span) * dw - 4.0, false, self.base.base.Style().FontSize() - 1.0)
+                }
+                d = d.AddDays(values.UintOfI32(span))
+                i += span
+            }
+        }
+        var r = 0
+        while r < self.Tasks().Size() {
+            const t = self.Tasks().At(r)
+            const y = self.HeaderHeight() + f64.From(r) * self.RowHeight()
+            if r % 2 == 1 {
+                cr.SetSourceRgba(grid.R, grid.G, grid.B, 0.06)
+                cr.Rectangle(0.0, y, self.base.W(), self.RowHeight())
+                cr.Fill()
+            }
+            self.Text(cr, t.Name(), f64.From(6 + t.Level() * 12), y + self.RowHeight() / 2.0, self.NameWidth() - 12.0 - f64.From(t.Level() * 12), t.Level() == 0 && self.HasChildren(r), self.base.base.Style().FontSize())
+            const s = t.StartDate()
+            if !has || s.IsNull() {
+                r += 1
+                continue
+            }
+            const x = self.NameWidth() + f64.From(first.DaysBetween(s)) * dw
+            if t.Milestone() {
+                var mc = ZeroRgba()
+                discard ColorsParse(.Some(self.MilestoneColor()), &mc)
+                mc.Apply(cr, 1.0)
+                const m = self.RowHeight() * 0.32
+                cr.MoveTo(x, y + self.RowHeight() / 2.0 - m)
+                cr.LineTo(x + m, y + self.RowHeight() / 2.0)
+                cr.LineTo(x, y + self.RowHeight() / 2.0 + m)
+                cr.LineTo(x - m, y + self.RowHeight() / 2.0)
+                cr.ClosePath()
+                cr.Fill()
+                r += 1
+                continue
+            }
+            const bw = f64.From(t.Duration()) * dw
+            const by = y + self.RowHeight() * 0.22
+            const bh = self.RowHeight() * 0.56
+            var bc = ZeroRgba()
+            var dc = ZeroRgba()
+            discard ColorsParse(.Some(self.BarColor()), &bc)
+            discard ColorsParse(.Some(self.DoneColor()), &dc)
+            if self.HasChildren(r) {
+                dc.Apply(cr, 1.0)
+                cr.Rectangle(x, by + bh * 0.3, bw, bh * 0.4)
+                cr.Fill()
+                r += 1
+                continue
+            }
+            bc.Apply(cr, 0.85)
+            cr.Rectangle(x, by, bw, bh)
+            cr.Fill()
+            if t.Progress() > 0.0 {
+                dc.Apply(cr, 1.0)
+                cr.Rectangle(x, by + bh * 0.3, bw * t.Progress(), bh * 0.4)
+                cr.Fill()
+            }
+            r += 1
+        }
+        if has {
+            cr.SetLineWidth(0.9)
+            grid.Apply(cr, 0.9)
+            var r2 = 0
+            while r2 < self.Tasks().Size() {
+                const t = self.Tasks().At(r2)
+                const s = t.StartDate()
+                if s.IsNull() {
+                    r2 += 1
+                    continue
+                }
+                const tx = self.NameWidth() + f64.From(first.DaysBetween(s)) * dw
+                const ty = self.HeaderHeight() + f64.From(r2) * self.RowHeight() + self.RowHeight() / 2.0
+                for d in t.Dependencies().Items() {
+                    if d < 0 || d >= self.Tasks().Size() continue
+                    const pf = self.Tasks().At(d).StartDate()
+                    if pf.IsNull() continue
+                    const fx = self.NameWidth() + f64.From(first.DaysBetween(pf) + numeric.MaxInt(self.Tasks().At(d).Duration(), 0)) * dw
+                    const fy = self.HeaderHeight() + f64.From(d) * self.RowHeight() + self.RowHeight() / 2.0
+                    cr.MoveTo(fx, fy)
+                    cr.LineTo(fx + 6.0, fy)
+                    cr.LineTo(fx + 6.0, ty)
+                    cr.LineTo(tx - 2.0, ty)
+                    cr.Stroke()
+                    cr.MoveTo(tx - 2.0, ty)
+                    cr.LineTo(tx - 7.0, ty - 3.0)
+                    cr.LineTo(tx - 7.0, ty + 3.0)
+                    cr.ClosePath()
+                    cr.Fill()
+                }
+                r2 += 1
+            }
+        }
+        cr.Restore()
+    }
+
+    fn HasChildren(self, index i32) bool {
+        return index + 1 < self.Tasks().Size() && self.Tasks().At(index + 1).Level() > self.Tasks().At(index).Level()
+    }
+
+    fn WriteExtra(self, w XmlWriter) void {
+        discard w.Start("gantt").Attr("scale", .Some(self.Scale())).AttrNum("name-width", self.NameWidth(), 2).AttrNum("row-height", self.RowHeight(), 2).AttrNum("header-height", self.HeaderHeight(), 2).Attr("bar-color", .Some(self.BarColor())).Attr("done-color", .Some(self.DoneColor())).Attr("milestone-color", .Some(self.MilestoneColor()))
+        for t in self.Tasks().Items() {
+            discard w.Start("task").Attr("name", .Some(t.Name())).Attr("start", .Some(t.Start())).Attr("duration", .Some(format.I32(t.Duration()))).AttrNum("progress", t.Progress(), 4).Attr("depends", .Some(t.Depends())).Attr("level", .Some(format.I32(t.Level()))).Attr("resource", .Some(t.Resource())).End()
+        }
+        discard w.End()
+    }
+
+    fn ReadExtra(self, n xmldoc.Node) void {
+        const gn = Child(n, "gantt", .None)
+        if gn.IsNull() return
+        self.SetScale(AttrOr(gn, "scale", "week", .None))
+        self.SetNameWidth(AttrDouble(gn, "name-width", 180.0, .None))
+        self.SetRowHeight(AttrDouble(gn, "row-height", 26.0, .None))
+        self.SetHeaderHeight(AttrDouble(gn, "header-height", 40.0, .None))
+        self.SetBarColor(AttrOr(gn, "bar-color", self.BarColor(), .None))
+        self.SetDoneColor(AttrOr(gn, "done-color", self.DoneColor(), .None))
+        self.SetMilestoneColor(AttrOr(gn, "milestone-color", self.MilestoneColor(), .None))
+        self.Tasks().Clear()
+        for tn in Children(gn, .Some("task"), .None).Items() {
+            const t = NewGanttTask()
+            t.SetName(AttrOr(tn, "name", "", .None))
+            t.SetStart(AttrOr(tn, "start", "", .None))
+            t.SetDuration(numeric.ParseInt(AttrOr(tn, "duration", "1", .None)))
+            t.SetProgress(numeric.Clamp(AttrDouble(tn, "progress", 0.0, .None), 0.0, 1.0))
+            t.SetDepends(AttrOr(tn, "depends", "", .None))
+            t.SetLevel(numeric.ParseInt(AttrOr(tn, "level", "0", .None)))
+            t.SetResource(AttrOr(tn, "resource", "", .None))
+            self.Tasks().Add(t.Clone())
+        }
+    }
+}
+
+fn NoGanttShape() GanttShape { GanttShape { base = NoShape() cell = cells.NullCell<ganttShapeData>() } }
+
+fn ganttShapeFields() ganttShapeData {
+
+    ganttShapeData {
+        tasks = cells.Handles<GanttTask>()
+        scale = "week"
+        nameWidth = 180.0
+        rowHeight = 26.0
+        headerHeight = 40.0
+        barColor = "#3a6ea5"
+        doneColor = "#1f4e79"
+        milestoneColor = "#c62828"
+    }
+}
+
+fn freshGanttShape() GanttShape {
+    const cell0 = cells.NewCell(shapeFields())
+    const cell1 = cells.NewCell(ganttShapeFields())
+    GanttShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .GanttShape(ganttShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewGanttShape() GanttShape {
+    const made = freshGanttShape()
+    const kind = "gantt"
+    const x = 0.0
+    const y = 0.0
+    const w = 120.0
+    const h = 60.0
+    made.base.SetKind(strings.Copy(kind))
+    made.base.SetX(x)
+    made.base.SetY(y)
+    made.base.SetW(w)
+    made.base.SetH(h)
+    made.base.base.Style().SetFill("#ffffff")
+    made.base.base.Style().SetStroke("#8a95a1")
+    made.base.base.Style().SetStrokeWidth(1.0)
+    made.base.base.Style().SetFontSize(9.0)
+    made.base.base.Style().SetHalign(TextHAlign.Left)
+    made
+}
+
+fn GanttShapeParseDate(s String) platform.Date {
+    const t = cells.Strip(s)
+    if t == "" return platform.NoDate()
+    var p = cells.Split(t, "-", 0)
+    if p.Size() != 3 {
+        p = cells.Split(t, "/", 0)
+        if p.Size() != 3 return platform.NoDate()
+        if cells.Length(p.At(2)) == 4 {
+            const y = p.At(2)
+            p = cells.TextsOf([strings.Copy(y), p.At(1), p.At(0)])
+        }
+    }
+    const y = numeric.ParseInt(p.At(0))
+    const m = numeric.ParseInt(p.At(1))
+    const d = numeric.ParseInt(p.At(2))
+    if y < 1 || m < 1 || m > 12 || d < 1 || d > 31 return platform.NoDate()
+    var date = platform.NoDate()
+    date = platform.DateOf(i32.From(values.ByteOfI32(d)), m, i32.From(values.UshortOfI32(y)))
+    if !date.IsValid() return platform.NoDate()
+    return date
+}
+
+fn GanttShapeFormatDate(d platform.Date) String {
+    return values.PadZero(format.I32(d.GetYear()), 4) + "-" + values.PadZero(format.I32(d.GetMonth()), 2) + "-" + values.PadZero(format.I32(d.GetDay()), 2)
+}
+
+fn GanttShapeMonthName(m i32) String {
+    const names = cells.TextsOf([i18n.Tr("Jan"), i18n.Tr("Feb"), i18n.Tr("Mar"), i18n.Tr("Apr"), i18n.Tr("May"), i18n.Tr("Jun"), i18n.Tr("Jul"), i18n.Tr("Aug"), i18n.Tr("Sep"), i18n.Tr("Oct"), i18n.Tr("Nov"), i18n.Tr("Dec")])
+    const i = m - 1
+    return names.At(i) if i >= 0 && i < 12 else ""
+}
+
+fn GanttShapeSample() GanttShape {
+    const g = NewGanttShape()
+    const now = platform.DateTimeNowLocal()
+    const today = platform.DateOf(now.GetDayOfMonth(), now.GetMonth(), now.GetYear())
+    const names = cells.TextsOf([i18n.Tr("Planning"), i18n.Tr("Requirements"), i18n.Tr("Design"), i18n.Tr("Build"), i18n.Tr("Testing"), i18n.Tr("Launch")])
+    const durs = cells.IntsOf([0, 5, 7, 12, 6, 0])
+    const levels = cells.IntsOf([0, 1, 1, 1, 1, 0])
+    const d = today
+    for i in range(0, names.Size(), 1) {
+        const t = NewGanttTask()
+        t.SetName(names.At(i))
+        t.SetDuration(durs.At(i))
+        t.SetLevel(levels.At(i))
+        t.SetStart(GanttShapeFormatDate(d))
+        if i > 1 {
+            t.SetDepends(format.I32(i))
+        }
+        g.Tasks().Add(t.Clone())
+    }
+    g.Tasks().At(0).SetDuration(30)
+    g.Tasks().At(5).SetDepends("5")
+    g.Schedule()
+    g.base.SetW(720.0)
+    g.FitHeight()
+    return g
+}

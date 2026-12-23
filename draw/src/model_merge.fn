@@ -1,0 +1,227 @@
+package draw
+
+import sinty.cells
+import sinty.numeric
+
+struct mergeResultData {
+    added i32
+    changed i32
+    removed i32
+    pages i32
+    comments i32
+    changedIds cells.Set<String>
+    addedIds cells.Set<String>
+}
+
+struct MergeResult implements cells.Handle<MergeResult> {
+    cell cells.Cell<mergeResultData>
+
+    fn Clone(self) MergeResult { MergeResult { cell = self.cell.Clone() } }
+
+    fn Same(self, other MergeResult) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Added(self) i32 { cells.Read(self.cell, fn(data mergeResultData) i32 { data.added }) }
+
+    fn SetAdded(self, value i32) void { self.cell.Edit(fn(&data mergeResultData) void capture(value) { data.added = value }) }
+
+    fn Changed(self) i32 { cells.Read(self.cell, fn(data mergeResultData) i32 { data.changed }) }
+
+    fn SetChanged(self, value i32) void { self.cell.Edit(fn(&data mergeResultData) void capture(value) { data.changed = value }) }
+
+    fn Removed(self) i32 { cells.Read(self.cell, fn(data mergeResultData) i32 { data.removed }) }
+
+    fn SetRemoved(self, value i32) void { self.cell.Edit(fn(&data mergeResultData) void capture(value) { data.removed = value }) }
+
+    fn Pages(self) i32 { cells.Read(self.cell, fn(data mergeResultData) i32 { data.pages }) }
+
+    fn SetPages(self, value i32) void { self.cell.Edit(fn(&data mergeResultData) void capture(value) { data.pages = value }) }
+
+    fn Comments(self) i32 { cells.Read(self.cell, fn(data mergeResultData) i32 { data.comments }) }
+
+    fn SetComments(self, value i32) void { self.cell.Edit(fn(&data mergeResultData) void capture(value) { data.comments = value }) }
+
+    fn ChangedIds(self) cells.Set<String> { cells.Read(self.cell, fn(data mergeResultData) cells.Set<String> { data.changedIds.Clone() }) }
+
+    fn SetChangedIds(self, value cells.Set<String>) void { self.cell.Edit(fn(&data mergeResultData) void capture(value) { data.changedIds = value.Clone() }) }
+
+    fn AddedIds(self) cells.Set<String> { cells.Read(self.cell, fn(data mergeResultData) cells.Set<String> { data.addedIds.Clone() }) }
+
+    fn SetAddedIds(self, value cells.Set<String>) void { self.cell.Edit(fn(&data mergeResultData) void capture(value) { data.addedIds = value.Clone() }) }
+
+    fn Total(self) i32 {
+        return self.Added() + self.Changed() + self.Pages() + self.Comments()
+    }
+}
+
+fn NoMergeResult() MergeResult { MergeResult { cell = cells.NullCell<mergeResultData>() } }
+
+fn mergeResultFields() mergeResultData {
+
+    mergeResultData {
+        added = 0
+        changed = 0
+        removed = 0
+        pages = 0
+        comments = 0
+        changedIds = cells.TextSet()
+        addedIds = cells.TextSet()
+    }
+}
+
+fn freshMergeResult() MergeResult {
+
+    MergeResult { cell = cells.NewCell(mergeResultFields()) }
+}
+
+fn NewMergeResult() MergeResult {
+    const made = freshMergeResult()
+    made
+}
+
+struct drawingMergeData {
+    made bool
+}
+
+struct DrawingMerge implements cells.Handle<DrawingMerge> {
+    cell cells.Cell<drawingMergeData>
+
+    fn Clone(self) DrawingMerge { DrawingMerge { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawingMerge) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDrawingMerge() DrawingMerge { DrawingMerge { cell = cells.NullCell<drawingMergeData>() } }
+
+fn drawingMergeFields() drawingMergeData {
+
+    drawingMergeData {
+        made = true
+    }
+}
+
+fn freshDrawingMerge() DrawingMerge {
+
+    DrawingMerge { cell = cells.NewCell(drawingMergeFields()) }
+}
+
+fn NewDrawingMerge() DrawingMerge {
+    const made = freshDrawingMerge()
+    made
+}
+
+fn DrawingMergeSignature(it Item) String {
+    const list = cells.Handles<Item>()
+    list.Add(it.Clone())
+    return NativeFormatSerializeItems(list)
+}
+
+fn DrawingMergeMatchPage(doc Document, p Page) Page {
+    for q in doc.Pages().Items() {
+        if q.IdValue() == p.IdValue() return q
+    }
+    for q2 in doc.Pages().Items() {
+        if q2.Name() == p.Name() return q2
+    }
+    return NoPage()
+}
+
+fn DrawingMergeCompare(ours Document, theirs Document) MergeResult {
+    const r = NewMergeResult()
+    for tp in theirs.Pages().Items() {
+        const op = DrawingMergeMatchPage(ours, tp)
+        if op.IsNull() {
+            r.SetPages(r.Pages() + 1)
+            continue
+        }
+        for it in tp.Items().Items() {
+            const mine = op.Find(it.IdValue())
+            if mine.IsNull() {
+                r.SetAdded(r.Added() + 1)
+                discard r.AddedIds().Add(it.IdValue())
+            } else {
+                if DrawingMergeSignature(mine) != DrawingMergeSignature(it) {
+                    r.SetChanged(r.Changed() + 1)
+                    discard r.ChangedIds().Add(it.IdValue())
+                }
+            }
+        }
+        for it2 in op.Items().Items() {
+            if tp.Find(it2.IdValue()).IsNull() {
+                r.SetRemoved(r.Removed() + 1)
+            }
+        }
+        for c in tp.Comments().Items() {
+            var found = false
+            for oc in op.Comments().Items() {
+                if oc.IdValue() == c.IdValue() {
+                    found = true
+                }
+            }
+            if !found {
+                r.SetComments(r.Comments() + 1)
+            }
+        }
+    }
+    return r
+}
+
+fn DrawingMergeApply(ours Document, theirs Document, r MergeResult) void {
+    for tp in theirs.Pages().Items() {
+        const op = DrawingMergeMatchPage(ours, tp)
+        if op.IsNull() {
+            const np = tp.Duplicate()
+            if !ours.FindPage(np.IdValue()).IsNull() {
+                np.SetIdValue(ours.NewPageId())
+            }
+            ours.Pages().Add(np.Clone())
+            continue
+        }
+        var i = 0
+        while i < tp.Items().Size() {
+            const it = tp.Items().At(i)
+            if r.AddedIds().Has(it.IdValue()) {
+                op.Items().Insert(numeric.MinInt(i, op.Items().Size()), it.Duplicate())
+            } else {
+                if r.ChangedIds().Has(it.IdValue()) {
+                    const mine = op.Find(it.IdValue())
+                    const list = op.ListOf(mine)
+                    const idx = list.IndexOf(mine)
+                    if idx >= 0 {
+                        list.Set(idx, it.Duplicate())
+                    }
+                }
+            }
+            i += 1
+        }
+        for c in tp.Comments().Items() {
+            var found = false
+            for oc in op.Comments().Items() {
+                if oc.IdValue() != c.IdValue() continue
+                found = true
+                for rep in c.Replies().Items() {
+                    var have = false
+                    for orep in oc.Replies().Items() {
+                        if orep.IdValue() == rep.IdValue() {
+                            have = true
+                        }
+                    }
+                    if !have {
+                        oc.Replies().Add(rep.Copy())
+                    }
+                }
+            }
+            if !found {
+                op.Comments().Add(c.Copy())
+            }
+        }
+    }
+    ours.SyncIds()
+}

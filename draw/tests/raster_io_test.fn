@@ -1,0 +1,348 @@
+package draw
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+fn rasterIoNear(a f64, b f64, eps f64) bool {
+    return numeric.Abs(a - b) <= eps
+}
+
+fn rasterIoTmp(name String) String {
+    return values.JoinPath([values.TemporaryDirectory(), "draw-raster-" + name])
+}
+
+fn rasterIoSamePixels(a drawing.Picture, b drawing.Picture, tolerance i32) bool {
+    if a.Width() != b.Width() || a.Height() != b.Height() return false
+    var y = 0
+    while y < a.Height() {
+        var x = 0
+        while x < a.Width() {
+            const p = PixelsGet(a, x, y)
+            const q = PixelsGet(b, x, y)
+            for s in range(0, 32, 8) {
+                if values.AbsI32(values.IntOfU32((p >> values.UintOfI32(s)) & 0xff) - values.IntOfU32((q >> values.UintOfI32(s)) & 0xff)) > tolerance return false
+            }
+            x += 1
+        }
+        y += 1
+    }
+    return true
+}
+
+fn rasterIoSampleDoc() Document {
+    const doc = NewDocument()
+    const page = doc.Page()
+    page.SetWidth(120.0)
+    page.SetHeight(80.0)
+    const rect = NewShape("rectangle", 10.0, 10.0, 40.0, 20.0)
+    rect.base.Style().SetFill("#3a6ea5")
+    doc.AddItem(rect.base, -1)
+    const l1 = RasterAddLayer(doc, page, .Some("Sketch"), NoRasterItem(), -1)
+    const r1 = RasterItemFor(page, l1.IdValue())
+    const cr = r1.Pixels().Canvas()
+    cr.SetSourceRgba(0.9, 0.1, 0.1, 1.0)
+    cr.Arc(60.0, 40.0, 20.0, 0.0, 2.0 * numeric.Pi())
+    cr.Fill()
+    cr.SetSourceRgba(0.1, 0.8, 0.2, 0.5)
+    cr.Rectangle(0.0, 0.0, 30.0, 30.0)
+    cr.Fill()
+    r1.Sync()
+    l1.SetOpacity(0.6)
+    l1.SetBlend(BlendMode.Multiply)
+    const l2 = RasterAddLayer(doc, page, .Some("Hidden Glaze"), NoRasterItem(), -1)
+    const r2 = RasterItemFor(page, l2.IdValue())
+    const cr2 = r2.Pixels().Canvas()
+    cr2.SetSourceRgba(0.0, 0.0, 1.0, 1.0)
+    cr2.Rectangle(80.0, 50.0, 30.0, 20.0)
+    cr2.Fill()
+    r2.Sync()
+    l2.SetVisible(false)
+    l2.SetBlend(BlendMode.Screen)
+    return doc
+}
+
+fn rasterIoCheckRasterDoc(orig Document, back Document, vectorExpected bool) void {
+    const po = orig.Page()
+    const pb = back.Page()
+    var rasters = 0
+    for l in pb.Layers().Items() {
+        if l.Raster() {
+            rasters += 1
+        }
+    }
+    if rasters != 2 {
+        values.PrintError("raster layers: " + format.I32(rasters) + " of " + format.I32(pb.Layers().Size()) + "\n")
+    }
+    values.Assert(rasters == 2)
+    for lo in po.Layers().Items() {
+        if !lo.Raster() continue
+        var lb = NoLayer()
+        for l in pb.Layers().Items() {
+            if l.Raster() && l.Name() == lo.Name() {
+                lb = l.Clone()
+            }
+        }
+        values.Assert(!lb.IsNull())
+        values.Assert(rasterIoNear(lb.Opacity(), lo.Opacity(), 0.001))
+        values.Assert(lb.Blend() == lo.Blend())
+        values.Assert(lb.Visible() == lo.Visible())
+        const ro = RasterItemFor(po, lo.IdValue())
+        const rb = RasterItemFor(pb, lb.IdValue())
+        values.Assert(!rb.IsNull())
+        values.Assert(rb.base.Bytes().Size() > 0)
+        values.Assert(rasterIoSamePixels(ro.Pixels(), rb.Pixels(), 1))
+        values.Assert(rasterIoNear(rb.base.base.X(), ro.base.base.X(), 0.01) && rasterIoNear(rb.base.base.Y(), ro.base.base.Y(), 0.01) && rasterIoNear(rb.base.base.W(), ro.base.base.W(), 0.01) && rasterIoNear(rb.base.base.H(), ro.base.base.H(), 0.01))
+    }
+    var vectors = 0
+    for it in pb.Items().Items() {
+        if !it.IsRasterItem() {
+            vectors += 1
+        }
+    }
+    if vectorExpected {
+        values.Assert(vectors == 1)
+    }
+    const ia = ExportRenderArea(po, NewRect(0.0, 0.0, 120.0, 80.0), 1.0, false, cells.NullList<Item>())
+    const ib = ExportRenderArea(pb, NewRect(0.0, 0.0, 120.0, 80.0), 1.0, false, cells.NullList<Item>())
+    values.Assert(rasterIoSamePixels(ia, ib, 2))
+}
+
+fn rasterIoTestOdgRoundTrip() Result<bool, values.Fault> {
+    const doc = rasterIoSampleDoc()
+    const got = OdgSave(doc) else fault { return .Err(fault) }
+    const data = got.Clone()
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got2.Clone()
+    var pics = 0
+    for n in zip.Names().Keys().Items() {
+        if strings.StartsWith(n, "Pictures/") && strings.EndsWith(n, ".png") {
+            pics += 1
+        }
+    }
+    values.Assert(pics == 2)
+    const got3 = zip.ReadText("content.xml") else fault { return .Err(fault) }
+    const content = cells.CopyOption(got3)
+    values.Assert(strings.Contains(cells.OrEmpty(content), "draw:image") && strings.Contains(cells.OrEmpty(content), "sdraw:kind=\"raster\""))
+    const got4 = OdgLoad(data) else fault { return .Err(fault) }
+    const back = got4.Clone()
+    rasterIoCheckRasterDoc(doc, back, true)
+    const got5 = OdgSaveFlat(doc) else fault { return .Err(fault) }
+    const got6 = OdgLoadFlat(got5) else fault { return .Err(fault) }
+    const flat = got6.Clone()
+    rasterIoCheckRasterDoc(doc, flat, true)
+    const path = rasterIoTmp("rt.odg")
+    const done = FormatsSave(doc, path) else fault { return .Err(fault) }
+    discard done
+    const got7 = FormatsLoad(path) else fault { return .Err(fault) }
+    const loaded = got7.Clone()
+    rasterIoCheckRasterDoc(doc, loaded, true)
+    values.Assert(!loaded.Modified())
+    .Ok(true)
+}
+
+fn rasterIoTestSvgRoundTrip() Result<bool, values.Fault> {
+    const doc = rasterIoSampleDoc()
+    const svg = SvgWriterWritePage(doc.Page(), SvgWriterPageArea(doc.Page()), false, cells.NullList<Item>(), -1)
+    values.Assert(strings.Contains(svg, "data:image/png;base64,"))
+    values.Assert(strings.Contains(svg, "mix-blend-mode:multiply"))
+    values.Assert(strings.Contains(svg, "data-sdraw-raster=\"1\""))
+    const got = SvgReaderLoad(svg) else fault { return .Err(fault) }
+    const back = got.Clone()
+    rasterIoCheckRasterDoc(doc, back, true)
+    .Ok(true)
+}
+
+fn rasterIoTestNativeRoundTrip() Result<bool, values.Fault> {
+    const doc = rasterIoSampleDoc()
+    const got = NativeFormatParseDocument(NativeFormatSerializeDocument(doc)) else fault { return .Err(fault) }
+    const back = got.Clone()
+    rasterIoCheckRasterDoc(doc, back, true)
+    .Ok(true)
+}
+
+fn rasterIoTestOra() Result<bool, values.Fault> {
+    const doc = rasterIoSampleDoc()
+    const got = OraSave(doc, NoPage()) else fault { return .Err(fault) }
+    const data = got.Clone()
+    values.Assert(data.Size() > 60)
+    const head = cells.NewWriter()
+    for i in range(30, 30 + 8, 1) {
+        head.AppendChar(u32.From(data.At(i)))
+    }
+    values.Assert(head.Text() == "mimetype")
+    const mt = cells.NewWriter()
+    for i in range(38, 38 + 16, 1) {
+        mt.AppendChar(u32.From(data.At(i)))
+    }
+    values.Assert(mt.Text() == "image/openraster")
+    values.Assert(i32.From(data.At(8)) == 0 && i32.From(data.At(9)) == 0)
+    const got2 = NewZipReader(data) else fault { return .Err(fault) }
+    const zip = got2.Clone()
+    values.Assert(zip.Has("stack.xml") && zip.Has("mergedimage.png") && zip.Has("Thumbnails/thumbnail.png"))
+    const got3 = zip.ReadText("stack.xml") else fault { return .Err(fault) }
+    const stack = cells.CopyOption(got3)
+    values.Assert(strings.Contains(cells.OrEmpty(stack), "composite-op=\"svg:multiply\""))
+    values.Assert(strings.Contains(cells.OrEmpty(stack), "visibility=\"hidden\""))
+    values.Assert(strings.Contains(cells.OrEmpty(stack), "name=\"Sketch\""))
+    var layers = 0
+    for n in zip.Names().Keys().Items() {
+        if strings.StartsWith(n, "data/") && strings.EndsWith(n, ".png") {
+            layers += 1
+        }
+    }
+    values.Assert(layers == 4)
+    const got4 = zip.Read("Thumbnails/thumbnail.png") else fault { return .Err(fault) }
+    const thumb = PixelsDecode(got4)
+    values.Assert(!thumb.IsNull() && numeric.MaxInt(thumb.Width(), thumb.Height()) <= 256)
+    const got5 = zip.Read("mergedimage.png") else fault { return .Err(fault) }
+    const merged = PixelsDecode(got5)
+    values.Assert(merged.Width() == 120 && merged.Height() == 80)
+    const expect = ExportRenderArea(doc.Page(), NewRect(0.0, 0.0, 120.0, 80.0), 1.0, false, cells.NullList<Item>())
+    values.Assert(rasterIoSamePixels(merged, expect, 2))
+    const got6 = OraLoad(data) else fault { return .Err(fault) }
+    const back = got6.Clone()
+    values.Assert(back.Page().Background() == "#ffffff")
+    values.Assert(RasterIsPainting(back))
+    var rasters = 0
+    for l in back.Page().Layers().Items() {
+        if l.Raster() {
+            rasters += 1
+        }
+    }
+    values.Assert(rasters == 3)
+    const names = cells.Texts()
+    for l in back.Page().Layers().Items() {
+        names.Add(l.Name())
+    }
+    values.Assert(names.At(0) == "Layer 1" && names.At(1) == "Sketch" && names.At(2) == "Hidden Glaze")
+    for l in back.Page().Layers().Items() {
+        if l.Name() == "Sketch" {
+            values.Assert(rasterIoNear(l.Opacity(), 0.6, 0.001) && l.Blend() == BlendMode.Multiply && l.Visible())
+            const src = RasterItemFor(doc.Page(), doc.Page().Layers().At(1).IdValue())
+            values.Assert(rasterIoSamePixels(src.Pixels(), RasterItemFor(back.Page(), l.IdValue()).Pixels(), 1))
+        }
+        if l.Name() == "Hidden Glaze" {
+            values.Assert(!l.Visible() && l.Blend() == BlendMode.Screen)
+        }
+    }
+    const again = ExportRenderArea(back.Page(), NewRect(0.0, 0.0, 120.0, 80.0), 1.0, false, cells.NullList<Item>())
+    values.Assert(rasterIoSamePixels(again, expect, 2))
+    const path = rasterIoTmp("rt.ora")
+    const done = FormatsSave(back, path) else fault { return .Err(fault) }
+    discard done
+    var disk = values.NoOctets()
+    const got7 = values.ReadFile(path) else fault { return .Err(fault) }
+    disk = got7.Clone()
+    values.Assert(FormatsSniff(disk, "x.bin") == FileKind.Ora)
+    const got8 = FormatsLoad(path) else fault { return .Err(fault) }
+    const reloaded = got8.Clone()
+    values.Assert(cells.IsText(reloaded.Path(), path))
+    values.Assert(reloaded.Page().Layers().Size() == 3)
+    .Ok(true)
+}
+
+fn rasterIoTestImages() Result<bool, values.Fault> {
+    const s = PixelsBlank(30, 20)
+    const cr = s.Canvas()
+    cr.SetSourceRgba(0.2, 0.4, 0.6, 0.8)
+    cr.Rectangle(5.0, 5.0, 10.0, 10.0)
+    cr.Fill()
+    const png = PixelsPng(s)
+    const got = FormatsLoadData(png, "shot.png") else fault { return .Err(fault) }
+    const doc = got.Clone()
+    values.Assert(RasterIsPainting(doc))
+    values.Assert(rasterIoNear(doc.Page().Width(), 30.0, 0.01) && rasterIoNear(doc.Page().Height(), 20.0, 0.01))
+    const r = RasterItemFor(doc.Page(), doc.Page().Layers().At(0).IdValue())
+    values.Assert(rasterIoSamePixels(r.Pixels(), s, 1))
+    const got2 = PixelsJpeg(s, 95) else fault { return .Err(fault) }
+    const jpg = got2.Clone()
+    values.Assert(jpg.Size() > 2 && i32.From(jpg.At(0)) == 0xff && i32.From(jpg.At(1)) == 0xd8)
+    const got3 = FormatsLoadData(jpg, "shot.jpg") else fault { return .Err(fault) }
+    const jd = got3.Clone()
+    const jr = RasterItemFor(jd.Page(), jd.Page().Layers().At(0).IdValue())
+    const inside = PixelsGet(jr.Pixels(), 10, 10)
+    const red = values.IntOfU32((inside >> 16) & 0xff)
+    const expect = values.IntOfF64(numeric.Round((0.2 * 0.8 + 0.2) * 255.0))
+    values.Assert(values.AbsI32(red - expect) < 8)
+    values.Assert(((inside >> 24) & 0xff) == 255)
+    .Ok(true)
+}
+
+fn rasterIoTestBackwardCompat() Result<bool, values.Fault> {
+    const layers = cells.Handles<Layer>()
+    OdgDecodeLayers("layer1,Layer%201,1,0,1;layer2,Notes,0,1,1", layers)
+    values.Assert(layers.Size() == 2 && !layers.At(0).Raster() && !layers.At(1).Raster() && !layers.At(1).Visible())
+    const fixtures = values.EnvironmentText("DRAW_FIXTURES")
+    if !fixtures.IsNone() {
+        const got = FormatsLoad(values.JoinPath([cells.OrEmpty(fixtures), "odg", "lo-sample.fodg"])) else fault { return .Err(fault) }
+        const d = got.Clone()
+        values.Assert(!RasterHasRaster(d.Page()))
+        for it in d.Page().Items().Items() {
+            values.Assert(!it.IsRasterItem())
+        }
+        const got2 = FormatsLoad(values.JoinPath([cells.OrEmpty(fixtures), "svg", "shapes.svg"])) else fault { return .Err(fault) }
+        const svg = got2.Clone()
+        values.Assert(!RasterHasRaster(svg.Page()))
+    }
+    const doc = NewDocument()
+    const img = FormatsImageItem(PixelsPng(PixelsBlank(8, 8)), 40.0, 40.0)
+    doc.AddItem(img.base.base, -1)
+    const got = OdgSave(doc) else fault { return .Err(fault) }
+    const got2 = OdgLoad(got) else fault { return .Err(fault) }
+    const back = got2.Clone()
+    values.Assert(back.Page().Items().At(0).IsImageShape() && !back.Page().Items().At(0).IsRasterItem())
+    .Ok(true)
+}
+
+
+test "raster io odg round trip" {
+    values.UseLocale()
+    match rasterIoTestOdgRoundTrip() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "raster io svg round trip" {
+    values.UseLocale()
+    match rasterIoTestSvgRoundTrip() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "raster io native round trip" {
+    values.UseLocale()
+    match rasterIoTestNativeRoundTrip() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "raster io ora" {
+    values.UseLocale()
+    match rasterIoTestOra() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "raster io images" {
+    values.UseLocale()
+    match rasterIoTestImages() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
+
+test "raster io backward compat" {
+    values.UseLocale()
+    match rasterIoTestBackwardCompat() {
+        Ok(_): {}
+        Err(fault): { panic(fault.Message) }
+    }
+}
