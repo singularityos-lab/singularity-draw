@@ -98,7 +98,7 @@ fn liveCheck(ok bool) void {
 }
 
 fn RelayCopy(m jsondoc.Object) jsondoc.Object {
-    const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+    var node = jsondoc.NewNode(jsondoc.NodeType.Object)
     node.SetObject(m)
     const p = jsondoc.NewParser()
     var failure Option<values.Fault> = .None
@@ -111,7 +111,7 @@ fn RelayCopy(m jsondoc.Object) jsondoc.Object {
     }
     match failure {
         Some(e): {
-            panic("not reached")
+            panic(e.Message)
         }
         None: {}
     }
@@ -140,7 +140,7 @@ fn liveGuest(host draw.DrawLiveSync) draw.Document {
     var failure Option<values.Fault> = .None
     while true {
         const st = host.Snapshot()
-        const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+        var node = jsondoc.NewNode(jsondoc.NodeType.Object)
         node.SetObject(st)
         const p = jsondoc.NewParser()
         const got = p.LoadFromData(jsondoc.ToString(node, false)) else fault {
@@ -165,11 +165,12 @@ fn liveGuest(host draw.DrawLiveSync) draw.Document {
 test "live join-and-edit" {
     const ha = draw.NewDocument()
     ha.SetLiveTag("_aaa")
-    ha.Edit("Add", draw.NewCallback(fn() void capture(ha) {
+    const haKept = ha.Clone()
+    ha.Edit("Add", draw.NewCallback(fn() void capture($haKept) {
         const s = draw.NewShape("rectangle", 10.0, 20.0, 100.0, 50.0)
-        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetIdValue(haKept.NewId("s"))
         s.Base.SetText("Start")
-        ha.AddItem(s.Base, -1)
+        haKept.AddItem(s.Base, -1)
     }))
     const sa = draw.NewDrawLiveSync(ha, "pa")
     const hb = liveGuest(sa)
@@ -177,55 +178,64 @@ test "live join-and-edit" {
     liveCheck(liveItems(ha) == liveItems(hb))
     const sb = draw.NewDrawLiveSync(hb, "pb")
     const relay = NewRelay(sa, sb)
-    ha.Edit("Add", draw.NewCallback(fn() void capture(ha) {
+    const haKept2 = ha.Clone()
+    ha.Edit("Add", draw.NewCallback(fn() void capture($haKept2) {
         const s = draw.NewShape("ellipse", 200.0, 20.0, 80.0, 80.0)
-        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetIdValue(haKept2.NewId("s"))
         s.Base.SetText("From A")
-        ha.AddItem(s.Base, -1)
+        haKept2.AddItem(s.Base, -1)
     }))
-    hb.Edit("Add", draw.NewCallback(fn() void capture(hb) {
+    const hbKept3 = hb.Clone()
+    hb.Edit("Add", draw.NewCallback(fn() void capture($hbKept3) {
         const s = draw.NewShape("rectangle", 10.0, 200.0, 80.0, 40.0)
-        s.Base.SetIdValue(hb.NewId("s"))
+        s.Base.SetIdValue(hbKept3.NewId("s"))
         s.Base.SetText("From B")
-        hb.AddItem(s.Base, -1)
+        hbKept3.AddItem(s.Base, -1)
     }))
     relay.Flush()
     liveCheck(liveItems(ha) == liveItems(hb))
     liveCheck(ha.Page().Items().Size() == 3)
     liveCheck(ha.Page().Items().At(0).IdValue() != ha.Page().Items().At(1).IdValue() && ha.Page().Items().At(1).IdValue() != ha.Page().Items().At(2).IdValue())
     const firstB = hb.Page().Find(ha.Page().Items().At(0).IdValue())
-    hb.Edit("Move", draw.NewCallback(fn() void capture(hb, firstB) {
+    const hbKept4 = hb.Clone()
+    const firstBKept4 = firstB.Clone()
+    hb.Edit("Move", draw.NewCallback(fn() void capture($hbKept4, $firstBKept4) {
         const items = cells.Handles<draw.Item>()
-        items.Add(firstB.Clone())
-        hb.MoveItems(items, 30.0, 0.0)
+        items.Add(firstBKept4.Clone())
+        hbKept4.MoveItems(items, 30.0, 0.0)
     }))
     relay.Flush()
     liveCheck(liveItems(ha) == liveItems(hb))
     liveCheck(numeric.Abs(ha.Page().Items().At(0).Bounds().X - 40.0) < 0.01)
     const t1 = ha.Page().Items().At(1)
     const t2 = hb.Page().Find(t1.IdValue())
-    ha.Edit("Text", draw.NewCallback(fn() void capture(t1) {
-        t1.SetText("A wins?")
+    const t1Kept5 = t1.Clone()
+    ha.Edit("Text", draw.NewCallback(fn() void capture($t1Kept5) {
+        t1Kept5.SetText("A wins?")
     }))
-    hb.Edit("Text", draw.NewCallback(fn() void capture(t2) {
-        t2.SetText("B wins?")
+    const t2Kept6 = t2.Clone()
+    hb.Edit("Text", draw.NewCallback(fn() void capture($t2Kept6) {
+        t2Kept6.SetText("B wins?")
     }))
     relay.Flush()
     liveCheck(liveItems(ha) == liveItems(hb))
     liveCheck(sa.ConflictsLost() + sb.ConflictsLost() >= 1)
     const gone = hb.Page().Items().At(2)
-    hb.Edit("Delete", draw.NewCallback(fn() void capture(hb, gone) {
+    const hbKept7 = hb.Clone()
+    const goneKept7 = gone.Clone()
+    hb.Edit("Delete", draw.NewCallback(fn() void capture($hbKept7, $goneKept7) {
         const items = cells.Handles<draw.Item>()
-        items.Add(gone.Clone())
-        hb.DeleteItems(items)
+        items.Add(goneKept7.Clone())
+        hbKept7.DeleteItems(items)
     }))
     relay.Flush()
     liveCheck(liveItems(ha) == liveItems(hb))
     liveCheck(ha.Page().Items().Size() == 2)
-    ha.Edit("Page", draw.NewCallback(fn() void capture(ha) {
-        const p = ha.AddPage(-1, .Some("Second"))
+    const haKept8 = ha.Clone()
+    ha.Edit("Page", draw.NewCallback(fn() void capture($haKept8) {
+        const p = haKept8.AddPage(-1, .Some("Second"))
         const s = draw.NewShape("rectangle", 5.0, 5.0, 30.0, 30.0)
-        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetIdValue(haKept8.NewId("s"))
         s.Base.SetText("On page 2")
         p.Items().Add(s.Base.Clone())
     }))
@@ -242,18 +252,20 @@ test "live undo-keeps-remote" {
     hb.SetLiveTag("_bbb")
     const sb = draw.NewDrawLiveSync(hb, "pb")
     const relay = NewRelay(sa, sb)
-    ha.Edit("Add", draw.NewCallback(fn() void capture(ha) {
+    const haKept9 = ha.Clone()
+    ha.Edit("Add", draw.NewCallback(fn() void capture($haKept9) {
         const s = draw.NewShape("rectangle", 0.0, 0.0, 50.0, 50.0)
-        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetIdValue(haKept9.NewId("s"))
         s.Base.SetText("Mine")
-        ha.AddItem(s.Base, -1)
+        haKept9.AddItem(s.Base, -1)
     }))
     relay.Flush()
-    hb.Edit("Add", draw.NewCallback(fn() void capture(hb) {
+    const hbKept10 = hb.Clone()
+    hb.Edit("Add", draw.NewCallback(fn() void capture($hbKept10) {
         const s = draw.NewShape("rectangle", 100.0, 0.0, 50.0, 50.0)
-        s.Base.SetIdValue(hb.NewId("s"))
+        s.Base.SetIdValue(hbKept10.NewId("s"))
         s.Base.SetText("Theirs")
-        hb.AddItem(s.Base, -1)
+        hbKept10.AddItem(s.Base, -1)
     }))
     relay.Flush()
     liveCheck(ha.Page().Items().Size() == 2)
@@ -264,11 +276,14 @@ test "live undo-keeps-remote" {
 }
 
 fn liveShape(doc draw.Document, kind String, x f64, y f64, w f64, h f64, text String) void {
-    doc.Edit("Add", draw.NewCallback(fn() void capture(doc, kind, x, y, w, h, text) {
-        const s = draw.NewShape(kind, x, y, w, h)
-        s.Base.SetIdValue(doc.NewId("s"))
-        s.Base.SetText(text)
-        doc.AddItem(s.Base, -1)
+    const docKept11 = doc.Clone()
+    const kindKept11 = strings.Copy(kind)
+    const textKept11 = strings.Copy(text)
+    doc.Edit("Add", draw.NewCallback(fn() void capture($docKept11, $kindKept11, x, y, w, h, $textKept11) {
+        const s = draw.NewShape(kindKept11, x, y, w, h)
+        s.Base.SetIdValue(docKept11.NewId("s"))
+        s.Base.SetText(textKept11)
+        docKept11.AddItem(s.Base, -1)
     }))
 }
 

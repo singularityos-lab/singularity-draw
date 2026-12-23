@@ -181,7 +181,7 @@ fn officeTestRichFormats() Result<bool, values.Fault> {
         const got9 = zr.Read(name) else fault { return .Err(fault) }
         const part = got9.Clone()
         if name == "visio/pages/page1.xml" {
-            var xml Option<String> = .Some(part.Text())
+            var xml Option<String> = .Some(values.TextFrom(part, 0))
             var a = cells.IndexOf(cells.OrEmpty(xml), "<Section N=\"User\">", 0)
             while a >= 0 {
                 const b = cells.IndexOf(cells.OrEmpty(xml), "</Section>", a)
@@ -227,8 +227,8 @@ fn officePartText(z ZipReader, name String) Result<String, values.Fault> {
     const d = got.Clone()
     const b = values.NewOctets(0)
     b.AddAll(d)
-    b.AddAll(values.OctetsOf([0]))
-    return .Ok(b.Text())
+    b.Add(0)
+    return .Ok(values.TextFrom(b, 0))
 }
 
 fn officeTestPptx() Result<bool, values.Fault> {
@@ -354,7 +354,7 @@ fn officeTestPptx() Result<bool, values.Fault> {
 }
 
 fn officeJsonStr(v String) String {
-    const node = jsondoc.NewNode(jsondoc.NodeType.Value)
+    var node = jsondoc.NewNode(jsondoc.NodeType.Value)
     node.SetString(v)
     return jsondoc.ToString(node, false)
 }

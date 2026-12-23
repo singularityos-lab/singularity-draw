@@ -3,6 +3,7 @@ package draw
 import sinty.cells
 import sinty.drawing
 import sinty.numeric
+import sinty.sqlite
 import sinty.values
 import std.text as strings
 
@@ -10,7 +11,7 @@ fn featuresTmp(name String) String {
     return values.JoinPath([values.TemporaryDirectory(), strings.Copy(name)])
 }
 
-fn featuresShape(d Document, kind String, x f64, y f64, text String) featuresShape {
+fn featuresShape(d Document, kind String, x f64, y f64, text String) Shape {
     const e = ShapeLibraryFind(kind)
     const s = NewShape(kind, x, y, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0)
     ShapeLibraryApplyDefaults(s)
@@ -95,10 +96,10 @@ fn featuresTestValidation() void {
     for i in issues.Items() {
         discard rules.Add(i.Rule())
     }
-    values.Assert(rules.Contains("flow-decision-branches"))
-    values.Assert(rules.Contains("flow-unconnected"))
-    values.Assert(rules.Contains("flow-no-text"))
-    values.Assert(rules.Contains("dangling-connector"))
+    values.Assert(rules.Has("flow-decision-branches"))
+    values.Assert(rules.Has("flow-unconnected"))
+    values.Assert(rules.Has("flow-no-text"))
+    values.Assert(rules.Has("dangling-connector"))
     discard d.IgnoredIssues().Add("rule:flow-unconnected")
     for i in ValidatorRun(d, cells.NullList<String>()).Items() {
         values.Assert(i.Rule() != "flow-unconnected")
@@ -119,8 +120,8 @@ fn featuresTestValidation() void {
     for i in ValidatorRun(b, cells.NullList<String>()).Items() {
         discard br.Add(i.Rule())
     }
-    values.Assert(br.Contains("bpmn-start-incoming"))
-    values.Assert(br.Contains("bpmn-gateway-useless"))
+    values.Assert(br.Has("bpmn-start-incoming"))
+    values.Assert(br.Has("bpmn-gateway-useless"))
     values.Assert(ValidatorDetect(b).Contains("bpmn"))
     const u = NewDocument()
     const c1 = featuresShape(u, "uml-class", 0.0, 0.0, "Shape")
@@ -133,8 +134,8 @@ fn featuresTestValidation() void {
     for i in ValidatorRun(u, cells.NullList<String>()).Items() {
         discard ur.Add(i.Rule())
     }
-    values.Assert(ur.Contains("uml-duplicate-class"))
-    values.Assert(ur.Contains("uml-generalization-cycle"))
+    values.Assert(ur.Has("uml-duplicate-class"))
+    values.Assert(ur.Has("uml-generalization-cycle"))
 }
 
 fn featuresTestSwimlanes() void {
@@ -562,7 +563,7 @@ fn featuresTestReportMergeHtml() void {
 }
 
 fn featuresTestUserStencils() void {
-    SetDraw.UserStencilsDirOverride(.Some(featuresTmp("stencils-user")))
+    SetUserStencilsDirOverride(.Some(featuresTmp("stencils-user")))
     discard values.MakeDirectories(cells.OrEmpty(UserStencilsDirOverride()))
     UserStencilsReload()
     const st = UserStencilsCreate("Team Kit")

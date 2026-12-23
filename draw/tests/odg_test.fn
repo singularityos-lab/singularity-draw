@@ -432,7 +432,7 @@ fn odgTestFlatRoundtrip() Result<bool, values.Fault> {
 fn odgAddDir(zip ZipWriter, root String, rel String) Result<bool, values.Fault> {
     const names = cells.Texts()
     const found = values.ListDirectory(values.JoinPath([strings.Copy(root), strings.Copy(rel)])) else fault { return .Err(fault) }
-    for name in found.Items() { names.Add(name) }
+    for name in found.Items() { names.Add(strings.Copy(name)) }
     names.Sort(strings.Compare)
     for n in names.Items() {
         const r Option<String> = .Some(strings.Copy(n)) if rel == "" else .Some(rel + "/" + n)

@@ -117,7 +117,7 @@ fn paintTestSmoothing() void {
     const tail = st.Finish()
     values.Assert(tail.Size() > 0)
     const end Option<Point> = .Some(tail.At(tail.Size() - 1))
-    values.Assert(paintNear(ValuePoint(end).X, f64.From(39 * 5), 1e-6) && paintNear(ValuePoint(end).Y, 10.0, 1e-6))
+    values.Assert(paintNear(values.Must<Point>(end).X, f64.From(39 * 5), 1e-6) && paintNear(values.Must<Point>(end).Y, 10.0, 1e-6))
     values.Assert(ex < f64.From(39 * 5))
     const curve = NewStabilizer(0.5)
     var ox = 0.0

@@ -156,7 +156,7 @@ fn vsdxRichDoc() Document {
 }
 
 fn vsdxCompareItems(x Item, y Item) void {
-    values.Assert(a.SortName() == b.SortName())
+    values.Assert(x.SortName() == y.SortName())
     values.Assert(x.IdValue() == y.IdValue())
     values.Assert(x.Name() == y.Name())
     values.Assert(x.LayerId() == y.LayerId())

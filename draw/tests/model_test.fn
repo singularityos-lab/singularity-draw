@@ -126,7 +126,7 @@ fn modelTestLibrary() void {
         discard cats.Add(e.Category())
     }
     for cat in ShapeLibraryCategories().Items() {
-        values.Assert(cats.Contains(cat.IdValue()))
+        values.Assert(cats.Has(cat.IdValue()))
     }
     values.Assert(ShapeLibraryIsContainer("swimlane-h"))
     values.Assert(!ShapeLibraryIsContainer("process"))

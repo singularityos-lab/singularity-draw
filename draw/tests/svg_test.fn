@@ -45,7 +45,7 @@ fn svgTestFixture() Result<bool, values.Fault> {
     svgCheck(items.Size() == 14, "top level count " + format.I32(items.Size()))
     const ids = cells.TextSet()
     for it in p.AllItems().Items() {
-        svgCheck(it.IdValue() != "" && !ids.Contains(it.IdValue()), "unique ids")
+        svgCheck(it.IdValue() != "" && !ids.Has(it.IdValue()), "unique ids")
         discard ids.Add(it.IdValue())
     }
     const r1 = items.At(0).AsShape()
@@ -113,7 +113,7 @@ fn svgTestFixture() Result<bool, values.Fault> {
     svgCheck(pasted.Size() == 14 && pasted.At(0).IdValue() != "", "import items")
     const seen = cells.TextSet()
     for it in pasted.Items() {
-        svgCheck(!seen.Contains(it.IdValue()), "fresh ids")
+        svgCheck(!seen.Has(it.IdValue()), "fresh ids")
         discard seen.Add(it.IdValue())
     }
     .Ok(true)
@@ -246,7 +246,7 @@ fn svgTestRoundTrip() Result<bool, values.Fault> {
         }
     }
     svgCheck(textsValue.Contains("Alpha") && textsValue.Contains("Beta") && textsValue.Contains("go") && textsValue.Contains("Caption"), "texts survive")
-    svgCheck(fills.Contains("#dae8fc") && fills.Contains("#ffe0a0"), "fills survive")
+    svgCheck(fills.Has("#dae8fc") && fills.Has("#ffe0a0"), "fills survive")
     var gradient = false
     for it in back.Page().AllItems().Items() {
         const s = it.AsShape()

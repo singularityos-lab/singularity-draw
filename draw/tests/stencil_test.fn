@@ -15,7 +15,7 @@ fn stencilCheckGeometry() void {
     const seen = cells.TextSet()
     var count = 0
     for e in ShapeLibraryEntries().Items() {
-        values.Assert(!seen.Contains(e.Kind()))
+        values.Assert(!seen.Has(e.Kind()))
         discard seen.Add(e.Kind())
         const s = NewShape(e.Kind(), 0.0, 0.0, e.W(), numeric.Max(e.H(), 1.0))
         ShapeLibraryApplyDefaults(s)
