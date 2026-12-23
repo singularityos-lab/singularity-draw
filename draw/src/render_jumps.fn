@@ -180,7 +180,7 @@ fn LineJumpsCompute(page Page) JumpMap {
     jm.SetSize(page.JumpSize())
     const conns = cells.Handles<Connector>()
     for c in page.Connectors().Items() {
-        if c.Points().Size() < 2 || c.Route() == RouteKind.Curved || !page.ItemVisible(page.TopLevel(c.base)) continue
+        if c.Points().Size() < 2 || c.Route() == RouteKind.Curved || !page.ItemVisible(page.TopLevel(c.Base)) continue
         conns.Add(c.Clone())
     }
     const boxes = cells.NewList<Rect>(fn(value Rect) Rect { value }, fn(left Rect, right Rect) bool { false })

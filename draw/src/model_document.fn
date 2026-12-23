@@ -647,7 +647,7 @@ struct Document implements cells.Handle<Document> {
     }
 
     fn AssignContainer(self, s Shape) void {
-        s.base.SetContainerId("")
+        s.Base.SetContainerId("")
         var best = NoShape()
         const b = s.Bounds()
         for it in self.Page().Items().Items() {
@@ -659,7 +659,7 @@ struct Document implements cells.Handle<Document> {
             }
         }
         if !best.IsNull() {
-            s.base.SetContainerId(best.base.IdValue())
+            s.Base.SetContainerId(best.Base.IdValue())
         }
     }
 
@@ -705,9 +705,9 @@ struct Document implements cells.Handle<Document> {
             const s = it.AsShape()
             if !s.IsNull() && s.IsContainer() {
                 for m in self.MembersRecursive(s).Items() {
-                    if moved.Has(m.base) || sel.Contains(m.base) continue
+                    if moved.Has(m.Base) || sel.Contains(m.Base) continue
                     m.MoveBy(dx, dy)
-                    discard moved.Add(m.base.Clone())
+                    discard moved.Add(m.Base.Clone())
                 }
             }
         }
@@ -717,9 +717,9 @@ struct Document implements cells.Handle<Document> {
         }
         for it3 in self.Page().AllItems().Items() {
             const cs = it3.AsShape()
-            if !cs.IsNull() && cs.CalloutTarget() != "" && ids.Has(cs.CalloutTarget()) && !moved.Has(cs.base) {
+            if !cs.IsNull() && cs.CalloutTarget() != "" && ids.Has(cs.CalloutTarget()) && !moved.Has(cs.Base) {
                 cs.MoveBy(dx, dy)
-                discard moved.Add(cs.base.Clone())
+                discard moved.Add(cs.Base.Clone())
             }
         }
     }
@@ -889,14 +889,14 @@ struct Document implements cells.Handle<Document> {
         if chosen.Size() < 2 return NoGroup()
         var index = self.Page().Items().IndexOf(chosen.At(chosen.Size() - 1))
         const g = NewGroup()
-        g.base.SetIdValue(self.NewId("g"))
-        g.base.SetLayerId(chosen.At(0).LayerId())
+        g.Base.SetIdValue(self.NewId("g"))
+        g.Base.SetLayerId(chosen.At(0).LayerId())
         for it2 in chosen.Items() {
             discard self.Page().Items().Remove(it2)
             g.Children().Add(it2.Clone())
         }
         index = numeric.MinInt(index - chosen.Size() + 1, self.Page().Items().Size())
-        self.Page().Items().Insert(numeric.MaxInt(index, 0), g.base.Clone())
+        self.Page().Items().Insert(numeric.MaxInt(index, 0), g.Base.Clone())
         return g
     }
 
@@ -904,9 +904,9 @@ struct Document implements cells.Handle<Document> {
         const released = cells.Handles<Item>()
         for it in sel.Items() {
             const g = it.AsGroup()
-            if g.IsNull() || !self.Page().Items().Contains(g.base) continue
-            var index = self.Page().Items().IndexOf(g.base)
-            discard self.Page().Items().Remove(g.base)
+            if g.IsNull() || !self.Page().Items().Contains(g.Base) continue
+            var index = self.Page().Items().IndexOf(g.Base)
+            discard self.Page().Items().Remove(g.Base)
             for c in g.Children().Items() {
                 const before = index
                 index += 1
@@ -1183,10 +1183,10 @@ struct Document implements cells.Handle<Document> {
     }
 
     fn SplitConnector(self, s Shape, tolerance f64) bool {
-        if s.IsContainer() || self.Page().ConnectorsOf(s.base.IdValue()).Size() > 0 return false
+        if s.IsContainer() || self.Page().ConnectorsOf(s.Base.IdValue()).Size() > 0 return false
         var hit = NoConnector()
         for c in self.Page().Connectors().Items() {
-            if c.Src().ItemId() == s.base.IdValue() || c.Dst().ItemId() == s.base.IdValue() continue
+            if c.Src().ItemId() == s.Base.IdValue() || c.Dst().ItemId() == s.Base.IdValue() continue
             if c.Path().DistanceTo(s.Cx(), s.Cy()) <= tolerance {
                 hit = c.Clone()
                 break
@@ -1194,19 +1194,19 @@ struct Document implements cells.Handle<Document> {
         }
         if hit.IsNull() return false
         const second = hit.Duplicate().AsConnector()
-        second.base.SetIdValue(self.NewId("s"))
-        second.base.SetText("")
+        second.Base.SetIdValue(self.NewId("s"))
+        second.Base.SetText("")
         second.SetWaypoints(cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false }))
         second.SetSrc(NewEndpoint(0.0, 0.0))
-        second.Src().SetItemId(s.base.IdValue())
+        second.Src().SetItemId(s.Base.IdValue())
         second.SetDst(hit.Dst().Copy())
         hit.SetDst(NewEndpoint(0.0, 0.0))
-        hit.Dst().SetItemId(s.base.IdValue())
+        hit.Dst().SetItemId(s.Base.IdValue())
         hit.SetWaypoints(cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false }))
-        const list = self.Page().ListOf(hit.base)
-        const index = list.IndexOf(hit.base)
-        second.base.SetLayerId(hit.base.LayerId())
-        list.Insert(index + 1 if index >= 0 else list.Size(), second.base.Clone())
+        const list = self.Page().ListOf(hit.Base)
+        const index = list.IndexOf(hit.Base)
+        second.Base.SetLayerId(hit.Base.LayerId())
+        list.Insert(index + 1 if index >= 0 else list.Size(), second.Base.Clone())
         return true
     }
 

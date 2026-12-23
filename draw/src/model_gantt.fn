@@ -139,10 +139,10 @@ struct ganttShapeData {
 }
 
 struct GanttShape implements cells.Handle<GanttShape> {
-    base Shape
+    Base Shape
     cell cells.Cell<ganttShapeData>
 
-    fn Clone(self) GanttShape { GanttShape { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) GanttShape { GanttShape { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other GanttShape) bool { self.cell.Same(other.cell) }
 
@@ -184,7 +184,7 @@ struct GanttShape implements cells.Handle<GanttShape> {
 
     fn Duplicate(self) Item {
         const g = NewGanttShape()
-        self.base.CopyShape(g.base)
+        self.Base.CopyShape(g.Base)
         for t in self.Tasks().Items() {
             g.Tasks().Add(t.Copy())
         }
@@ -195,13 +195,13 @@ struct GanttShape implements cells.Handle<GanttShape> {
         g.SetBarColor(self.BarColor())
         g.SetDoneColor(self.DoneColor())
         g.SetMilestoneColor(self.MilestoneColor())
-        return g.base.base.Clone()
+        return g.Base.Base.Clone()
     }
 
     fn Geometry(self) Geometry {
         const g = NewGeometry()
-        g.Parts().Add(NewGeomPart(NewPathDataRect(0.0, 0.0, self.base.W(), self.base.H()), PartMode.FillStroke, .None))
-        g.SetTextRect(NewRect(0.0, -24.0, self.base.W(), 20.0))
+        g.Parts().Add(NewGeomPart(NewPathDataRect(0.0, 0.0, self.Base.W(), self.Base.H()), PartMode.FillStroke, .None))
+        g.SetTextRect(NewRect(0.0, -24.0, self.Base.W(), 20.0))
         return g
     }
 
@@ -230,7 +230,7 @@ struct GanttShape implements cells.Handle<GanttShape> {
     }
 
     fn FitHeight(self) void {
-        self.base.SetH(self.HeaderHeight() + self.RowHeight() * f64.From(numeric.MaxInt(self.Tasks().Size(), 1)))
+        self.Base.SetH(self.HeaderHeight() + self.RowHeight() * f64.From(numeric.MaxInt(self.Tasks().Size(), 1)))
     }
 
     fn Schedule(self) void {
@@ -260,12 +260,12 @@ struct GanttShape implements cells.Handle<GanttShape> {
     }
 
     fn DayWidth(self, days i32) f64 {
-        const avail = numeric.Max(self.base.W() - self.NameWidth(), 40.0)
+        const avail = numeric.Max(self.Base.W() - self.NameWidth(), 40.0)
         return avail / numeric.Max(f64.From(days), 1.0)
     }
 
     fn Text(self, cr sit.Canvas, t String, x f64, y f64, maxw f64, bold bool, size f64) void {
-        const st = self.base.base.Style().Copy()
+        const st = self.Base.Base.Style().Copy()
         st.SetBold(bold)
         st.SetFontSize(size)
         st.SetHalign(TextHAlign.Left)
@@ -278,10 +278,10 @@ struct GanttShape implements cells.Handle<GanttShape> {
         lw = size2.Width
         lh = size2.Height
         var tc = ZeroRgba()
-        if !ColorsParse(.Some(self.base.base.Style().TextColor()), &tc) {
+        if !ColorsParse(.Some(self.Base.Base.Style().TextColor()), &tc) {
             tc = NewRgba(0.0, 0.0, 0.0, 1.0)
         }
-        tc.Apply(cr, self.base.base.Style().Opacity())
+        tc.Apply(cr, self.Base.Base.Style().Opacity())
         cr.MoveTo(x, y - f64.From(lh) / 2.0)
         layout.Show(cr)
     }
@@ -299,20 +299,20 @@ struct GanttShape implements cells.Handle<GanttShape> {
         }
         const dw = self.DayWidth(days)
         var grid = ZeroRgba()
-        if !ColorsParse(.Some(self.base.base.Style().Stroke()), &grid) {
+        if !ColorsParse(.Some(self.Base.Base.Style().Stroke()), &grid) {
             grid = NewRgba(0.5, 0.5, 0.5, 1.0)
         }
         cr.Save()
         cr.SetLineWidth(0.6)
         grid.Apply(cr, 0.5)
         cr.MoveTo(self.NameWidth(), 0.0)
-        cr.LineTo(self.NameWidth(), self.base.H())
+        cr.LineTo(self.NameWidth(), self.Base.H())
         cr.MoveTo(0.0, self.HeaderHeight())
-        cr.LineTo(self.base.W(), self.HeaderHeight())
+        cr.LineTo(self.Base.W(), self.HeaderHeight())
         cr.MoveTo(self.NameWidth(), self.HeaderHeight() / 2.0)
-        cr.LineTo(self.base.W(), self.HeaderHeight() / 2.0)
+        cr.LineTo(self.Base.W(), self.HeaderHeight() / 2.0)
         cr.Stroke()
-        self.Text(cr, i18n.Tr("Task"), 6.0, self.HeaderHeight() / 2.0, self.NameWidth() - 12.0, true, self.base.base.Style().FontSize() + 1.0)
+        self.Text(cr, i18n.Tr("Task"), 6.0, self.HeaderHeight() / 2.0, self.NameWidth() - 12.0, true, self.Base.Base.Style().FontSize() + 1.0)
         if has {
             var d = first
             const step = 1 if self.Scale() == "day" else (0 if self.Scale() == "month" else 7)
@@ -326,7 +326,7 @@ struct GanttShape implements cells.Handle<GanttShape> {
                     cr.MoveTo(x, 0.0)
                     cr.LineTo(x, self.HeaderHeight() / 2.0)
                     cr.Stroke()
-                    self.Text(cr, top, x + 4.0, self.HeaderHeight() / 4.0, numeric.Max(self.base.W() - x - 8.0, 10.0), true, self.base.base.Style().FontSize())
+                    self.Text(cr, top, x + 4.0, self.HeaderHeight() / 4.0, numeric.Max(self.Base.W() - x - 8.0, 10.0), true, self.Base.Base.Style().FontSize())
                     lastTop = strings.Copy(top)
                 }
                 var span = step
@@ -335,11 +335,11 @@ struct GanttShape implements cells.Handle<GanttShape> {
                 }
                 grid.Apply(cr, 0.25)
                 cr.MoveTo(x, self.HeaderHeight() / 2.0)
-                cr.LineTo(x, self.base.H())
+                cr.LineTo(x, self.Base.H())
                 cr.Stroke()
                 const lbl = GanttShapeMonthName(d.GetMonth()) if step == 0 else format.I32(d.GetDay())
                 if f64.From(span) * dw > 14.0 {
-                    self.Text(cr, lbl, x + 3.0, self.HeaderHeight() * 0.75, f64.From(span) * dw - 4.0, false, self.base.base.Style().FontSize() - 1.0)
+                    self.Text(cr, lbl, x + 3.0, self.HeaderHeight() * 0.75, f64.From(span) * dw - 4.0, false, self.Base.Base.Style().FontSize() - 1.0)
                 }
                 d = d.AddDays(values.UintOfI32(span))
                 i += span
@@ -351,10 +351,10 @@ struct GanttShape implements cells.Handle<GanttShape> {
             const y = self.HeaderHeight() + f64.From(r) * self.RowHeight()
             if r % 2 == 1 {
                 cr.SetSourceRgba(grid.R, grid.G, grid.B, 0.06)
-                cr.Rectangle(0.0, y, self.base.W(), self.RowHeight())
+                cr.Rectangle(0.0, y, self.Base.W(), self.RowHeight())
                 cr.Fill()
             }
-            self.Text(cr, t.Name(), f64.From(6 + t.Level() * 12), y + self.RowHeight() / 2.0, self.NameWidth() - 12.0 - f64.From(t.Level() * 12), t.Level() == 0 && self.HasChildren(r), self.base.base.Style().FontSize())
+            self.Text(cr, t.Name(), f64.From(6 + t.Level() * 12), y + self.RowHeight() / 2.0, self.NameWidth() - 12.0 - f64.From(t.Level() * 12), t.Level() == 0 && self.HasChildren(r), self.Base.Base.Style().FontSize())
             const s = t.StartDate()
             if !has || s.IsNull() {
                 r += 1
@@ -472,7 +472,7 @@ struct GanttShape implements cells.Handle<GanttShape> {
     }
 }
 
-fn NoGanttShape() GanttShape { GanttShape { base = NoShape() cell = cells.NullCell<ganttShapeData>() } }
+fn NoGanttShape() GanttShape { GanttShape { Base = NoShape() cell = cells.NullCell<ganttShapeData>() } }
 
 fn ganttShapeFields() ganttShapeData {
 
@@ -491,7 +491,7 @@ fn ganttShapeFields() ganttShapeData {
 fn freshGanttShape() GanttShape {
     const cell0 = cells.NewCell(shapeFields())
     const cell1 = cells.NewCell(ganttShapeFields())
-    GanttShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .GanttShape(ganttShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+    GanttShape { Base = Shape { Base = Item { cell = cells.NewCell(itemFields()) sort = .GanttShape(ganttShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
 }
 
 fn NewGanttShape() GanttShape {
@@ -501,16 +501,16 @@ fn NewGanttShape() GanttShape {
     const y = 0.0
     const w = 120.0
     const h = 60.0
-    made.base.SetKind(strings.Copy(kind))
-    made.base.SetX(x)
-    made.base.SetY(y)
-    made.base.SetW(w)
-    made.base.SetH(h)
-    made.base.base.Style().SetFill("#ffffff")
-    made.base.base.Style().SetStroke("#8a95a1")
-    made.base.base.Style().SetStrokeWidth(1.0)
-    made.base.base.Style().SetFontSize(9.0)
-    made.base.base.Style().SetHalign(TextHAlign.Left)
+    made.Base.SetKind(strings.Copy(kind))
+    made.Base.SetX(x)
+    made.Base.SetY(y)
+    made.Base.SetW(w)
+    made.Base.SetH(h)
+    made.Base.Base.Style().SetFill("#ffffff")
+    made.Base.Base.Style().SetStroke("#8a95a1")
+    made.Base.Base.Style().SetStrokeWidth(1.0)
+    made.Base.Base.Style().SetFontSize(9.0)
+    made.Base.Base.Style().SetHalign(TextHAlign.Left)
     made
 }
 
@@ -568,7 +568,7 @@ fn GanttShapeSample() GanttShape {
     g.Tasks().At(0).SetDuration(30)
     g.Tasks().At(5).SetDepends("5")
     g.Schedule()
-    g.base.SetW(720.0)
+    g.Base.SetW(720.0)
     g.FitHeight()
     return g
 }

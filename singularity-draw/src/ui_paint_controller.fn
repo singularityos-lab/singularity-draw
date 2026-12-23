@@ -661,7 +661,7 @@ struct PaintController implements cells.Handle<PaintController> {
                 self.SetSelY1(self.SelY0() + (d if self.SelY1() >= self.SelY0() else -d))
             }
             const last Option<draw.Point> = .Some(self.Lasso().At(self.Lasso().Size() - 1))
-            if numeric.Hypot(draw.ValuePoint(last).X - x, draw.ValuePoint(last).Y - y) * self.Canvas().Zoom() >= 2.0 {
+            if numeric.Hypot(values.Must(last).X - x, values.Must(last).Y - y) * self.Canvas().Zoom() >= 2.0 {
                 self.Lasso().Add(draw.NewPoint(x, y))
             }
             self.Canvas().base().QueueDraw()
@@ -799,7 +799,7 @@ struct PaintController implements cells.Handle<PaintController> {
         r.Detach()
         var source = r.Pixels()
         if self.SampleMerged() {
-            source = draw.ExportRenderArea(self.Doc().Page(), draw.NewRect(r.base.base.X(), r.base.base.Y(), r.base.base.W(), r.base.base.H()), r.PixelScale(), false, cells.NullList<draw.Item>())
+            source = draw.ExportRenderArea(self.Doc().Page(), draw.NewRect(r.Base.Base.X(), r.Base.Base.Y(), r.Base.Base.W(), r.Base.Base.H()), r.PixelScale(), false, cells.NullList<draw.Item>())
         }
         const tol = values.IntOfF64(numeric.Round(numeric.Clamp(self.Tolerance(), 0.0, 100.0) * 2.55))
         const n = draw.FloodFillFill(source, r.Pixels(), px, py, self.ColorRgba(), tol, self.SelectionBytes(r))
@@ -1181,8 +1181,8 @@ struct PaintController implements cells.Handle<PaintController> {
         const r = self.Target()
         if r.IsNull() return
         cr.Save()
-        cr.Transform(r.base.base.Transform())
-        cr.Scale(r.base.base.W() / numeric.Max(f64.From(r.PixelW()), 1.0), r.base.base.H() / numeric.Max(f64.From(r.PixelH()), 1.0))
+        cr.Transform(r.Base.Base.Transform())
+        cr.Scale(r.Base.Base.W() / numeric.Max(f64.From(r.PixelW()), 1.0), r.Base.Base.H() / numeric.Max(f64.From(r.PixelH()), 1.0))
         self.Floating().Paint(cr, opacity)
         cr.Restore()
     }
@@ -1291,9 +1291,9 @@ struct PaintController implements cells.Handle<PaintController> {
         const r = self.Target()
         if !r.IsNull() && (!self.Selection().IsNull() || !self.Floating().IsNull()) {
             cr.Save()
-            cr.Transform(r.base.base.Transform())
-            const s = r.base.base.W() / numeric.Max(f64.From(r.PixelW()), 1.0)
-            cr.Scale(s, r.base.base.H() / numeric.Max(f64.From(r.PixelH()), 1.0))
+            cr.Transform(r.Base.Base.Transform())
+            const s = r.Base.Base.W() / numeric.Max(f64.From(r.PixelW()), 1.0)
+            cr.Scale(s, r.Base.Base.H() / numeric.Max(f64.From(r.PixelH()), 1.0))
             const lw = 1.0 / (zoom * s)
             if !self.Floating().IsNull() {
                 const l = self.ActiveLayer()

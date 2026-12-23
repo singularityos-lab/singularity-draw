@@ -9,9 +9,9 @@ Draw for the [Singularity Desktop Environment](https://github.com/singularityos-
 ## Requirements
 
 - [Meson](https://mesonbuild.com/) ≥ 1.0
-- [Vala](https://vala.dev/) compiler
-- libgee-0.8, libxml-2.0, zlib, cairo, pangocairo, gdk-pixbuf-2.0, GTK4, sqlite3, json-glib-1.0
-- [libsingularity](https://github.com/singularityos-lab/libsingularity)
+- [Foundation](https://github.com/mirkobrombin/foundation) compiler
+- libxml-2.0, zlib, sqlite3
+- [libsinty](https://github.com/singularityos-lab/libsinty) and [Sit](https://github.com/singularityos-lab/sit)
 
 ## Build & Install
 

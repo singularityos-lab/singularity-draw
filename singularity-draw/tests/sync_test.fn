@@ -1,0 +1,264 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.cloud
+import sinty.fibers
+import sinty.numeric
+import sinty.platform
+import sinty.streams
+import sinty.values
+import std.format
+import std.text as strings
+
+struct memDriveData {
+    files cells.Map<String, values.Octets>
+    versions cells.Map<String, i32>
+    uploads i32
+}
+
+/// Keeps the files of a drive in memory, with a version tag for each one.
+struct MemDrive {
+    cell cells.Cell<memDriveData>
+
+    fn Clone(self) MemDrive { MemDrive { cell = self.cell.Clone() } }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Files(self) cells.Map<String, values.Octets> { cells.Read(self.cell, fn(data memDriveData) cells.Map<String, values.Octets> { data.files.Clone() }) }
+
+    fn Versions(self) cells.Map<String, i32> { cells.Read(self.cell, fn(data memDriveData) cells.Map<String, i32> { data.versions.Clone() }) }
+
+    fn Uploads(self) i32 { cells.Read(self.cell, fn(data memDriveData) i32 { data.uploads }) }
+
+    fn EntryFor(self, id String) Result<cloud.CloudEntry, values.Fault> {
+        if !self.Files().Has(id) return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "missing " + id))
+        const e = cloud.NewCloudEntry()
+        e.SetIdValue(id)
+        e.SetParentId("/")
+        e.SetName(values.BaseName(id))
+        e.SetSize(i64.From(values.Must(self.Files().Get(id)).Size()))
+        e.SetEtag("\"v" + format.I32(values.Must(self.Versions().Get(id))) + "\"")
+        .Ok(e)
+    }
+
+    fn Put(self, id String, data values.Octets) void {
+        self.Files().Set(id, data.Clone())
+        self.Versions().Set(id, (values.Must(self.Versions().Get(id)) if self.Versions().Has(id) else 0) + 1)
+    }
+
+    fn Store(self, id String, local platform.File) Result<cloud.CloudEntry, values.Fault> {
+        const data = values.ReadFile(cells.OrEmpty(local.GetPath())) else fault { return .Err(fault) }
+        self.Put(id, data)
+        self.cell.Edit(fn(&held memDriveData) void { held.uploads += 1 })
+        self.EntryFor(id)
+    }
+
+    fn Answer(self, request cloud.DriveRequest) Result<cloud.DriveAnswer, values.Fault> {
+        const id = request.Entry.IdValue()
+        match request.Task {
+            List: {
+                const l = cells.Handles<cloud.CloudEntry>()
+                for k in self.Files().Keys().Items() {
+                    const e = self.EntryFor(k) else fault { return .Err(fault) }
+                    l.Add(e.Clone())
+                }
+                return .Ok(cloud.DriveAnswer { Entry = cloud.NewCloudEntry() Entries = l.Clone() })
+            }
+            Stat: { return self.one(self.EntryFor(id)) }
+            DownloadTo: {
+                const sent = request.Output.Send(values.Must(self.Files().Get(id)), request.Cancellable) else fault { return .Err(fault) }
+                discard sent
+                return .Ok(cloud.DriveAnswerOf(request.Entry))
+            }
+            Download: {
+                const done = values.WriteFile(cells.OrEmpty(request.Local.GetPath()), values.Must(self.Files().Get(id))) else fault { return .Err(fault) }
+                discard done
+                return .Ok(cloud.DriveAnswerOf(request.Entry))
+            }
+            Upload: { return self.one(self.Store("/" + request.Name, request.Local)) }
+            Replace: { return self.one(self.Store(id, request.Local)) }
+            ReplaceIfMatch: {
+                const now = self.EntryFor(id) else fault { return .Err(fault) }
+                if now.Etag() != request.Expected return .Err(values.NewFault("GLib.IOError.FAILED", "412 Precondition Failed"))
+                return self.one(self.Store(id, request.Local))
+            }
+            Delete: {
+                discard self.Files().Unset(id)
+                return .Ok(cloud.DriveAnswerOf(request.Entry))
+            }
+            _: { return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", "no")) }
+        }
+    }
+
+    fn one(self, made Result<cloud.CloudEntry, values.Fault>) Result<cloud.DriveAnswer, values.Fault> {
+        const entry = made else fault { return .Err(fault) }
+        .Ok(cloud.DriveAnswerOf(entry))
+    }
+}
+
+fn NewMemDrive() MemDrive {
+    MemDrive { cell = cells.NewCell(memDriveData {
+        files = cells.TextMap<values.Octets>(fn(value values.Octets) values.Octets { value.Clone() })
+        versions = cells.TextMap<i32>(fn(value i32) i32 { value })
+        uploads = 0
+    }) }
+}
+
+fn syncCheck(ok bool, what String) void {
+    if !ok { panic(what) }
+}
+
+fn syncScratch() String {
+    const folder = values.JoinPath([cells.Or(values.EnvironmentText("TMPDIR"), values.TemporaryDirectory()), "draw-sync-scratch"])
+    discard values.MakeDirectories(folder)
+    folder
+}
+
+fn syncBox(d draw.Document, text String, x f64, y f64) draw.Shape {
+    const s = draw.NewShape("rectangle", x, y, 120.0, 60.0)
+    s.Base.SetText(strings.Copy(text))
+    d.AddItem(s.Base, -1)
+    return s
+}
+
+fn syncByText(d draw.Document, text String) draw.Item {
+    for it in d.Page().Items().Items() {
+        if it.Text() == text return it
+    }
+    return draw.NoItem()
+}
+
+fn syncCount(d draw.Document, text String) i32 {
+    var n = 0
+    for it in d.Page().Items().Items() {
+        if it.Text() == text {
+            n += 1
+        }
+    }
+    return n
+}
+
+fn syncUploads(memory MemDrive) i32 { memory.Uploads() if !memory.IsNull() else -1 }
+
+fn syncScenario(drive cloud.CloudDrive, memory MemDrive, ext String) Result<bool, values.Fault> {
+    const start = draw.NewDocument()
+    discard syncBox(start, "Start", 40.0, 40.0)
+    discard syncBox(start, "Review", 240.0, 40.0)
+    discard syncBox(start, "Ship", 440.0, 40.0)
+    const seed = values.JoinPath([syncScratch(), "seed." + ext])
+    const done = draw.FormatsSave(start, seed) else fault { return .Err(fault) }
+    discard done
+    var seedData = values.NoOctets()
+    const got = values.ReadFile(seed) else fault { return .Err(fault) }
+    seedData = got.Clone()
+    const entry = drive.Upload(drive.RootId(), "plan." + ext, platform.FileForPath(seed), streams.NoCancellable()) else fault { return .Err(fault) }
+    const baseUploads = syncUploads(memory)
+    values.Print("remote " + entry.IdValue() + " etag " + entry.Etag() + "\n")
+    const dirA = values.JoinPath([syncScratch(), ext + "-a"])
+    const dirB = values.JoinPath([syncScratch(), ext + "-b"])
+    discard values.MakeDirectories(dirA)
+    discard values.MakeDirectories(dirB)
+    const pa = values.JoinPath([strings.Copy(dirA), "plan." + ext])
+    const pb = values.JoinPath([strings.Copy(dirB), "plan." + ext])
+    for d in cells.TextsOf([strings.Copy(dirA), strings.Copy(dirB)]).Items() {
+        for sfx in cells.TextsOf([".sync", ".syncbase"]).Items() {
+            discard values.RemoveFile(values.JoinPath([strings.Copy(d), ".plan." + ext + sfx]))
+        }
+    }
+    const done2 = values.WriteFile(pa, seedData) else fault { return .Err(fault) }
+    discard done2
+    const done3 = values.WriteFile(pb, seedData) else fault { return .Err(fault) }
+    discard done3
+    const sa = NewDrawCloudSync(drive, entry, pa)
+    const sb = NewDrawCloudSync(drive, entry, pb)
+    const done4 = sa.Attach(streams.NoCancellable()) else fault { return .Err(fault) }
+    discard done4
+    const done5 = sb.Attach(streams.NoCancellable()) else fault { return .Err(fault) }
+    discard done5
+    const got2 = draw.FormatsLoad(pa) else fault { return .Err(fault) }
+    const da = got2.Clone()
+    const got3 = draw.FormatsLoad(pb) else fault { return .Err(fault) }
+    const db = got3.Clone()
+    const got4 = sa.Sync(da, true, draw.ConflictPolicy.KeepBoth, streams.NoCancellable()) else fault { return .Err(fault) }
+    var r = got4.Clone()
+    values.Print("first sync uploaded=" + format.Bool(r.Uploaded()) + " remote=" + format.Bool(r.RemoteChanged()) + " uploads=" + format.I32(syncUploads(memory)) + " base=" + format.I32(baseUploads) + "\n")
+    syncCheck(!r.Uploaded() && !r.RemoteChanged() && syncUploads(memory) == baseUploads, ext + ": nothing to do when nothing changed")
+    syncByText(da, "Review").MoveBy(0.0, 100.0)
+    discard syncBox(da, "Added on A", 40.0, 300.0)
+    const got5 = sa.Sync(da, true, draw.ConflictPolicy.KeepBoth, streams.NoCancellable()) else fault { return .Err(fault) }
+    r = got5.Clone()
+    syncCheck(r.Uploaded() && !r.RemoteChanged(), ext + ": A uploads its edit on save")
+    const got6 = sb.RemoteChanged(streams.NoCancellable()) else fault { return .Err(fault) }
+    syncCheck(got6, ext + ": B detects the remote change by entity tag")
+    const ship = syncByText(db, "Ship")
+    ship.Style().SetFill("#c62828")
+    const startB = syncByText(db, "Start")
+    discard db.Page().Items().Remove(startB)
+    const got7 = sb.Sync(db, true, draw.ConflictPolicy.KeepBoth, streams.NoCancellable()) else fault { return .Err(fault) }
+    r = got7.Clone()
+    syncCheck(r.RemoteChanged() && r.Uploaded(), ext + ": B pulls, merges and uploads")
+    syncCheck(r.Conflicts().Size() == 0, ext + ": edits to different shapes do not conflict")
+    const rv = syncByText(db, "Review").AsShape()
+    syncCheck(!rv.IsNull() && numeric.Abs(rv.Y() - 140.0) < 0.5, ext + ": B got the move made on A")
+    syncCheck(!syncByText(db, "Added on A").IsNull(), ext + ": B got the shape added on A")
+    syncCheck(syncByText(db, "Start").IsNull(), ext + ": B keeps its own deletion")
+    syncCheck(strings.StartsWith(values.Down(syncByText(db, "Ship").AsShape().Base.Style().Fill()), "#c62828"), ext + ": B keeps its own colour change")
+    const got8 = sa.Sync(da, true, draw.ConflictPolicy.KeepBoth, streams.NoCancellable()) else fault { return .Err(fault) }
+    r = got8.Clone()
+    syncCheck(r.RemoteChanged() && !r.Uploaded(), ext + ": A pulls without uploading again")
+    syncCheck(syncByText(da, "Start").IsNull() && strings.StartsWith(values.Down(syncByText(da, "Ship").AsShape().Base.Style().Fill()), "#c62828"), ext + ": A now matches B")
+    const got9 = draw.FormatsLoad(pa) else fault { return .Err(fault) }
+    const onDisk = got9.Clone()
+    syncCheck(!syncByText(onDisk, "Added on A").IsNull() && syncByText(onDisk, "Start").IsNull(), ext + ": merged drawing saved to the working copy")
+    syncByText(da, "Review").SetText("Review by A")
+    syncByText(db, "Review").SetText("Review by B")
+    const got10 = sa.Sync(da, true, draw.ConflictPolicy.KeepBoth, streams.NoCancellable()) else fault { return .Err(fault) }
+    r = got10.Clone()
+    syncCheck(r.Uploaded(), ext + ": A uploads its text")
+    const got11 = sb.Sync(db, true, draw.ConflictPolicy.KeepBoth, streams.NoCancellable()) else fault { return .Err(fault) }
+    r = got11.Clone()
+    syncCheck(r.Conflicts().Size() == 1 && strings.StartsWith(r.Conflicts().At(0).Label(), "Review"), ext + ": same shape changed on both sides is reported")
+    syncCheck(syncCount(db, "Review by B") == 1 && syncCount(db, "Review by A") == 1, ext + ": both versions kept")
+    syncByText(da, "Ship").SetText("Ship it")
+    const got12 = sb.Sync(db, false, draw.ConflictPolicy.KeepBoth, streams.NoCancellable()) else fault { return .Err(fault) }
+    r = got12.Clone()
+    syncCheck(!r.RemoteChanged() && !r.Uploaded(), ext + ": pull only does not upload")
+    const before = syncUploads(memory)
+    syncByText(db, "Ship").MoveBy(10.0, 0.0)
+    const got13 = sa.Sync(da, true, draw.ConflictPolicy.KeepLocal, streams.NoCancellable()) else fault { return .Err(fault) }
+    r = got13.Clone()
+    syncCheck(r.RemoteChanged() && r.Uploaded() && (before < 0 || syncUploads(memory) == before + 1), ext + ": A merges B's conflict copy then uploads")
+    syncCheck(syncCount(da, "Review by A") == 1 && syncCount(da, "Review by B") == 1, ext + ": A sees both versions")
+    .Ok(true)
+}
+
+fn syncDrive(memory MemDrive) cloud.CloudDrive {
+    const kept = memory.Clone()
+    cloud.NewCustomDrive("mem", "/", fn(request cloud.DriveRequest) Result<cloud.DriveAnswer, values.Fault> capture($kept) { kept.Answer(request) })
+}
+
+fn syncAll(ext String) void {
+    const account = values.EnvironmentText("DRAW_SYNC_ACCOUNT")
+    if account.IsNone() {
+        const memory = NewMemDrive()
+        const done = syncScenario(syncDrive(memory), memory, ext) else fault { panic(fault.Message) }
+        discard done
+        return
+    }
+    discard fibers.Await<bool>(fn(answer fibers.Answer<bool>) void {
+        const reply = answer.Clone()
+        sinty.AccountsManagerDefault().Load(fn() void capture($reply) { reply.Give(true) })
+    })
+    const drive = cloud.CloudDriveForAccount(cells.OrEmpty(account))
+    if drive.IsNull() { panic("no account " + cells.OrEmpty(account)) }
+    const done = syncScenario(drive, MemDrive { cell = cells.NullCell<memDriveData>() }, ext) else fault { panic(fault.Message) }
+    discard done
+}
+
+test "sync odg" { syncAll("odg") }
+
+test "sync vsdx" { syncAll("vsdx") }
+
+test "sync sdraw" { syncAll("sdraw") }

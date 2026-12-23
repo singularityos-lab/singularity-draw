@@ -18,6 +18,7 @@ import sit
 import sit.gio
 import std.format
 import std.text as strings
+import texts
 
 struct sourceFuncData {
     run fn() bool
@@ -210,6 +211,20 @@ fn NewStyleSet($run fn(draw.Style, bool) void) StyleSet { StyleSet { cell = cell
 
 fn runStyleSet(call fn(draw.Style, bool) void, s draw.Style, on bool) void { call(s, on) }
 
+fn keptSwitcher(held Option<sinty.Switcher>) sinty.Switcher {
+    match held {
+        Some(found): found.Clone()
+        None: panic("the mode switch is not built")
+    }
+}
+
+fn keptChips(held Option<sinty.ChipBar>) sinty.ChipBar {
+    match held {
+        Some(found): found.Clone()
+        None: panic("the page bar is not built")
+    }
+}
+
 struct weakDrawWindow {
     native Option<sinty.AppWindow>
     cell cells.Weak<drawWindowData>
@@ -227,7 +242,7 @@ struct drawWindowData {
     app DrawApp
     paintToolBox Option<sit.Box>
     paintButtons cells.Map<PaintTool, sit.ToggleButton>
-    modeSwitch sinty.Switcher
+    modeSwitch Option<sinty.Switcher>
     switchingMode bool
     shapesBeforePaint bool
     contentStack Option<sit.Stack>
@@ -308,9 +323,9 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
 
     fn SetPaintButtons(self, value cells.Map<PaintTool, sit.ToggleButton>) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.paintButtons = value.Clone() }) }
 
-    fn ModeSwitch(self) sinty.Switcher { cells.Read(self.cell, fn(data drawWindowData) sinty.Switcher { data.modeSwitch.Clone() }) }
+    fn ModeSwitch(self) sinty.Switcher { cells.Read(self.cell, fn(data drawWindowData) sinty.Switcher { keptSwitcher(data.modeSwitch) }) }
 
-    fn SetModeSwitch(self, value sinty.Switcher) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.modeSwitch = value.Clone() }) }
+    fn SetModeSwitch(self, value sinty.Switcher) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.modeSwitch = .Some(value.Clone()) }) }
 
     fn SwitchingMode(self) bool { cells.Read(self.cell, fn(data drawWindowData) bool { data.switchingMode }) }
 
@@ -344,9 +359,11 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
 
     fn SetInspectorRevealer(self, value sit.Revealer) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.inspectorRevealer = .Some(value) }) }
 
-    fn PageChips(self) sinty.ChipBar { cells.Read(self.cell, fn(data drawWindowData) sinty.ChipBar { values.Must(data.pageChips) }) }
+    fn PageChips(self) sinty.ChipBar { cells.Read(self.cell, fn(data drawWindowData) sinty.ChipBar { keptChips(data.pageChips) }) }
 
-    fn SetPageChips(self, value sinty.ChipBar) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.pageChips = .Some(value) }) }
+    fn HasPageChips(self) bool { cells.Read(self.cell, fn(data drawWindowData) bool { data.pageChips.IsSome() }) }
+
+    fn SetPageChips(self, value sinty.ChipBar) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.pageChips = .Some(value.Clone()) }) }
 
     fn ChipPages(self) cells.List<draw.Page> { cells.Read(self.cell, fn(data drawWindowData) cells.List<draw.Page> { data.chipPages.Clone() }) }
 
@@ -354,9 +371,13 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
 
     fn StatusLabel(self) sit.Label { cells.Read(self.cell, fn(data drawWindowData) sit.Label { values.Must(data.statusLabel) }) }
 
+    fn HasStatusLabel(self) bool { cells.Read(self.cell, fn(data drawWindowData) bool { data.statusLabel.IsSome() }) }
+
     fn SetStatusLabel(self, value sit.Label) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.statusLabel = .Some(value) }) }
 
     fn ZoomButton(self) sit.Button { cells.Read(self.cell, fn(data drawWindowData) sit.Button { values.Must(data.zoomButton) }) }
+
+    fn HasZoomButton(self) bool { cells.Read(self.cell, fn(data drawWindowData) bool { data.zoomButton.IsSome() }) }
 
     fn SetZoomButton(self, value sit.Button) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.zoomButton = .Some(value) }) }
 
@@ -369,6 +390,8 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     fn SetRibbon(self, value DrawRibbon) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.ribbon = value.Clone() }) }
 
     fn ShareBubble(self) sit.Button { cells.Read(self.cell, fn(data drawWindowData) sit.Button { values.Must(data.shareBubble) }) }
+
+    fn HasShareBubble(self) bool { cells.Read(self.cell, fn(data drawWindowData) bool { data.shareBubble.IsSome() }) }
 
     fn SetShareBubble(self, value sit.Button) void { self.cell.Edit(fn(&data drawWindowData) void capture(value) { data.shareBubble = .Some(value) }) }
 
@@ -680,7 +703,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
 
     fn BuildWelcome(self) sit.WidgetRef {
         const wp = sinty.NewWelcomePage("", "", "")
-        wp.SetAppIconName(self.App().ProductIcon())
+        wp.SetIconName(self.App().ProductIcon())
         wp.SetTitle(self.App().ProductName())
         wp.SetSubtitle(self.App().ProductSubtitle())
         const owner = self.Clone()
@@ -739,7 +762,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         extra.Append(self.RecentList())
         extra.Append(self.RecentEmpty())
         wp.SetExtraWidget(extra)
-        return wp.AsWidget()
+        return wp.Root.AsWidget()
     }
 
     fn TemplateCard(self, info draw.TemplateInfo) sit.WidgetRef {
@@ -790,19 +813,15 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             if !(!child.IsNone()) break
             self.RecentList().Remove(values.Must(child))
         }
-        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
+        const items = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value.Copy() }, fn(left sit.RecentInfo, right sit.RecentInfo) bool { false })
         if sinty.FileHistoryEnabled() {
             const found = values.Must(sit.RecentManagerGetDefault()).GetItems()
-            const each = cells.NewList<sit.RecentInfo>(fn(value sit.RecentInfo) sit.RecentInfo { value })
-            for at in range(0, found.Len()) {
-                const taken = found.At(at, fn(value sit.RecentInfo) sit.RecentInfo { value }) else { break }
-                each.Add(taken)
-            }
-            for info in each.Items() {
-                if DrawWindowIsDrawFile(info.GetUri(), self.App().IllustrationMode()) && info.Exists() {
-                    items.Add(info)
-                }
-            }
+            const illustration = self.App().IllustrationMode()
+            const kept = items.Clone()
+            found.Each(fn(index i32, info sit.RecentInfo) void capture($kept, illustration) {
+                discard index
+                if DrawWindowIsDrawFile(info.GetUri(), illustration) && info.Exists() { kept.Add(info.Copy()) }
+            })
         }
         items.Sort(fn(a sit.RecentInfo, b sit.RecentInfo) i32 {
             platform.DateTimeFromUnixLocal(b.Modified).Compare(platform.DateTimeFromUnixLocal(a.Modified))
@@ -878,13 +897,13 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             }
         })
         self.base().AddBubbleWidget(self.ModeSwitch().Root)
-        discard self.Track(self.ModeSwitch())
+        discard self.Track(self.ModeSwitch().Root)
         const owner3 = self.Clone()
         discard self.Track(self.base().AddBubbleIcon("sidebar-show-symbolic", i18n.TrIn("singularity-draw", "Shapes (F9)"), fn() void capture($owner3) {
             owner3.Run("show-shapes")
         }).AsWidget())
-        self.Ribbon().base().Attach(self.Clone())
-        discard self.Track(self.Ribbon().base().Tabs())
+        self.Ribbon().base().Attach(self.base())
+        discard self.Track(self.Ribbon().base().Tabs().Root)
         const owner4 = self.Clone()
         discard self.Track(self.base().AddBubbleIcon("edit-find-symbolic", i18n.TrIn("singularity-draw", "Find and Replace (Ctrl+F)"), fn() void capture($owner4) {
             owner4.Run("find")
@@ -1348,14 +1367,16 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const dialog = sit.NewFileDialog()
         dialog.SetTitle(i18n.TrIn("singularity-draw", "Image as Paint Layer"))
         const filters = sinty.NewFileFilters()
-        filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "Images"), cells.TextsOf(["png", "jpg", "jpeg", "gif", "webp", "bmp"])))
-        dialog.SetFilters(filters)
+        filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "Images"), cells.TextsOf(["png", "jpg", "jpeg", "gif", "webp", "bmp"])))
+        filters.Apply(dialog)
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
-            const outcome = dialog.Open(.Some(owner.Clone()), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const file = appcore.ChooseOpen(.Some(owner.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if file.IsNull() return
                 var data = values.NoOctets()
                 const got = values.ReadFile(cells.OrEmpty(file.GetPath())) else fault {
@@ -1373,7 +1394,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             }
             match failure {
                 Some(e): {
-                    if !e.Matches("Sit.DialogError") {
+                    if !e.Matches("Sit.DialogError.DISMISSED") {
                         owner.ShowError(i18n.TrIn("singularity-draw", "Can't Insert"), e.Message)
                     }
                 }
@@ -1386,10 +1407,10 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const page = self.Doc().Page()
         const sc = numeric.Min(1.0, numeric.Min(page.Width() / f64.From(surf.Width()), page.Height() / f64.From(surf.Height())))
         const item = draw.NewRasterItemFromSurface(surf, 0.0, 0.0)
-        item.base.base.SetW(f64.From(surf.Width()) * sc)
-        item.base.base.SetH(f64.From(surf.Height()) * sc)
-        item.base.base.SetX((page.Width() - item.base.base.W()) / 2.0)
-        item.base.base.SetY((page.Height() - item.base.base.H()) / 2.0)
+        item.Base.Base.SetW(f64.From(surf.Width()) * sc)
+        item.Base.Base.SetH(f64.From(surf.Height()) * sc)
+        item.Base.Base.SetX((page.Width() - item.Base.Base.W()) / 2.0)
+        item.Base.Base.SetY((page.Height() - item.Base.Base.H()) / 2.0)
         var label = strings.Copy(name)
         const dot = values.LastIndexOf(label, ".", 0)
         if dot > 0 {
@@ -1417,9 +1438,9 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         }
         const list = cells.Join(", ", quoted)
         const body = i18n.Fill1(i18n.TrNIn("singularity-draw", "OpenRaster keeps only pixels. The shapes on the layer %s will be turned into pixels and can no longer be edited as shapes. Save as ODG to keep them editable.", "OpenRaster keeps only pixels. The shapes on the layers %s will be turned into pixels and can no longer be edited as shapes. Save as ODG to keep them editable.", names.Size()), list)
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-draw", "Flatten Shape Layers?"), "dialog-warning", body, i18n.TrIn("singularity-draw", "Save as ODG"), sinty.ConfirmActionStyle.Suggested)
+        const dlg = sinty.NewConfirmDialog(self.base().Window, i18n.TrIn("singularity-draw", "Flatten Shape Layers?"), "dialog-warning", body, i18n.TrIn("singularity-draw", "Save as ODG"), sinty.ConfirmActionStyle.Suggested)
         dlg.SetSecondary(i18n.TrIn("singularity-draw", "Flatten and Save"), sinty.ConfirmActionStyle.Destructive)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         const choice = values.NewVar<OraChoice>(OraChoice.Cancel, fn(value OraChoice) OraChoice { value })
         const waiting = fibers.Current()
         const resume = NewSourceFunc(fn() bool capture($waiting) {
@@ -1429,15 +1450,15 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const choice2 = choice.Clone()
         const resume2 = resume.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($choice2, $resume2) {
-            if r.Same(sinty.ConfirmResponse.Primary) {
+            if r == sinty.ConfirmResponse.Primary {
                 choice2.Set(OraChoice.Odg)
             } else {
-                if r.Same(sinty.ConfirmResponse.Secondary) {
+                if r == sinty.ConfirmResponse.Secondary {
                     choice2.Set(OraChoice.Ora)
                 }
             }
-            const resume2 = resume2.Clone()
-            discard sit.AddIdle(200, fn() bool capture($resume2) { resume2.Call() })
+            const again = resume2.Clone()
+            discard sit.AddIdle(200, fn() bool capture($again) { again.Call() })
         })
         dlg.Present()
         fibers.Pause()
@@ -1591,7 +1612,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             }
         })
         const owner3 = self.Clone()
-        discard self.PageChips().OnReordered(fn(value1 cells.List<String>) void capture($owner3) { discard owner3.OnChipsReordered(value1) })
+        discard self.PageChips().OnReordered(fn(ids texts.List) void capture($owner3) { owner3.OnChipsReordered(values.PlainList(ids)) })
         const owner4 = self.Clone()
         discard self.PageChips().OnDoubleActivated(fn(id String) void capture($owner4) {
             owner4.PageChips().BeginRename(id)
@@ -1658,7 +1679,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             DrawWindowPopupMenu(menu)
         })
         self.PageChips().Root.Append(self.ZoomButton())
-        return self.PageChips().AsWidget()
+        return self.PageChips().Root.AsWidget()
     }
 
     fn PageForChip(self, id String) draw.Page {
@@ -1669,7 +1690,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     }
 
     fn RebuildPages(self) void {
-        if self.Doc().IsNull() || self.PageChips().IsNull() return
+        if self.Doc().IsNull() || !self.HasPageChips() return
         for i in range(0, self.ChipPages().Size(), 1) {
             self.PageChips().Remove(format.I32(i))
         }
@@ -1761,12 +1782,12 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     }
 
     fn DeletePage(self, p draw.Page) void {
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-draw", "Delete Page?"), "user-trash-symbolic", i18n.Fill1(i18n.TrIn("singularity-draw", "Deletes \"%s\" and its contents. Undo is available."), p.Name()), i18n.TrIn("singularity-draw", "Delete"), sinty.ConfirmActionStyle.Destructive)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        const dlg = sinty.NewConfirmDialog(self.base().Window, i18n.TrIn("singularity-draw", "Delete Page?"), "user-trash-symbolic", i18n.Fill1(i18n.TrIn("singularity-draw", "Deletes \"%s\" and its contents. Undo is available."), p.Name()), i18n.TrIn("singularity-draw", "Delete"), sinty.ConfirmActionStyle.Destructive)
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         const owner = self.Clone()
         const p2 = p.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($owner, $p2) {
-            if !r.Same(sinty.ConfirmResponse.Primary) return
+            if !(r == sinty.ConfirmResponse.Primary) return
             const i = owner.Doc().Pages().IndexOf(p2)
             owner.Doc().Begin(i18n.TrIn("singularity-draw", "Delete Page"))
             discard owner.Doc().Pages().Remove(p2)
@@ -1795,7 +1816,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     }
 
     fn OnViewChanged(self) void {
-        if !self.ZoomButton().IsNull() && !self.Canvas().IsNull() {
+        if self.HasZoomButton() && !self.Canvas().IsNull() {
             self.ZoomButton().SetLabel(format.I32(values.IntOfF64(numeric.Round(self.Canvas().Zoom() * 100.0))) + "%")
         }
         if !self.Canvas().IsNull() {
@@ -1807,7 +1828,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     }
 
     fn UpdateStatus(self, x f64, y f64) void {
-        if self.StatusLabel().IsNull() || self.Canvas().IsNull() return
+        if !self.HasStatusLabel() || self.Canvas().IsNull() return
         if !numeric.IsNaN(x) {
             self.SetLastPx(x)
             self.SetLastPy(y)
@@ -2095,7 +2116,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
                 }
                 owner.EndTextEdit(true)
                 if r < tb2.Rows() {
-                    owner.BeginTextEdit(tb2.base.base, r, c)
+                    owner.BeginTextEdit(tb2.Base.Base, r, c)
                 }
                 return true
             }
@@ -2107,7 +2128,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         discard focus.OnLeave(fn() void capture(viewValue, $owner3) {
             const owner2 = owner3.Clone()
             discard sit.AddIdle(200, fn() bool capture($owner2, viewValue) {
-                if !owner2.TextEditor().IsNone() && values.Must(values.Must(owner2.TextEditor()).AsScrolledWindow()).GetChild().Same(viewValue) && !viewValue.HasFocus() && !owner2.FocusInRichBar() {
+                if !owner2.TextEditor().IsNone() && isWidget(values.Must(values.Must(owner2.TextEditor()).AsScrolledWindow()).GetChild(), viewValue) && !viewValue.HasFocus() && !owner2.FocusInRichBar() {
                     owner2.EndTextEdit(true)
                 }
                 return false
@@ -2149,7 +2170,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     fn FocusInRichBar(self) bool {
         if self.RichBar().IsNone() return false
         const f = self.base().Window.GetFocus()
-        return !f.IsNone() && (f.Same(self.RichBar()) || values.Must(f).IsAncestor(values.Must(self.RichBar())))
+        return !f.IsNone() && (values.Must(f).Id().Slot == values.Must(self.RichBar()).Id().Slot || values.Must(f).IsAncestor(values.Must(self.RichBar())))
     }
 
     fn ShowRichBar(self, viewValue sit.TextView, st draw.Style) void {
@@ -2237,7 +2258,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         }
         const sync2 = sync.Clone()
         discard viewValue.GetBuffer().OnMarkSet(fn(loc sit.TextIter, mark sit.TextMark) void capture(viewValue, $sync2) {
-            if mark.Same(viewValue.GetBuffer().GetInsert()) {
+            if mark.GetName() == "insert" {
                 sync2.Call()
             }
         })
@@ -2247,7 +2268,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         discard focus.OnLeave(fn() void capture(viewValue, $owner5) {
             const owner4 = owner5.Clone()
             discard sit.AddIdle(200, fn() bool capture($owner4, viewValue) {
-                if !owner4.TextEditor().IsNone() && values.Must(values.Must(owner4.TextEditor()).AsScrolledWindow()).GetChild().Same(viewValue) && !viewValue.HasFocus() && !owner4.FocusInRichBar() {
+                if !owner4.TextEditor().IsNone() && isWidget(values.Must(values.Must(owner4.TextEditor()).AsScrolledWindow()).GetChild(), viewValue) && !viewValue.HasFocus() && !owner4.FocusInRichBar() {
                     owner4.EndTextEdit(true)
                 }
                 return false
@@ -2275,8 +2296,8 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const s = self.EditingItem().AsShape()
         const c = self.EditingItem().AsConnector()
         if !tb.IsNull() && self.EditingRow() >= 0 {
-            const x = tb.base.X() + tb.ColX(self.EditingCol())
-            const y = tb.base.Y() + tb.RowY(self.EditingRow())
+            const x = tb.Base.X() + tb.ColX(self.EditingCol())
+            const y = tb.Base.Y() + tb.RowY(self.EditingRow())
             r = draw.NewRect(x, y, tb.ColX(self.EditingCol() + 1) - tb.ColX(self.EditingCol()), tb.RowY(self.EditingRow() + 1) - tb.RowY(self.EditingRow()))
         } else {
             if !s.IsNull() {
@@ -2343,7 +2364,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
                     item.SetMarkup(RichTextToMarkup(values.Must(viewValue).GetBuffer()))
                     const s = item.AsShape()
                     if !s.IsNull() && s.Kind() == "text" {
-                        const block = draw.SvgWriterMeasure(s.base.Style(), text, numeric.Max(s.W(), 400.0), true, cells.NullList<draw.TextRun>())
+                        const block = draw.SvgWriterMeasure(s.Base.Style(), text, numeric.Max(s.W(), 400.0), true, cells.NullList<draw.TextRun>())
                         if block.Height() + 8.0 > s.H() {
                             s.SetH(block.Height() + 8.0)
                         }
@@ -2357,7 +2378,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
 
     fn ShowContextMenu(self, x f64, y f64) void {
         const menu = sinty.NewContextMenu(self.Canvas().base())
-        const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        var rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
         rect.X = values.IntOfF64(x)
         rect.Y = values.IntOfF64(y)
         rect.Width = 1
@@ -2640,10 +2661,10 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
                 const kind = draw.FormatsSniff(data, cells.OrEmpty(path))
                 if kind == draw.FileKind.Image {
                     const img = draw.FormatsImageItem(data, p.X, p.Y)
-                    img.base.SetX(img.base.X() - img.base.W() / 2.0)
-                    img.base.SetY(img.base.Y() - img.base.H() / 2.0)
-                    self.Doc().AddItem(img.base.base, -1)
-                    inserted.Add(img.base.base.Clone())
+                    img.Base.SetX(img.Base.X() - img.Base.W() / 2.0)
+                    img.Base.SetY(img.Base.Y() - img.Base.H() / 2.0)
+                    self.Doc().AddItem(img.Base.Base, -1)
+                    inserted.Add(img.Base.Base.Clone())
                 } else {
                     const got2 = self.ImportItemsFrom(data, cells.OrEmpty(path)) else fault {
                         failure = .Some(fault)
@@ -2714,14 +2735,14 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             then.Call()
             return
         }
-        const dlg = sinty.NewConfirmDialog(self.App(), i18n.TrIn("singularity-draw", "Save Changes?"), "dialog-warning", i18n.TrIn("singularity-draw", "Unsaved changes will be lost."), i18n.TrIn("singularity-draw", "Discard"), sinty.ConfirmActionStyle.Destructive)
+        const dlg = sinty.NewConfirmDialog(self.base().Window, i18n.TrIn("singularity-draw", "Save Changes?"), "dialog-warning", i18n.TrIn("singularity-draw", "Unsaved changes will be lost."), i18n.TrIn("singularity-draw", "Discard"), sinty.ConfirmActionStyle.Destructive)
         dlg.SetSecondary(i18n.TrIn("singularity-draw", "Save"), sinty.ConfirmActionStyle.Suggested)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         const then3 = then.Clone()
         const owner2 = self.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($then3, $owner2) {
-            if r.Same(sinty.ConfirmResponse.Cancel) return
-            if r.Same(sinty.ConfirmResponse.Secondary) {
+            if r == sinty.ConfirmResponse.Cancel return
+            if r == sinty.ConfirmResponse.Secondary {
                 const owner = owner2.Clone()
                 const then2 = then3.Clone()
                 fibers.Start(fn() void capture($owner, $then2) {
@@ -2795,7 +2816,8 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     fn Save(self, saveAs bool) bool {
         if self.Doc().IsNull() return false
         self.EndTextEdit(true)
-        var target = .None if saveAs else self.Doc().Path()
+        var target Option<String> = .None
+        if !saveAs { target = self.Doc().Path() }
         if !target.IsNone() && !draw.FormatsKindForPath(cells.OrEmpty(target)).CanSave() {
             target = .None
         }
@@ -2805,19 +2827,22 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             dialog.SetInitialName(self.BaseName() + (".svg" if self.App().IllustrationMode() else ".odg"))
             const filters = sinty.NewFileFilters()
             if self.App().IllustrationMode() {
-                filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "Scalable Vector Graphics (.svg)"), cells.TextsOf(["svg"])))
-                filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "OpenDocument Drawing (.odg)"), cells.TextsOf(["odg"])))
+                filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "Scalable Vector Graphics (.svg)"), cells.TextsOf(["svg"])))
+                filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "OpenDocument Drawing (.odg)"), cells.TextsOf(["odg"])))
             } else {
-                filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "OpenDocument Drawing (.odg)"), cells.TextsOf(["odg"])))
-                filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "Visio Drawing (.vsdx)"), cells.TextsOf(["vsdx"])))
-                filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "draw.io Diagram (.drawio)"), cells.TextsOf(["drawio"])))
-                filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "Flat OpenDocument Drawing (.fodg)"), cells.TextsOf(["fodg"])))
-                filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "OpenRaster Image (.ora)"), cells.TextsOf(["ora"])))
+                filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "OpenDocument Drawing (.odg)"), cells.TextsOf(["odg"])))
+                filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "Visio Drawing (.vsdx)"), cells.TextsOf(["vsdx"])))
+                filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "draw.io Diagram (.drawio)"), cells.TextsOf(["drawio"])))
+                filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "Flat OpenDocument Drawing (.fodg)"), cells.TextsOf(["fodg"])))
+                filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "OpenRaster Image (.ora)"), cells.TextsOf(["ora"])))
             }
-            dialog.SetFilters(filters)
+            filters.Apply(dialog)
             var failure Option<values.Fault> = .None
             while true {
-                const file = dialog.Save(.Some(self.Clone()), .None)
+                const file = appcore.ChooseSave(.Some(self.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if file.IsNull() return false
                 target = file.GetPath()
                 if draw.FormatsKindForPath(cells.OrEmpty(target)) == draw.FileKind.Unknown || !draw.FormatsKindForPath(cells.OrEmpty(target)).CanSave() {
@@ -2874,11 +2899,14 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         dialog.SetTitle(title)
         dialog.SetInitialName(self.BaseName() + "." + suffix)
         const filters = sinty.NewFileFilters()
-        filters.Append(DrawWindowFilter(filterName, cells.TextsOf([strings.Copy(suffix)])))
-        dialog.SetFilters(filters)
+        filters.Add(DrawWindowFilter(filterName, cells.TextsOf([strings.Copy(suffix)])))
+        filters.Apply(dialog)
         var failure Option<values.Fault> = .None
         while true {
-            const file = dialog.Save(.Some(self.Clone()), .None)
+            const file = appcore.ChooseSave(.Some(self.base().Window), dialog) else fault {
+                failure = .Some(fault)
+                break
+            }
             if file.IsNull() return .None
             var p = file.GetPath()
             if !strings.EndsWith(values.Down(cells.OrEmpty(p)), "." + suffix) {
@@ -3028,8 +3056,8 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     }
 
     fn ShowError(self, title String, message String) void {
-        const dlg = sinty.NewConfirmDialog(self.App(), title, "dialog-error", message, i18n.TrIn("singularity-draw", "OK"), sinty.ConfirmActionStyle.Suggested)
-        dlg.Dialog.Window.SetTransientFor(self.Clone())
+        const dlg = sinty.NewConfirmDialog(self.base().Window, title, "dialog-error", message, i18n.TrIn("singularity-draw", "OK"), sinty.ConfirmActionStyle.Suggested)
+        dlg.Dialog.Window.SetTransientFor(self.base().Window)
         dlg.Present()
     }
 
@@ -3037,14 +3065,16 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const dialog = sit.NewFileDialog()
         dialog.SetTitle(i18n.TrIn("singularity-draw", "Import Drawing"))
         const filters = sinty.NewFileFilters()
-        filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "Drawings and Images"), draw.FormatsOpenSuffixes()))
-        dialog.SetFilters(filters)
+        filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "Drawings and Images"), draw.FormatsOpenSuffixes()))
+        filters.Apply(dialog)
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
-            const outcome = dialog.Open(.Some(owner.Clone()), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const file = appcore.ChooseOpen(.Some(owner.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if file.IsNull() return
                 const v = owner.Canvas().VisibleRect()
                 const items = cells.NewList<platform.File>(fn(value platform.File) platform.File { value.Clone() }, fn(left platform.File, right platform.File) bool { false })
@@ -3060,14 +3090,16 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const dialog = sit.NewFileDialog()
         dialog.SetTitle(i18n.TrIn("singularity-draw", "Insert Image"))
         const filters = sinty.NewFileFilters()
-        filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "Images"), cells.TextsOf(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"])))
-        dialog.SetFilters(filters)
+        filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "Images"), cells.TextsOf(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"])))
+        filters.Apply(dialog)
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
-            const outcome = dialog.Open(.Some(owner.Clone()), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const file = appcore.ChooseOpen(.Some(owner.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if file.IsNull() return
                 var data = values.NoOctets()
                 const got = values.ReadFile(cells.OrEmpty(file.GetPath())) else fault {
@@ -3077,17 +3109,17 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
                 data = got.Clone()
                 const v = owner.Canvas().VisibleRect()
                 const img = draw.FormatsImageItem(data, 0.0, 0.0)
-                img.base.SetX(v.Cx() - img.base.W() / 2.0)
-                img.base.SetY(v.Cy() - img.base.H() / 2.0)
+                img.Base.SetX(v.Cx() - img.Base.W() / 2.0)
+                img.Base.SetY(v.Cy() - img.Base.H() / 2.0)
                 owner.Doc().Begin(i18n.TrIn("singularity-draw", "Insert Image"))
-                owner.Doc().AddItem(img.base.base, -1)
+                owner.Doc().AddItem(img.Base.Base, -1)
                 owner.Doc().Commit()
-                owner.Canvas().SelectOne(img.base.base)
+                owner.Canvas().SelectOne(img.Base.Base)
                 break
             }
             match failure {
                 Some(e): {
-                    if !e.Matches("Sit.DialogError") {
+                    if !e.Matches("Sit.DialogError.DISMISSED") {
                         owner.ShowError(i18n.TrIn("singularity-draw", "Can't Insert"), e.Message)
                     }
                 }
@@ -3194,14 +3226,14 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const v = self.Canvas().VisibleRect()
         const t = draw.NewTableShape(rows, cols)
         t.SetHeaderRow(header)
-        t.base.SetW(f64.From(110 * cols))
-        t.base.SetH(f64.From(30 * rows))
-        t.base.SetX(numeric.Round(v.Cx() - t.base.W() / 2.0))
-        t.base.SetY(numeric.Round(v.Cy() - t.base.H() / 2.0))
+        t.Base.SetW(f64.From(110 * cols))
+        t.Base.SetH(f64.From(30 * rows))
+        t.Base.SetX(numeric.Round(v.Cx() - t.Base.W() / 2.0))
+        t.Base.SetY(numeric.Round(v.Cy() - t.Base.H() / 2.0))
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Insert Table"))
-        self.Doc().AddItem(t.base.base, -1)
+        self.Doc().AddItem(t.Base.Base, -1)
         self.Doc().Commit()
-        self.Canvas().SelectOne(t.base.base)
+        self.Canvas().SelectOne(t.Base.Base)
     }
 
     fn FindStep(self, q String, dir i32) void {
@@ -3285,7 +3317,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     fn SetToggle(self, name String, on bool) void {
         const a = values.Must(self.base().Window.AsApplicationWindow()).LookupAction(name)
         if a.IsNone() return
-        if appcore.VariantFrom(a.GetState()).GetBoolean() != on {
+        if appcore.VariantFrom(values.Must(a).GetState()).GetBoolean() != on {
             values.Must(a).Activate(.None)
         }
     }
@@ -3346,7 +3378,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         if !a.IsNone() {
             values.Must(a).SetEnabled(can)
         }
-        if !self.ShareBubble().IsNull() {
+        if self.HasShareBubble() {
             self.ShareBubble().SetSensitive(can)
         }
         const sync = values.Must(self.base().Window.AsApplicationWindow()).LookupAction("sync-online")
@@ -3407,7 +3439,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const shapes = cells.Handles<draw.Shape>()
         for it in self.Canvas().Selection().Items() {
             const s = it.AsShape()
-            if !s.IsNull() && !s.base.IsImageShape() && !s.base.IsTableShape() {
+            if !s.IsNull() && !s.Base.IsImageShape() && !s.Base.IsTableShape() {
                 shapes.Add(s.Clone())
             }
         }
@@ -3436,15 +3468,15 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         }
         const ps = draw.NewPathShape()
         ps.SetPagePath(result)
-        ps.base.base.SetStyle(order.At(0).base.Style().Copy())
-        ps.base.base.SetText(order.At(0).base.Text())
-        ps.base.base.SetLayerId(order.At(0).base.LayerId())
-        const index = self.Doc().Page().Items().IndexOf(order.At(0).base)
+        ps.Base.Base.SetStyle(order.At(0).Base.Style().Copy())
+        ps.Base.Base.SetText(order.At(0).Base.Text())
+        ps.Base.Base.SetLayerId(order.At(0).Base.LayerId())
+        const index = self.Doc().Page().Items().IndexOf(order.At(0).Base)
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Shape Operation"))
-        self.Doc().DeleteItems(order)
-        self.Doc().AddItem(ps.base.base, numeric.MinInt(index, self.Doc().Page().Items().Size()))
+        self.Doc().DeleteItems(DrawWindowItemsOf(order))
+        self.Doc().AddItem(ps.Base.Base, numeric.MinInt(index, self.Doc().Page().Items().Size()))
         self.Doc().Commit()
-        self.Canvas().SelectOne(ps.base.base)
+        self.Canvas().SelectOne(ps.Base.Base)
     }
 
     fn ConvertToPath(self) void {
@@ -3452,7 +3484,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Convert to Path"))
         for it in self.Sel().Items() {
             const s = it.AsShape()
-            if s.IsNull() || s.base.IsPathShape() || s.base.IsImageShape() || s.base.IsTableShape() continue
+            if s.IsNull() || s.Base.IsPathShape() || s.Base.IsImageShape() || s.Base.IsTableShape() continue
             const g = s.Geometry()
             const path = draw.NewPathData()
             for part in g.Parts().Items() {
@@ -3461,14 +3493,14 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             path.Transform(s.Transform())
             const ps = draw.NewPathShape()
             ps.SetPagePath(path)
-            ps.base.base.SetStyle(s.base.Style().Copy())
-            ps.base.base.SetText(s.base.Text())
-            ps.base.base.SetLayerId(s.base.LayerId())
-            ps.base.base.SetIdValue(s.base.IdValue())
-            const idx = self.Doc().Page().Items().IndexOf(s.base)
-            discard self.Doc().Page().Items().Remove(s.base)
-            self.Doc().Page().Items().Insert(idx, ps.base.base.Clone())
-            created.Add(ps.base.base.Clone())
+            ps.Base.Base.SetStyle(s.Base.Style().Copy())
+            ps.Base.Base.SetText(s.Base.Text())
+            ps.Base.Base.SetLayerId(s.Base.LayerId())
+            ps.Base.Base.SetIdValue(s.Base.IdValue())
+            const idx = self.Doc().Page().Items().IndexOf(s.Base)
+            discard self.Doc().Page().Items().Remove(s.Base)
+            self.Doc().Page().Items().Insert(idx, ps.Base.Base.Clone())
+            created.Add(ps.Base.Base.Clone())
         }
         self.Doc().Commit()
         self.Canvas().Select(created)
@@ -4227,7 +4259,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             const g = owner130.Doc().Group(owner130.Sel())
             owner130.Doc().Commit()
             if !g.IsNull() {
-                owner130.Canvas().SelectOne(g.base)
+                owner130.Canvas().SelectOne(g.Base)
             }
         }), true, true)
         const owner131 = self.Clone()
@@ -4438,31 +4470,31 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             owner177.Doc().Begin(i18n.TrIn("singularity-draw", "Cross-Functional Flowchart"))
             const pool = draw.SwimlanesInsert(owner177.Doc(), numeric.Round(v.X + 40.0), numeric.Round(v.Y + 40.0), false, 3, i18n.TrIn("singularity-draw", "Process"))
             owner177.Doc().Commit()
-            owner177.Canvas().SelectOne(pool.base)
+            owner177.Canvas().SelectOne(pool.Base)
         }), true, false)
         const owner178 = self.Clone()
         self.Act("add-callout", NewDrawWindowAct(fn() void capture($owner178) {
             const target = owner178.Canvas().Selection().At(0).AsShape() if owner178.Canvas().Selection().Size() == 1 else draw.NoShape()
             const v = owner178.Canvas().VisibleRect()
             const c = owner178.Canvas().CreateShape("callout", draw.NewRect(0.0, 0.0, 130.0, 70.0))
-            c.base.Style().SetFill("#fff6c9")
-            c.base.Style().SetStroke("#b59a2b")
-            c.base.SetText(i18n.TrIn("singularity-draw", "Callout"))
+            c.Base.Style().SetFill("#fff6c9")
+            c.Base.Style().SetStroke("#b59a2b")
+            c.Base.SetText(i18n.TrIn("singularity-draw", "Callout"))
             if !target.IsNull() {
                 c.SetKind("rectangle")
-                c.base.Style().SetCornerRadius(6.0)
+                c.Base.Style().SetCornerRadius(6.0)
                 c.SetX(target.X() + target.W() + 40.0)
                 c.SetY(target.Y() - c.H() - 20.0)
-                c.SetCalloutTarget(target.base.IdValue())
+                c.SetCalloutTarget(target.Base.IdValue())
             } else {
                 c.SetX(v.Cx() - c.W() / 2.0)
                 c.SetY(v.Cy() - c.H() / 2.0)
             }
             owner178.Doc().Begin(i18n.TrIn("singularity-draw", "Add Callout"))
-            owner178.Doc().AddItem(c.base, -1)
+            owner178.Doc().AddItem(c.Base, -1)
             owner178.Doc().Commit()
-            owner178.Canvas().SelectOne(c.base)
-            owner178.BeginTextEdit(c.base, -1, -1)
+            owner178.Canvas().SelectOne(c.Base)
+            owner178.BeginTextEdit(c.Base, -1, -1)
         }), true, false)
         const owner179 = self.Clone()
         self.Act("attach-callout", NewDrawWindowAct(fn() void capture($owner179) {
@@ -4472,9 +4504,9 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             if a.IsNull() || b.IsNull() return
             owner179.Doc().Begin(i18n.TrIn("singularity-draw", "Attach Callout"))
             if b.W() * b.H() < a.W() * a.H() {
-                b.SetCalloutTarget(a.base.IdValue())
+                b.SetCalloutTarget(a.Base.IdValue())
             } else {
-                a.SetCalloutTarget(b.base.IdValue())
+                a.SetCalloutTarget(b.Base.IdValue())
             }
             owner179.Doc().Commit()
         }), true, true)
@@ -4510,11 +4542,11 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
                     if path.IsEmpty() continue
                     const ps = draw.NewPathShape()
                     ps.SetPagePath(path)
-                    ps.base.base.SetStyle(target2.base.Style().Copy())
-                    ps.base.base.Style().SetFillKind(draw.FillKind.None)
-                    ps.base.base.SetLayerId(target2.base.LayerId())
-                    owner184.Doc().AddItem(ps.base.base, -1)
-                    made.Add(ps.base.base.Clone())
+                    ps.Base.Base.SetStyle(target2.Base.Style().Copy())
+                    ps.Base.Base.Style().SetFillKind(draw.FillKind.None)
+                    ps.Base.Base.SetLayerId(target2.Base.LayerId())
+                    owner184.Doc().AddItem(ps.Base.Base, -1)
+                    made.Add(ps.Base.Base.Clone())
                 }
                 owner184.Doc().Commit()
                 owner184.Canvas().Select(made)
@@ -4588,7 +4620,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         for it in self.Doc().Page().Items().Items() {
             if !self.Canvas().Selection().Contains(it) continue
             const s = it.AsShape()
-            if !s.IsNull() && !s.base.IsImageShape() && !s.base.IsTableShape() && !s.base.IsGanttShape() {
+            if !s.IsNull() && !s.Base.IsImageShape() && !s.Base.IsTableShape() && !s.Base.IsGanttShape() {
                 shapes.Add(s.Clone())
             }
         }
@@ -4610,22 +4642,22 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             paths.AddAll(draw.ShapeOpsFragment(shapes))
         }
         const made = cells.Handles<draw.Item>()
-        var index = self.Doc().Page().Items().IndexOf(shapes.At(0).base)
+        var index = self.Doc().Page().Items().IndexOf(shapes.At(0).Base)
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Shape Operation"))
-        self.Doc().DeleteItems(shapes)
+        self.Doc().DeleteItems(DrawWindowItemsOf(shapes))
         for p in paths.Items() {
             if p.IsEmpty() continue
             const ps = draw.NewPathShape()
             ps.SetPagePath(p)
-            ps.base.base.SetStyle(shapes.At(0).base.Style().Copy())
+            ps.Base.Base.SetStyle(shapes.At(0).Base.Style().Copy())
             if op == "join" || !ps.IsClosed() {
-                ps.base.base.Style().SetFillKind(ps.base.base.Style().FillKind() if op == "join" && ps.IsClosed() else draw.FillKind.None)
+                ps.Base.Base.Style().SetFillKind(ps.Base.Base.Style().FillKind() if op == "join" && ps.IsClosed() else draw.FillKind.None)
             }
-            ps.base.base.SetLayerId(shapes.At(0).base.LayerId())
+            ps.Base.Base.SetLayerId(shapes.At(0).Base.LayerId())
             const before = index
             index += 1
-            self.Doc().AddItem(ps.base.base, numeric.MinInt(before, self.Doc().Page().Items().Size()))
-            made.Add(ps.base.base.Clone())
+            self.Doc().AddItem(ps.Base.Base, numeric.MinInt(before, self.Doc().Page().Items().Size()))
+            made.Add(ps.Base.Base.Clone())
         }
         self.Doc().Commit()
         self.Canvas().Select(made)
@@ -4634,12 +4666,12 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     fn InsertReport(self, rep draw.ShapeReport) void {
         const t = rep.ToTable()
         const v = self.Canvas().VisibleRect()
-        t.base.SetX(numeric.Round(v.Cx() - t.base.W() / 2.0))
-        t.base.SetY(numeric.Round(v.Cy() - t.base.H() / 2.0))
+        t.Base.SetX(numeric.Round(v.Cx() - t.Base.W() / 2.0))
+        t.Base.SetY(numeric.Round(v.Cy() - t.Base.H() / 2.0))
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Shape Report"))
-        self.Doc().AddItem(t.base.base, -1)
+        self.Doc().AddItem(t.Base.Base, -1)
         self.Doc().Commit()
-        self.Canvas().SelectOne(t.base.base)
+        self.Canvas().SelectOne(t.Base.Base)
     }
 
     fn SaveReport(self, rep draw.ShapeReport, html bool) void {
@@ -4688,14 +4720,16 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const dialog = sit.NewFileDialog()
         dialog.SetTitle(i18n.TrIn("singularity-draw", "Merge Changes from a Copy"))
         const filters = sinty.NewFileFilters()
-        filters.Append(DrawWindowFilter(i18n.TrIn("singularity-draw", "Drawings"), draw.FormatsOpenSuffixes()))
-        dialog.SetFilters(filters)
+        filters.Add(DrawWindowFilter(i18n.TrIn("singularity-draw", "Drawings"), draw.FormatsOpenSuffixes()))
+        filters.Apply(dialog)
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
-            const outcome = dialog.Open(.Some(owner.Clone()), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const file = appcore.ChooseOpen(.Some(owner.base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
                 if file.IsNull() return
                 const got = draw.FormatsLoad(cells.OrEmpty(file.GetPath())) else fault {
                     failure = .Some(fault)
@@ -4716,7 +4750,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             }
             match failure {
                 Some(e): {
-                    if !e.Matches("Sit.DialogError") {
+                    if !e.Matches("Sit.DialogError.DISMISSED") {
                         owner.ShowError(i18n.TrIn("singularity-draw", "Can't Merge"), e.Message)
                     }
                 }
@@ -4795,7 +4829,7 @@ fn drawWindowFields() drawWindowData {
         app = NoDrawApp()
         paintToolBox = .None
         paintButtons = cells.NewMap<PaintTool, sit.ToggleButton>(fn(value PaintTool) PaintTool { value }, fn(left PaintTool, right PaintTool) bool { left == right }, fn(value PaintTool) u64 { values.UlongOfI32(value.Value()) }, fn(value sit.ToggleButton) sit.ToggleButton { value })
-        modeSwitch = sinty.Switcher { Root = sit.NoWidget() }
+        modeSwitch = .None
         switchingMode = false
         shapesBeforePaint = false
         contentStack = .None
@@ -4856,6 +4890,7 @@ fn freshDrawWindow(app DrawApp) DrawWindow {
 
 fn NewDrawWindow(app DrawApp) DrawWindow {
     const made = freshDrawWindow(app)
+    rememberDrawWindow(made)
     made.SetApp(app.Clone())
     made.base().Window.SetDefaultSize(1320, 860)
     made.base().SetTitle(app.ProductName())
@@ -4889,8 +4924,7 @@ fn NewDrawWindow(app DrawApp) DrawWindow {
     const app2 = app.Clone()
     const owner3 = made.Clone()
     discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($app2, $owner3) {
-        const list = valueValue
-        for file in appcore.FilesOf(list).Items() {
+        for file in appcore.FilesOf(valueValue).Items() {
             app2.OpenFile(file, owner3)
             break
         }
@@ -4951,7 +4985,41 @@ fn DrawWindowTextAction(name String) Option<String> {
 }
 
 fn DrawWindowOutlineOf(s draw.Shape) draw.PathData {
-    const ps = s.base.AsPathShape()
+    const ps = s.Base.AsPathShape()
     if !ps.IsNull() return ps.PagePath()
     return s.PageOutline()
+}
+
+@threadlocal
+var drawWindows cells.List<DrawWindow> = cells.Handles<DrawWindow>()
+
+/// Keeps a window until it is destroyed, so that DrawWindowOf finds it.
+fn rememberDrawWindow(made DrawWindow) void {
+    const all = drawWindows.With(fn(kept cells.List<DrawWindow>) cells.List<DrawWindow> { kept.Clone() })
+    all.Add(made.Clone())
+    const gone = made.Clone()
+    discard made.base().Window.OnDestroy(fn() void capture($gone, $all) { discard all.Remove(gone) })
+}
+
+/// Returns the drawing window that a toolkit window is, null when it is another one.
+fn DrawWindowOf(window Option<sit.Window>) DrawWindow {
+    const wanted = window else { return NoDrawWindow() }
+    const all = drawWindows.With(fn(kept cells.List<DrawWindow>) cells.List<DrawWindow> { kept.Clone() })
+    for each in all.Items() {
+        if each.base().Window.Id().Slot == wanted.Id().Slot return each.Clone()
+    }
+    NoDrawWindow()
+}
+
+fn DrawWindowItemsOf(shapes cells.List<draw.Shape>) cells.List<draw.Item> {
+    const all = cells.Handles<draw.Item>()
+    for each in shapes.Items() { all.Add(each.Base.Clone()) }
+    all
+}
+
+fn isWidget(found Option<sit.WidgetRef>, wanted sit.Widget) bool {
+    match found {
+        Some(widget): widget.Id().Slot == wanted.Id().Slot
+        None: false
+    }
 }

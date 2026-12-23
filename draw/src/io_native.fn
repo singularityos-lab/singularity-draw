@@ -263,8 +263,8 @@ fn NativeFormatWriteItem(w XmlWriter, it Item) void {
     const g = it.AsGroup()
     if !g.IsNull() {
         discard w.Start("group")
-        NativeFormatWriteCommon(w, g.base)
-        NativeFormatWriteTail(w, g.base)
+        NativeFormatWriteCommon(w, g.Base)
+        NativeFormatWriteTail(w, g.Base)
         for c in g.Children().Items() {
             NativeFormatWriteItem(w, c)
         }
@@ -274,7 +274,7 @@ fn NativeFormatWriteItem(w XmlWriter, it Item) void {
     const c = it.AsConnector()
     if !c.IsNull() {
         discard w.Start("connector")
-        NativeFormatWriteCommon(w, c.base)
+        NativeFormatWriteCommon(w, c.Base)
         discard w.Attr("route", .Some(c.Route().ToId())).AttrNum("label-pos", c.LabelPos(), 4)
         if c.Jumps() {
             discard w.Attr("jumps", .Some("1"))
@@ -284,15 +284,15 @@ fn NativeFormatWriteItem(w XmlWriter, it Item) void {
         if c.Waypoints().Size() > 0 {
             discard w.Attr("waypoints", .Some(NativeFormatPointsToString(c.Waypoints())))
         }
-        NativeFormatWriteTail(w, c.base)
+        NativeFormatWriteTail(w, c.Base)
         discard w.End()
         return
     }
     const s = it.AsShape()
     if s.IsNull() return
-    const tag = "path" if s.base.IsPathShape() else ("image" if s.base.IsImageShape() else ("table" if s.base.IsTableShape() else "shape"))
+    const tag = "path" if s.Base.IsPathShape() else ("image" if s.Base.IsImageShape() else ("table" if s.Base.IsTableShape() else "shape"))
     discard w.Start(tag)
-    NativeFormatWriteCommon(w, s.base)
+    NativeFormatWriteCommon(w, s.Base)
     discard w.Attr("kind", .Some(s.Kind())).AttrNum("x", s.X(), 3).AttrNum("y", s.Y(), 3).AttrNum("w", s.W(), 3).AttrNum("h", s.H(), 3)
     if s.Rotation() != 0.0 {
         discard w.AttrNum("rotation", s.Rotation(), 4)
@@ -309,7 +309,7 @@ fn NativeFormatWriteItem(w XmlWriter, it Item) void {
     if s.CalloutTarget() != "" {
         discard w.Attr("callout-target", .Some(s.CalloutTarget()))
     }
-    const ps = s.base.AsPathShape()
+    const ps = s.Base.AsPathShape()
     if !ps.IsNull() {
         discard w.Attr("d", .Some(ps.Path().ToSvg(3))).AttrNum("natural-w", ps.NaturalW(), 3).AttrNum("natural-h", ps.NaturalH(), 3)
         const modes = cells.NewWriter()
@@ -325,16 +325,16 @@ fn NativeFormatWriteItem(w XmlWriter, it Item) void {
             discard w.Attr("node-modes", .Some(modes.Text()))
         }
     }
-    const img = s.base.AsImageShape()
+    const img = s.Base.AsImageShape()
     if !img.IsNull() {
         discard w.Attr("mime", .Some(img.Mime()))
     }
-    const tb = s.base.AsTableShape()
+    const tb = s.Base.AsTableShape()
     if !tb.IsNull() {
         discard w.Attr("rows", .Some(format.I32(tb.Rows()))).Attr("cols", .Some(format.I32(tb.Cols()))).Attr("header", .Some("1") if tb.HeaderRow() else .Some("0")).Attr("header-fill", .Some(tb.HeaderFill()))
         discard w.Attr("col-fracs", .Some(NativeFormatFracs(tb.ColFracs()))).Attr("row-fracs", .Some(NativeFormatFracs(tb.RowFracs())))
     }
-    NativeFormatWriteTail(w, s.base)
+    NativeFormatWriteTail(w, s.Base)
     if !img.IsNull() {
         discard w.Element("data", .Some(values.EncodeBase64(img.Bytes())))
     }
@@ -343,7 +343,7 @@ fn NativeFormatWriteItem(w XmlWriter, it Item) void {
             discard w.Element("cell", .Some(strings.Copy(cell)))
         }
     }
-    const gs = s.base.AsGanttShape()
+    const gs = s.Base.AsGanttShape()
     if !gs.IsNull() {
         gs.WriteExtra(w)
     }
@@ -579,18 +579,18 @@ fn NativeFormatReadItem(n xmldoc.Node) Item {
     const subject = n.Name()
     if subject == "group" {
         const g = NewGroup()
-        NativeFormatReadCommon(n, g.base)
+        NativeFormatReadCommon(n, g.Base)
         for c in Children(n, .None, .None).Items() {
             const child = NativeFormatReadItem(c)
             if !child.IsNull() {
                 g.Children().Add(child.Clone())
             }
         }
-        return g.base.Clone()
+        return g.Base.Clone()
     }
     if subject == "connector" {
         const c = NewConnector()
-        NativeFormatReadCommon(n, c.base)
+        NativeFormatReadCommon(n, c.Base)
         c.SetRoute(RouteKindFromId(AttrOr(n, "route", "orthogonal", .None)))
         c.SetLabelPos(AttrDouble(n, "label-pos", 0.5, .None))
         c.SetJumps(AttrOr(n, "jumps", "0", .None) == "1")
@@ -603,7 +603,7 @@ fn NativeFormatReadItem(n xmldoc.Node) Item {
         c.Dst().SetX(AttrDouble(n, "dst-x", 0.0, .None))
         c.Dst().SetY(AttrDouble(n, "dst-y", 0.0, .None))
         c.SetWaypoints(NativeFormatPointsFromString(Attr(n, "waypoints", .None)))
-        return c.base.Clone()
+        return c.Base.Clone()
     }
     if subject == "shape" || subject == "path" || subject == "image" || subject == "table" {
         var s = NoShape()
@@ -619,16 +619,16 @@ fn NativeFormatReadItem(n xmldoc.Node) Item {
             }
             ps.SetNaturalW(AttrDouble(n, "natural-w", 1.0, .None))
             ps.SetNaturalH(AttrDouble(n, "natural-h", 1.0, .None))
-            s = ps.base.Clone()
+            s = ps.Base.Clone()
         } else {
             if n.Name() == "image" {
-                const img = NewRasterItem().base.Clone() if AttrOr(n, "kind", "", .None) == "raster" else NewImageShape()
+                const img = NewRasterItem().Base.Clone() if AttrOr(n, "kind", "", .None) == "raster" else NewImageShape()
                 img.SetMime(AttrOr(n, "mime", "image/png", .None))
                 const dn = Child(n, "data", .None)
                 if !dn.IsNull() {
                     img.SetBytes(values.DecodeBase64(cells.Strip(XmlUtilText(dn))))
                 }
-                s = img.base.Clone()
+                s = img.Base.Clone()
             } else {
                 if n.Name() == "table" {
                     const rows = numeric.ClampInt(numeric.ParseInt(AttrOr(n, "rows", "1", .None)), 1, 500)
@@ -645,13 +645,13 @@ fn NativeFormatReadItem(n xmldoc.Node) Item {
                         }
                         i += 1
                     }
-                    s = tb.base.Clone()
+                    s = tb.Base.Clone()
                 } else {
                     if AttrOr(n, "kind", "", .None) == "sheet" {
-                        s = NewSheetShape().base.Clone()
+                        s = NewSheetShape().Base.Clone()
                     } else {
                         if AttrOr(n, "kind", "", .None) == "gantt" {
-                            s = NewGanttShape().base.Clone()
+                            s = NewGanttShape().Base.Clone()
                         } else {
                             s = NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)
                         }
@@ -659,7 +659,7 @@ fn NativeFormatReadItem(n xmldoc.Node) Item {
                 }
             }
         }
-        NativeFormatReadCommon(n, s.base)
+        NativeFormatReadCommon(n, s.Base)
         s.SetKind(AttrOr(n, "kind", s.Kind(), .None))
         s.SetX(AttrDouble(n, "x", 0.0, .None))
         s.SetY(AttrDouble(n, "y", 0.0, .None))
@@ -673,11 +673,11 @@ fn NativeFormatReadItem(n xmldoc.Node) Item {
             s.SetCustomPorts(NativeFormatPointsFromString(pts))
         }
         s.SetCalloutTarget(AttrOr(n, "callout-target", "", .None))
-        const gs = s.base.AsGanttShape()
+        const gs = s.Base.AsGanttShape()
         if !gs.IsNull() {
             gs.ReadExtra(n)
         }
-        return s.base.Clone()
+        return s.Base.Clone()
     }
     return NoItem()
 }

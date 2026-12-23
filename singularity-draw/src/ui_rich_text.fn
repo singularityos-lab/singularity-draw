@@ -55,11 +55,11 @@ fn RichTextSetup(buffer sit.TextBuffer) void {
     const table = buffer.GetTagTable()
     if !table.Lookup("bold").IsNone() return
     const tag = buffer.CreateTag("bold")
-    tag.SetNumberProperty("weight", sit.FontWeight.Bold)
+    tag.SetNumberProperty("weight", 700.0)
     const tag2 = buffer.CreateTag("italic")
-    tag2.SetNumberProperty("style", sit.FontStyle.Italic)
+    tag2.SetStringProperty("style", "italic")
     const tag3 = buffer.CreateTag("underline")
-    tag3.SetNumberProperty("underline", "single")
+    tag3.SetStringProperty("underline", "single")
     const tag4 = buffer.CreateTag("strike")
     tag4.SetBoolProperty("strikethrough", true)
     const tag5 = buffer.CreateTag("big")
@@ -74,10 +74,9 @@ fn RichTextToggle(buffer sit.TextBuffer, name String) void {
     a = selection.Start
     b = selection.End
     if !selection.Any return
-    const tag = buffer.GetTagTable().Lookup(name)
-    if tag.IsNone() return
+    const tag = buffer.GetTagTable().Lookup(name) else { return }
     var all = true
-    const it = a
+    var it = a
     while sit.TextIterCompare(it, b) < 0 {
         if !sinty.TextIterHasTag(it, tag) {
             all = false
@@ -98,15 +97,8 @@ fn RichTextValueTag(buffer sit.TextBuffer, prefix String, valueValue String) sit
     var tag = buffer.GetTagTable().Lookup(name)
     if !tag.IsNone() return values.Must(tag)
     if prefix == "fg:" {
-        const c = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
-        const parsed = sit.ParseRgba(valueValue)
-        match parsed {
-            Some(color): { c = color }
-            None: {}
-        }
-        discard parsed.IsSome()
         const tag2 = buffer.CreateTag(name)
-        tag2.SetNumberProperty("foreground-rgba", c)
+        tag2.SetForeground(valueValue)
         tag = .Some(tag2)
     }
     if prefix == "fam:" {
@@ -127,7 +119,7 @@ fn RichTextClearPrefix(buffer sit.TextBuffer, prefix String, a sit.TextIter, b s
     const prefix2 = strings.Copy(prefix)
     const doomed2 = doomed.Clone()
     buffer.GetTagTable().Foreach(fn(t sit.TextTag) void capture($prefix2, $doomed2) {
-        if !false && strings.StartsWith(t.GetName(), prefix2) {
+        if strings.StartsWith(t.GetName(), prefix2) {
             doomed2.Add(t)
         }
     })
@@ -164,15 +156,14 @@ fn RichTextSetSize(buffer sit.TextBuffer, pt f64) bool {
 }
 
 fn RichTextReadFormat(it sit.TextIter, r draw.TextRun) void {
-    const found = sit.TextIterTags(it)
-    const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
-    for at in range(0, found.Len()) {
+    var found = sit.TextIterTags(it)
+    const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { left.GetName() == right.GetName() })
+    for at in range(0, found.Len(), 1) {
         const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
         each.Add(taken)
     }
     for t in each.Items() {
         const n = t.GetName()
-        if false continue
         if n == "bold" {
             r.SetBold(true)
         }

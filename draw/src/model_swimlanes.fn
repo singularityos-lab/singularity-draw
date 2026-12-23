@@ -63,8 +63,8 @@ fn SwimlanesVertical(pool Shape) bool {
 
 fn SwimlanesPoolFor(page Page, s Shape) Shape {
     if SwimlanesIsPool(s) return s.Clone()
-    if s.base.ContainerId() == "" return NoShape()
-    const c = page.Find(s.base.ContainerId()).AsShape()
+    if s.Base.ContainerId() == "" return NoShape()
+    const c = page.Find(s.Base.ContainerId()).AsShape()
     if c.IsNull() return NoShape()
     if SwimlanesIsPool(c) return c
     if SwimlanesIsLane(c) return SwimlanesPoolFor(page, c)
@@ -106,7 +106,7 @@ fn SwimlanesPhases(page Page, pool Shape) cells.List<Shape> {
 fn SwimlanesContents(doc Document, container Shape) cells.List<Item> {
     const list = cells.Handles<Item>()
     for m in doc.MembersRecursive(container).Items() {
-        list.Add(m.base.Clone())
+        list.Add(m.Base.Clone())
     }
     return list
 }
@@ -119,13 +119,13 @@ fn SwimlanesMakeLane(doc Document, pool Shape, title String) Shape {
     const v = SwimlanesVertical(pool)
     const lane = NewShape("swimlane-v" if v else "swimlane-h", 0.0, 0.0, 120.0, 60.0)
     ShapeLibraryApplyDefaults(lane)
-    lane.base.Style().SetBold(false)
-    lane.base.Style().SetFill(pool.base.Style().Fill())
-    lane.base.SetText(strings.Copy(title))
-    lane.base.SetLayerId(pool.base.LayerId())
-    ThemeStyleNewItem(doc, lane.base)
-    if lane.base.Style().QuickColor() >= 0 {
-        lane.base.Style().SetQuickStyle(QuickStyle.Subtle.Value())
+    lane.Base.Style().SetBold(false)
+    lane.Base.Style().SetFill(pool.Base.Style().Fill())
+    lane.Base.SetText(strings.Copy(title))
+    lane.Base.SetLayerId(pool.Base.LayerId())
+    ThemeStyleNewItem(doc, lane.Base)
+    if lane.Base.Style().QuickColor() >= 0 {
+        lane.Base.Style().SetQuickStyle(QuickStyle.Subtle.Value())
     }
     return lane
 }
@@ -133,17 +133,17 @@ fn SwimlanesMakeLane(doc Document, pool Shape, title String) Shape {
 fn SwimlanesInsert(doc Document, x f64, y f64, verticalLayout bool, count i32, poolTitle String) Shape {
     const pool = NewShape("pool-v" if verticalLayout else "pool", 0.0, 0.0, 120.0, 60.0)
     ShapeLibraryApplyDefaults(pool)
-    pool.base.SetText(strings.Copy(poolTitle))
+    pool.Base.SetText(strings.Copy(poolTitle))
     const lane = 220.0 if verticalLayout else 150.0
     if verticalLayout {
         pool.SetBounds(NewRect(x, y, lane * f64.From(count), 520.0))
     } else {
         pool.SetBounds(NewRect(x, y, 900.0, SwimlanesHeader() * 0.0 + lane * f64.From(count)))
     }
-    doc.AddItem(pool.base, -1)
-    ThemeStyleNewItem(doc, pool.base)
-    if pool.base.Style().QuickColor() >= 0 {
-        pool.base.Style().SetQuickStyle(QuickStyle.Subtle.Value())
+    doc.AddItem(pool.Base, -1)
+    ThemeStyleNewItem(doc, pool.Base)
+    if pool.Base.Style().QuickColor() >= 0 {
+        pool.Base.Style().SetQuickStyle(QuickStyle.Subtle.Value())
     }
     for i in range(0, count, 1) {
         const l = SwimlanesMakeLane(doc, pool, i18n.Fill1(i18n.Tr("Function %d"), format.I32(i + 1)))
@@ -152,8 +152,8 @@ fn SwimlanesInsert(doc Document, x f64, y f64, verticalLayout bool, count i32, p
         } else {
             l.SetBounds(NewRect(x + SwimlanesHeader(), y + f64.From(i) * lane, pool.W() - SwimlanesHeader(), lane))
         }
-        doc.AddItem(l.base, -1)
-        l.base.SetContainerId(pool.base.IdValue())
+        doc.AddItem(l.Base, -1)
+        l.Base.SetContainerId(pool.Base.IdValue())
     }
     return pool
 }
@@ -185,7 +185,7 @@ fn SwimlanesAddLane(doc Document, pool Shape, index i32, title String) Shape {
     }
     for i in range(index2, ls.Size(), 1) {
         const moved = cells.Handles<Item>()
-        moved.Add(ls.At(i).base.Clone())
+        moved.Add(ls.At(i).Base.Clone())
         if v {
             doc.MoveItems(moved, size, 0.0)
         } else {
@@ -198,9 +198,9 @@ fn SwimlanesAddLane(doc Document, pool Shape, index i32, title String) Shape {
     } else {
         lane.SetBounds(NewRect(pool.X() + SwimlanesHeader(), pos, pool.W() - SwimlanesHeader(), size))
     }
-    const zi = doc.Page().Items().IndexOf(ls.At(ls.Size() - 1).base) + 1 if ls.Size() > 0 else doc.Page().Items().IndexOf(pool.base) + 1
-    doc.AddItem(lane.base, zi)
-    lane.base.SetContainerId(pool.base.IdValue())
+    const zi = doc.Page().Items().IndexOf(ls.At(ls.Size() - 1).Base) + 1 if ls.Size() > 0 else doc.Page().Items().IndexOf(pool.Base) + 1
+    doc.AddItem(lane.Base, zi)
+    lane.Base.SetContainerId(pool.Base.IdValue())
     SwimlanesFitPool(page, pool)
     return lane
 }
@@ -245,12 +245,12 @@ fn SwimlanesRemoveLane(doc Document, lane Shape) void {
     const index = ls.IndexOf(lane)
     const size = lane.W() if v else lane.H()
     const doomed = cells.Handles<Item>()
-    doomed.Add(lane.base.Clone())
+    doomed.Add(lane.Base.Clone())
     doomed.AddAll(SwimlanesContents(doc, lane))
     doc.DeleteItems(doomed)
     for i in range(index + 1, ls.Size(), 1) {
         const moved = cells.Handles<Item>()
-        moved.Add(ls.At(i).base.Clone())
+        moved.Add(ls.At(i).Base.Clone())
         if v {
             doc.MoveItems(moved, -size, 0.0)
         } else {
@@ -276,9 +276,9 @@ fn SwimlanesMoveLane(doc Document, lane Shape, delta i32) bool {
     if i < 0 || j < 0 || j >= ls.Size() return false
     const other = ls.At(j)
     const a = cells.Handles<Item>()
-    a.Add(lane.base.Clone())
+    a.Add(lane.Base.Clone())
     const b = cells.Handles<Item>()
-    b.Add(other.base.Clone())
+    b.Add(other.Base.Clone())
     const sa = lane.W() if v else lane.H()
     const sb = other.W() if v else other.H()
     if delta > 0 {
@@ -313,7 +313,7 @@ fn SwimlanesAddPhase(doc Document, pool Shape, title String) Shape {
                 l.SetH(l.H() - SwimlanesPhaseHeader())
             } else {
                 const moved = cells.Handles<Item>()
-                moved.Add(l.base.Clone())
+                moved.Add(l.Base.Clone())
                 doc.MoveItems(moved, 0.0, SwimlanesPhaseHeader())
             }
         }
@@ -322,21 +322,21 @@ fn SwimlanesAddPhase(doc Document, pool Shape, title String) Shape {
         }
         const first = NewShape("cff-phase-h" if v else "cff-phase", 0.0, 0.0, 120.0, 60.0)
         ShapeLibraryApplyDefaults(first)
-        first.base.SetText(i18n.Tr("Phase 1"))
+        first.Base.SetText(i18n.Tr("Phase 1"))
         if v {
             first.SetBounds(NewRect(pool.X(), pool.Y() + SwimlanesHeader(), pool.W(), pool.H() - SwimlanesHeader()))
         } else {
             first.SetBounds(NewRect(pool.X() + SwimlanesHeader(), pool.Y(), pool.W() - SwimlanesHeader(), pool.H()))
         }
-        doc.AddItem(first.base, -1)
-        first.base.SetContainerId(pool.base.IdValue())
+        doc.AddItem(first.Base, -1)
+        first.Base.SetContainerId(pool.Base.IdValue())
         ps.Add(first.Clone())
     }
     const size = 200.0 if v else 300.0
     const last = ps.At(ps.Size() - 1)
     const ph = NewShape("cff-phase-h" if v else "cff-phase", 0.0, 0.0, 120.0, 60.0)
     ShapeLibraryApplyDefaults(ph)
-    ph.base.SetText(strings.Copy(title))
+    ph.Base.SetText(strings.Copy(title))
     if v {
         ph.SetBounds(NewRect(pool.X(), last.Y() + last.H(), pool.W(), size))
         pool.SetH(pool.H() + size)
@@ -350,8 +350,8 @@ fn SwimlanesAddPhase(doc Document, pool Shape, title String) Shape {
             l.SetW(l.W() + size)
         }
     }
-    doc.AddItem(ph.base, -1)
-    ph.base.SetContainerId(pool.base.IdValue())
+    doc.AddItem(ph.Base, -1)
+    ph.Base.SetContainerId(pool.Base.IdValue())
     SwimlanesFitPool(page, pool)
     return ph
 }

@@ -5,6 +5,7 @@ import sinty.appcore
 import sinty.i18n
 import sinty.values
 import sit
+import std.text as strings
 import texts
 
 /// The state the desktop drives: every call goes to the application.
@@ -22,7 +23,7 @@ struct drawState implements sinty.AppState<drawState> {
         var rest = texts.NewList()
         for index in range(0, arguments.Len(), 1) {
             const argument = arguments.At(index)
-            if argument != "--new" && argument != "--new-painting" { rest.Append(argument) }
+            if argument != "--new" && argument != "--new-painting" { rest.Append($argument) }
         }
         sinty.CommandLineRequest(rest, directory)
     }
@@ -61,7 +62,7 @@ struct drawState implements sinty.AppState<drawState> {
     fn HandleRequest(&self, $request sinty.StartupRequest) void { self.app.HandleRequest(request) }
 
     fn PrepareMove(&self) Result<void, sinty.MigrationError> {
-        const ready = self.app.PrepareMove() else fault { return .Err(sinty.MigrationError { Failure = .Unsupported Message = fault.Message }) }
+        const ready = self.app.PrepareMove() else fault { return .Err(sinty.MigrationError { Failure = .Unsupported Message = strings.Copy(fault.Message) }) }
         discard ready
         .Ok
     }
@@ -79,13 +80,23 @@ struct drawState implements sinty.AppState<drawState> {
 
     fn MigrationFiles(&self) texts.List { values.PlainTexts(self.app.Files()) }
 
-    fn RebuildWindow(&self, kind String, data sinty.Variant) Option<sit.Window> { self.app.RebuildWindow(kind, appcore.VariantFromSinty(data)) else { .None } }
+    fn RebuildWindow(&self, kind String, data sinty.Variant) Option<sit.Window> {
+        const made = self.app.RebuildWindow(kind, appcore.VariantFromSinty(data)) else { return .None }
+        made
+    }
 
     fn Shutdown(&self) void { self.app.DbusUnregister() }
 }
 
 fn main(args [String]) i32 {
     i18n.SetLocale("singularity-draw", i18n.ProgramLocaleDirectory())
+    var options = sinty.NewAppOptions("singularity-draw")
+    options.Add("new", "", i18n.TrIn("singularity-draw", "Start a new drawing"), "")
+    options.Add("new-painting", "", i18n.TrIn("singularity-draw", "Start a new painting"), "")
+    match options.Settle(args) {
+        Some(status): { return status }
+        None: {}
+    }
     sinty.RunApp<drawState>("dev.sinty.draw", "singularity-draw", "Draw", true, args, fn(host sinty.AppHost) drawState {
         drawState { app = NewDrawApp(host, "dev.sinty.draw", "Draw", "dev.sinty.draw", "Diagrams, flowcharts and vector drawings", false) }
     })

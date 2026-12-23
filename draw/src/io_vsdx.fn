@@ -642,13 +642,13 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
             top = items.At(0)
         } else {
             const g = NewGroup()
-            g.base.SetIdValue("g0")
+            g.Base.SetIdValue("g0")
             for it2 in items.Items() {
                 g.Children().Add(it2.Clone())
             }
             self.Page().Items().Clear()
-            self.Page().Items().Add(g.base.Clone())
-            top = g.base.Clone()
+            self.Page().Items().Add(g.Base.Clone())
+            top = g.Base.Clone()
         }
         self.AssignIds(self.Page().Items())
         self.WriteItem(w, top, NewVFrame(0.0, m.H(), PxPerIn()))
@@ -710,7 +710,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         VsdxWriterCell(w, "FlipX", "0", .Some("BOOL"))
         VsdxWriterCell(w, "FlipY", "0", .Some("BOOL"))
         VsdxWriterCell(w, "ResizeMode", "0", .None)
-        self.StyleCells(w, s.base.Style(), false)
+        self.StyleCells(w, s.Base.Style(), false)
         const geo = s.Geometry()
         const tr = geo.TextRect()
         if tr.W > 0.0 && tr.H > 0.0 && m.W() > 0.0 && m.H() > 0.0 {
@@ -725,7 +725,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         discard w.Start("Section").Attr("N", .Some("User"))
         VsdxWriterUserRow(w, "SDrawMasterKind", m.Kind())
         discard w.End()
-        self.TextSections(w, s.base.Style(), false, NoItem())
+        self.TextSections(w, s.Base.Style(), false, NoItem())
         const ports = s.Ports()
         if ports.Size() > 0 {
             discard w.Start("Section").Attr("N", .Some("Connection"))
@@ -1198,7 +1198,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         }
         const connects = cells.NewWriter()
         for c in self.Page().Connectors().Items() {
-            if !self.Ids().Has(c.base) continue
+            if !self.Ids().Has(c.Base) continue
             self.ConnectRow(connects, c, c.Src(), true)
             self.ConnectRow(connects, c, c.Dst(), false)
         }
@@ -1244,7 +1244,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
             toPart = 100 + e.Port()
         }
         const w = NewXmlWriter(false, false)
-        discard w.Start("Connect").Attr("FromSheet", .Some(format.I32(values.ValueOr<i32>(self.Ids().Get(c.base), 0)))).Attr("FromCell", .Some("BeginX") if begin else .Some("EndX")).Attr("FromPart", .Some("9") if begin else .Some("12")).Attr("ToSheet", .Some(format.I32(values.ValueOr<i32>(self.Ids().Get(target), 0)))).Attr("ToCell", .Some(strings.Copy(toCell))).Attr("ToPart", .Some(format.I32(toPart))).End()
+        discard w.Start("Connect").Attr("FromSheet", .Some(format.I32(values.ValueOr<i32>(self.Ids().Get(c.Base), 0)))).Attr("FromCell", .Some("BeginX") if begin else .Some("EndX")).Attr("FromPart", .Some("9") if begin else .Some("12")).Attr("ToSheet", .Some(format.I32(values.ValueOr<i32>(self.Ids().Get(target), 0)))).Attr("ToCell", .Some(strings.Copy(toCell))).Attr("ToPart", .Some(format.I32(toPart))).End()
         sb.Append(w.Finish())
     }
 
@@ -1283,7 +1283,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         }
         const tb = it.AsTableShape()
         if !tb.IsNull() {
-            VsdxWriterUserRow(w, "SDrawItem", NativeFormatSerializeItems(oneItem(tb.base.base)))
+            VsdxWriterUserRow(w, "SDrawItem", NativeFormatSerializeItems(oneItem(tb.Base.Base)))
         }
         if !it.Sheet().IsNull() && !it.Sheet().IsEmpty() {
             VsdxWriterUserRow(w, "SDrawHasSheet", "1")
@@ -1633,16 +1633,16 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         if b.IsEmpty() {
             b = NewRect(0.0, 0.0, 0.0, 0.0)
         }
-        self.BeginSheet(w, g.base, "Group", self.SheetName(g.base, "Group"), NoVMaster())
+        self.BeginSheet(w, g.Base, "Group", self.SheetName(g.Base, "Group"), NoVMaster())
         self.XformCells(w, f, b.Cx(), b.Cy(), b.W, b.H, 0.0, false, false)
-        const li = self.LayerIndex(g.base)
+        const li = self.LayerIndex(g.Base)
         if li >= 0 {
             VsdxWriterCell(w, "LayerMember", format.I32(li), .None)
         }
-        self.StyleCells(w, g.base.Style(), false)
-        self.WriteCommonUser(w, g.base, "group")
-        self.TextSections(w, g.base.Style(), false, g.base)
-        self.TextElement(w, g.base)
+        self.StyleCells(w, g.Base.Style(), false)
+        self.WriteCommonUser(w, g.Base, "group")
+        self.TextSections(w, g.Base.Style(), false, g.Base)
+        self.TextElement(w, g.Base)
         const inner = NewVFrame(b.X, b.Y2(), self.Ppi())
         if g.Children().Size() > 0 {
             discard w.Start("Shapes")
@@ -1655,18 +1655,18 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
     }
 
     fn WriteTable(self, w XmlWriter, t TableShape, f VFrame) void {
-        self.BeginSheet(w, t.base.base, "Group", self.SheetName(t.base.base, "Table"), NoVMaster())
-        self.XformCells(w, f, t.base.Cx(), t.base.Cy(), t.base.W(), t.base.H(), t.base.Rotation(), t.base.FlipH(), t.base.FlipV())
-        const li = self.LayerIndex(t.base.base)
+        self.BeginSheet(w, t.Base.Base, "Group", self.SheetName(t.Base.Base, "Table"), NoVMaster())
+        self.XformCells(w, f, t.Base.Cx(), t.Base.Cy(), t.Base.W(), t.Base.H(), t.Base.Rotation(), t.Base.FlipH(), t.Base.FlipV())
+        const li = self.LayerIndex(t.Base.Base)
         if li >= 0 {
             VsdxWriterCell(w, "LayerMember", format.I32(li), .None)
         }
-        self.StyleCells(w, t.base.base.Style(), false)
-        self.WriteCommonUser(w, t.base.base, "table")
-        self.TextSections(w, t.base.base.Style(), false, NoItem())
+        self.StyleCells(w, t.Base.Base.Style(), false)
+        self.WriteCommonUser(w, t.Base.Base, "table")
+        self.TextSections(w, t.Base.Base.Style(), false, NoItem())
         discard w.Start("Shapes")
-        var id = values.ValueOr<i32>(self.Ids().Get(t.base.base), 0) + 1
-        const hi = t.base.H() / self.Ppi()
+        var id = values.ValueOr<i32>(self.Ids().Get(t.Base.Base), 0) + 1
+        const hi = t.Base.H() / self.Ppi()
         var r = 0
         while r < t.Rows() {
             var c = 0
@@ -1686,7 +1686,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
                 VsdxWriterCellNum(w, "Height", ch, .Some("IN"))
                 VsdxWriterCellNum(w, "LocPinX", cw / 2.0, .Some("IN"))
                 VsdxWriterCellNum(w, "LocPinY", ch / 2.0, .Some("IN"))
-                const cs = t.base.base.Style().Copy()
+                const cs = t.Base.Base.Style().Copy()
                 if r == 0 && t.HeaderRow() {
                     cs.SetFill(t.HeaderFill())
                     cs.SetBold(true)
@@ -1806,19 +1806,19 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
     }
 
     fn WriteShape(self, w XmlWriter, s Shape, f VFrame) void {
-        const img = s.base.AsImageShape()
+        const img = s.Base.AsImageShape()
         var kind = s.Kind()
-        if s.base.IsPathShape() {
+        if s.Base.IsPathShape() {
             kind = "path"
         }
-        const master = values.ValueOr<VMaster>(self.MasterByKind().Get(s.Kind()), NoVMaster()) if VsdxWriterMasterKind(s.base) && self.MasterByKind().Has(s.Kind()) else NoVMaster()
-        self.BeginSheet(w, s.base, "Foreign" if !img.IsNull() else "Shape", self.SheetName(s.base, ShapeLibraryDisplayName(s.Kind())), master)
+        const master = values.ValueOr<VMaster>(self.MasterByKind().Get(s.Kind()), NoVMaster()) if VsdxWriterMasterKind(s.Base) && self.MasterByKind().Has(s.Kind()) else NoVMaster()
+        self.BeginSheet(w, s.Base, "Foreign" if !img.IsNull() else "Shape", self.SheetName(s.Base, ShapeLibraryDisplayName(s.Kind())), master)
         self.XformCells(w, f, s.Cx(), s.Cy(), s.W(), s.H(), s.Rotation(), s.FlipH(), s.FlipV())
-        const li = self.LayerIndex(s.base)
+        const li = self.LayerIndex(s.Base)
         if li >= 0 {
             VsdxWriterCell(w, "LayerMember", format.I32(li), .None)
         }
-        self.StyleCells(w, s.base.Style(), false)
+        self.StyleCells(w, s.Base.Style(), false)
         self.SheetCells(w)
         if !img.IsNull() {
             VsdxWriterCell(w, "ImgOffsetX", "0", .Some("IN"))
@@ -1837,10 +1837,10 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
             VsdxWriterCellNum(w, "TxtLocPinY", tr.H / 2.0 / self.Ppi(), .Some("IN"))
             VsdxWriterCell(w, "TxtAngle", "0", .None)
         }
-        self.WriteCommonUser(w, s.base, kind)
-        self.TextSections(w, s.base.Style(), true, s.base)
-        const sheetShape = s.base.IsSheetShape()
-        const sheetPorts = sheetShape && !s.base.Sheet().IsNull() && !s.base.Sheet().Section("Connection", -1).IsNull() && s.CustomPorts().IsNull()
+        self.WriteCommonUser(w, s.Base, kind)
+        self.TextSections(w, s.Base.Style(), true, s.Base)
+        const sheetShape = s.Base.IsSheetShape()
+        const sheetPorts = sheetShape && !s.Base.Sheet().IsNull() && !s.Base.Sheet().Section("Connection", -1).IsNull() && s.CustomPorts().IsNull()
         const ports = s.Ports()
         if ports.Size() > 0 && !sheetPorts && (master.IsNull() || !s.CustomPorts().IsNull()) {
             discard w.Start("Section").Attr("N", .Some("Connection"))
@@ -1862,18 +1862,18 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
             }
             discard w.End()
         }
-        self.HyperlinkSection(w, s.base)
-        self.SheetSections(w, s.base, sheetShape, sheetPorts)
+        self.HyperlinkSection(w, s.Base)
+        self.SheetSections(w, s.Base, sheetShape, sheetPorts)
         if img.IsNull() && !sheetShape {
             const inherit = !master.IsNull() && VsdxWriterSameSignature(VsdxWriterSignature(geo.Parts(), s.W(), s.H()), master.Signature())
             if !inherit {
                 self.WriteGeometry(w, geo.Parts(), s.W(), s.H(), false)
             }
         }
-        if s.base.Text() != "" && img.IsNull() {
-            self.TextElement(w, s.base)
+        if s.Base.Text() != "" && img.IsNull() {
+            self.TextElement(w, s.Base)
         }
-        VsdxWriterAltData(w, s.base)
+        VsdxWriterAltData(w, s.Base)
         if !img.IsNull() && img.Bytes().Size() > 0 {
             var bytes = img.Bytes().Copy()
             const ext = "jpeg" if img.Mime() == "image/jpeg" else "png"
@@ -1933,7 +1933,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         const ey = f.Fy(pts.At(pts.Size() - 1).Y)
         const len = numeric.Hypot(ex - bx, ey - by)
         const ang = numeric.Atan2(ey - by, ex - bx)
-        self.BeginSheet(w, c.base, "Shape", self.SheetName(c.base, "Dynamic connector"), values.ValueOr<VMaster>(self.MasterByKind().Get("sdraw-connector"), NoVMaster()))
+        self.BeginSheet(w, c.Base, "Shape", self.SheetName(c.Base, "Dynamic connector"), values.ValueOr<VMaster>(self.MasterByKind().Get("sdraw-connector"), NoVMaster()))
         VsdxWriterCellNum(w, "PinX", (bx + ex) / 2.0, .Some("IN"))
         VsdxWriterCellNum(w, "PinY", (by + ey) / 2.0, .Some("IN"))
         VsdxWriterCellNum(w, "Width", len, .Some("IN"))
@@ -1953,11 +1953,11 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         VsdxWriterCell(w, "ConLineRouteExt", "2" if c.Route() == RouteKind.Curved else "1", .None)
         VsdxWriterCell(w, "ConFixedCode", "0", .None)
         VsdxWriterCell(w, "GlueType", "2", .None)
-        const li = self.LayerIndex(c.base)
+        const li = self.LayerIndex(c.Base)
         if li >= 0 {
             VsdxWriterCell(w, "LayerMember", format.I32(li), .None)
         }
-        self.StyleCells(w, c.base.Style(), true)
+        self.StyleCells(w, c.Base.Style(), true)
         const lp = c.LabelPoint()
         const ca = numeric.Cos(-ang)
         const sa = numeric.Sin(-ang)
@@ -1966,8 +1966,8 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
         VsdxWriterCellNum(w, "TxtPinX", lx * ca - ly * sa + len / 2.0, .Some("IN"))
         VsdxWriterCellNum(w, "TxtPinY", lx * sa + ly * ca, .Some("IN"))
         VsdxWriterCellNum(w, "TxtAngle", -ang, .Some("DEG"))
-        self.WriteCommonUser(w, c.base, "connector")
-        self.TextSections(w, c.base.Style(), false, c.base)
+        self.WriteCommonUser(w, c.Base, "connector")
+        self.TextSections(w, c.Base.Style(), false, c.Base)
         discard w.Start("Section").Attr("N", .Some("Geometry")).Attr("IX", .Some("0"))
         VsdxWriterCell(w, "NoFill", "1", .None)
         VsdxWriterCell(w, "NoLine", "0", .None)
@@ -1979,8 +1979,8 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
             VsdxWriterGeomRow(w, "MoveTo" if i == 0 else "LineTo", i + 1, px * ca - py * sa + len / 2.0, px * sa + py * ca)
         }
         discard w.End()
-        self.TextElement(w, c.base)
-        VsdxWriterAltData(w, c.base)
+        self.TextElement(w, c.Base)
+        VsdxWriterAltData(w, c.Base)
         discard w.End()
     }
 }
@@ -3593,12 +3593,12 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
         self.SetLastSheet(self.ToSheet(s))
         const full = self.LastSheet()
         if oneD {
-            it = self.BuildConnector(s, parent, local).base.Clone()
+            it = self.BuildConnector(s, parent, local).Base.Clone()
         } else {
             if s.Type() == "Group" {
-                it = self.BuildGroup(s, local).base.Clone()
+                it = self.BuildGroup(s, local).Base.Clone()
             } else {
-                it = self.BuildShape(s, local).base.Clone()
+                it = self.BuildShape(s, local).Base.Clone()
             }
         }
         if pushed {
@@ -3626,7 +3626,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             it.SetAltText(cells.OrEmpty(s.Data2()))
         }
         const shape = it.AsShape()
-        if !shape.IsNull() && !shape.base.IsImageShape() {
+        if !shape.IsNull() && !shape.Base.IsImageShape() {
             self.ReadPorts(full, shape)
         }
         return it
@@ -3747,7 +3747,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             pts.Add(NewPoint(x / wi, 1.0 - y / hi))
         }
         if pts.Size() == 0 return
-        if shape.base.IsPathShape() || shape.base.IsSheetShape() || shape.Kind() == "text" {
+        if shape.Base.IsPathShape() || shape.Base.IsSheetShape() || shape.Kind() == "text" {
             shape.SetCustomPorts(pts.Copy())
             return
         }
@@ -4004,7 +4004,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
                     break
                 }
             }
-            shape = img.base.Clone()
+            shape = img.Base.Clone()
         } else {
             if !mapped.IsNone() {
                 shape = NewShape(cells.OrEmpty(mapped), 0.0, 0.0, 120.0, 60.0)
@@ -4020,10 +4020,10 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
                         } else {
                             if SheetEvalNeedsSheetShape(sheet) {
                                 const ss = NewSheetShape()
-                                ss.base.base.SetSheet(sheet.Clone())
-                                shape = ss.base.Clone()
+                                ss.Base.Base.SetSheet(sheet.Clone())
+                                shape = ss.Base.Clone()
                             } else {
-                                shape = NewPathShape().base.Clone()
+                                shape = NewPathShape().Base.Clone()
                             }
                         }
                     }
@@ -4033,20 +4033,20 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
         shape.SetW(wpx)
         shape.SetH(hpx)
         VsdxReaderDecompose(a, shape)
-        const st = shape.base.Style()
+        const st = shape.Base.Style()
         self.ReadStyle(s, st, false)
-        if shape.Kind() == "text" && !shape.base.IsImageShape() {
+        if shape.Kind() == "text" && !shape.Base.IsImageShape() {
             st.SetFillKind(FillKind.None)
             st.SetStroke("none")
         }
-        if shape.base.IsImageShape() {
+        if shape.Base.IsImageShape() {
             st.SetFillKind(FillKind.None)
             if self.Num(s, "LinePattern", 0.0) == 0.0 {
                 st.SetStroke("none")
             }
         }
-        const ps = shape.base.AsPathShape()
-        if !ps.IsNull() || shape.base.IsSheetShape() {
+        const ps = shape.Base.AsPathShape()
+        if !ps.IsNull() || shape.Base.IsSheetShape() {
             const path = NewPathData()
             var anyFill = false
             var anyLine = false
@@ -4071,8 +4071,8 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
                 st.SetStroke("none")
             }
         }
-        shape.base.SetText(VsdxReaderCleanText(s.Text()))
-        shape.base.SetMarkup(self.RichMarkup(s, shape.base.Style(), shape.base.Text()))
+        shape.Base.SetText(VsdxReaderCleanText(s.Text()))
+        shape.Base.SetMarkup(self.RichMarkup(s, shape.Base.Style(), shape.Base.Text()))
         return shape
     }
 
@@ -4091,16 +4091,16 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
 
     fn BuildGroup(self, s VSheet, local sit.Matrix) Group {
         const g = NewGroup()
-        self.ReadStyle(s, g.base.Style(), false)
-        g.base.SetText(VsdxReaderCleanText(s.Text()))
-        g.base.SetMarkup(self.RichMarkup(s, g.base.Style(), g.base.Text()))
+        self.ReadStyle(s, g.Base.Style(), false)
+        g.Base.SetText(VsdxReaderCleanText(s.Text()))
+        g.Base.SetMarkup(self.RichMarkup(s, g.Base.Style(), g.Base.Text()))
         const ownValue = self.OwnGeometry(s, local)
         if !ownValue.IsNull() {
-            if g.base.Text() != "" {
-                ownValue.base.base.SetText(g.base.Text())
-                g.base.SetText("")
+            if g.Base.Text() != "" {
+                ownValue.Base.Base.SetText(g.Base.Text())
+                g.Base.SetText("")
             }
-            g.Children().Add(ownValue.base.base.Clone())
+            g.Children().Add(ownValue.Base.Base.Clone())
         }
         self.SetNesting(self.Nesting() + 1)
         for child in s.Children().Items() {
@@ -4111,7 +4111,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             }
         }
         self.SetNesting(self.Nesting() - 1)
-        if g.base.Text() != "" && g.Children().Size() > 0 {
+        if g.Base.Text() != "" && g.Children().Size() > 0 {
             const wi = self.Num(s, "Width", 0.0)
             const hi = self.Num(s, "Height", 0.0)
             const label = NewShape("text", 0.0, 0.0, 120.0, 60.0)
@@ -4119,14 +4119,14 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             label.SetH(hi * self.Ppi())
             const lm = sit.NewMatrix(1.0 / self.Ppi(), 0.0, 0.0, -1.0 / self.Ppi(), 0.0, hi)
             VsdxReaderDecompose(VsdxReaderMul(VsdxReaderMul(lm, local), self.ToPx()), label)
-            self.ReadStyle(s, label.base.Style(), false)
-            label.base.Style().SetFillKind(FillKind.None)
-            label.base.Style().SetStroke("none")
-            label.base.SetText(g.base.Text())
-            label.base.SetIdValue("v" + format.I32(self.Doc().Pages().Size() + 1) + "_" + format.I32(s.IdValue()) + "t")
-            label.base.SetLayerId(self.Page().Layers().At(0).IdValue() if self.Page().Layers().Size() > 0 else "")
-            g.base.SetText("")
-            g.Children().Add(label.base.Clone())
+            self.ReadStyle(s, label.Base.Style(), false)
+            label.Base.Style().SetFillKind(FillKind.None)
+            label.Base.Style().SetStroke("none")
+            label.Base.SetText(g.Base.Text())
+            label.Base.SetIdValue("v" + format.I32(self.Doc().Pages().Size() + 1) + "_" + format.I32(s.IdValue()) + "t")
+            label.Base.SetLayerId(self.Page().Layers().At(0).IdValue() if self.Page().Layers().Size() > 0 else "")
+            g.Base.SetText("")
+            g.Children().Add(label.Base.Clone())
         }
         return g
     }
@@ -4151,21 +4151,21 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             }
         }
         ps.SetPath(path.Clone())
-        ps.base.SetW(wi * self.Ppi())
-        ps.base.SetH(hi * self.Ppi())
-        ps.SetNaturalW(ps.base.W())
-        ps.SetNaturalH(ps.base.H())
+        ps.Base.SetW(wi * self.Ppi())
+        ps.Base.SetH(hi * self.Ppi())
+        ps.SetNaturalW(ps.Base.W())
+        ps.SetNaturalH(ps.Base.H())
         const lm = sit.NewMatrix(1.0 / self.Ppi(), 0.0, 0.0, -1.0 / self.Ppi(), 0.0, hi)
-        VsdxReaderDecompose(VsdxReaderMul(VsdxReaderMul(lm, local), self.ToPx()), ps.base)
-        self.ReadStyle(s, ps.base.base.Style(), false)
+        VsdxReaderDecompose(VsdxReaderMul(VsdxReaderMul(lm, local), self.ToPx()), ps.Base)
+        self.ReadStyle(s, ps.Base.Base.Style(), false)
         if !anyFill {
-            ps.base.base.Style().SetFillKind(FillKind.None)
+            ps.Base.Base.Style().SetFillKind(FillKind.None)
         }
         if !anyLine {
-            ps.base.base.Style().SetStroke("none")
+            ps.Base.Base.Style().SetStroke("none")
         }
-        ps.base.base.SetIdValue("v" + format.I32(self.Doc().Pages().Size() + 1) + "_" + format.I32(s.IdValue()) + "g")
-        ps.base.base.SetLayerId(self.Page().Layers().At(0).IdValue() if self.Page().Layers().Size() > 0 else "")
+        ps.Base.Base.SetIdValue("v" + format.I32(self.Doc().Pages().Size() + 1) + "_" + format.I32(s.IdValue()) + "g")
+        ps.Base.Base.SetLayerId(self.Page().Layers().At(0).IdValue() if self.Page().Layers().Size() > 0 else "")
         return ps
     }
 
@@ -4181,8 +4181,8 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
 
     fn BuildConnector(self, s VSheet, parent sit.Matrix, local sit.Matrix) Connector {
         const c = NewConnector()
-        self.ReadStyle(s, c.base.Style(), true)
-        c.base.Style().SetFillKind(FillKind.None)
+        self.ReadStyle(s, c.Base.Style(), true)
+        c.Base.Style().SetFillKind(FillKind.None)
         const b = self.PagePoint(parent, self.Num(s, "BeginX", 0.0), self.Num(s, "BeginY", 0.0))
         const e = self.PagePoint(parent, self.Num(s, "EndX", 0.0), self.Num(s, "EndY", 0.0))
         c.Src().SetX(b.X)
@@ -4247,8 +4247,8 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             }
             c.SetWaypoints(wp.Copy())
         }
-        c.base.SetText(VsdxReaderCleanText(s.Text()))
-        c.base.SetMarkup(self.RichMarkup(s, c.base.Style(), c.base.Text()))
+        c.Base.SetText(VsdxReaderCleanText(s.Text()))
+        c.Base.SetMarkup(self.RichMarkup(s, c.Base.Style(), c.Base.Text()))
         return c
     }
 
@@ -4265,7 +4265,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
                     g.Children().Add(cit.Clone())
                 }
             }
-            it = g.base.Clone()
+            it = g.Base.Clone()
         }
         if subject == "table" {
             var tb = NoItem()
@@ -4282,7 +4282,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
                 break
             }
             if tb.IsNull() {
-                tb = NewTableShape(3, 3).base.base.Clone()
+                tb = NewTableShape(3, 3).Base.Base.Clone()
             }
             it = tb.Clone()
         }
@@ -4294,7 +4294,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             c.SetWaypoints(NativeFormatPointsFromString(.Some(self.User(s, "SDrawWaypoints"))))
             c.SetLabelPos(values.ParseReal(self.User(s, "SDrawLabelPos")) if self.HasUser(s, "SDrawLabelPos") else 0.5)
             c.SetJumps(self.User(s, "SDrawJumps") == "1")
-            it = c.base.Clone()
+            it = c.Base.Clone()
         }
         if subject != "group" && subject != "table" && subject != "connector" {
             var sh = NoShape()
@@ -4306,7 +4306,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
                     ps.SetNaturalW(values.ParseReal(nat.At(0)))
                     ps.SetNaturalH(values.ParseReal(nat.At(1)))
                 }
-                sh = ps.base.Clone()
+                sh = ps.Base.Clone()
             } else {
                 if s.Type() == "Foreign" || kind == "image" {
                     const img = NewImageShape()
@@ -4329,10 +4329,10 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
                     if img.Bytes().Size() > 0 && ImageShapeSniffMime(img.Bytes()) != img.Mime() {
                         img.SetMime(ImageShapeSniffMime(img.Bytes()))
                     }
-                    sh = img.base.Clone()
+                    sh = img.Base.Clone()
                 } else {
                     if kind == "sheet" {
-                        sh = NewSheetShape().base.Clone()
+                        sh = NewSheetShape().Base.Clone()
                     } else {
                         sh = NewShape(kind, 0.0, 0.0, 120.0, 60.0)
                     }
@@ -4357,7 +4357,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             if self.HasUser(s, "SDrawPorts") {
                 sh.SetCustomPorts(NativeFormatPointsFromString(.Some(self.User(s, "SDrawPorts"))))
             }
-            it = sh.base.Clone()
+            it = sh.Base.Clone()
         }
         if self.User(s, "SDrawHasSheet") == "1" {
             const sheet = self.ToSheet(s)

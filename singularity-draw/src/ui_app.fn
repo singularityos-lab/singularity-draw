@@ -84,8 +84,8 @@ struct DrawApp implements cells.Handle<DrawApp> {
 
     fn windows(self) cells.List<sit.Window> {
         const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value }, fn(left sit.Window, right sit.Window) bool { left.Id().Slot == right.Id().Slot })
-        const found = self.base().Native.GetWindows()
-        for at in range(0, found.Len()) {
+        var found = self.base().Native.GetWindows()
+        for at in range(0, found.Len(), 1) {
             const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
             each.Add(taken)
         }
@@ -424,8 +424,8 @@ struct DrawApp implements cells.Handle<DrawApp> {
         for s in draw.FormatsOpenSuffixes().Items() {
             all.AddSuffix(s)
         }
-        filters.Append(all)
-        dialog.SetFilters(filters)
+        filters.Add(all)
+        filters.Apply(dialog)
         const parent2 = parent.Clone()
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $parent2, $owner) {
@@ -518,7 +518,7 @@ fn DrawAppSub(label String, menu sit.Menu) sit.Menu {
 }
 
 fn filesOf(request sinty.StartupRequest) cells.List<platform.File> {
-    const found = cells.Handles<platform.File>()
+    const found = cells.NewList<platform.File>(fn(value platform.File) platform.File { value.Clone() }, fn(left platform.File, right platform.File) bool { left.GetUri() == right.GetUri() })
     const uris = request.Files()
     for index in range(0, uris.Len(), 1) { found.Add(platform.FileForUri(uris.At(index))) }
     found

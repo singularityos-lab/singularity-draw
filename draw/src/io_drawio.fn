@@ -630,9 +630,9 @@ fn DrawioHandle(page Page, c Cell, into cells.List<Item>, ox f64, oy f64, layer 
     c.SetConsumed(true)
     if c.Edge() {
         const con = DrawioMakeConnector(c, ox, oy, map)
-        con.base.SetLayerId(strings.Copy(layer))
-        into.Add(con.base.Clone())
-        items.Set(con.base.IdValue(), con.base.Clone())
+        con.Base.SetLayerId(strings.Copy(layer))
+        into.Add(con.Base.Clone())
+        items.Set(con.Base.IdValue(), con.Base.Clone())
         return
     }
     if !c.Vertex() {
@@ -644,12 +644,12 @@ fn DrawioHandle(page Page, c Cell, into cells.List<Item>, ox f64, oy f64, layer 
     const kind = DrawioResolveKind(c)
     if kind == "group" {
         const g = NewGroup()
-        g.base.SetIdValue(c.IdValue())
-        g.base.SetLayerId(strings.Copy(layer))
-        g.base.SetText(DrawioHtmlValue(c))
-        DrawioCopyFields(c, g.base)
-        into.Add(g.base.Clone())
-        items.Set(g.base.IdValue(), g.base.Clone())
+        g.Base.SetIdValue(c.IdValue())
+        g.Base.SetLayerId(strings.Copy(layer))
+        g.Base.SetText(DrawioHtmlValue(c))
+        DrawioCopyFields(c, g.Base)
+        into.Add(g.Base.Clone())
+        items.Set(g.Base.IdValue(), g.Base.Clone())
         for ch in c.Children().Items() {
             DrawioHandle(page, ch, g.Children(), ox + c.X(), oy + c.Y(), layer, container, map, items)
         }
@@ -670,27 +670,27 @@ fn DrawioHandle(page Page, c Cell, into cells.List<Item>, ox f64, oy f64, layer 
                 sb.Append("\n--\n")
                 sb.Append(DrawioHtmlValue(ch))
             }
-            s.base.SetText(sb.Text())
+            s.Base.SetText(sb.Text())
             if c.Get("sdrawKind").IsNone() {
-                s.base.Style().SetHalign(TextHAlign.Left)
-                s.base.Style().SetValign(TextVAlign.Top)
+                s.Base.Style().SetHalign(TextHAlign.Left)
+                s.Base.Style().SetValign(TextVAlign.Top)
             }
         } else {
             s = DrawioMakeShape(c, kind, ox, oy)
         }
     }
-    s.base.SetLayerId(strings.Copy(layer))
+    s.Base.SetLayerId(strings.Copy(layer))
     if container != "" {
-        s.base.SetContainerId(strings.Copy(container))
+        s.Base.SetContainerId(strings.Copy(container))
     }
     const sc = c.Get("sdrawContainer")
     if !sc.IsNone() {
-        s.base.SetContainerId(cells.OrEmpty(sc))
+        s.Base.SetContainerId(cells.OrEmpty(sc))
     }
-    into.Add(s.base.Clone())
-    items.Set(s.base.IdValue(), s.base.Clone())
+    into.Add(s.Base.Clone())
+    items.Set(s.Base.IdValue(), s.Base.Clone())
     const holds = s.IsContainer() || c.On("container") || c.Flags().Has("swimlane")
-    const childContainer = s.base.IdValue() if holds else strings.Copy(container)
+    const childContainer = s.Base.IdValue() if holds else strings.Copy(container)
     for ch in c.Children().Items() {
         DrawioHandle(page, ch, into, ox + c.X(), oy + c.Y(), layer, childContainer, map, items)
     }
@@ -1026,28 +1026,28 @@ fn DrawioMakeShape(c Cell, kind String, ox f64, oy f64) Shape {
             }
         } else {
             if src != "" {
-                img.base.base.SetLink(strings.Copy(src))
+                img.Base.Base.SetLink(strings.Copy(src))
             }
         }
-        s = img.base.Clone()
+        s = img.Base.Clone()
     } else {
         if kind == "path" {
             const ps = NewPathShape()
             ps.SetPath(PathDataParseSvg(cells.Or(c.Get("sdrawPath"), "")))
             ps.SetNaturalW(c.Num("sdrawNW", c.W()))
             ps.SetNaturalH(c.Num("sdrawNH", c.H()))
-            s = ps.base.Clone()
+            s = ps.Base.Clone()
         } else {
             s = NewShape(kind, 0.0, 0.0, 120.0, 60.0)
         }
     }
-    s.base.SetIdValue(c.IdValue())
+    s.Base.SetIdValue(c.IdValue())
     s.SetX(ox + c.X())
     s.SetY(oy + c.Y())
     s.SetW(c.W())
     s.SetH(c.H())
-    s.base.SetText(DrawioHtmlValue(c))
-    DrawioCopyFields(c, s.base)
+    s.Base.SetText(DrawioHtmlValue(c))
+    DrawioCopyFields(c, s.Base)
     DrawioApplyVertexStyle(s, c)
     const dir = cells.Or(c.Get("direction"), "")
     if c.Get("sdrawKind").IsNone() {
@@ -1118,13 +1118,13 @@ fn DrawioMakeTable(c Cell, ox f64, oy f64) Shape {
         ncols = numeric.MaxInt(ncols, n)
     }
     const t = NewTableShape(numeric.MaxInt(rows.Size(), 1), ncols)
-    t.base.base.SetIdValue(c.IdValue())
-    t.base.SetX(ox + c.X())
-    t.base.SetY(oy + c.Y())
-    t.base.SetW(c.W())
-    t.base.SetH(c.H())
-    DrawioCopyFields(c, t.base.base)
-    DrawioApplyVertexStyle(t.base, c)
+    t.Base.Base.SetIdValue(c.IdValue())
+    t.Base.SetX(ox + c.X())
+    t.Base.SetY(oy + c.Y())
+    t.Base.SetW(c.W())
+    t.Base.SetH(c.H())
+    DrawioCopyFields(c, t.Base.Base)
+    DrawioApplyVertexStyle(t.Base, c)
     t.SetHeaderRow(false)
     var totalH = 0.0
     for r2 in rows.Items() {
@@ -1166,7 +1166,7 @@ fn DrawioMakeTable(c Cell, ox f64, oy f64) Shape {
     if !c.Get("sdrawHeaderFill").IsNone() {
         t.SetHeaderFill(DrawioColor(c.Get("sdrawHeaderFill"), t.HeaderFill()))
     }
-    return t.base.Clone()
+    return t.Base.Clone()
 }
 
 fn DrawioDashFrom(c Cell) DashKind {
@@ -1213,9 +1213,9 @@ fn DrawioApplyTextStyle(st Style, c Cell) void {
 }
 
 fn DrawioApplyVertexStyle(s Shape, c Cell) void {
-    const st = s.base.Style()
+    const st = s.Base.Style()
     const texty = s.Kind() == "text" || c.Flags().Has("text")
-    const fill = DrawioColor(c.Get("fillColor"), "none" if texty || s.base.IsImageShape() else "#ffffff")
+    const fill = DrawioColor(c.Get("fillColor"), "none" if texty || s.Base.IsImageShape() else "#ffffff")
     if fill == "none" {
         st.SetFillKind(FillKind.None)
     } else {
@@ -1237,7 +1237,7 @@ fn DrawioApplyVertexStyle(s Shape, c Cell) void {
             st.SetGradientAngle(values.ParseReal(cells.OrEmpty(ga)))
         }
     }
-    const stroke = DrawioColor(c.Get("strokeColor"), "none" if texty || s.base.IsImageShape() else "#000000")
+    const stroke = DrawioColor(c.Get("strokeColor"), "none" if texty || s.Base.IsImageShape() else "#000000")
     st.SetStroke("none" if stroke == "none" else DrawioWithOpacity(stroke, c.Num("strokeOpacity", 100.0)))
     st.SetStrokeWidth(c.Num("strokeWidth", 1.0))
     st.SetDash(DrawioDashFrom(c))
@@ -1361,8 +1361,8 @@ fn DrawioNearestPort(target Cell, px f64, py f64) i32 {
 
 fn DrawioMakeConnector(c Cell, ox f64, oy f64, map cells.Map<String, Cell>) Connector {
     const con = NewConnector()
-    con.base.SetIdValue(c.IdValue())
-    const st = con.base.Style()
+    con.Base.SetIdValue(c.IdValue())
+    const st = con.Base.Style()
     const es = cells.Or(c.Get("edgeStyle"), "")
     if c.On("curved") {
         con.SetRoute(RouteKind.Curved)
@@ -1420,12 +1420,12 @@ fn DrawioMakeConnector(c Cell, ox f64, oy f64, map cells.Map<String, Cell>) Conn
             con.SetLabelPos(numeric.Clamp((ch.X() + 1.0) / 2.0, 0.0, 1.0))
         }
     }
-    con.base.SetText(sb.Text())
+    con.Base.SetText(sb.Text())
     const lp = c.Get("sdrawLabelPos")
     if !lp.IsNone() {
         con.SetLabelPos(values.ParseReal(cells.OrEmpty(lp)))
     }
-    DrawioCopyFields(c, con.base)
+    DrawioCopyFields(c, con.Base)
     var wps = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
     for p in c.Points().Items() {
         wps.Add(NewPoint(p.X + ox, p.Y + oy))
@@ -1643,21 +1643,21 @@ fn DrawioArrowStyle(so StyleOut, st Style) void {
 }
 
 fn DrawioVertexStyle(s Shape) String {
-    const st = s.base.Style()
+    const st = s.Base.Style()
     const so = NewStyleOut()
-    if s.base.IsImageShape() {
-        const img = s.base.AsImageShape()
+    if s.Base.IsImageShape() {
+        const img = s.Base.AsImageShape()
         so.Raw("shape=image;imageAspect=0")
         if img.Bytes().Size() > 0 {
             so.Add("image", "data:" + img.Mime() + "," + values.EncodeBase64(img.Bytes()))
         } else {
-            if img.base.base.Link() != "" {
-                so.Add("image", img.base.base.Link())
+            if img.Base.Base.Link() != "" {
+                so.Add("image", img.Base.Base.Link())
             }
         }
     } else {
-        if s.base.IsPathShape() {
-            const ps = s.base.AsPathShape()
+        if s.Base.IsPathShape() {
+            const ps = s.Base.AsPathShape()
             so.Raw("shape=image;imageAspect=0")
             so.Add("image", "data:image/svg+xml," + values.EncodeBase64(values.OctetsOfText(DrawioPathSvg(ps))))
             so.Add("sdrawPath", ps.Path().ToSvg(3))
@@ -1669,7 +1669,7 @@ fn DrawioVertexStyle(s Shape) String {
     }
     so.Add("sdrawKind", s.Kind())
     so.Add("html", "0")
-    if s.base.Style().CornerRadius() > 0.0 {
+    if s.Base.Style().CornerRadius() > 0.0 {
         so.Add("rounded", "1")
         so.Add("absoluteArcSize", "1")
         so.Add("arcSize", PathDataFmt(st.CornerRadius() * 2.0, 3))
@@ -1711,7 +1711,7 @@ fn DrawioVertexStyle(s Shape) String {
     }
     DrawioStrokeStyle(so, st)
     DrawioTextStyle(so, st)
-    if s.Kind() == "line-shape" || s.base.IsPathShape() {
+    if s.Kind() == "line-shape" || s.Base.IsPathShape() {
         DrawioArrowStyle(so, st)
     }
     if s.Rotation() != 0.0 {
@@ -1723,19 +1723,19 @@ fn DrawioVertexStyle(s Shape) String {
     if s.FlipV() {
         so.Add("flipV", "1")
     }
-    if s.base.ContainerId() != "" {
-        so.Add("sdrawContainer", s.base.ContainerId())
+    if s.Base.ContainerId() != "" {
+        so.Add("sdrawContainer", s.Base.ContainerId())
     }
     return so.Str()
 }
 
 fn DrawioPathSvg(ps PathShape) String {
     const w = NewXmlWriter(false, false)
-    discard w.Start("svg").Attr("xmlns", .Some("http://www.w3.org/2000/svg")).Attr("viewBox", .Some("0 0 " + PathDataFmt(numeric.Max(ps.base.W(), 1.0), 3) + " " + PathDataFmt(numeric.Max(ps.base.H(), 1.0), 3)))
+    discard w.Start("svg").Attr("xmlns", .Some("http://www.w3.org/2000/svg")).Attr("viewBox", .Some("0 0 " + PathDataFmt(numeric.Max(ps.Base.W(), 1.0), 3) + " " + PathDataFmt(numeric.Max(ps.Base.H(), 1.0), 3)))
     discard w.Start("path").Attr("d", .Some(ps.LocalPath().ToSvg(2)))
-    discard w.Attr("fill", .Some(DrawioHex(ps.base.base.Style().Fill())) if ps.IsClosed() && ps.base.base.Style().HasFill() else .Some("none"))
-    discard w.Attr("stroke", .Some(DrawioHex(ps.base.base.Style().Stroke())) if ps.base.base.Style().HasStroke() else .Some("none"))
-    discard w.AttrNum("stroke-width", ps.base.base.Style().StrokeWidth(), 3)
+    discard w.Attr("fill", .Some(DrawioHex(ps.Base.Base.Style().Fill())) if ps.IsClosed() && ps.Base.Base.Style().HasFill() else .Some("none"))
+    discard w.Attr("stroke", .Some(DrawioHex(ps.Base.Base.Style().Stroke())) if ps.Base.Base.Style().HasStroke() else .Some("none"))
+    discard w.AttrNum("stroke-width", ps.Base.Base.Style().StrokeWidth(), 3)
     discard w.End()
     return w.Finish()
 }
@@ -1802,11 +1802,11 @@ fn DrawioWriteItem(w XmlWriter, page Page, it Item, parent String, ox f64, oy f6
         if b.IsEmpty() {
             b = NewRect(0.0, 0.0, 0.0, 0.0)
         }
-        DrawioOpenCell(w, g.base, g.base.Text(), "group;sdrawKind=group", parent, true)
+        DrawioOpenCell(w, g.Base, g.Base.Text(), "group;sdrawKind=group", parent, true)
         DrawioGeometry(w, b.X - ox, b.Y - oy, b.W, b.H)
-        DrawioCloseCell(w, g.base)
+        DrawioCloseCell(w, g.Base)
         for c in g.Children().Items() {
-            DrawioWriteItem(w, page, c, g.base.IdValue(), b.X, b.Y)
+            DrawioWriteItem(w, page, c, g.Base.IdValue(), b.X, b.Y)
         }
         return
     }
@@ -1823,25 +1823,25 @@ fn DrawioWriteItem(w XmlWriter, page Page, it Item, parent String, ox f64, oy f6
     const s = it.AsShape()
     if s.IsNull() return
     const stack = s.Kind() == "uml-class" || s.Kind() == "uml-interface"
-    const sections = cells.Split(s.base.Text(), "\n--\n", 0) if stack else cells.TextsOf([s.base.Text()])
+    const sections = cells.Split(s.Base.Text(), "\n--\n", 0) if stack else cells.TextsOf([s.Base.Text()])
     var style = DrawioVertexStyle(s)
     if stack {
         style = "swimlane;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;" + style
     }
-    DrawioOpenCell(w, s.base, sections.At(0), style, parent, true)
+    DrawioOpenCell(w, s.Base, sections.At(0), style, parent, true)
     DrawioGeometry(w, s.X() - ox, s.Y() - oy, s.W(), s.H())
-    DrawioCloseCell(w, s.base)
+    DrawioCloseCell(w, s.Base)
     if stack && sections.Size() > 1 {
         var y = 26.0
         const each = numeric.Max((s.H() - 26.0) / f64.From(sections.Size() - 1) - 8.0, 10.0)
         for i in range(1, sections.Size(), 1) {
             if i > 1 {
-                discard w.Start("mxCell").Attr("id", .Some(s.base.IdValue() + "-line" + format.I32(i))).Attr("value", .Some("")).Attr("style", .Some("line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;")).Attr("vertex", .Some("1")).Attr("parent", .Some(s.base.IdValue()))
+                discard w.Start("mxCell").Attr("id", .Some(s.Base.IdValue() + "-line" + format.I32(i))).Attr("value", .Some("")).Attr("style", .Some("line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;")).Attr("vertex", .Some("1")).Attr("parent", .Some(s.Base.IdValue()))
                 DrawioGeometry(w, 0.0, y, s.W(), 8.0)
                 discard w.End()
                 y = y + 8.0
             }
-            discard w.Start("mxCell").Attr("id", .Some(s.base.IdValue() + "-sec" + format.I32(i))).Attr("value", .Some(sections.At(i))).Attr("style", .Some("text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;")).Attr("vertex", .Some("1")).Attr("parent", .Some(s.base.IdValue()))
+            discard w.Start("mxCell").Attr("id", .Some(s.Base.IdValue() + "-sec" + format.I32(i))).Attr("value", .Some(sections.At(i))).Attr("style", .Some("text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;")).Attr("vertex", .Some("1")).Attr("parent", .Some(s.Base.IdValue()))
             DrawioGeometry(w, 0.0, y, s.W(), each)
             discard w.End()
             y += each
@@ -1850,24 +1850,24 @@ fn DrawioWriteItem(w XmlWriter, page Page, it Item, parent String, ox f64, oy f6
 }
 
 fn DrawioWriteTable(w XmlWriter, t TableShape, parent String, ox f64, oy f64) void {
-    const style = "shape=table;startSize=0;container=1;collapsible=0;childLayout=tableLayout;" + DrawioVertexStyle(t.base) + ("sdrawHeader=" + ("1" if t.HeaderRow() else "0") + ";sdrawHeaderFill=" + DrawioHex(t.HeaderFill()) + ";")
-    DrawioOpenCell(w, t.base.base, "", style, parent, true)
-    DrawioGeometry(w, t.base.X() - ox, t.base.Y() - oy, t.base.W(), t.base.H())
-    DrawioCloseCell(w, t.base.base)
+    const style = "shape=table;startSize=0;container=1;collapsible=0;childLayout=tableLayout;" + DrawioVertexStyle(t.Base) + ("sdrawHeader=" + ("1" if t.HeaderRow() else "0") + ";sdrawHeaderFill=" + DrawioHex(t.HeaderFill()) + ";")
+    DrawioOpenCell(w, t.Base.Base, "", style, parent, true)
+    DrawioGeometry(w, t.Base.X() - ox, t.Base.Y() - oy, t.Base.W(), t.Base.H())
+    DrawioCloseCell(w, t.Base.Base)
     var r = 0
     while r < t.Rows() {
-        const rid = t.base.base.IdValue() + "-r" + format.I32(r)
+        const rid = t.Base.Base.IdValue() + "-r" + format.I32(r)
         const ry = t.RowY(r)
         const rh = t.RowY(r + 1) - ry
-        discard w.Start("mxCell").Attr("id", .Some(strings.Copy(rid))).Attr("value", .Some("")).Attr("style", .Some("shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;")).Attr("vertex", .Some("1")).Attr("parent", .Some(t.base.base.IdValue()))
-        DrawioGeometry(w, 0.0, ry, t.base.W(), rh)
+        discard w.Start("mxCell").Attr("id", .Some(strings.Copy(rid))).Attr("value", .Some("")).Attr("style", .Some("shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;top=0;left=0;bottom=0;right=0;collapsible=0;dropTarget=0;fillColor=none;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;")).Attr("vertex", .Some("1")).Attr("parent", .Some(t.Base.Base.IdValue()))
+        DrawioGeometry(w, 0.0, ry, t.Base.W(), rh)
         discard w.End()
         var c = 0
         while c < t.Cols() {
             const cx = t.ColX(c)
             const cw = t.ColX(c + 1) - cx
             const fill = DrawioHex(t.HeaderFill()) if r == 0 && t.HeaderRow() else "none"
-            const cs = "shape=partialRectangle;html=0;whiteSpace=wrap;connectable=0;overflow=hidden;top=0;left=0;bottom=0;right=0;pointerEvents=1;fillColor=" + fill + ";strokeColor=" + DrawioHex(t.base.base.Style().Stroke()) + ";fontColor=" + DrawioHex(t.base.base.Style().TextColor()) + ";align=" + t.base.base.Style().Halign().ToId() + ";" + ("fontStyle=1;" if r == 0 && t.HeaderRow() else "")
+            const cs = "shape=partialRectangle;html=0;whiteSpace=wrap;connectable=0;overflow=hidden;top=0;left=0;bottom=0;right=0;pointerEvents=1;fillColor=" + fill + ";strokeColor=" + DrawioHex(t.Base.Base.Style().Stroke()) + ";fontColor=" + DrawioHex(t.Base.Base.Style().TextColor()) + ";align=" + t.Base.Base.Style().Halign().ToId() + ";" + ("fontStyle=1;" if r == 0 && t.HeaderRow() else "")
             discard w.Start("mxCell").Attr("id", .Some(rid + "-c" + format.I32(c))).Attr("value", .Some(t.GetCell(r, c))).Attr("style", .Some(strings.Copy(cs))).Attr("vertex", .Some("1")).Attr("parent", .Some(strings.Copy(rid)))
             DrawioGeometry(w, cx, 0.0, cw, rh)
             discard w.End()
@@ -1878,7 +1878,7 @@ fn DrawioWriteTable(w XmlWriter, t TableShape, parent String, ox f64, oy f64) vo
 }
 
 fn DrawioWriteConnector(w XmlWriter, page Page, c Connector, parent String, ox f64, oy f64) void {
-    const st = c.base.Style()
+    const st = c.Base.Style()
     const so = NewStyleOut()
     const subject = c.Route()
     match subject {
@@ -1907,7 +1907,7 @@ fn DrawioWriteConnector(w XmlWriter, page Page, c Connector, parent String, ox f
     }
     DrawioAddPort(so, page, c.Src(), "exit")
     DrawioAddPort(so, page, c.Dst(), "entry")
-    DrawioOpenCell(w, c.base, c.base.Text(), so.Str(), parent, false)
+    DrawioOpenCell(w, c.Base, c.Base.Text(), so.Str(), parent, false)
     if c.Src().Attached() {
         discard w.Attr("source", .Some(c.Src().ItemId()))
     }
@@ -1928,7 +1928,7 @@ fn DrawioWriteConnector(w XmlWriter, page Page, c Connector, parent String, ox f
         discard w.End()
     }
     discard w.End()
-    DrawioCloseCell(w, c.base)
+    DrawioCloseCell(w, c.Base)
 }
 
 fn DrawioAddPort(so StyleOut, page Page, e Endpoint, prefix String) void {

@@ -1656,17 +1656,17 @@ fn SheetEvalNeedsSheetShape(sheet ShapeSheet) bool {
 
 fn SheetEvalGeometry(s SheetShape) Geometry {
     const g = NewGeometry()
-    const sheet = s.base.base.Sheet()
+    const sheet = s.Base.Base.Sheet()
     const pad = 4.0
-    g.SetTextRect(NewRect(pad, pad, numeric.Max(s.base.W() - 2.0 * pad, 1.0), numeric.Max(s.base.H() - 2.0 * pad, 1.0)))
+    g.SetTextRect(NewRect(pad, pad, numeric.Max(s.Base.W() - 2.0 * pad, 1.0), numeric.Max(s.Base.H() - 2.0 * pad, 1.0)))
     if sheet.IsNull() {
-        g.Add(NewPathDataRect(0.0, 0.0, s.base.W(), s.base.H()), PartMode.FillStroke, .None)
+        g.Add(NewPathDataRect(0.0, 0.0, s.Base.W(), s.Base.H()), PartMode.FillStroke, .None)
         return g
     }
-    const ctx = NewSheetContext(sheet, s.base.base, NoPage())
+    const ctx = NewSheetContext(sheet, s.Base.Base, NoPage())
     const ppi = ctx.Ppi()
-    const w = s.base.W() / ppi
-    const h = s.base.H() / ppi
+    const w = s.Base.W() / ppi
+    const h = s.Base.H() / ppi
     ctx.SetWOverride(w)
     ctx.SetHOverride(h)
     g.Parts().AddAll(SheetEvalGeometryParts(ctx, w, h, ppi))
@@ -1798,10 +1798,10 @@ fn SheetEvalRecalcPage(page Page) void {
 
 fn SheetEvalControlPoints(s Shape) cells.List<Point> {
     var pts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
-    if s.base.Sheet().IsNull() return pts.Copy()
-    const sec = s.base.Sheet().Section("Controls", -1)
+    if s.Base.Sheet().IsNull() return pts.Copy()
+    const sec = s.Base.Sheet().Section("Controls", -1)
     if sec.IsNull() return pts.Copy()
-    const ctx = NewSheetContext(s.base.Sheet(), s.base, NoPage())
+    const ctx = NewSheetContext(s.Base.Sheet(), s.Base, NoPage())
     const ppi = ctx.Ppi()
     const w = s.W() / ppi
     const h = s.H() / ppi
@@ -1838,8 +1838,8 @@ fn SheetEvalWriteControl(r SheetRow, name String, v f64, dim String, size f64) v
 }
 
 fn SheetEvalMoveControl(s Shape, index i32, pageX f64, pageY f64) void {
-    if s.base.Sheet().IsNull() return
-    const sec = s.base.Sheet().Section("Controls", -1)
+    if s.Base.Sheet().IsNull() return
+    const sec = s.Base.Sheet().Section("Controls", -1)
     if sec.IsNull() return
     const rows = cells.Handles<SheetRow>()
     for r in sec.Rows().Items() {
@@ -1849,7 +1849,7 @@ fn SheetEvalMoveControl(s Shape, index i32, pageX f64, pageY f64) void {
     }
     if index < 0 || index >= rows.Size() return
     const row = rows.At(index)
-    const ppi = s.base.Sheet().Ppi() if s.base.Sheet().Ppi() > 0.0 else PxPerIn()
+    const ppi = s.Base.Sheet().Ppi() if s.Base.Sheet().Ppi() > 0.0 else PxPerIn()
     const w = s.W() / ppi
     const h = s.H() / ppi
     const l = s.ToLocal(pageX, pageY)
@@ -1857,5 +1857,5 @@ fn SheetEvalMoveControl(s Shape, index i32, pageX f64, pageY f64) void {
     const y = h - l.Y / ppi
     SheetEvalWriteControl(row, "X", x, "Width", w)
     SheetEvalWriteControl(row, "Y", y, "Height", h)
-    SheetEvalRecalcItem(s.base, NoPage())
+    SheetEvalRecalcItem(s.Base, NoPage())
 }

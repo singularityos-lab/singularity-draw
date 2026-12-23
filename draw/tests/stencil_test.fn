@@ -67,7 +67,7 @@ fn stencilContactSheets() void {
             const y0 = 30.0 + f64.From(i / cols) * th
             const s = NewShape(e.Kind(), 0.0, 0.0, e.W(), numeric.Max(e.H(), 1.0))
             ShapeLibraryApplyDefaults(s)
-            s.base.SetText(ShapeLibraryDefaultText(e.Kind()))
+            s.Base.SetText(ShapeLibraryDefaultText(e.Kind()))
             const box = 90.0
             var sc = numeric.Min(box / numeric.Max(s.W(), 1.0), box / numeric.Max(s.H(), 1.0))
             sc = numeric.Min(sc, 1.5)
@@ -92,7 +92,7 @@ fn stencilSvgExportAll() void {
     for e in ShapeLibraryEntries().Items() {
         const s = NewShape(e.Kind(), x, 0.0, e.W(), numeric.Max(e.H(), 1.0))
         ShapeLibraryApplyDefaults(s)
-        doc.AddItem(s.base, -1)
+        doc.AddItem(s.Base, -1)
         x = x + 10.0
     }
     const svg = SvgWriterWritePage(doc.Page(), SvgWriterPageArea(doc.Page()), true, cells.NullList<Item>(), -1)

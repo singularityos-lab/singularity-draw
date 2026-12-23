@@ -582,7 +582,7 @@ fn ShapeLibraryTextBelow(kind String) bool {
 }
 
 fn ShapeLibraryApplyDefaults(s Shape) void {
-    const st = s.base.Style()
+    const st = s.Base.Style()
     const def = StencilsFind(s.Kind())
     if !def.IsNull() {
         def.ApplyDefaults(st)

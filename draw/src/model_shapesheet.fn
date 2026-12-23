@@ -512,10 +512,10 @@ struct sheetShapeData {
 }
 
 struct SheetShape implements cells.Handle<SheetShape> {
-    base Shape
+    Base Shape
     cell cells.Cell<sheetShapeData>
 
-    fn Clone(self) SheetShape { SheetShape { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) SheetShape { SheetShape { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other SheetShape) bool { self.cell.Same(other.cell) }
 
@@ -525,8 +525,8 @@ struct SheetShape implements cells.Handle<SheetShape> {
 
     fn Duplicate(self) Item {
         const s = NewSheetShape()
-        self.base.CopyShape(s.base)
-        return s.base.base.Clone()
+        self.Base.CopyShape(s.Base)
+        return s.Base.Base.Clone()
     }
 
     fn Geometry(self) Geometry {
@@ -534,7 +534,7 @@ struct SheetShape implements cells.Handle<SheetShape> {
     }
 }
 
-fn NoSheetShape() SheetShape { SheetShape { base = NoShape() cell = cells.NullCell<sheetShapeData>() } }
+fn NoSheetShape() SheetShape { SheetShape { Base = NoShape() cell = cells.NullCell<sheetShapeData>() } }
 
 fn sheetShapeFields() sheetShapeData {
 
@@ -546,7 +546,7 @@ fn sheetShapeFields() sheetShapeData {
 fn freshSheetShape() SheetShape {
     const cell0 = cells.NewCell(shapeFields())
     const cell1 = cells.NewCell(sheetShapeFields())
-    SheetShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .SheetShape(sheetShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+    SheetShape { Base = Shape { Base = Item { cell = cells.NewCell(itemFields()) sort = .SheetShape(sheetShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
 }
 
 fn NewSheetShape() SheetShape {
@@ -556,10 +556,10 @@ fn NewSheetShape() SheetShape {
     const y = 0.0
     const w = 120.0
     const h = 60.0
-    made.base.SetKind(strings.Copy(kind))
-    made.base.SetX(x)
-    made.base.SetY(y)
-    made.base.SetW(w)
-    made.base.SetH(h)
+    made.Base.SetKind(strings.Copy(kind))
+    made.Base.SetX(x)
+    made.Base.SetY(y)
+    made.Base.SetW(w)
+    made.Base.SetH(h)
     made
 }

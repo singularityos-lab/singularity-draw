@@ -602,7 +602,7 @@ struct Pptx implements cells.Handle<Pptx> {
         if it.IsImageShape() return !(it.AsImageShape().Bytes().Size() > 0)
         if it.IsGroup() || it.IsConnector() return false
         const tb = it.AsTableShape()
-        if !tb.IsNull() return tb.base.Rotation() != 0.0
+        if !tb.IsNull() return tb.Base.Rotation() != 0.0
         const s = it.AsShape()
         if s.IsNull() return true
         if it.IsImageShape() || it.IsRasterItem() || it.IsTableShape() return true
@@ -650,7 +650,7 @@ struct Pptx implements cells.Handle<Pptx> {
         if colored {
             const b = s.Box()
             discard self.W().Start("p:grpSp")
-            self.Nv("p:nvGrpSpPr", "p:cNvGrpSpPr", s.base, "Group")
+            self.Nv("p:nvGrpSpPr", "p:cNvGrpSpPr", s.Base, "Group")
             discard self.W().Start("p:grpSpPr")
             discard self.W().Start("a:xfrm")
             if s.Rotation() != 0.0 {
@@ -672,28 +672,28 @@ struct Pptx implements cells.Handle<Pptx> {
                 one.Add(part2.Clone())
                 const flat = NewShape(s.Kind(), s.X(), s.Y(), s.W(), s.H())
                 discard self.W().Start("p:sp")
-                self.Nv("p:nvSpPr", "p:cNvSpPr", flat.base, "Part")
+                self.Nv("p:nvSpPr", "p:cNvSpPr", flat.Base, "Part")
                 discard self.W().Start("p:spPr")
                 self.Xfrm("a:xfrm", flat)
                 self.CustGeom(geo, s.W(), s.H(), one)
                 if part2.Mode() == PartMode.Stroke {
                     discard self.W().Start("a:noFill").End()
                 } else {
-                    self.FillEl(s.base.Style(), part2.Color())
+                    self.FillEl(s.Base.Style(), part2.Color())
                 }
                 if part2.Mode() == PartMode.FillOnly || part2.Mode() == PartMode.FillDark || part2.Mode() == PartMode.FillShade {
                     discard self.W().Start("a:ln").Start("a:noFill").End().End()
                 } else {
-                    self.LineEl(s.base.Style(), false)
+                    self.LineEl(s.Base.Style(), false)
                 }
                 discard self.W().End()
                 discard self.W().End()
                 self.SetNativeShapes(self.NativeShapes() + 1)
             }
-            const text = s.base.DisplayText()
+            const text = s.Base.DisplayText()
             if text != "" {
                 discard self.W().Start("p:sp")
-                self.Nv("p:nvSpPr", "p:cNvSpPr", s.base, "Text")
+                self.Nv("p:nvSpPr", "p:cNvSpPr", s.Base, "Text")
                 discard self.W().Start("p:spPr")
                 const flat = NewShape(s.Kind(), s.X(), s.Y(), s.W(), s.H())
                 self.Xfrm("a:xfrm", flat)
@@ -701,14 +701,14 @@ struct Pptx implements cells.Handle<Pptx> {
                 discard self.W().Start("a:noFill").End()
                 discard self.W().Start("a:ln").Start("a:noFill").End().End()
                 discard self.W().End()
-                self.TextBody(s.base, text, s.base.Style(), .Some(RendererTextRectFor(s, geo)), s.W(), s.H(), false)
+                self.TextBody(s.Base, text, s.Base.Style(), .Some(RendererTextRectFor(s, geo)), s.W(), s.H(), false)
                 discard self.W().End()
             }
             discard self.W().End()
             return
         }
         discard self.W().Start("p:sp")
-        self.Nv("p:nvSpPr", "p:cNvSpPr", s.base, "Shape")
+        self.Nv("p:nvSpPr", "p:cNvSpPr", s.Base, "Shape")
         discard self.W().Start("p:spPr")
         self.Xfrm("a:xfrm", s)
         if geo.Parts().Size() == 0 {
@@ -727,20 +727,20 @@ struct Pptx implements cells.Handle<Pptx> {
             }
         }
         if anyFill || geo.Parts().Size() == 0 {
-            self.FillEl(s.base.Style(), .None)
+            self.FillEl(s.Base.Style(), .None)
         } else {
             discard self.W().Start("a:noFill").End()
         }
         if anyStroke {
-            self.LineEl(s.base.Style(), s.base.IsPathShape())
+            self.LineEl(s.Base.Style(), s.Base.IsPathShape())
         } else {
             discard self.W().Start("a:ln").Start("a:noFill").End().End()
         }
-        self.Effects(s.base.Style())
+        self.Effects(s.Base.Style())
         discard self.W().End()
-        const text = s.base.DisplayText()
+        const text = s.Base.DisplayText()
         if text != "" {
-            self.TextBody(s.base, text, s.base.Style(), .Some(RendererTextRectFor(s, geo)), s.W(), s.H(), false)
+            self.TextBody(s.Base, text, s.Base.Style(), .Some(RendererTextRectFor(s, geo)), s.W(), s.H(), false)
         }
         discard self.W().End()
         self.SetNativeShapes(self.NativeShapes() + 1)
@@ -749,7 +749,7 @@ struct Pptx implements cells.Handle<Pptx> {
     fn WriteGroup(self, g Group) void {
         const b = g.Bounds()
         discard self.W().Start("p:grpSp")
-        self.Nv("p:nvGrpSpPr", "p:cNvGrpSpPr", g.base, "Group")
+        self.Nv("p:nvGrpSpPr", "p:cNvGrpSpPr", g.Base, "Group")
         discard self.W().Start("p:grpSpPr").Start("a:xfrm")
         discard self.W().Start("a:off").Attr("x", .Some(self.Ex(b.X))).Attr("y", .Some(self.Ey(b.Y))).End()
         discard self.W().Start("a:ext").Attr("cx", .Some(self.Emu(b.W))).Attr("cy", .Some(self.Emu(b.H))).End()
@@ -760,9 +760,9 @@ struct Pptx implements cells.Handle<Pptx> {
             self.WriteItem(c)
         }
         discard self.W().End()
-        const text = g.base.DisplayText()
+        const text = g.Base.DisplayText()
         if text != "" {
-            self.TextBox(g.base, text, g.base.Style(), b, false)
+            self.TextBox(g.Base, text, g.Base.Style(), b, false)
         }
     }
 
@@ -799,7 +799,7 @@ struct Pptx implements cells.Handle<Pptx> {
         const bw = numeric.Max(b.W, 0.01)
         const bh = numeric.Max(b.H, 0.01)
         discard self.W().Start("p:cxnSp")
-        self.Nv("p:nvCxnSpPr", "p:cNvCxnSpPr", c.base, "Connector")
+        self.Nv("p:nvCxnSpPr", "p:cNvCxnSpPr", c.Base, "Connector")
         discard self.W().Start("p:spPr")
         discard self.W().Start("a:xfrm").Start("a:off").Attr("x", .Some(self.Ex(b.X))).Attr("y", .Some(self.Ey(b.Y))).End().Start("a:ext").Attr("cx", .Some(self.Emu(bw))).Attr("cy", .Some(self.Emu(bh))).End().End()
         discard self.W().Start("a:custGeom")
@@ -810,16 +810,16 @@ struct Pptx implements cells.Handle<Pptx> {
         discard self.W().End()
         discard self.W().End()
         discard self.W().Start("a:noFill").End()
-        self.LineEl(c.base.Style(), true)
-        self.Effects(c.base.Style())
+        self.LineEl(c.Base.Style(), true)
+        self.Effects(c.Base.Style())
         discard self.W().End()
         discard self.W().End()
         self.SetNativeShapes(self.NativeShapes() + 1)
-        const text = c.base.DisplayText()
+        const text = c.Base.DisplayText()
         if text != "" {
             const scratch = drawing.NewPicture(4, 4)
             const lr = RendererConnectorLabelRect(scratch.Canvas(), c)
-            self.TextBox(c.base, text, c.base.Style(), lr, true)
+            self.TextBox(c.Base, text, c.Base.Style(), lr, true)
         }
     }
 
@@ -879,7 +879,7 @@ struct Pptx implements cells.Handle<Pptx> {
             if img.Mime() != "image/png" {
                 const pix = RendererPixbufFor(img)
                 if pix.IsNull() {
-                    self.PictureFallback(img.base.base)
+                    self.PictureFallback(img.Base.Base)
                     return
                 }
                 var failure Option<values.Fault> = .None
@@ -889,7 +889,7 @@ struct Pptx implements cells.Handle<Pptx> {
                 }
                 match failure {
                     Some(e): {
-                        self.PictureFallback(img.base.base)
+                        self.PictureFallback(img.Base.Base)
                         return
                     }
                     None: {}
@@ -897,7 +897,7 @@ struct Pptx implements cells.Handle<Pptx> {
             }
         }
         const rid = self.AddMedia(data, ext)
-        self.Pic(img.base.base, rid, img.base.Box(), img.base.Rotation(), img.base.FlipH(), img.base.FlipV())
+        self.Pic(img.Base.Base, rid, img.Base.Box(), img.Base.Rotation(), img.Base.FlipH(), img.Base.FlipV())
         self.SetNativeShapes(self.NativeShapes() + 1)
     }
 
@@ -918,11 +918,11 @@ struct Pptx implements cells.Handle<Pptx> {
         discard self.W().Start("p:nvGraphicFramePr")
         const before = self.NextShape()
         self.SetNextShape(self.NextShape() + 1)
-        discard self.W().Start("p:cNvPr").Attr("id", .Some(format.I32(before))).Attr("name", .Some(t.base.base.Name()) if t.base.base.Name() != "" else .Some("Table " + format.I32(self.NextShape() - 1))).End()
+        discard self.W().Start("p:cNvPr").Attr("id", .Some(format.I32(before))).Attr("name", .Some(t.Base.Base.Name()) if t.Base.Base.Name() != "" else .Some("Table " + format.I32(self.NextShape() - 1))).End()
         discard self.W().Start("p:cNvGraphicFramePr").Start("a:graphicFrameLocks").Attr("noGrp", .Some("1")).End().End()
         discard self.W().Start("p:nvPr").End()
         discard self.W().End()
-        discard self.W().Start("p:xfrm").Start("a:off").Attr("x", .Some(self.Ex(t.base.X()))).Attr("y", .Some(self.Ey(t.base.Y()))).End().Start("a:ext").Attr("cx", .Some(self.Emu(t.base.W()))).Attr("cy", .Some(self.Emu(t.base.H()))).End().End()
+        discard self.W().Start("p:xfrm").Start("a:off").Attr("x", .Some(self.Ex(t.Base.X()))).Attr("y", .Some(self.Ey(t.Base.Y()))).End().Start("a:ext").Attr("cx", .Some(self.Emu(t.Base.W()))).Attr("cy", .Some(self.Emu(t.Base.H()))).End().End()
         discard self.W().Start("a:graphic").Start("a:graphicData").Attr("uri", .Some("http://schemas.openxmlformats.org/drawingml/2006/table"))
         discard self.W().Start("a:tbl")
         discard self.W().Start("a:tblPr").Attr("firstRow", .Some("1") if t.HeaderRow() else .Some("0")).End()
@@ -938,17 +938,17 @@ struct Pptx implements cells.Handle<Pptx> {
             discard self.W().Start("a:tr").Attr("h", .Some(self.Emu(t.RowY(r + 1) - t.RowY(r))))
             var c2 = 0
             while c2 < t.Cols() {
-                const st = t.base.base.Style().Copy()
+                const st = t.Base.Base.Style().Copy()
                 if r == 0 && t.HeaderRow() {
                     st.SetBold(true)
                 }
                 discard self.W().Start("a:tc")
                 const plain = NewShape("text", 0.0, 0.0, 120.0, 60.0)
-                plain.base.SetText(t.GetCell(r, c2))
+                plain.Base.SetText(t.GetCell(r, c2))
                 discard self.W().Start("a:txBody")
                 discard self.W().Start("a:bodyPr").End()
                 discard self.W().Start("a:lstStyle").End()
-                const lines = cells.TextsOf([""]) if plain.base.Text() == "" else cells.Split(plain.base.Text(), "\n", 0)
+                const lines = cells.TextsOf([""]) if plain.Base.Text() == "" else cells.Split(plain.Base.Text(), "\n", 0)
                 for line in lines.Items() {
                     discard self.W().Start("a:p")
                     discard self.W().Start("a:pPr").Attr("algn", .Some("l") if st.Halign() == TextHAlign.Left else .Some("r" if st.Halign() == TextHAlign.Right else "ctr")).End()
@@ -964,9 +964,9 @@ struct Pptx implements cells.Handle<Pptx> {
                 discard self.W().End()
                 discard self.W().Start("a:tcPr").Attr("anchor", .Some("ctr"))
                 for side in cells.TextsOf(["a:lnL", "a:lnR", "a:lnT", "a:lnB"]).Items() {
-                    discard self.W().Start(side).Attr("w", .Some(self.Emu(numeric.Max(t.base.base.Style().StrokeWidth(), 0.5))))
-                    if t.base.base.Style().HasStroke() {
-                        self.Solid(t.base.base.Style().Stroke(), 1.0)
+                    discard self.W().Start(side).Attr("w", .Some(self.Emu(numeric.Max(t.Base.Base.Style().StrokeWidth(), 0.5))))
+                    if t.Base.Base.Style().HasStroke() {
+                        self.Solid(t.Base.Base.Style().Stroke(), 1.0)
                     } else {
                         discard self.W().Start("a:noFill").End()
                     }
@@ -975,8 +975,8 @@ struct Pptx implements cells.Handle<Pptx> {
                 if r == 0 && t.HeaderRow() {
                     self.Solid(t.HeaderFill(), 1.0)
                 } else {
-                    if t.base.base.Style().HasFill() {
-                        self.Solid(t.base.base.Style().Fill(), 1.0)
+                    if t.Base.Base.Style().HasFill() {
+                        self.Solid(t.Base.Base.Style().Fill(), 1.0)
                     } else {
                         discard self.W().Start("a:noFill").End()
                     }

@@ -1,7 +1,10 @@
 package main
 
 import draw
+import sinty
 import sinty.cells
+import sinty.cloud
+import sinty.fibers
 import sinty.i18n
 import sinty.platform
 import sinty.streams
@@ -170,19 +173,8 @@ struct DrawCloudSync implements cells.Handle<DrawCloudSync> {
         }
         match failure {
             Some(raised): {
-                if raised.Matches("GLib.IOError") {
-                    const e = raised.Clone()
-                    const got = self.Drive().Replace(self.Entry(), f, cancellable) else fault { return .Err(fault) }
-                    return .Ok(got.Clone())
-                } else {
-                    if raised.Matches("GLib.IOError") {
-                        const e = raised.Clone()
-                        const got = self.Drive().Replace(self.Entry(), f, cancellable) else fault { return .Err(fault) }
-                        return .Ok(got.Clone())
-                    } else {
-                        return .Err(raised.Clone())
-                    }
-                }
+                if !raised.Matches("GLib.IOError.NOT_SUPPORTED") && !raised.Matches("GLib.IOError.INVALID_ARGUMENT") return .Err(raised.Clone())
+                return self.Drive().Replace(self.Entry(), f, cancellable)
             }
             None: {}
         }

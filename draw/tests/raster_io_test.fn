@@ -39,8 +39,8 @@ fn rasterIoSampleDoc() Document {
     page.SetWidth(120.0)
     page.SetHeight(80.0)
     const rect = NewShape("rectangle", 10.0, 10.0, 40.0, 20.0)
-    rect.base.Style().SetFill("#3a6ea5")
-    doc.AddItem(rect.base, -1)
+    rect.Base.Style().SetFill("#3a6ea5")
+    doc.AddItem(rect.Base, -1)
     const l1 = RasterAddLayer(doc, page, .Some("Sketch"), NoRasterItem(), -1)
     const r1 = RasterItemFor(page, l1.IdValue())
     const cr = r1.Pixels().Canvas()
@@ -93,9 +93,9 @@ fn rasterIoCheckRasterDoc(orig Document, back Document, vectorExpected bool) voi
         const ro = RasterItemFor(po, lo.IdValue())
         const rb = RasterItemFor(pb, lb.IdValue())
         values.Assert(!rb.IsNull())
-        values.Assert(rb.base.Bytes().Size() > 0)
+        values.Assert(rb.Base.Bytes().Size() > 0)
         values.Assert(rasterIoSamePixels(ro.Pixels(), rb.Pixels(), 1))
-        values.Assert(rasterIoNear(rb.base.base.X(), ro.base.base.X(), 0.01) && rasterIoNear(rb.base.base.Y(), ro.base.base.Y(), 0.01) && rasterIoNear(rb.base.base.W(), ro.base.base.W(), 0.01) && rasterIoNear(rb.base.base.H(), ro.base.base.H(), 0.01))
+        values.Assert(rasterIoNear(rb.Base.Base.X(), ro.Base.Base.X(), 0.01) && rasterIoNear(rb.Base.Base.Y(), ro.Base.Base.Y(), 0.01) && rasterIoNear(rb.Base.Base.W(), ro.Base.Base.W(), 0.01) && rasterIoNear(rb.Base.Base.H(), ro.Base.Base.H(), 0.01))
     }
     var vectors = 0
     for it in pb.Items().Items() {
@@ -290,7 +290,7 @@ fn rasterIoTestBackwardCompat() Result<bool, values.Fault> {
     }
     const doc = NewDocument()
     const img = FormatsImageItem(PixelsPng(PixelsBlank(8, 8)), 40.0, 40.0)
-    doc.AddItem(img.base.base, -1)
+    doc.AddItem(img.Base.Base, -1)
     const got = OdgSave(doc) else fault { return .Err(fault) }
     const got2 = OdgLoad(got) else fault { return .Err(fault) }
     const back = got2.Clone()

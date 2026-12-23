@@ -265,7 +265,7 @@ fn DrawLiveAttach(win DrawWindow, overlay sit.Overlay) void {
 }
 
 fn DrawLiveRgb(cr sit.Canvas, hex String, alpha f64) void {
-    const c = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+    var c = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
     const parsed = sit.ParseRgba(hex)
     match parsed {
         Some(color): { c = color }
@@ -827,7 +827,7 @@ fn DrawLiveStop(win DrawWindow, quiet bool) void {
 fn DrawLiveMake(win DrawWindow, title String) sinty.AppDialog {
     const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
     dlg.Window.SetTitle(title)
-    dlg.Window.SetTransientFor(win.Clone())
+    dlg.Window.SetTransientFor(win.base().Window)
     dlg.Window.SetDefaultSize(500, 560)
     dlg.Window.AddCssClass("draw-dialog")
     return dlg
@@ -985,21 +985,23 @@ fn DrawLiveDialog(win DrawWindow) void {
     items.Add(fsb)
     items.Add(fjb)
     for b in items.Items() {
-        const create = b.Same(fsb)
+        const create = b.Id().Slot == fsb.Id().Slot
         const win5 = win.Clone()
         discard b.OnClicked(fn() void capture(create, $win5, dlg) {
             const fd = sit.NewFileDialog()
             fd.SetTitle(i18n.TrIn("singularity-draw", "Choose a Shared Folder") if create else i18n.TrIn("singularity-draw", "Choose the Shared Folder"))
             const cloudValue = values.JoinPath([values.HomeDirectory(), "Cloud"])
             if values.IsDirectory(cloudValue) {
-                fd.SetInitialFolder(platform.FileForPath(cloudValue))
+                fd.SetInitialFolder(cloudValue)
             }
             const win4 = win5.Clone()
             fibers.Start(fn() void capture(fd, $win4, create, dlg) {
-                const outcome = fd.SelectFolder(.Some(win4.Clone()), .None)
                 var failure Option<values.Fault> = .None
                 while true {
-                    const folder = outcome
+                    const folder = appcore.ChooseFolder(.Some(win4.base().Window), fd) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
                     if folder.IsNull() || folder.GetPath().IsNone() return
                     const done = DrawLiveStartFolder(win4, values.JoinPath([cells.OrEmpty(folder.GetPath()), ".draw-live"]), create) else fault {
                         failure = .Some(fault)
@@ -1012,7 +1014,7 @@ fn DrawLiveDialog(win DrawWindow) void {
                 }
                 match failure {
                     Some(e): {
-                        if !e.Matches("Sit.DialogError") {
+                        if !e.Matches("Sit.DialogError.DISMISSED") {
                             DrawLiveToast(win4, e.Message)
                         }
                     }

@@ -1,10 +1,10 @@
 package main
 
 import draw
+import sinty.appcore
 import sinty.cells
 import sinty.drawing
 import sinty.numeric
-import sinty.streams
 import sinty.values
 import sit
 import std.text as strings
@@ -126,24 +126,24 @@ fn DrawClipboardCopy(clipboard sit.Clipboard, page draw.Page, items cells.List<d
         text.Append(t)
     }
     const items2 = cells.NewList<sit.ContentProvider>(fn(value sit.ContentProvider) sit.ContentProvider { value }, fn(left sit.ContentProvider, right sit.ContentProvider) bool { false })
-    items2.Add(sit.NewContentProviderForBytes(draw.NativeFormatMime(), values.OctetsOfText(native)))
-    items2.Add(sit.NewContentProviderForBytes("image/svg+xml", values.OctetsOfText(svg)))
-    items2.Add(sit.NewContentProviderForBytes("image/png", png.Copy()))
+    items2.Add(sit.NewContentProviderForBytes(draw.NativeFormatMime(), values.OctetsOfText(native).ToBytes()))
+    items2.Add(sit.NewContentProviderForBytes("image/svg+xml", values.OctetsOfText(svg).ToBytes()))
+    items2.Add(sit.NewContentProviderForBytes("image/png", png.ToBytes()))
     var providers = items2.Clone()
     if text.Len() > 0 {
-        providers.Add(sit.NewContentProviderForBytes("text/plain;charset=utf-8", values.OctetsOfText(text.Text())))
+        providers.Add(sit.NewContentProviderForBytes("text/plain;charset=utf-8", values.OctetsOfText(text.Text()).ToBytes()))
     }
-    discard clipboard.SetContent(sit.NewContentProviderUnion(values.Must(providers.Copy())))
+    discard clipboard.SetContent(appcore.ContentUnion(providers))
 }
 
 fn DrawClipboardCopyPixels(clipboard sit.Clipboard, surf drawing.Picture, pageX f64, pageY f64) void {
     const png = draw.ExportPngBytes(surf)
     const origin = draw.PathDataFmt(pageX, 3) + " " + draw.PathDataFmt(pageY, 3)
     const items = cells.NewList<sit.ContentProvider>(fn(value sit.ContentProvider) sit.ContentProvider { value }, fn(left sit.ContentProvider, right sit.ContentProvider) bool { false })
-    items.Add(sit.NewContentProviderForBytes(DrawClipboardPixelsMime(), values.OctetsOfText(origin)))
-    items.Add(sit.NewContentProviderForBytes("image/png", png.Copy()))
+    items.Add(sit.NewContentProviderForBytes(DrawClipboardPixelsMime(), values.OctetsOfText(origin).ToBytes()))
+    items.Add(sit.NewContentProviderForBytes("image/png", png.ToBytes()))
     const providers = items.Clone()
-    discard clipboard.SetContent(sit.NewContentProviderUnion(values.Must(providers.Copy())))
+    discard clipboard.SetContent(appcore.ContentUnion(providers))
 }
 
 fn DrawClipboardPastePixels(clipboard sit.Clipboard, page draw.Page) PastedPixels {
@@ -211,7 +211,8 @@ fn DrawClipboardPastePixels(clipboard sit.Clipboard, page draw.Page) PastedPixel
 }
 
 fn DrawClipboardReadMime(clipboard sit.Clipboard, mime String) values.Octets {
-    appcore.ClipboardBytes(clipboard, mime) else { values.NoOctets() }
+    const read = appcore.ClipboardBytes(clipboard, mime) else { return values.NoOctets() }
+    read
 }
 
 fn DrawClipboardPaste(clipboard sit.Clipboard, doc draw.Document) cells.List<draw.Item> {
@@ -243,14 +244,14 @@ fn DrawClipboardPaste(clipboard sit.Clipboard, doc draw.Document) cells.List<dra
             const data = DrawClipboardReadMime(clipboard, mime)
             if data.IsNull() continue
             const list = cells.Handles<draw.Item>()
-            list.Add(draw.FormatsImageItem(data, 0.0, 0.0).base.base.Clone())
+            list.Add(draw.FormatsImageItem(data, 0.0, 0.0).Base.Base.Clone())
             return list.Clone()
         }
         if formats.ContainGtype(sit.ContentTypeTexture()) {
             const tex = appcore.ClipboardTexture(clipboard) else { return cells.NullList<draw.Item>() }
             const png = tex.SaveToPngBytes() else { return cells.NullList<draw.Item>() }
             const list = cells.Handles<draw.Item>()
-            list.Add(draw.FormatsImageItem(values.OctetsOfBytes(png), 0.0, 0.0).base.base.Clone())
+            list.Add(draw.FormatsImageItem(values.OctetsOfBytes(png), 0.0, 0.0).Base.Base.Clone())
             return list
         }
         const text = appcore.ClipboardText(clipboard) else { return cells.NullList<draw.Item>() }
@@ -273,13 +274,13 @@ fn DrawClipboardPaste(clipboard sit.Clipboard, doc draw.Document) cells.List<dra
         }
         const s = draw.NewShape("text", 0.0, 0.0, 200.0, 30.0)
         draw.ShapeLibraryApplyDefaults(s)
-        s.base.SetText(strings.Copy(t))
-        s.base.Style().SetHalign(draw.TextHAlign.Left)
-        const block = draw.SvgWriterMeasure(s.base.Style(), t, 400.0, true, cells.NullList<draw.TextRun>())
+        s.Base.SetText(strings.Copy(t))
+        s.Base.Style().SetHalign(draw.TextHAlign.Left)
+        const block = draw.SvgWriterMeasure(s.Base.Style(), t, 400.0, true, cells.NullList<draw.TextRun>())
         s.SetW(numeric.Max(block.Width() + 12.0, 40.0))
         s.SetH(numeric.Max(block.Height() + 8.0, 24.0))
         const list = cells.Handles<draw.Item>()
-        list.Add(s.base.Clone())
+        list.Add(s.Base.Clone())
         return list
     }
     match failure {

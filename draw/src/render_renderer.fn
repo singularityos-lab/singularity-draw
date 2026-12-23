@@ -216,7 +216,7 @@ fn RendererDrawPageItems(cr sit.Canvas, page Page, opts RenderOptions) void {
         if !page.ItemPrintable(it) if opts.Print() else !page.ItemVisible(it) continue
         const ras = it.AsRasterItem()
         if !ras.IsNull() {
-            const l = page.LayerOf(ras.base.base.base)
+            const l = page.LayerOf(ras.Base.Base.Base)
             RendererDrawRaster(cr, ras, l.Opacity() if !l.IsNull() else 1.0, l.Blend() if !l.IsNull() else BlendMode.Normal)
             continue
         }
@@ -240,10 +240,10 @@ fn RendererDrawPageItems(cr sit.Canvas, page Page, opts RenderOptions) void {
 fn RendererDrawRaster(cr sit.Canvas, r RasterItem, opacity f64, blend BlendMode) void {
     const surf = r.Pixels()
     cr.Save()
-    cr.Transform(r.base.base.Transform())
-    cr.Rectangle(0.0, 0.0, r.base.base.W(), r.base.base.H())
+    cr.Transform(r.Base.Base.Transform())
+    cr.Rectangle(0.0, 0.0, r.Base.Base.W(), r.Base.Base.H())
     cr.Clip()
-    cr.Scale(r.base.base.W() / f64.From(surf.Width()), r.base.base.H() / f64.From(surf.Height()))
+    cr.Scale(r.Base.Base.W() / f64.From(surf.Width()), r.Base.Base.H() / f64.From(surf.Height()))
     cr.SetSourceSurface(surf.Surface(), 0.0, 0.0)
     var dx = 1.0
     var dy = 0.0
@@ -253,7 +253,7 @@ fn RendererDrawRaster(cr sit.Canvas, r RasterItem, opacity f64, blend BlendMode)
     const zoom = numeric.Hypot(dx, dy)
     drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Nearest if zoom >= 2.0 else sit.CanvasFilter.Good)
     cr.SetOperator(blend.ToOperator())
-    cr.PaintWithAlpha(numeric.Clamp(opacity * r.base.base.base.Style().Opacity(), 0.0, 1.0))
+    cr.PaintWithAlpha(numeric.Clamp(opacity * r.Base.Base.Base.Style().Opacity(), 0.0, 1.0))
     cr.Restore()
 }
 
@@ -274,7 +274,7 @@ fn RendererDrawItem(cr sit.Canvas, it Item, opts RenderOptions) void {
         for c in g.Children().Items() {
             RendererDrawItem(cr, c, opts)
         }
-        if g.base.Text() != "" && !cells.IsText(opts.EditingId(), g.base.IdValue()) {
+        if g.Base.Text() != "" && !cells.IsText(opts.EditingId(), g.Base.IdValue()) {
             RendererDrawGroupText(cr, g)
         }
         return
@@ -361,7 +361,7 @@ fn RendererDrawShadow(cr sit.Canvas, st Style, paths cells.List<PathData>, close
 }
 
 fn RendererDrawShape(cr sit.Canvas, s Shape, opts RenderOptions) void {
-    const st = s.base.Style()
+    const st = s.Base.Style()
     const geo = s.Geometry()
     const op = numeric.Clamp(st.Opacity(), 0.0, 1.0)
     if st.Shadow() {
@@ -380,12 +380,12 @@ fn RendererDrawShape(cr sit.Canvas, s Shape, opts RenderOptions) void {
         cr.Save()
         cr.Translate(st.ShadowDx(), st.ShadowDy())
         cr.Transform(s.Transform())
-        RendererDrawShadow(cr, st, shadowPaths, anyClosed || s.base.IsImageShape() || s.base.IsTableShape())
+        RendererDrawShadow(cr, st, shadowPaths, anyClosed || s.Base.IsImageShape() || s.Base.IsTableShape())
         cr.Restore()
     }
     cr.Save()
     cr.Transform(s.Transform())
-    const img = s.base.AsImageShape()
+    const img = s.Base.AsImageShape()
     if !img.IsNull() {
         RendererDrawImage(cr, img, op)
     }
@@ -471,16 +471,16 @@ fn RendererDrawShape(cr sit.Canvas, s Shape, opts RenderOptions) void {
         RendererSetStroke(cr, st, op)
         cr.Stroke()
     }
-    const ps = s.base.AsPathShape()
+    const ps = s.Base.AsPathShape()
     if !ps.IsNull() && !ps.IsClosed() || s.Kind() == "line-shape" {
         const p = ps.LocalPath() if !ps.IsNull() else geo.Parts().At(0).Path()
         RendererDrawPathArrows(cr, p, st, op)
     }
-    const tb = s.base.AsTableShape()
+    const tb = s.Base.AsTableShape()
     if !tb.IsNull() {
         RendererDrawTable(cr, tb, op)
     }
-    const gantt = s.base.AsGanttShape()
+    const gantt = s.Base.AsGanttShape()
     if !gantt.IsNull() {
         gantt.DrawContent(cr)
     }
@@ -488,7 +488,7 @@ fn RendererDrawShape(cr sit.Canvas, s Shape, opts RenderOptions) void {
         RendererDrawOrgPhoto(cr, s)
     }
     cr.Restore()
-    if tb.IsNull() && !cells.IsText(opts.EditingId(), s.base.IdValue()) {
+    if tb.IsNull() && !cells.IsText(opts.EditingId(), s.Base.IdValue()) {
         RendererDrawShapeText(cr, s, geo)
     }
 }
@@ -500,17 +500,17 @@ fn RendererDrawDecorations(cr sit.Canvas, page Page, opts RenderOptions) void {
 fn RendererDrawCalloutLeaders(cr sit.Canvas, page Page) void {
     for it in page.AllItems().Items() {
         const s = it.AsShape()
-        if s.IsNull() || s.CalloutTarget() == "" || !page.ItemVisible(page.TopLevel(s.base)) continue
+        if s.IsNull() || s.CalloutTarget() == "" || !page.ItemVisible(page.TopLevel(s.Base)) continue
         const t = page.Find(s.CalloutTarget()).AsShape()
         if t.IsNull() continue
         const tb = t.Bounds()
         const from = RouterPerimeterRect(s.Bounds(), NewPoint(tb.Cx(), tb.Cy()))
         const to = RouterPerimeter(t, NewPoint(s.Cx(), s.Cy()))
         var sc = ZeroRgba()
-        if !ColorsParse(.Some("#4a5561") if IsNone(.Some(s.base.Style().Stroke())) else .Some(s.base.Style().Stroke()), &sc) continue
+        if !ColorsParse(.Some("#4a5561") if IsNone(.Some(s.Base.Style().Stroke())) else .Some(s.Base.Style().Stroke()), &sc) continue
         cr.Save()
-        sc.Apply(cr, s.base.Style().Opacity())
-        cr.SetLineWidth(numeric.Max(s.base.Style().StrokeWidth(), 1.0))
+        sc.Apply(cr, s.Base.Style().Opacity())
+        cr.SetLineWidth(numeric.Max(s.Base.Style().StrokeWidth(), 1.0))
         cr.SetSolid()
         cr.MoveTo(from.X, from.Y)
         cr.LineTo(to.X, to.Y)
@@ -524,23 +524,23 @@ fn RendererDrawCalloutLeaders(cr sit.Canvas, page Page) void {
 fn RendererDrawImage(cr sit.Canvas, img ImageShape, op f64) void {
     const pix = RendererPixbufFor(img)
     if pix.IsNull() {
-        cr.Rectangle(0.0, 0.0, img.base.W(), img.base.H())
+        cr.Rectangle(0.0, 0.0, img.Base.W(), img.Base.H())
         cr.SetSourceRgba(0.5, 0.5, 0.5, 0.2)
         cr.Fill()
         cr.MoveTo(0.0, 0.0)
-        cr.LineTo(img.base.W(), img.base.H())
-        cr.MoveTo(img.base.W(), 0.0)
-        cr.LineTo(0.0, img.base.H())
+        cr.LineTo(img.Base.W(), img.Base.H())
+        cr.MoveTo(img.Base.W(), 0.0)
+        cr.LineTo(0.0, img.Base.H())
         cr.SetSourceRgba(0.5, 0.5, 0.5, 0.6)
         cr.SetLineWidth(1.0)
         cr.Stroke()
         return
     }
     cr.Save()
-    cr.Rectangle(0.0, 0.0, img.base.W(), img.base.H())
+    cr.Rectangle(0.0, 0.0, img.Base.W(), img.Base.H())
     cr.Clip()
-    const sx = img.base.W() / f64.From(pix.Width())
-    const sy = img.base.H() / f64.From(pix.Height())
+    const sx = img.Base.W() / f64.From(pix.Width())
+    const sy = img.Base.H() / f64.From(pix.Height())
     cr.Scale(sx, sy)
     cr.SetSourceSurface(pix.Surface(), 0.0, 0.0)
     const pat = drawing.SourceOf(cr)
@@ -588,7 +588,7 @@ fn RendererPhotoPath(it Item) Option<String> {
 }
 
 fn RendererDrawOrgPhoto(cr sit.Canvas, s Shape) void {
-    var path = RendererPhotoPath(s.base)
+    var path = RendererPhotoPath(s.Base)
     if path.IsNone() return
     if strings.StartsWith(cells.OrEmpty(path), "file://") {
         path = values.EitherText(platform.FileForUri(cells.OrEmpty(path)).GetPath(), cells.CopyOption(path))
@@ -628,11 +628,11 @@ fn RendererDrawOrgPhoto(cr sit.Canvas, s Shape) void {
 }
 
 fn RendererDrawGroupText(cr sit.Canvas, g Group) void {
-    const text = g.base.DisplayText()
+    const text = g.Base.DisplayText()
     const b = g.Bounds()
     if text == "" || b.IsEmpty() return
-    const st = g.base.Style()
-    const layout = RendererItemLayout(cr, g.base, st, text, b.W - 8.0, st.Wrap())
+    const st = g.Base.Style()
+    const layout = RendererItemLayout(cr, g.Base, st, text, b.W - 8.0, st.Wrap())
     var lw = 0
     var lh = 0
     const size = layout.PixelSize()
@@ -746,9 +746,9 @@ fn RendererTextRectFor(s Shape, geo Geometry) Rect {
 }
 
 fn RendererDrawShapeText(cr sit.Canvas, s Shape, geo Geometry) void {
-    const text = s.base.DisplayText()
+    const text = s.Base.DisplayText()
     if text == "" return
-    const st = s.base.Style()
+    const st = s.Base.Style()
     cr.Save()
     cr.Transform(RendererTextMatrix(s))
     var r = RendererTextRectFor(s, geo)
@@ -771,7 +771,7 @@ fn RendererDrawShapeText(cr sit.Canvas, s Shape, geo Geometry) void {
         cr.Restore()
         return
     }
-    const runs = s.base.RichRuns() if text == s.base.Text() else cells.NullList<TextRun>()
+    const runs = s.Base.RichRuns() if text == s.Base.Text() else cells.NullList<TextRun>()
     const layout = RendererCachedLayout(cr, st, text, r.W, st.Wrap()) if runs.IsNull() else RendererMakeLayout(cr, st, text, r.W, st.Wrap())
     if !runs.IsNull() {
         Apply(layout, runs)
@@ -858,7 +858,7 @@ fn RendererUnderlineMisspelled(cr sit.Canvas, layout drawing.TextLayout, text St
 
 fn RendererDrawOrgText(cr sit.Canvas, s Shape, text String, r Rect, tc Rgba) void {
     const lines = cells.Split(text, "\n", 2)
-    const st = s.base.Style()
+    const st = s.Base.Style()
     const titleStyle = st.Copy()
     titleStyle.SetBold(true)
     titleStyle.SetHalign(TextHAlign.Left)
@@ -893,7 +893,7 @@ fn RendererDrawOrgText(cr sit.Canvas, s Shape, text String, r Rect, tc Rgba) voi
 }
 
 fn RendererDrawCompartments(cr sit.Canvas, s Shape, text String, tc Rgba) void {
-    const st = s.base.Style()
+    const st = s.Base.Style()
     const sections = cells.Texts()
     const cur = cells.NewWriter()
     for line in cells.Split(text, "\n", 0).Items() {
@@ -942,12 +942,12 @@ fn RendererDrawCompartments(cr sit.Canvas, s Shape, text String, tc Rgba) void {
 }
 
 fn RendererDrawTable(cr sit.Canvas, t TableShape, op f64) void {
-    const st = t.base.base.Style()
+    const st = t.Base.Base.Style()
     if t.HeaderRow() && t.Rows() > 0 {
         var hf = ZeroRgba()
         if ColorsParse(.Some(t.HeaderFill()), &hf) {
             hf.Apply(cr, op)
-            cr.Rectangle(0.0, 0.0, t.base.W(), t.RowY(1))
+            cr.Rectangle(0.0, 0.0, t.Base.W(), t.RowY(1))
             cr.Fill()
         }
     }
@@ -959,18 +959,18 @@ fn RendererDrawTable(cr sit.Canvas, t TableShape, op f64) void {
         var r = 1
         while r < t.Rows() {
             cr.MoveTo(0.0, t.RowY(r))
-            cr.LineTo(t.base.W(), t.RowY(r))
+            cr.LineTo(t.Base.W(), t.RowY(r))
             r += 1
         }
         var c = 1
         while c < t.Cols() {
             cr.MoveTo(t.ColX(c), 0.0)
-            cr.LineTo(t.ColX(c), t.base.H())
+            cr.LineTo(t.ColX(c), t.Base.H())
             c += 1
         }
         cr.Stroke()
         cr.SetLineWidth(st.StrokeWidth())
-        cr.Rectangle(0.0, 0.0, t.base.W(), t.base.H())
+        cr.Rectangle(0.0, 0.0, t.Base.W(), t.Base.H())
         cr.Stroke()
     }
     var tc = ZeroRgba()
@@ -1254,7 +1254,7 @@ fn RendererDrawArrow(cr sit.Canvas, tip Point, dir Point, k ArrowKind, st Style,
 }
 
 fn RendererDrawConnector(cr sit.Canvas, c Connector, opts RenderOptions) void {
-    const st = c.base.Style()
+    const st = c.Base.Style()
     const op = numeric.Clamp(st.Opacity(), 0.0, 1.0)
     const path = c.Path()
     var drawn = RendererShorten(path, RendererArrowLength(st.ArrowStart(), st) * 0.8, RendererArrowLength(st.ArrowEnd(), st) * 0.8)
@@ -1282,16 +1282,16 @@ fn RendererDrawConnector(cr sit.Canvas, c Connector, opts RenderOptions) void {
         cr.Restore()
         RendererDrawPathArrows(cr, path, st, op)
     }
-    if !cells.IsText(opts.EditingId(), c.base.IdValue()) {
+    if !cells.IsText(opts.EditingId(), c.Base.IdValue()) {
         RendererDrawConnectorLabel(cr, c)
     }
 }
 
 fn RendererConnectorLabelRect(cr sit.Canvas, c Connector) Rect {
-    const text = c.base.DisplayText()
+    const text = c.Base.DisplayText()
     const p = c.LabelPoint()
     if text == "" return NewRect(p.X, p.Y, 0.0, 0.0)
-    const layout = RendererItemLayout(cr, c.base, c.base.Style(), text, 0.0, false)
+    const layout = RendererItemLayout(cr, c.Base, c.Base.Style(), text, 0.0, false)
     var lw = 0
     var lh = 0
     const size = layout.PixelSize()
@@ -1301,11 +1301,11 @@ fn RendererConnectorLabelRect(cr sit.Canvas, c Connector) Rect {
 }
 
 fn RendererDrawConnectorLabel(cr sit.Canvas, c Connector) void {
-    const text = c.base.DisplayText()
+    const text = c.Base.DisplayText()
     if text == "" return
-    const st = c.base.Style()
+    const st = c.Base.Style()
     const p = c.LabelPoint()
-    const layout = RendererItemLayout(cr, c.base, st, text, 0.0, false)
+    const layout = RendererItemLayout(cr, c.Base, st, text, 0.0, false)
     var lw = 0
     var lh = 0
     const size = layout.PixelSize()

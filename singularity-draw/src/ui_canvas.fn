@@ -12,6 +12,7 @@ import sinty.platform
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct canvasQuickShapesRequested {
@@ -307,7 +308,7 @@ struct canvasData {
     startBounds cells.Map<draw.Item, draw.Rect>
     accent String
     dark bool
-    pageTiles Option<sinty.TileCache>
+    pageTiles shared.Shared<sinty.TileCache>
     viewMoved bool
     overlayOnly bool
     contentDirty bool
@@ -343,7 +344,7 @@ struct canvasData {
 }
 
 struct Canvas implements cells.Handle<Canvas> {
-    native Option<sit.DrawingArea>
+    native Option<sit.CustomWidget>
     cell cells.Cell<canvasData>
 
     fn Clone(self) Canvas { Canvas { native = self.native cell = self.cell.Clone() } }
@@ -354,7 +355,7 @@ struct Canvas implements cells.Handle<Canvas> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn base(self) sit.DrawingArea { values.Must(self.native) }
+    fn base(self) sit.CustomWidget { values.Must(self.native) }
 
     fn OriginX(self) f64 { cells.Read(self.cell, fn(data canvasData) f64 { data.originX }) }
 
@@ -576,9 +577,7 @@ struct Canvas implements cells.Handle<Canvas> {
 
     fn SetDark(self, value bool) void { self.cell.Edit(fn(&data canvasData) void capture(value) { data.dark = value }) }
 
-    fn PageTiles(self) sinty.TileCache { cells.Read(self.cell, fn(data canvasData) sinty.TileCache { values.Must(data.pageTiles) }) }
-
-    fn SetPageTiles(self, value sinty.TileCache) void { self.cell.Edit(fn(&data canvasData) void capture(value) { data.pageTiles = .Some(value) }) }
+    fn PageTiles(self) shared.Shared<sinty.TileCache> { cells.Read(self.cell, fn(data canvasData) shared.Shared<sinty.TileCache> { data.pageTiles.Clone() }) }
 
     fn ViewMoved(self) bool { cells.Read(self.cell, fn(data canvasData) bool { data.viewMoved }) }
 
@@ -782,10 +781,10 @@ struct Canvas implements cells.Handle<Canvas> {
                 changed = true
             }
         }
-        if !self.NodeTarget().IsNull() && !self.Page().Find(self.NodeTarget().base.base.IdValue()).Same(self.NodeTarget().base.base) {
+        if !self.NodeTarget().IsNull() && !self.Page().Find(self.NodeTarget().Base.Base.IdValue()).Same(self.NodeTarget().Base.Base) {
             self.SetNodeTarget(draw.NoPathShape())
         }
-        if !self.HoverShape().IsNull() && !self.Page().Find(self.HoverShape().base.IdValue()).Same(self.HoverShape().base) {
+        if !self.HoverShape().IsNull() && !self.Page().Find(self.HoverShape().Base.IdValue()).Same(self.HoverShape().Base) {
             self.SetHoverShape(draw.NoShape())
         }
         if changed {
@@ -966,7 +965,7 @@ struct Canvas implements cells.Handle<Canvas> {
         snapshot.AppendColor(back, bounds.X, bounds.Y, bounds.Width, bounds.Height)
         const stateValue = format.U64(self.Page().Id()) + "|" + values.General(self.Zoom(), 6) + "|" + format.I32(1 if self.Dark() else 0) + "|" + format.I32(1 if self.ShowGrid() && !self.PaintActive() else 0) + "|" + cells.Or(self.EditingId(), "") + "|" + format.I32(1 if self.CheckSpelling() else 0)
         if !self.ViewMoved() && !self.OverlayOnly() || self.ContentDirty() || self.PaintActive() || stateValue != self.TilesState() {
-            self.PageTiles().Invalidate()
+            self.PageTiles().With(fn(tiles sinty.TileCache) void { tiles.Invalidate() })
             self.SetItemsRecording(drawing.NoPicture())
         }
         self.SetViewMoved(false)
@@ -974,9 +973,15 @@ struct Canvas implements cells.Handle<Canvas> {
         self.SetContentDirty(false)
         self.SetTilesState(strings.Copy(stateValue))
         const owner = self.Clone()
-        self.PageTiles().Snapshot(snapshot, self.base(), sinty.Bounds { X = bounds.X Y = bounds.Y Width = bounds.Width Height = bounds.Height }, self.OriginX() * self.Zoom(), self.OriginY() * self.Zoom(), fn(cr sit.Canvas, x f64, y f64, w f64, h f64) void capture($owner) {
-            cr.Scale(owner.Zoom(), owner.Zoom())
-            owner.DrawPageLayer(cr, draw.NewRect(x / owner.Zoom(), y / owner.Zoom(), w / owner.Zoom(), h / owner.Zoom()))
+        const area = self.base()
+        const viewport = sinty.Bounds { X = bounds.X Y = bounds.Y Width = bounds.Width Height = bounds.Height }
+        const left = self.OriginX() * self.Zoom()
+        const top = self.OriginY() * self.Zoom()
+        self.PageTiles().With(fn(tiles sinty.TileCache) void capture(snapshot, area, viewport, left, top, owner) {
+            tiles.Snapshot(sinty.Snapshot { Native = snapshot.Unowned() }, area, viewport, left, top, fn(cr sit.Canvas, x f64, y f64, w f64, h f64) void capture(owner) {
+                cr.Scale(owner.Zoom(), owner.Zoom())
+                owner.DrawPageLayer(cr, draw.NewRect(x / owner.Zoom(), y / owner.Zoom(), w / owner.Zoom(), h / owner.Zoom()))
+            })
         })
         const scale = sinty.DeviceScale(self.base())
         const over = self.Clone()
@@ -1031,7 +1036,7 @@ struct Canvas implements cells.Handle<Canvas> {
         opts.SetSpelling(self.CheckSpelling())
         const sc = sinty.DefaultSpellChecker()
         if self.CheckSpelling() && sc.Enabled() && sc.Available() {
-            draw.SetRendererSpeller(draw.NewSpellFunc(fn(w String) bool capture(sc) {
+            draw.SetRendererSpeller(draw.NewSpellFunc(fn(w String) bool capture($sc) {
                 sc.Check(w)
             }))
         }
@@ -1482,7 +1487,7 @@ struct Canvas implements cells.Handle<Canvas> {
 
     fn ControlAt(self, x f64, y f64) i32 {
         const s = self.SingleShape()
-        if s.IsNull() || self.Page().ItemLocked(s.base) return -1
+        if s.IsNull() || self.Page().ItemLocked(s.Base) return -1
         const pts = draw.SheetEvalControlPoints(s)
         for i in range(0, pts.Size(), 1) {
             if self.PointNear(pts.At(i), x, y, 7.0) return i
@@ -1655,7 +1660,7 @@ struct Canvas implements cells.Handle<Canvas> {
             if !g.IsNull() {
                 for j in range(g.Children().Size() - 1, 0 - 1, -1) {
                     const cs = g.Children().At(j).AsShape()
-                    if !cs.IsNull() && !cs.base.Same(exclude) && cs.Hit(x, y, self.Tol()) return cs.Clone()
+                    if !cs.IsNull() && !cs.Base.Same(exclude) && cs.Hit(x, y, self.Tol()) return cs.Clone()
                 }
                 continue
             }
@@ -1696,10 +1701,10 @@ struct Canvas implements cells.Handle<Canvas> {
             if holds {
                 const found2 = s.Clone()
                 const found = old.Clone()
-                holds = self.Selection().Contains(self.Page().TopLevel((found2.Clone() if !found2.IsNull() else found.Clone() if !found.IsNull() else draw.NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)).base))
+                holds = self.Selection().Contains(self.Page().TopLevel((found2.Clone() if !found2.IsNull() else found.Clone() if !found.IsNull() else draw.NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)).Base))
             }
             const selected = holds
-            if !s.IsNull() && !selected && !self.Page().ItemLocked(self.Page().TopLevel(s.base)) {
+            if !s.IsNull() && !selected && !self.Page().ItemLocked(self.Page().TopLevel(s.Base)) {
                 self.SetHoverShape(s.Clone())
                 self.SetHoverPort(self.PortAt(s, p.X, p.Y))
             }
@@ -1767,10 +1772,10 @@ struct Canvas implements cells.Handle<Canvas> {
             self.SetHoverArrow(self.ArrowAt(x, y))
             if self.HoverArrow() < 0 {
                 var s = self.ShapeAt(x, y, draw.NoItem())
-                if !s.IsNull() && (s.IsContainer() || s.Kind() == "text" || s.base.IsImageShape() || s.base.IsTableShape() || s.base.IsGanttShape() || self.Page().ItemLocked(self.Page().TopLevel(s.base))) {
+                if !s.IsNull() && (s.IsContainer() || s.Kind() == "text" || s.Base.IsImageShape() || s.Base.IsTableShape() || s.Base.IsGanttShape() || self.Page().ItemLocked(self.Page().TopLevel(s.Base))) {
                     s = draw.NoShape()
                 }
-                if s.IsNull() && !self.ArrowShape().IsNull() && self.ArrowShape().Bounds().Inflate(34.0 / self.Zoom()).Contains(x, y) && self.Page().Find(self.ArrowShape().base.IdValue()).Same(self.ArrowShape().base) {
+                if s.IsNull() && !self.ArrowShape().IsNull() && self.ArrowShape().Bounds().Inflate(34.0 / self.Zoom()).Contains(x, y) && self.Page().Find(self.ArrowShape().Base.IdValue()).Same(self.ArrowShape().Base) {
                     s = self.ArrowShape()
                 }
                 self.SetArrowShape(s.Clone())
@@ -1832,9 +1837,9 @@ struct Canvas implements cells.Handle<Canvas> {
         }
         for it in self.Page().Items().Items() {
             const c = it.AsConnector()
-            if c.IsNull() || c.base.Text() == "" continue
+            if c.IsNull() || c.Base.Text() == "" continue
             const lp = c.LabelPoint()
-            if numeric.Hypot(lp.X - x, lp.Y - y) < 12.0 / self.Zoom() return c.base.Clone()
+            if numeric.Hypot(lp.X - x, lp.Y - y) < 12.0 / self.Zoom() return c.Base.Clone()
         }
         return draw.NoItem()
     }
@@ -1920,17 +1925,17 @@ struct Canvas implements cells.Handle<Canvas> {
             const target = self.DeepItemAt(p.X, p.Y)
             if target.IsNull() return
             const ps = target.AsPathShape()
-            if !ps.IsNull() && ps.base.base.Text() == "" {
+            if !ps.IsNull() && ps.Base.Base.Text() == "" {
                 self.EnterNodeEdit(ps)
                 return
             }
             const tb = target.AsTableShape()
             if !tb.IsNull() {
-                const l = tb.base.ToLocal(p.X, p.Y)
+                const l = tb.Base.ToLocal(p.X, p.Y)
                 var row = 0
                 var colValue = 0
                 if tb.CellAt(l.X, l.Y, &row, &colValue) {
-                    self.EmitEditTextRequested(tb.base.base, row, colValue)
+                    self.EmitEditTextRequested(tb.Base.Base, row, colValue)
                     return
                 }
             }
@@ -1942,7 +1947,7 @@ struct Canvas implements cells.Handle<Canvas> {
 
     fn DeepItemAt(self, x f64, y f64) draw.Item {
         const s = self.ShapeAt(x, y, draw.NoItem())
-        if !s.IsNull() return s.base.Clone()
+        if !s.IsNull() return s.Base.Clone()
         return self.ItemAt(x, y)
     }
 
@@ -2050,7 +2055,7 @@ struct Canvas implements cells.Handle<Canvas> {
             self.base().QueueDraw()
         }
         const conn = self.SingleConnector()
-        if !conn.IsNull() && conn.Points().Size() >= 2 && !self.Page().ItemLocked(conn.base) {
+        if !conn.IsNull() && conn.Points().Size() >= 2 && !self.Page().ItemLocked(conn.Base) {
             if self.PointNear(conn.Points().At(0), p.X, p.Y, 7.0) || self.PointNear(conn.Points().At(conn.Points().Size() - 1), p.X, p.Y, 7.0) {
                 self.SetDragConnector(conn.Clone())
                 self.SetDragSrcEnd(self.PointNear(conn.Points().At(0), p.X, p.Y, 7.0))
@@ -2181,8 +2186,8 @@ struct Canvas implements cells.Handle<Canvas> {
             const s = it.AsShape()
             if !s.IsNull() && s.IsContainer() {
                 for m in self.Doc().MembersRecursive(s).Items() {
-                    if !self.MoveSet().Contains(m.base) {
-                        self.MoveSet().Add(m.base.Clone())
+                    if !self.MoveSet().Contains(m.Base) {
+                        self.MoveSet().Add(m.Base.Clone())
                     }
                 }
             }
@@ -2193,8 +2198,8 @@ struct Canvas implements cells.Handle<Canvas> {
         }
         for it3 in self.Page().AllItems().Items() {
             const cs = it3.AsShape()
-            if !cs.IsNull() && cs.CalloutTarget() != "" && ids.Has(cs.CalloutTarget()) && !self.MoveSet().Contains(cs.base) {
-                self.MoveSet().Add(cs.base.Clone())
+            if !cs.IsNull() && cs.CalloutTarget() != "" && ids.Has(cs.CalloutTarget()) && !self.MoveSet().Contains(cs.Base) {
+                self.MoveSet().Add(cs.Base.Clone())
             }
         }
         self.SetDragStartBounds(draw.DocumentSelectionBounds(self.Selection()))
@@ -2217,7 +2222,7 @@ struct Canvas implements cells.Handle<Canvas> {
         self.SetDragConnector(draw.NewConnector())
         self.DragConnector().SetRoute(self.DefaultRoute())
         if !s.IsNull() {
-            self.DragConnector().Src().SetItemId(s.base.IdValue())
+            self.DragConnector().Src().SetItemId(s.Base.IdValue())
             const port = self.PortAt(s, x, y)
             self.DragConnector().Src().SetPort(port)
             const anchor = s.PortPoint(port) if port >= 0 else draw.NewPoint(s.Cx(), s.Cy())
@@ -2296,7 +2301,7 @@ struct Canvas implements cells.Handle<Canvas> {
         }
         if subject == DragMode.Freehand {
             const last Option<draw.Point> = .Some(self.FreehandPts().At(self.FreehandPts().Size() - 1))
-            if numeric.Hypot(draw.ValuePoint(last).X - p.X, draw.ValuePoint(last).Y - p.Y) * self.Zoom() > 2.0 {
+            if numeric.Hypot(values.Must(last).X - p.X, values.Must(last).Y - p.Y) * self.Zoom() > 2.0 {
                 self.FreehandPts().Add(p)
             }
         }
@@ -2341,8 +2346,8 @@ struct Canvas implements cells.Handle<Canvas> {
     fn DragEndpoint(self) void {
         const c = self.DragConnector()
         const e = c.Src() if self.DragSrcEnd() else c.Dst()
-        if !self.HoverShape().IsNull() && self.HoverShape().base.IdValue() != (c.Dst().ItemId() if self.DragSrcEnd() else c.Src().ItemId()) {
-            e.SetItemId(self.HoverShape().base.IdValue())
+        if !self.HoverShape().IsNull() && self.HoverShape().Base.IdValue() != (c.Dst().ItemId() if self.DragSrcEnd() else c.Src().ItemId()) {
+            e.SetItemId(self.HoverShape().Base.IdValue())
             e.SetPort(self.HoverPort())
         } else {
             e.SetItemId("")
@@ -2409,7 +2414,7 @@ struct Canvas implements cells.Handle<Canvas> {
         if self.Page().Connectors().Size() < 150 {
             draw.RouterRouteAll(self.Page())
         } else {
-            draw.RouterRouteAttached(self.Page(), ids)
+            draw.RouterRouteAttached(self.Page(), ids.Keys())
         }
     }
 
@@ -2425,11 +2430,12 @@ struct Canvas implements cells.Handle<Canvas> {
         var gy = 0.0
         var gxr Option<draw.Rect> = .None
         var gyr Option<draw.Rect> = .None
+        const probe = draw.NewRect(r.X, r.Y, r.W, r.H)
         const others = cells.NewList<draw.Rect>(fn(value draw.Rect) draw.Rect { value }, fn(left draw.Rect, right draw.Rect) bool { false })
         for it in self.Page().Items().Items() {
             if self.Selection().Contains(it) || !self.MoveSet().IsNull() && self.MoveSet().Contains(it) || it.IsConnector() || !self.Page().ItemVisible(it) continue
             const b = it.Bounds()
-            if !b.Inflate(600.0 / self.Zoom()).Intersects(r) continue
+            if !b.Inflate(600.0 / self.Zoom()).Intersects(probe) continue
             others.Add(b)
         }
         others.Add(draw.NewRect(0.0, 0.0, self.Page().Width(), self.Page().Height()))
@@ -2477,12 +2483,12 @@ struct Canvas implements cells.Handle<Canvas> {
         if numeric.Abs(bestDx) <= threshold {
             r.X = r.X + bestDx
             snappedX = true
-            self.Guides().Add(NewGuide(true, gx, numeric.Min(r.Y, draw.ValueRect(gxr).Y) - 10.0 / self.Zoom(), numeric.Max(r.Y2(), draw.ValueRect(gxr).Y2()) + 10.0 / self.Zoom()))
+            self.Guides().Add(NewGuide(true, gx, numeric.Min(r.Y, values.Must(gxr).Y) - 10.0 / self.Zoom(), numeric.Max(r.Y2(), values.Must(gxr).Y2()) + 10.0 / self.Zoom()))
         }
         if numeric.Abs(bestDy) <= threshold {
             r.Y = r.Y + bestDy
             snappedY = true
-            self.Guides().Add(NewGuide(false, gy, numeric.Min(r.X, draw.ValueRect(gyr).X) - 10.0 / self.Zoom(), numeric.Max(r.X2(), draw.ValueRect(gyr).X2()) + 10.0 / self.Zoom()))
+            self.Guides().Add(NewGuide(false, gy, numeric.Min(r.X, values.Must(gyr).X) - 10.0 / self.Zoom(), numeric.Max(r.X2(), values.Must(gyr).X2()) + 10.0 / self.Zoom()))
         }
     }
 
@@ -2780,10 +2786,10 @@ struct Canvas implements cells.Handle<Canvas> {
         }
         const c = draw.NewConnector()
         c.SetRoute(self.DefaultRoute())
-        c.Src().SetItemId(src.base.IdValue())
+        c.Src().SetItemId(src.Base.IdValue())
         c.Src().SetPort(self.PortToward(src, dir))
         if !self.HoverShape().IsNull() && !self.HoverShape().Same(src) {
-            c.Dst().SetItemId(self.HoverShape().base.IdValue())
+            c.Dst().SetItemId(self.HoverShape().Base.IdValue())
             c.Dst().SetPort(self.HoverPort())
         } else {
             const sp = self.SnapPoint(self.CurX(), self.CurY())
@@ -2791,11 +2797,11 @@ struct Canvas implements cells.Handle<Canvas> {
             c.Dst().SetY(sp.Y)
         }
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Add Connector"))
-        self.Doc().AddItem(c.base, -1)
-        draw.ThemeStyleNewItem(self.Doc(), c.base)
+        self.Doc().AddItem(c.Base, -1)
+        draw.ThemeStyleNewItem(self.Doc(), c.Base)
         self.Doc().Commit()
         self.SetHoverShape(draw.NoShape())
-        self.SelectOne(c.base)
+        self.SelectOne(c.Base)
     }
 
     fn PortToward(self, s draw.Shape, dir i32) i32 {
@@ -2824,7 +2830,7 @@ struct Canvas implements cells.Handle<Canvas> {
         var best = numeric.Infinity()
         for it in self.Page().Items().Items() {
             const o = it.AsShape()
-            if o.IsNull() || o.Same(src) || o.IsContainer() || !self.Page().ItemVisible(o.base) continue
+            if o.IsNull() || o.Same(src) || o.IsContainer() || !self.Page().ItemVisible(o.Base) continue
             const ox = o.Cx() - src.Cx()
             const oy = o.Cy() - src.Cy()
             const along = ox * dx.At(dir) + oy * dy.At(dir)
@@ -2845,11 +2851,11 @@ struct Canvas implements cells.Handle<Canvas> {
             var ns = draw.NoShape()
             if kind.IsNone() {
                 ns = src.Duplicate().AsShape()
-                ns.base.SetIdValue("")
-                ns.base.SetText(draw.ShapeLibraryDefaultText(ns.Kind()))
-                ns.base.Fields().Clear()
-                ns.base.SetSheet(draw.NoShapeSheet())
-                ns.base.SetDataKey("")
+                ns.Base.SetIdValue("")
+                ns.Base.SetText(draw.ShapeLibraryDefaultText(ns.Kind()))
+                ns.Base.Fields().Clear()
+                ns.Base.SetSheet(draw.NoShapeSheet())
+                ns.Base.SetDataKey("")
             } else {
                 const e = draw.ShapeLibraryFind(k)
                 ns = self.CreateShape(k, draw.NewRect(0.0, 0.0, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0))
@@ -2863,24 +2869,24 @@ struct Canvas implements cells.Handle<Canvas> {
             } else {
                 ns.SetY(src.Cy() - ns.H() / 2.0)
             }
-            self.Doc().AddItem(ns.base, -1)
+            self.Doc().AddItem(ns.Base, -1)
             if !kind.IsNone() {
-                draw.ThemeStyleNewItem(self.Doc(), ns.base)
+                draw.ThemeStyleNewItem(self.Doc(), ns.Base)
             }
             target = ns.Clone()
         }
         const c = draw.NewConnector()
         c.SetRoute(self.DefaultRoute())
-        c.Src().SetItemId(src.base.IdValue())
-        c.Dst().SetItemId(target.base.IdValue())
+        c.Src().SetItemId(src.Base.IdValue())
+        c.Dst().SetItemId(target.Base.IdValue())
         c.Src().SetPort(self.PortToward(src, dir))
         c.Dst().SetPort(self.PortToward(target, (dir + 2) % 4))
-        self.Doc().AddItem(c.base, -1)
-        draw.ThemeStyleNewItem(self.Doc(), c.base)
+        self.Doc().AddItem(c.Base, -1)
+        draw.ThemeStyleNewItem(self.Doc(), c.Base)
         self.Doc().Commit()
         self.SetArrowShape(draw.NoShape())
         self.SetHoverArrow(-1)
-        self.SelectOne(target.base)
+        self.SelectOne(target.Base)
         return target
     }
 
@@ -2896,7 +2902,7 @@ struct Canvas implements cells.Handle<Canvas> {
         }
         const existing = self.PortAt(s, x, y)
         if existing >= 0 {
-            self.SelectOne(self.Page().TopLevel(s.base))
+            self.SelectOne(self.Page().TopLevel(s.Base))
             self.SetSelectedPort(existing)
             self.base().QueueDraw()
             return
@@ -2930,7 +2936,7 @@ struct Canvas implements cells.Handle<Canvas> {
         pts.Add(draw.NewPoint(local.X / s.W() if s.W() > 0.0 else 0.5, local.Y / s.H() if s.H() > 0.0 else 0.5))
         s.SetCustomPorts(pts.Copy())
         self.Doc().Commit()
-        self.SelectOne(self.Page().TopLevel(s.base))
+        self.SelectOne(self.Page().TopLevel(s.Base))
         self.SetSelectedPort(pts.Size() - 1)
         self.base().QueueDraw()
     }
@@ -2947,12 +2953,12 @@ struct Canvas implements cells.Handle<Canvas> {
             }
         }
         s.SetCustomPorts(pts.Copy())
-        for c in self.Page().ConnectorsOf(s.base.IdValue()).Items() {
+        for c in self.Page().ConnectorsOf(s.Base.IdValue()).Items() {
             const items = cells.Handles<draw.Endpoint>()
             items.Add(c.Src())
             items.Add(c.Dst())
             for e in items.Items() {
-                if e.ItemId() != s.base.IdValue() continue
+                if e.ItemId() != s.Base.IdValue() continue
                 if e.Port() == self.SelectedPort() {
                     e.SetPort(-1)
                 } else {
@@ -2971,11 +2977,11 @@ struct Canvas implements cells.Handle<Canvas> {
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Reset Connection Points"))
         const n = draw.ShapeLibraryPorts(s.Kind(), s.W(), s.H()).Size()
         s.SetCustomPorts(cells.NullList<draw.Point>())
-        for c in self.Page().ConnectorsOf(s.base.IdValue()).Items() {
-            if c.Src().ItemId() == s.base.IdValue() && c.Src().Port() >= n {
+        for c in self.Page().ConnectorsOf(s.Base.IdValue()).Items() {
+            if c.Src().ItemId() == s.Base.IdValue() && c.Src().Port() >= n {
                 c.Src().SetPort(-1)
             }
-            if c.Dst().ItemId() == s.base.IdValue() && c.Dst().Port() >= n {
+            if c.Dst().ItemId() == s.Base.IdValue() && c.Dst().Port() >= n {
                 c.Dst().SetPort(-1)
             }
         }
@@ -2997,11 +3003,11 @@ struct Canvas implements cells.Handle<Canvas> {
             path.MoveTo(self.PressX(), self.PressY())
             path.LineTo(e.X, e.Y)
             ps.SetPagePath(path)
-            ps.base.base.Style().SetFillKind(draw.FillKind.None)
+            ps.Base.Base.Style().SetFillKind(draw.FillKind.None)
             self.Doc().Begin(i18n.TrIn("singularity-draw", "Draw Line"))
-            self.Doc().AddItem(ps.base.base, -1)
+            self.Doc().AddItem(ps.Base.Base, -1)
             self.Doc().Commit()
-            self.SelectOne(ps.base.base)
+            self.SelectOne(ps.Base.Base)
             self.UseTool(Tool.Select)
             return
         }
@@ -3025,23 +3031,23 @@ struct Canvas implements cells.Handle<Canvas> {
         }
         const s = self.CreateShape(kind, r)
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Insert Shape"))
-        self.Doc().AddItem(s.base, -1)
+        self.Doc().AddItem(s.Base, -1)
         self.Doc().Commit()
-        self.SelectOne(s.base)
+        self.SelectOne(s.Base)
         const was = self.Tool()
         self.UseTool(Tool.Select)
         if was == Tool.Text {
-            self.EmitEditTextRequested(s.base, -1, -1)
+            self.EmitEditTextRequested(s.Base, -1, -1)
         }
     }
 
     fn CreateShape(self, kind String, r draw.Rect) draw.Shape {
         var s = draw.NoShape()
         if kind == "table" {
-            s = draw.NewTableShape(3, 3).base.Clone()
+            s = draw.NewTableShape(3, 3).Base.Clone()
         } else {
             if kind == "gantt" {
-                s = draw.GanttShapeSample().base.Clone()
+                s = draw.GanttShapeSample().Base.Clone()
             } else {
                 s = draw.NewShape(kind, 0.0, 0.0, 120.0, 60.0)
             }
@@ -3050,11 +3056,11 @@ struct Canvas implements cells.Handle<Canvas> {
         if kind != "table" && kind != "gantt" {
             draw.ShapeLibraryApplyDefaults(s)
         }
-        s.base.SetText(draw.ShapeLibraryDefaultText(kind))
+        s.Base.SetText(draw.ShapeLibraryDefaultText(kind))
         if kind == "text" {
-            s.base.SetText("")
+            s.Base.SetText("")
         }
-        draw.ThemeStyleNewItem(self.Doc(), s.base)
+        draw.ThemeStyleNewItem(self.Doc(), s.Base)
         return s
     }
 
@@ -3084,7 +3090,7 @@ struct Canvas implements cells.Handle<Canvas> {
                 self.Doc().AddItem(it2, -1)
             }
             const grp = self.Doc().Group(items)
-            top = grp.base.Clone() if !grp.IsNull() else items.At(0)
+            top = grp.Base.Clone() if !grp.IsNull() else items.At(0)
         }
         self.Doc().Commit()
         self.SelectOne(top)
@@ -3120,24 +3126,24 @@ struct Canvas implements cells.Handle<Canvas> {
         const r = draw.NewRect(self.SnapValue(cx2 - w / 2.0), self.SnapValue(cy2 - h / 2.0), w, h)
         const s = self.CreateShape(kind, r)
         self.Doc().Begin(i18n.Fill1(i18n.TrIn("singularity-draw", "Insert %s"), draw.ShapeLibraryDisplayName(kind)))
-        self.Doc().AddItem(s.base, -1)
+        self.Doc().AddItem(s.Base, -1)
         if !atPoint && self.Selection().Size() == 1 && self.Selection().At(0).IsShape() && !self.Selection().At(0).AsShape().IsContainer() {
             const prev = self.Selection().At(0).AsShape()
             s.SetX(self.SnapValue(prev.X() + prev.W() / 2.0 - w / 2.0))
             s.SetY(self.SnapValue(prev.Y() + prev.H() + 60.0))
             const c = draw.NewConnector()
             c.SetRoute(self.DefaultRoute())
-            c.Src().SetItemId(prev.base.IdValue())
-            c.Dst().SetItemId(s.base.IdValue())
-            self.Doc().AddItem(c.base, -1)
-            draw.ThemeStyleNewItem(self.Doc(), c.base)
+            c.Src().SetItemId(prev.Base.IdValue())
+            c.Dst().SetItemId(s.Base.IdValue())
+            self.Doc().AddItem(c.Base, -1)
+            draw.ThemeStyleNewItem(self.Doc(), c.Base)
             self.Doc().AssignContainer(s)
         }
         if atPoint {
             discard self.SplitConnectorWith(s)
         }
         self.Doc().Commit()
-        self.SelectOne(s.base)
+        self.SelectOne(s.Base)
         return s
     }
 
@@ -3150,8 +3156,8 @@ struct Canvas implements cells.Handle<Canvas> {
             self.SetHoverShape(draw.NoShape())
             return
         }
-        if !self.HoverShape().IsNull() && self.HoverShape().base.IdValue() != c.Src().ItemId() {
-            c.Dst().SetItemId(self.HoverShape().base.IdValue())
+        if !self.HoverShape().IsNull() && self.HoverShape().Base.IdValue() != c.Src().ItemId() {
+            c.Dst().SetItemId(self.HoverShape().Base.IdValue())
             c.Dst().SetPort(self.HoverPort())
         } else {
             const sp = self.SnapPoint(self.CurX(), self.CurY())
@@ -3159,10 +3165,10 @@ struct Canvas implements cells.Handle<Canvas> {
             c.Dst().SetY(sp.Y)
         }
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Add Connector"))
-        self.Doc().AddItem(c.base, -1)
+        self.Doc().AddItem(c.Base, -1)
         self.Doc().Commit()
         self.SetHoverShape(draw.NoShape())
-        self.SelectOne(c.base)
+        self.SelectOne(c.Base)
         if self.Tool() == Tool.Connector && (self.Modifiers() & sit.ModifierTypeControlMask()) == 0 {
             self.UseTool(Tool.Select)
         }
@@ -3181,12 +3187,12 @@ struct Canvas implements cells.Handle<Canvas> {
         const ps = draw.NewPathShape()
         ps.SetPagePath(path)
         if !closed {
-            ps.base.base.Style().SetFillKind(draw.FillKind.None)
+            ps.Base.Base.Style().SetFillKind(draw.FillKind.None)
         }
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Freehand"))
-        self.Doc().AddItem(ps.base.base, -1)
+        self.Doc().AddItem(ps.Base.Base, -1)
         self.Doc().Commit()
-        self.SelectOne(ps.base.base)
+        self.SelectOne(ps.Base.Base)
     }
 
     fn PenPress(self, x f64, y f64) void {
@@ -3252,14 +3258,14 @@ struct Canvas implements cells.Handle<Canvas> {
         const ps = draw.NewPathShape()
         ps.SetPagePath(path)
         if !path.HasClosedSubpath() {
-            ps.base.base.Style().SetFillKind(draw.FillKind.None)
+            ps.Base.Base.Style().SetFillKind(draw.FillKind.None)
         }
         self.Doc().Begin(i18n.TrIn("singularity-draw", "Draw Path"))
-        self.Doc().AddItem(ps.base.base, -1)
+        self.Doc().AddItem(ps.Base.Base, -1)
         self.Doc().Commit()
         self.SetTool(Tool.Select)
         self.UseTool(Tool.Select)
-        self.SelectOne(ps.base.base)
+        self.SelectOne(ps.Base.Base)
     }
 
     fn CancelPen(self) void {
@@ -3276,7 +3282,7 @@ struct Canvas implements cells.Handle<Canvas> {
         ps.Normalize()
         self.SetNodeTarget(ps.Clone())
         self.SetNodeSelected(-1)
-        self.SelectOne(ps.base.base)
+        self.SelectOne(ps.Base.Base)
         self.SetNodeTarget(ps.Clone())
         self.base().QueueDraw()
     }
@@ -3326,7 +3332,7 @@ struct Canvas implements cells.Handle<Canvas> {
             }
             i2 += 1
         }
-        if self.NodeTarget().base.Hit(x, y, self.Tol()) {
+        if self.NodeTarget().Base.Hit(x, y, self.Tol()) {
             self.SetNodeSelected(-1)
             return true
         }
@@ -3625,7 +3631,7 @@ struct Canvas implements cells.Handle<Canvas> {
             if ctrl return false
             if self.Selection().Size() == 1 {
                 const ps = self.Selection().At(0).AsPathShape()
-                if !ps.IsNull() && ps.base.base.Text() == "" && self.NodeTarget().IsNull() {
+                if !ps.IsNull() && ps.Base.Base.Text() == "" && self.NodeTarget().IsNull() {
                     self.EnterNodeEdit(ps)
                     return true
                 }
@@ -3695,7 +3701,7 @@ struct Canvas implements cells.Handle<Canvas> {
     fn ScreenRect(self, r draw.Rect) sit.Rectangle {
         const a = self.ToScreen(r.X, r.Y)
         const b = self.ToScreen(r.X2(), r.Y2())
-        const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        var rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
         rect.X = values.IntOfF64(a.X)
         rect.Y = values.IntOfF64(a.Y)
         rect.Width = numeric.MaxInt(1, values.IntOfF64(b.X - a.X))
@@ -3764,7 +3770,7 @@ fn canvasFields() canvasData {
         startBounds = cells.NewMap<draw.Item, draw.Rect>(fn(value draw.Item) draw.Item { value.Clone() }, fn(left draw.Item, right draw.Item) bool { left.Same(right) }, fn(value draw.Item) u64 { value.Id() }, fn(value draw.Rect) draw.Rect { value })
         accent = "#3584e4"
         dark = false
-        pageTiles = .Some(sinty.NewTileCache(256))
+        pageTiles = shared.New<sinty.TileCache>(sinty.NewTileCache(256))
         viewMoved = false
         overlayOnly = false
         contentDirty = true
@@ -3801,13 +3807,15 @@ fn canvasFields() canvasData {
 }
 
 fn freshCanvas() Canvas {
-    const base = sit.NewDrawingArea()
+    const base = sit.NewCustomWidget("widget")
     Canvas { native = .Some(base) cell = cells.NewCell(canvasFields()) }
 }
 
 fn NewCanvas(doc draw.Document) Canvas {
     const made = freshCanvas()
     made.SetDoc(doc.Clone())
+    const drawn = made.Clone()
+    made.base().OnDraw(fn(snapshot sit.Snapshot, width i32, height i32) void capture($drawn) { drawn.Snapshot(snapshot) })
     made.base().SetFocusable(true)
     made.base().SetCanFocus(true)
     made.base().SetHexpand(true)
@@ -3898,7 +3906,7 @@ fn NewCanvas(doc draw.Document) Canvas {
         }
     })
     made.base().AddController(keys)
-    const drop = sit.NewDropTarget(jsondoc.ValueKind.Text, sit.DragActionCopy())
+    const drop = sit.NewDropTarget(sit.ContentTypeString(), sit.DragActionCopy())
     const owner12 = made.Clone()
     discard drop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($owner12) {
         const s = valueValue.GetString()
@@ -3914,9 +3922,8 @@ fn NewCanvas(doc draw.Document) Canvas {
     const fileDrop = sit.NewDropTarget(sit.ContentTypeFileList(), sit.DragActionCopy())
     const owner13 = made.Clone()
     discard fileDrop.OnDrop(fn(valueValue sit.ContentValue, x f64, y f64) bool capture($owner13) {
-        const list = valueValue
         var files = cells.NewList<platform.File>(fn(value platform.File) platform.File { value.Clone() }, fn(left platform.File, right platform.File) bool { false })
-        for f in appcore.FilesOf(list).Items() {
+        for f in appcore.FilesOf(valueValue).Items() {
             files.Add(f.Clone())
         }
         owner13.EmitFilesDropped(files, x, y)

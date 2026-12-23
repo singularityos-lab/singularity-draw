@@ -404,7 +404,7 @@ fn ThemeStyleNewItem(doc Document, it Item) void {
         it.Style().SetQuickStyle(0)
     } else {
         if !s.IsNull() {
-            if s.Kind() == "text" || s.base.IsImageShape() || s.Kind() == "line-shape" || s.base.IsRasterItem() return
+            if s.Kind() == "text" || s.Base.IsImageShape() || s.Kind() == "line-shape" || s.Base.IsRasterItem() return
             it.Style().SetQuickColor(1)
             it.Style().SetQuickStyle((QuickStyle.Subtle if s.IsContainer() else QuickStyle.Balanced).Value())
         } else {

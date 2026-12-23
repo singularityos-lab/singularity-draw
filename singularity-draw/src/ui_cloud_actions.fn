@@ -3,6 +3,7 @@ package main
 import draw
 import sinty
 import sinty.cells
+import sinty.cloud
 import sinty.fibers
 import sinty.i18n
 import sinty.platform
@@ -103,7 +104,7 @@ fn CloudActionsSave(window sinty.AppWindow, name String, write CloudFileFunc, ad
     write.Call(source)
     var cloudValue = cloud.NoCloudFile()
     if source.QueryExists() {
-        cloudValue = cloud.CloudFileDialogSave(window, source, name)
+        cloudValue = cloud.CloudFileDialogSave(window.Window, source, name)
     }
     discard values.RemoveFile(cells.OrEmpty(source.GetPath()))
     discard values.RemoveFile(cells.OrEmpty(dir))
@@ -130,7 +131,7 @@ fn CloudActionsSaveDocument(window DrawWindow) void {
         const doc3 = doc4.Clone()
         const name2 = name3.Clone()
         const window3 = window4.Clone()
-        CloudActionsSave(window4.base().Window, name3.Get(), NewCloudFileFunc(fn(f platform.File) void capture($doc2, $window2) {
+        CloudActionsSave(window4.base(), name3.Get(), NewCloudFileFunc(fn(f platform.File) void capture($doc2, $window2) {
             var failure Option<values.Fault> = .None
             while true {
                 const done = draw.FormatsSave(doc2, cells.OrEmpty(f.GetPath())) else fault {
@@ -189,6 +190,7 @@ fn CloudActionsAccountLabel(file platform.File) String {
 
 fn CloudActionsAccountName(file platform.File) String {
     const cloudValue = cloud.CloudFileForLocal(file)
-    const account = sinty.AccountsManagerDefault().GetAccount(cloudValue.AccountId()) if !cloudValue.IsNull() else .None
-    return values.Must(account).DisplayName() if !account.IsNone() else i18n.TrIn("singularity-draw", "Online Account")
+    if cloudValue.IsNull() return i18n.TrIn("singularity-draw", "Online Account")
+    const account = sinty.AccountsManagerDefault().GetAccount(cloudValue.AccountId()) else { return i18n.TrIn("singularity-draw", "Online Account") }
+    account.DisplayName()
 }

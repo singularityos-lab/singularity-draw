@@ -152,7 +152,7 @@ fn RouterRouteAll(page Page) void {
 
 fn RouterRouteAttached(page Page, ids cells.List<String>) void {
     for c in page.Connectors().Items() {
-        if ids.Contains(c.Src().ItemId()) || ids.Contains(c.Dst().ItemId()) || ids.Contains(c.base.IdValue()) {
+        if ids.Contains(c.Src().ItemId()) || ids.Contains(c.Dst().ItemId()) || ids.Contains(c.Base.IdValue()) {
             RouterRoute(page, c)
         }
     }

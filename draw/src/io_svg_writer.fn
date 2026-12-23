@@ -346,7 +346,7 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
     }
 
     fn RasterAttrs(self, r RasterItem) void {
-        const l = self.Page().LayerOf(r.base.base.base) if !self.Page().IsNull() else NoLayer()
+        const l = self.Page().LayerOf(r.Base.Base.Base) if !self.Page().IsNull() else NoLayer()
         discard self.W().Attr("data-sdraw-raster", .Some("1"))
         if l.IsNull() || !l.Raster() return
         discard self.W().Attr("data-sdraw-layer", .Some(l.Name()))
@@ -365,11 +365,11 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
     }
 
     fn WriteShape(self, s Shape) void {
-        const st = s.base.Style()
+        const st = s.Base.Style()
         const geo = s.Geometry()
-        discard self.W().Start("g").Attr("id", .Some(s.base.IdValue()))
-        if s.base.Name() != "" {
-            discard self.W().Attr("data-name", .Some(s.base.Name()))
+        discard self.W().Start("g").Attr("id", .Some(s.Base.IdValue()))
+        if s.Base.Name() != "" {
+            discard self.W().Attr("data-name", .Some(s.Base.Name()))
         }
         if st.Opacity() < 0.999 {
             discard self.W().Attr("opacity", .Some(PathDataFmt(st.Opacity(), 3)))
@@ -378,10 +378,10 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
             discard self.W().Attr("filter", .Some("url(#" + self.ShadowFilter(st) + ")"))
         }
         discard self.W().Start("g").Attr("transform", .Some(self.MatrixAttr(s.Transform())))
-        const img = s.base.AsImageShape()
+        const img = s.Base.AsImageShape()
         if !img.IsNull() && img.Bytes().Size() > 0 {
             discard self.W().Start("image").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", s.W(), self.Digits(3)).AttrNum("height", s.H(), self.Digits(3)).Attr("preserveAspectRatio", .Some("none")).Attr("xlink:href", .Some("data:" + img.Mime() + ";base64," + values.EncodeBase64(img.Bytes())))
-            const ras = img.base.base.AsRasterItem()
+            const ras = img.Base.Base.AsRasterItem()
             if !ras.IsNull() {
                 self.RasterAttrs(ras)
             }
@@ -456,11 +456,11 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
                 discard self.W().End()
             }
         }
-        const ps = s.base.AsPathShape()
+        const ps = s.Base.AsPathShape()
         if !ps.IsNull() && !ps.IsClosed() || s.Kind() == "line-shape" {
             self.WriteArrows(ps.LocalPath() if !ps.IsNull() else geo.Parts().At(0).Path(), st)
         }
-        const tb = s.base.AsTableShape()
+        const tb = s.Base.AsTableShape()
         if !tb.IsNull() {
             self.WriteTable(tb)
         }
@@ -504,9 +504,9 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
     }
 
     fn WriteTable(self, t TableShape) void {
-        const st = t.base.base.Style()
+        const st = t.Base.Base.Style()
         if t.HeaderRow() && t.Rows() > 0 {
-            discard self.W().Start("rect").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", t.base.W(), self.Digits(3)).AttrNum("height", t.RowY(1), self.Digits(3))
+            discard self.W().Start("rect").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", t.Base.W(), self.Digits(3)).AttrNum("height", t.RowY(1), self.Digits(3))
             self.PaintAttrs("fill", t.HeaderFill())
             discard self.W().End()
         }
@@ -514,13 +514,13 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
         var r = 1
         while r < t.Rows() {
             lines.MoveTo(0.0, t.RowY(r))
-            lines.LineTo(t.base.W(), t.RowY(r))
+            lines.LineTo(t.Base.W(), t.RowY(r))
             r += 1
         }
         var c = 1
         while c < t.Cols() {
             lines.MoveTo(t.ColX(c), 0.0)
-            lines.LineTo(t.ColX(c), t.base.H())
+            lines.LineTo(t.ColX(c), t.Base.H())
             c += 1
         }
         if !lines.IsEmpty() && st.HasStroke() {
@@ -529,7 +529,7 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
             discard self.W().AttrNum("stroke-width", numeric.Max(st.StrokeWidth() * 0.75, 0.5), self.Digits(3))
             discard self.W().End()
         }
-        discard self.W().Start("rect").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", t.base.W(), self.Digits(3)).AttrNum("height", t.base.H(), self.Digits(3)).Attr("fill", .Some("none"))
+        discard self.W().Start("rect").Attr("x", .Some("0")).Attr("y", .Some("0")).AttrNum("width", t.Base.W(), self.Digits(3)).AttrNum("height", t.Base.H(), self.Digits(3)).Attr("fill", .Some("none"))
         self.StrokeAttrs(st)
         discard self.W().End()
         var r2 = 0
@@ -622,9 +622,9 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
     }
 
     fn WriteShapeText(self, s Shape, geo Geometry) void {
-        const text = s.base.DisplayText()
+        const text = s.Base.DisplayText()
         if text == "" return
-        const st = s.base.Style()
+        const st = s.Base.Style()
         const r = RendererTextRectFor(s, geo)
         const m = RendererTextMatrix(s)
         discard self.W().Start("g").Attr("transform", .Some(self.MatrixAttr(m)))
@@ -660,7 +660,7 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
             discard self.W().End()
             return
         }
-        const runs = s.base.RichRuns() if text == s.base.Text() else cells.NullList<TextRun>()
+        const runs = s.Base.RichRuns() if text == s.Base.Text() else cells.NullList<TextRun>()
         const tb = SvgWriterMeasure(st, text, r.W, st.Wrap(), runs)
         var y = r.Y
         if st.Valign() == TextVAlign.Middle {
@@ -685,10 +685,10 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
     }
 
     fn WriteConnector(self, c Connector) void {
-        const st = c.base.Style()
+        const st = c.Base.Style()
         const path = c.Path()
         const drawn = RendererShorten(path, RendererArrowLength(st.ArrowStart(), st) * 0.8, RendererArrowLength(st.ArrowEnd(), st) * 0.8)
-        discard self.W().Start("g").Attr("id", .Some(c.base.IdValue()))
+        discard self.W().Start("g").Attr("id", .Some(c.Base.IdValue()))
         if st.Opacity() < 0.999 {
             discard self.W().Attr("opacity", .Some(PathDataFmt(st.Opacity(), 3)))
         }
@@ -700,10 +700,10 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
         discard self.W().Attr("stroke-linecap", .Some("round"))
         discard self.W().End()
         self.WriteArrows(path, st)
-        const text = c.base.DisplayText()
+        const text = c.Base.DisplayText()
         if text != "" {
             const p = c.LabelPoint()
-            const cruns = c.base.RichRuns() if text == c.base.Text() else cells.NullList<TextRun>()
+            const cruns = c.Base.RichRuns() if text == c.Base.Text() else cells.NullList<TextRun>()
             const block = SvgWriterMeasure(st, text, 0.0, false, cruns)
             const bg = "#ffffff" if IsNone(.Some(st.Fill())) || st.FillKind() == FillKind.None else st.Fill()
             discard self.W().Start("rect").AttrNum("x", p.X - block.Width() / 2.0 - 3.0, self.Digits(2)).AttrNum("y", p.Y - block.Height() / 2.0 - 1.0, self.Digits(2)).AttrNum("width", block.Width() + 6.0, self.Digits(2)).AttrNum("height", block.Height() + 2.0, self.Digits(2))

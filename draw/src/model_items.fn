@@ -229,13 +229,13 @@ methods itemSort {
 
     fn asShape(self, node Item) Shape {
         match self {
-            Shape(held): Shape { base = node.Clone() cell = held.Clone() }
-            GanttShape(held): Shape { base = node.Clone() cell = held.cell0.Clone() }
-            PathShape(held): Shape { base = node.Clone() cell = held.cell0.Clone() }
-            ImageShape(held): Shape { base = node.Clone() cell = held.cell0.Clone() }
-            RasterItem(held): Shape { base = node.Clone() cell = held.cell0.Clone() }
-            TableShape(held): Shape { base = node.Clone() cell = held.cell0.Clone() }
-            SheetShape(held): Shape { base = node.Clone() cell = held.cell0.Clone() }
+            Shape(held): Shape { Base = node.Clone() cell = held.Clone() }
+            GanttShape(held): Shape { Base = node.Clone() cell = held.cell0.Clone() }
+            PathShape(held): Shape { Base = node.Clone() cell = held.cell0.Clone() }
+            ImageShape(held): Shape { Base = node.Clone() cell = held.cell0.Clone() }
+            RasterItem(held): Shape { Base = node.Clone() cell = held.cell0.Clone() }
+            TableShape(held): Shape { Base = node.Clone() cell = held.cell0.Clone() }
+            SheetShape(held): Shape { Base = node.Clone() cell = held.cell0.Clone() }
             _: NoShape()
         }
     }
@@ -270,7 +270,7 @@ methods itemSort {
 
     fn asGanttShape(self, node Item) GanttShape {
         match self {
-            GanttShape(held): GanttShape { base = Shape { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            GanttShape(held): GanttShape { Base = Shape { Base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
             _: NoGanttShape()
         }
     }
@@ -284,7 +284,7 @@ methods itemSort {
 
     fn asPathShape(self, node Item) PathShape {
         match self {
-            PathShape(held): PathShape { base = Shape { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            PathShape(held): PathShape { Base = Shape { Base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
             _: NoPathShape()
         }
     }
@@ -298,8 +298,8 @@ methods itemSort {
 
     fn asImageShape(self, node Item) ImageShape {
         match self {
-            ImageShape(held): ImageShape { base = Shape { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
-            RasterItem(held): ImageShape { base = Shape { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            ImageShape(held): ImageShape { Base = Shape { Base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            RasterItem(held): ImageShape { Base = Shape { Base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
             _: NoImageShape()
         }
     }
@@ -314,7 +314,7 @@ methods itemSort {
 
     fn asRasterItem(self, node Item) RasterItem {
         match self {
-            RasterItem(held): RasterItem { base = ImageShape { base = Shape { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() } cell = held.cell2.Clone() }
+            RasterItem(held): RasterItem { Base = ImageShape { Base = Shape { Base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() } cell = held.cell2.Clone() }
             _: NoRasterItem()
         }
     }
@@ -328,7 +328,7 @@ methods itemSort {
 
     fn asTableShape(self, node Item) TableShape {
         match self {
-            TableShape(held): TableShape { base = Shape { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            TableShape(held): TableShape { Base = Shape { Base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
             _: NoTableShape()
         }
     }
@@ -342,7 +342,7 @@ methods itemSort {
 
     fn asSheetShape(self, node Item) SheetShape {
         match self {
-            SheetShape(held): SheetShape { base = Shape { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            SheetShape(held): SheetShape { Base = Shape { Base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
             _: NoSheetShape()
         }
     }
@@ -356,7 +356,7 @@ methods itemSort {
 
     fn asGroup(self, node Item) Group {
         match self {
-            Group(held): Group { base = node.Clone() cell = held.Clone() }
+            Group(held): Group { Base = node.Clone() cell = held.Clone() }
             _: NoGroup()
         }
     }
@@ -370,7 +370,7 @@ methods itemSort {
 
     fn asConnector(self, node Item) Connector {
         match self {
-            Connector(held): Connector { base = node.Clone() cell = held.Clone() }
+            Connector(held): Connector { Base = node.Clone() cell = held.Clone() }
             _: NoConnector()
         }
     }
@@ -716,10 +716,10 @@ struct shapeData {
 }
 
 struct Shape implements cells.Handle<Shape> {
-    base Item
+    Base Item
     cell cells.Cell<shapeData>
 
-    fn Clone(self) Shape { Shape { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) Shape { Shape { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other Shape) bool { self.cell.Same(other.cell) }
 
@@ -768,7 +768,7 @@ struct Shape implements cells.Handle<Shape> {
     fn SetCalloutTarget(self, value String) void { self.cell.Edit(fn(&data shapeData) void capture(value) { data.calloutTarget = strings.Copy(value) }) }
 
     fn CopyShape(self, dst Shape) void {
-        self.base.CopyBase(dst.base)
+        self.Base.CopyBase(dst.Base)
         dst.SetKind(self.Kind())
         dst.SetX(self.X())
         dst.SetY(self.Y())
@@ -782,19 +782,19 @@ struct Shape implements cells.Handle<Shape> {
     }
 
     fn Duplicate(self) Item {
-        if self.base.IsSheetShape() return self.base.AsSheetShape().Duplicate()
-        if self.base.IsTableShape() return self.base.AsTableShape().Duplicate()
-        if self.base.IsRasterItem() return self.base.AsRasterItem().Duplicate()
-        if self.base.IsImageShape() return self.base.AsImageShape().ownDuplicate()
-        if self.base.IsPathShape() return self.base.AsPathShape().Duplicate()
-        if self.base.IsGanttShape() return self.base.AsGanttShape().Duplicate()
+        if self.Base.IsSheetShape() return self.Base.AsSheetShape().Duplicate()
+        if self.Base.IsTableShape() return self.Base.AsTableShape().Duplicate()
+        if self.Base.IsRasterItem() return self.Base.AsRasterItem().Duplicate()
+        if self.Base.IsImageShape() return self.Base.AsImageShape().ownDuplicate()
+        if self.Base.IsPathShape() return self.Base.AsPathShape().Duplicate()
+        if self.Base.IsGanttShape() return self.Base.AsGanttShape().Duplicate()
         self.ownDuplicate()
     }
 
     fn ownDuplicate(self) Item {
         const s = NewShape(self.Kind(), 0.0, 0.0, 120.0, 60.0)
         self.CopyShape(s)
-        return s.base.Clone()
+        return s.Base.Clone()
     }
 
     fn Transform(self) sit.Matrix {
@@ -859,15 +859,15 @@ struct Shape implements cells.Handle<Shape> {
     }
 
     fn Geometry(self) Geometry {
-        if self.base.IsSheetShape() return self.base.AsSheetShape().Geometry()
-        if self.base.IsTableShape() return self.base.AsTableShape().Geometry()
-        if self.base.IsPathShape() return self.base.AsPathShape().Geometry()
-        if self.base.IsGanttShape() return self.base.AsGanttShape().Geometry()
+        if self.Base.IsSheetShape() return self.Base.AsSheetShape().Geometry()
+        if self.Base.IsTableShape() return self.Base.AsTableShape().Geometry()
+        if self.Base.IsPathShape() return self.Base.AsPathShape().Geometry()
+        if self.Base.IsGanttShape() return self.Base.AsGanttShape().Geometry()
         self.ownGeometry()
     }
 
     fn ownGeometry(self) Geometry {
-        return ShapeLibraryBuild(self.Kind(), self.W(), self.H(), self.base.Style())
+        return ShapeLibraryBuild(self.Kind(), self.W(), self.H(), self.Base.Style())
     }
 
     fn Outline(self) PathData {
@@ -891,7 +891,7 @@ struct Shape implements cells.Handle<Shape> {
     }
 
     fn Hit(self, px f64, py f64, tolerance f64) bool {
-        if self.base.IsRasterItem() return self.base.AsRasterItem().Hit(px, py, tolerance)
+        if self.Base.IsRasterItem() return self.Base.AsRasterItem().Hit(px, py, tolerance)
         self.ownHit(px, py, tolerance)
     }
 
@@ -899,10 +899,10 @@ struct Shape implements cells.Handle<Shape> {
         const l = self.ToLocal(px, py)
         if l.X < -tolerance || l.Y < -tolerance || l.X > self.W() + tolerance || l.Y > self.H() + tolerance return false
         const g = self.Geometry()
-        const filled = self.base.Style().HasFill() || self.base.Text() != "" || self.base.IsImageShape() || self.base.IsTableShape()
+        const filled = self.Base.Style().HasFill() || self.Base.Text() != "" || self.Base.IsImageShape() || self.Base.IsTableShape()
         for part in g.Parts().Items() {
             if part.Mode() != PartMode.Stroke && (filled || part.Mode() == PartMode.FillDark) && part.Path().Contains(l.X, l.Y, false) return true
-            if part.Path().DistanceTo(l.X, l.Y) <= tolerance + self.base.Style().StrokeWidth() / 2.0 return true
+            if part.Path().DistanceTo(l.X, l.Y) <= tolerance + self.Base.Style().StrokeWidth() / 2.0 return true
         }
         if g.Parts().Size() == 0 || self.Kind() == "text" return l.X >= 0.0 && l.Y >= 0.0 && l.X <= self.W() && l.Y <= self.H()
         return false
@@ -959,7 +959,7 @@ struct Shape implements cells.Handle<Shape> {
     }
 }
 
-fn NoShape() Shape { Shape { base = NoItem() cell = cells.NullCell<shapeData>() } }
+fn NoShape() Shape { Shape { Base = NoItem() cell = cells.NullCell<shapeData>() } }
 
 fn shapeFields() shapeData {
 
@@ -979,7 +979,7 @@ fn shapeFields() shapeData {
 
 fn freshShape() Shape {
     const cell0 = cells.NewCell(shapeFields())
-    Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .Shape(cell0.Clone()) } cell = cell0 }
+    Shape { Base = Item { cell = cells.NewCell(itemFields()) sort = .Shape(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewShape(kind String, x f64, y f64, w f64, h f64) Shape {
@@ -999,10 +999,10 @@ struct pathShapeData {
 }
 
 struct PathShape implements cells.Handle<PathShape> {
-    base Shape
+    Base Shape
     cell cells.Cell<pathShapeData>
 
-    fn Clone(self) PathShape { PathShape { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) PathShape { PathShape { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other PathShape) bool { self.cell.Same(other.cell) }
 
@@ -1024,11 +1024,11 @@ struct PathShape implements cells.Handle<PathShape> {
 
     fn Duplicate(self) Item {
         const s = NewPathShape()
-        self.base.CopyShape(s.base)
+        self.Base.CopyShape(s.Base)
         s.SetPath(self.Path().Copy())
         s.SetNaturalW(self.NaturalW())
         s.SetNaturalH(self.NaturalH())
-        return s.base.base.Clone()
+        return s.Base.Base.Clone()
     }
 
     fn IsClosed(self) bool {
@@ -1036,8 +1036,8 @@ struct PathShape implements cells.Handle<PathShape> {
     }
 
     fn LocalPath(self) PathData {
-        const sx = self.base.W() / self.NaturalW() if self.NaturalW() > 1e-6 else 1.0
-        const sy = self.base.H() / self.NaturalH() if self.NaturalH() > 1e-6 else 1.0
+        const sx = self.Base.W() / self.NaturalW() if self.NaturalW() > 1e-6 else 1.0
+        const sy = self.Base.H() / self.NaturalH() if self.NaturalH() > 1e-6 else 1.0
         const p = self.Path().Copy()
         if sx != 1.0 || sy != 1.0 {
             p.Scale(sx, sy)
@@ -1048,7 +1048,7 @@ struct PathShape implements cells.Handle<PathShape> {
     fn Geometry(self) Geometry {
         const g = NewGeometry()
         g.Parts().Add(NewGeomPart(self.LocalPath(), PartMode.FillStroke if self.IsClosed() else PartMode.Stroke, .None))
-        g.SetTextRect(NewRect(0.0, 0.0, self.base.W(), self.base.H()))
+        g.SetTextRect(NewRect(0.0, 0.0, self.Base.W(), self.Base.H()))
         return g
     }
 
@@ -1060,19 +1060,19 @@ struct PathShape implements cells.Handle<PathShape> {
         const p = pagePath.Copy()
         p.Translate(-b.X, -b.Y)
         self.SetPath(p.Clone())
-        self.base.SetX(b.X)
-        self.base.SetY(b.Y)
-        self.base.SetW(b.W)
-        self.base.SetH(b.H)
+        self.Base.SetX(b.X)
+        self.Base.SetY(b.Y)
+        self.Base.SetW(b.W)
+        self.Base.SetH(b.H)
         self.SetNaturalW(b.W)
         self.SetNaturalH(b.H)
-        self.base.SetRotation(0.0)
-        self.base.SetFlipH(false)
-        self.base.SetFlipV(false)
+        self.Base.SetRotation(0.0)
+        self.Base.SetFlipH(false)
+        self.Base.SetFlipV(false)
     }
 
     fn PagePath(self) PathData {
-        return self.LocalPath().Transformed(self.base.Transform())
+        return self.LocalPath().Transformed(self.Base.Transform())
     }
 
     fn Normalize(self) void {
@@ -1080,7 +1080,7 @@ struct PathShape implements cells.Handle<PathShape> {
     }
 }
 
-fn NoPathShape() PathShape { PathShape { base = NoShape() cell = cells.NullCell<pathShapeData>() } }
+fn NoPathShape() PathShape { PathShape { Base = NoShape() cell = cells.NullCell<pathShapeData>() } }
 
 fn pathShapeFields() pathShapeData {
 
@@ -1094,7 +1094,7 @@ fn pathShapeFields() pathShapeData {
 fn freshPathShape() PathShape {
     const cell0 = cells.NewCell(shapeFields())
     const cell1 = cells.NewCell(pathShapeFields())
-    PathShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .PathShape(pathShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+    PathShape { Base = Shape { Base = Item { cell = cells.NewCell(itemFields()) sort = .PathShape(pathShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
 }
 
 fn NewPathShape() PathShape {
@@ -1104,11 +1104,11 @@ fn NewPathShape() PathShape {
     const y = 0.0
     const w = 120.0
     const h = 60.0
-    made.base.SetKind(strings.Copy(kind))
-    made.base.SetX(x)
-    made.base.SetY(y)
-    made.base.SetW(w)
-    made.base.SetH(h)
+    made.Base.SetKind(strings.Copy(kind))
+    made.Base.SetX(x)
+    made.Base.SetY(y)
+    made.Base.SetW(w)
+    made.Base.SetH(h)
     made
 }
 
@@ -1121,10 +1121,10 @@ struct imageShapeData {
 }
 
 struct ImageShape implements cells.Handle<ImageShape> {
-    base Shape
+    Base Shape
     cell cells.Cell<imageShapeData>
 
-    fn Clone(self) ImageShape { ImageShape { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) ImageShape { ImageShape { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other ImageShape) bool { self.cell.Same(other.cell) }
 
@@ -1153,19 +1153,19 @@ struct ImageShape implements cells.Handle<ImageShape> {
     fn SetPixelHeight(self, value i32) void { self.cell.Edit(fn(&data imageShapeData) void capture(value) { data.pixelHeight = value }) }
 
     fn Duplicate(self) Item {
-        if self.base.base.IsRasterItem() return self.base.base.AsRasterItem().Duplicate()
+        if self.Base.Base.IsRasterItem() return self.Base.Base.AsRasterItem().Duplicate()
         self.ownDuplicate()
     }
 
     fn ownDuplicate(self) Item {
         const s = NewImageShape()
-        self.base.CopyShape(s.base)
+        self.Base.CopyShape(s.Base)
         s.SetBytes(self.Bytes().Copy())
         s.SetMime(self.Mime())
         s.SetCache(self.Cache())
         s.SetPixelWidth(self.PixelWidth())
         s.SetPixelHeight(self.PixelHeight())
-        return s.base.base.Clone()
+        return s.Base.Base.Clone()
     }
 
     fn Extension(self) String {
@@ -1179,7 +1179,7 @@ struct ImageShape implements cells.Handle<ImageShape> {
     }
 }
 
-fn NoImageShape() ImageShape { ImageShape { base = NoShape() cell = cells.NullCell<imageShapeData>() } }
+fn NoImageShape() ImageShape { ImageShape { Base = NoShape() cell = cells.NullCell<imageShapeData>() } }
 
 fn imageShapeFields() imageShapeData {
 
@@ -1195,7 +1195,7 @@ fn imageShapeFields() imageShapeData {
 fn freshImageShape() ImageShape {
     const cell0 = cells.NewCell(shapeFields())
     const cell1 = cells.NewCell(imageShapeFields())
-    ImageShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .ImageShape(imageShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+    ImageShape { Base = Shape { Base = Item { cell = cells.NewCell(itemFields()) sort = .ImageShape(imageShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
 }
 
 fn NewImageShape() ImageShape {
@@ -1205,14 +1205,14 @@ fn NewImageShape() ImageShape {
     const y = 0.0
     const w = 120.0
     const h = 60.0
-    made.base.SetKind(strings.Copy(kind))
-    made.base.SetX(x)
-    made.base.SetY(y)
-    made.base.SetW(w)
-    made.base.SetH(h)
-    made.base.base.Style().SetFillKind(FillKind.None)
-    made.base.base.Style().SetStroke("none")
-    made.base.base.Style().SetStrokeWidth(0.0)
+    made.Base.SetKind(strings.Copy(kind))
+    made.Base.SetX(x)
+    made.Base.SetY(y)
+    made.Base.SetW(w)
+    made.Base.SetH(h)
+    made.Base.Base.Style().SetFillKind(FillKind.None)
+    made.Base.Base.Style().SetStroke("none")
+    made.Base.Base.Style().SetStrokeWidth(0.0)
     made
 }
 
@@ -1245,10 +1245,10 @@ struct tableShapeData {
 }
 
 struct TableShape implements cells.Handle<TableShape> {
-    base Shape
+    Base Shape
     cell cells.Cell<tableShapeData>
 
-    fn Clone(self) TableShape { TableShape { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) TableShape { TableShape { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other TableShape) bool { self.cell.Same(other.cell) }
 
@@ -1330,7 +1330,7 @@ struct TableShape implements cells.Handle<TableShape> {
             s += self.ColFracs().At(i)
             i += 1
         }
-        return s * self.base.W()
+        return s * self.Base.W()
     }
 
     fn RowY(self, r i32) f64 {
@@ -1340,7 +1340,7 @@ struct TableShape implements cells.Handle<TableShape> {
             s += self.RowFracs().At(i)
             i += 1
         }
-        return s * self.base.H()
+        return s * self.Base.H()
     }
 
     fn CellAt(self, lx f64, ly f64, &row i32, &colValue i32) bool {
@@ -1365,7 +1365,7 @@ struct TableShape implements cells.Handle<TableShape> {
 
     fn Duplicate(self) Item {
         const s = NewTableShape(1, 1)
-        self.base.CopyShape(s.base)
+        self.Base.CopyShape(s.Base)
         s.SetRows(self.Rows())
         s.SetCols(self.Cols())
         s.Cells().Clear()
@@ -1374,18 +1374,18 @@ struct TableShape implements cells.Handle<TableShape> {
         s.SetRowFracs(self.RowFracs().Copy())
         s.SetHeaderRow(self.HeaderRow())
         s.SetHeaderFill(self.HeaderFill())
-        return s.base.base.Clone()
+        return s.Base.Base.Clone()
     }
 
     fn Geometry(self) Geometry {
         const g = NewGeometry()
-        g.Parts().Add(NewGeomPart(NewPathDataRect(0.0, 0.0, self.base.W(), self.base.H()), PartMode.FillStroke, .None))
-        g.SetTextRect(NewRect(0.0, 0.0, self.base.W(), self.base.H()))
+        g.Parts().Add(NewGeomPart(NewPathDataRect(0.0, 0.0, self.Base.W(), self.Base.H()), PartMode.FillStroke, .None))
+        g.SetTextRect(NewRect(0.0, 0.0, self.Base.W(), self.Base.H()))
         return g
     }
 }
 
-fn NoTableShape() TableShape { TableShape { base = NoShape() cell = cells.NullCell<tableShapeData>() } }
+fn NoTableShape() TableShape { TableShape { Base = NoShape() cell = cells.NullCell<tableShapeData>() } }
 
 fn tableShapeFields() tableShapeData {
 
@@ -1403,7 +1403,7 @@ fn tableShapeFields() tableShapeData {
 fn freshTableShape() TableShape {
     const cell0 = cells.NewCell(shapeFields())
     const cell1 = cells.NewCell(tableShapeFields())
-    TableShape { base = Shape { base = Item { cell = cells.NewCell(itemFields()) sort = .TableShape(tableShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+    TableShape { Base = Shape { Base = Item { cell = cells.NewCell(itemFields()) sort = .TableShape(tableShapeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
 }
 
 fn NewTableShape(rows i32, cols i32) TableShape {
@@ -1413,15 +1413,15 @@ fn NewTableShape(rows i32, cols i32) TableShape {
     const y = 0.0
     const w = 120.0
     const h = 60.0
-    made.base.SetKind(strings.Copy(kind))
-    made.base.SetX(x)
-    made.base.SetY(y)
-    made.base.SetW(w)
-    made.base.SetH(h)
+    made.Base.SetKind(strings.Copy(kind))
+    made.Base.SetX(x)
+    made.Base.SetY(y)
+    made.Base.SetW(w)
+    made.Base.SetH(h)
     made.ResizeGrid(rows, cols)
-    made.base.base.Style().SetFill("#ffffff")
-    made.base.base.Style().SetHalign(TextHAlign.Left)
-    made.base.base.Style().SetStrokeWidth(1.0)
+    made.Base.Base.Style().SetFill("#ffffff")
+    made.Base.Base.Style().SetHalign(TextHAlign.Left)
+    made.Base.Base.Style().SetStrokeWidth(1.0)
     made
 }
 
@@ -1430,10 +1430,10 @@ struct groupData {
 }
 
 struct Group implements cells.Handle<Group> {
-    base Item
+    Base Item
     cell cells.Cell<groupData>
 
-    fn Clone(self) Group { Group { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) Group { Group { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other Group) bool { self.cell.Same(other.cell) }
 
@@ -1447,11 +1447,11 @@ struct Group implements cells.Handle<Group> {
 
     fn Duplicate(self) Item {
         const g = NewGroup()
-        self.base.CopyBase(g.base)
+        self.Base.CopyBase(g.Base)
         for c in self.Children().Items() {
             g.Children().Add(c.Duplicate())
         }
-        return g.base.Clone()
+        return g.Base.Clone()
     }
 
     fn Bounds(self) Rect {
@@ -1486,7 +1486,7 @@ struct Group implements cells.Handle<Group> {
     }
 }
 
-fn NoGroup() Group { Group { base = NoItem() cell = cells.NullCell<groupData>() } }
+fn NoGroup() Group { Group { Base = NoItem() cell = cells.NullCell<groupData>() } }
 
 fn groupFields() groupData {
 
@@ -1497,7 +1497,7 @@ fn groupFields() groupData {
 
 fn freshGroup() Group {
     const cell0 = cells.NewCell(groupFields())
-    Group { base = Item { cell = cells.NewCell(itemFields()) sort = .Group(cell0.Clone()) } cell = cell0 }
+    Group { Base = Item { cell = cells.NewCell(itemFields()) sort = .Group(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewGroup() Group {
@@ -1586,10 +1586,10 @@ struct connectorData {
 }
 
 struct Connector implements cells.Handle<Connector> {
-    base Item
+    Base Item
     cell cells.Cell<connectorData>
 
-    fn Clone(self) Connector { Connector { base = self.base.Clone() cell = self.cell.Clone() } }
+    fn Clone(self) Connector { Connector { Base = self.Base.Clone() cell = self.cell.Clone() } }
 
     fn Same(self, other Connector) bool { self.cell.Same(other.cell) }
 
@@ -1627,7 +1627,7 @@ struct Connector implements cells.Handle<Connector> {
 
     fn Duplicate(self) Item {
         const c = NewConnector()
-        self.base.CopyBase(c.base)
+        self.Base.CopyBase(c.Base)
         c.SetSrc(self.Src().Copy())
         c.SetDst(self.Dst().Copy())
         c.SetRoute(self.Route())
@@ -1635,7 +1635,7 @@ struct Connector implements cells.Handle<Connector> {
         c.SetPoints(self.Points().Copy())
         c.SetLabelPos(self.LabelPos())
         c.SetJumps(self.Jumps())
-        return c.base.Clone()
+        return c.Base.Clone()
     }
 
     fn Bounds(self) Rect {
@@ -1693,7 +1693,7 @@ struct Connector implements cells.Handle<Connector> {
     }
 
     fn Hit(self, px f64, py f64, tolerance f64) bool {
-        return self.Path().DistanceTo(px, py) <= tolerance + self.base.Style().StrokeWidth() / 2.0
+        return self.Path().DistanceTo(px, py) <= tolerance + self.Base.Style().StrokeWidth() / 2.0
     }
 
     fn LabelPoint(self) Point {
@@ -1715,7 +1715,7 @@ struct Connector implements cells.Handle<Connector> {
     }
 }
 
-fn NoConnector() Connector { Connector { base = NoItem() cell = cells.NullCell<connectorData>() } }
+fn NoConnector() Connector { Connector { Base = NoItem() cell = cells.NullCell<connectorData>() } }
 
 fn connectorFields() connectorData {
 
@@ -1732,14 +1732,14 @@ fn connectorFields() connectorData {
 
 fn freshConnector() Connector {
     const cell0 = cells.NewCell(connectorFields())
-    Connector { base = Item { cell = cells.NewCell(itemFields()) sort = .Connector(cell0.Clone()) } cell = cell0 }
+    Connector { Base = Item { cell = cells.NewCell(itemFields()) sort = .Connector(cell0.Clone()) } cell = cell0 }
 }
 
 fn NewConnector() Connector {
     const made = freshConnector()
-    made.base.Style().SetFillKind(FillKind.None)
-    made.base.Style().SetArrowEnd(ArrowKind.Triangle)
-    made.base.Style().SetStrokeWidth(1.5)
+    made.Base.Style().SetFillKind(FillKind.None)
+    made.Base.Style().SetArrowEnd(ArrowKind.Triangle)
+    made.Base.Style().SetStrokeWidth(1.5)
     made
 }
 
@@ -2173,7 +2173,7 @@ struct Page implements cells.Handle<Page> {
         var cur = item.Clone()
         var g = self.ParentOf(cur)
         while !g.IsNull() {
-            cur = g.base.Clone()
+            cur = g.Base.Clone()
             g = self.ParentOf(cur)
         }
         return cur
@@ -2216,7 +2216,7 @@ struct Page implements cells.Handle<Page> {
         const list = cells.Handles<Shape>()
         for i in self.AllItems().Items() {
             const s = i.AsShape()
-            if !s.IsNull() && !s.Same(container) && s.base.ContainerId() == container.base.IdValue() {
+            if !s.IsNull() && !s.Same(container) && s.Base.ContainerId() == container.Base.IdValue() {
                 list.Add(s.Clone())
             }
         }

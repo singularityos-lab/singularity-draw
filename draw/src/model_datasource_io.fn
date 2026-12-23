@@ -739,13 +739,13 @@ fn DataSourcesBuildProcess(doc Document, d DataSource, m ProcessMap, x0 f64, y0 
         const ls = SwimlanesLanes(doc.Page(), pool)
         var i = 0
         while i < ls.Size() && i < lanes.Size() {
-            ls.At(i).base.SetText(lanes.At(i))
+            ls.At(i).Base.SetText(lanes.At(i))
             laneShapes.Set(lanes.At(i), ls.At(i))
             i += 1
         }
-        items.Add(pool.base.Clone())
+        items.Add(pool.Base.Clone())
         for entry in ls.Items() {
-            items.Add(entry.base.Clone())
+            items.Add(entry.Base.Clone())
         }
     }
     const byId = cells.TextMap<Shape>(fn(value Shape) Shape { value.Clone() })
@@ -755,9 +755,9 @@ fn DataSourcesBuildProcess(doc Document, d DataSource, m ProcessMap, x0 f64, y0 
         const e = ShapeLibraryFind(kind)
         const s = NewShape(kind, x0 + 60.0 + f64.From(colValue * 180), y0 + 30.0, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0)
         ShapeLibraryApplyDefaults(s)
-        ThemeStyleNewItem(doc, s.base)
-        s.base.SetText(t.Cell(row, m.TextCol()))
-        DataSourcesLinkItem(s.base, d, row)
+        ThemeStyleNewItem(doc, s.Base)
+        s.Base.SetText(t.Cell(row, m.TextCol()))
+        DataSourcesLinkItem(s.Base, d, row)
         if m.LaneCol() >= 0 {
             const l = cells.Strip(t.Cell(row, m.LaneCol()))
             if laneShapes.Has(l) {
@@ -766,11 +766,11 @@ fn DataSourcesBuildProcess(doc Document, d DataSource, m ProcessMap, x0 f64, y0 
                 s.SetX(ln.X() + 40.0 + f64.From(colValue * 170))
             }
         }
-        doc.AddItem(s.base, -1)
+        doc.AddItem(s.Base, -1)
         if !pool.IsNull() {
             doc.AssignContainer(s)
         }
-        items.Add(s.base.Clone())
+        items.Add(s.Base.Clone())
         byId.Set(cells.Strip(t.Cell(row, m.IdCol())), s.Clone())
         colValue += 1
     }
@@ -786,7 +786,7 @@ fn DataSourcesBuildProcess(doc Document, d DataSource, m ProcessMap, x0 f64, y0 
     if pool.IsNull() {
         const tops = cells.Handles<Item>()
         for s in byId.Values().Items() {
-            tops.Add(s.base.Clone())
+            tops.Add(s.Base.Clone())
         }
         for it in items.Items() {
             if it.IsConnector() {
@@ -810,14 +810,14 @@ fn DataSourcesConnectProcess(doc Document, d DataSource, m ProcessMap, byId cell
             const to = values.ValueOr<Shape>(byId.Get(cells.Strip(nexts.At(i))), NoShape())
             if to.IsNull() continue
             const c = NewConnector()
-            c.Src().SetItemId(from.base.IdValue())
-            c.Dst().SetItemId(to.base.IdValue())
-            c.base.SetText(cells.Strip(labels.At(i)) if i < labels.Size() else "")
-            c.base.SetDataSource(d.IdValue())
-            c.base.SetDataKey(cells.Strip(t.Cell(row, m.IdCol())) + ">" + cells.Strip(nexts.At(i)))
-            doc.AddItem(c.base, -1)
-            ThemeStyleNewItem(doc, c.base)
-            items.Add(c.base.Clone())
+            c.Src().SetItemId(from.Base.IdValue())
+            c.Dst().SetItemId(to.Base.IdValue())
+            c.Base.SetText(cells.Strip(labels.At(i)) if i < labels.Size() else "")
+            c.Base.SetDataSource(d.IdValue())
+            c.Base.SetDataKey(cells.Strip(t.Cell(row, m.IdCol())) + ">" + cells.Strip(nexts.At(i)))
+            doc.AddItem(c.Base, -1)
+            ThemeStyleNewItem(doc, c.Base)
+            items.Add(c.Base.Clone())
         }
     }
 }
@@ -839,12 +839,12 @@ fn DataSourcesSyncProcess(doc Document, page Page, d DataSource, r RefreshResult
         }
         const s = it.AsShape()
         if s.IsNull() continue
-        if !ids.Has(cells.Strip(s.base.DataKey())) {
-            doomed.Add(s.base.Clone())
+        if !ids.Has(cells.Strip(s.Base.DataKey())) {
+            doomed.Add(s.Base.Clone())
             r.SetRemoved(r.Removed() + 1)
             continue
         }
-        byId.Set(cells.Strip(s.base.DataKey()), s.Clone())
+        byId.Set(cells.Strip(s.Base.DataKey()), s.Clone())
     }
     if byId.Size() == 0 && doomed.Size() == 0 return
     for row2 in t.Rows().Items() {
@@ -857,8 +857,8 @@ fn DataSourcesSyncProcess(doc Document, page Page, d DataSource, r RefreshResult
             const b = page.ContentBounds()
             s = NewShape(kind, 40.0 if b.IsEmpty() else b.X2() + 40.0, 40.0 if b.IsEmpty() else b.Y, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0)
             ShapeLibraryApplyDefaults(s)
-            ThemeStyleNewItem(doc, s.base)
-            doc.AddItem(s.base, -1)
+            ThemeStyleNewItem(doc, s.Base)
+            doc.AddItem(s.Base, -1)
             byId.Set(strings.Copy(id), s.Clone())
             r.SetAdded(r.Added() + 1)
         } else {
@@ -866,11 +866,11 @@ fn DataSourcesSyncProcess(doc Document, page Page, d DataSource, r RefreshResult
             if m.TypeCol() >= 0 && kind != s.Kind() {
                 s.SetKind(strings.Copy(kind))
                 ShapeLibraryApplyDefaults(s)
-                ThemeStyleNewItem(doc, s.base)
+                ThemeStyleNewItem(doc, s.Base)
             }
         }
-        s.base.SetText(strings.Copy(text))
-        DataSourcesLinkItem(s.base, d, row2)
+        s.Base.SetText(strings.Copy(text))
+        DataSourcesLinkItem(s.Base, d, row2)
     }
     doc.DeleteItems(doomed)
     const items = cells.Handles<Item>()
@@ -899,11 +899,11 @@ fn DataSourcesSyncOrg(doc Document, page Page, d DataSource, r RefreshResult) vo
             doomed.Add(it.Clone())
         } else {
             if !s.IsNull() {
-                if !keys.Has(cells.Strip(s.base.DataKey())) {
-                    doomed.Add(s.base.Clone())
+                if !keys.Has(cells.Strip(s.Base.DataKey())) {
+                    doomed.Add(s.Base.Clone())
                     r.SetRemoved(r.Removed() + 1)
                 } else {
-                    byId.Set(cells.Strip(s.base.DataKey()), s.Clone())
+                    byId.Set(cells.Strip(s.Base.DataKey()), s.Clone())
                 }
             }
         }
@@ -911,7 +911,7 @@ fn DataSourcesSyncOrg(doc Document, page Page, d DataSource, r RefreshResult) vo
     if byId.Size() == 0 && doomed.Size() == 0 return
     var template = ""
     for s in byId.Values().Items() {
-        template = s.base.Text()
+        template = s.Base.Text()
         break
     }
     for row2 in t.Rows().Items() {
@@ -919,16 +919,16 @@ fn DataSourcesSyncOrg(doc Document, page Page, d DataSource, r RefreshResult) vo
         if byId.Has(key) continue
         const s2 = NewShape("org-person", 40.0, 40.0, 180.0, 64.0)
         ShapeLibraryApplyDefaults(s2)
-        s2.base.SetText(strings.Copy(template) if template != "" else strings.Copy(key))
-        doc.AddItem(s2.base, -1)
-        DataSourcesLinkItem(s2.base, d, row2)
+        s2.Base.SetText(strings.Copy(template) if template != "" else strings.Copy(key))
+        doc.AddItem(s2.Base, -1)
+        DataSourcesLinkItem(s2.Base, d, row2)
         byId.Set(strings.Copy(key), s2.Clone())
         r.SetAdded(r.Added() + 1)
     }
     doc.DeleteItems(doomed)
     const all = cells.Handles<Item>()
     for entry in byId.Values().Items() {
-        all.Add(entry.base.Clone())
+        all.Add(entry.Base.Clone())
     }
     if parentCol >= 0 {
         for row3 in t.Rows().Items() {
@@ -936,14 +936,14 @@ fn DataSourcesSyncOrg(doc Document, page Page, d DataSource, r RefreshResult) vo
             const parent = values.ValueOr<Shape>(byId.Get(cells.Strip(t.Cell(row3, parentCol))), NoShape())
             if child.IsNull() || parent.IsNull() continue
             const c = NewConnector()
-            c.Src().SetItemId(parent.base.IdValue())
-            c.Dst().SetItemId(child.base.IdValue())
+            c.Src().SetItemId(parent.Base.IdValue())
+            c.Dst().SetItemId(child.Base.IdValue())
             c.Src().SetPort(2)
             c.Dst().SetPort(0)
-            c.base.Style().SetArrowEnd(ArrowKind.None)
-            c.base.SetDataSource(d.IdValue())
-            doc.AddItem(c.base, 0)
-            all.Add(c.base.Clone())
+            c.Base.Style().SetArrowEnd(ArrowKind.None)
+            c.Base.SetDataSource(d.IdValue())
+            doc.AddItem(c.Base, 0)
+            all.Add(c.Base.Clone())
         }
     }
     if r.Added() > 0 || r.Removed() > 0 {

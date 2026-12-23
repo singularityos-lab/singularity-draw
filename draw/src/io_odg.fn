@@ -613,9 +613,9 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
         const g = it.AsGroup()
         if !g.IsNull() {
             discard self.Body().Start("draw:g")
-            self.CommonAttrs(p, g.base)
-            if g.base.Text() != "" {
-                discard self.Body().Attr("sdraw:text", .Some(g.base.Text()))
+            self.CommonAttrs(p, g.Base)
+            if g.Base.Text() != "" {
+                discard self.Body().Attr("sdraw:text", .Some(g.Base.Text()))
             }
             for c in g.Children().Items() {
                 self.WriteItem(p, c)
@@ -651,13 +651,13 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
 
     fn WriteCustom(self, p Page, s Shape) void {
         discard self.Body().Start("draw:custom-shape")
-        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(s.base.Style(), false)))
-        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(s.base.Style())))
-        self.IdAttrs(s.base)
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(s.Base.Style(), false)))
+        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(s.Base.Style())))
+        self.IdAttrs(s.Base)
         self.BoxAttrs(s)
-        self.CommonAttrs(p, s.base)
+        self.CommonAttrs(p, s.Base)
         self.ShapeNative(s)
-        self.WriteText(s.base.Text(), s.base.Style(), true, false, s.base.RichRuns())
+        self.WriteText(s.Base.Text(), s.Base.Style(), true, false, s.Base.RichRuns())
         const geo = s.Geometry()
         const vw = numeric.Max(numeric.Round(s.W() * 10.0), 1.0)
         const vh = numeric.Max(numeric.Round(s.H() * 10.0), 1.0)
@@ -719,30 +719,30 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
         const scaled = s.Path().Copy()
         scaled.Scale(vw / nw, vh / nh)
         discard self.Body().Start("draw:path")
-        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(s.base.base.Style(), !s.IsClosed())))
-        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(s.base.base.Style())))
-        self.IdAttrs(s.base.base)
-        self.BoxAttrs(s.base)
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(s.Base.Base.Style(), !s.IsClosed())))
+        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(s.Base.Base.Style())))
+        self.IdAttrs(s.Base.Base)
+        self.BoxAttrs(s.Base)
         discard self.Body().Attr("svg:viewBox", .Some("0 0 " + OdgWriterNum(vw, 0) + " " + OdgWriterNum(vh, 0)))
         discard self.Body().Attr("svg:d", .Some(scaled.ToSvg(0)))
-        self.CommonAttrs(p, s.base.base)
-        self.ShapeNative(s.base)
+        self.CommonAttrs(p, s.Base.Base)
+        self.ShapeNative(s.Base)
         discard self.Body().Attr("sdraw:d", .Some(s.Path().ToSvg(4)))
         discard self.Body().Attr("sdraw:natural", .Some(OdgWriterNum(s.NaturalW(), 4) + " " + OdgWriterNum(s.NaturalH(), 4)))
-        self.WriteText(s.base.base.Text(), s.base.base.Style(), true, false, s.base.base.RichRuns())
+        self.WriteText(s.Base.Base.Text(), s.Base.Base.Style(), true, false, s.Base.Base.RichRuns())
         discard self.Body().End()
     }
 
     fn WriteImage(self, p Page, img ImageShape) void {
         discard self.Body().Start("draw:frame")
-        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(img.base.base.Style(), false)))
-        self.IdAttrs(img.base.base)
-        self.BoxAttrs(img.base)
-        self.CommonAttrs(p, img.base.base)
-        self.ShapeNative(img.base)
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(img.Base.Base.Style(), false)))
+        self.IdAttrs(img.Base.Base)
+        self.BoxAttrs(img.Base)
+        self.CommonAttrs(p, img.Base.Base)
+        self.ShapeNative(img.Base)
         discard self.Body().Attr("sdraw:mime", .Some(img.Mime()))
-        if img.base.base.Text() != "" {
-            discard self.Body().Attr("sdraw:text", .Some(img.base.base.Text()))
+        if img.Base.Base.Text() != "" {
+            discard self.Body().Attr("sdraw:text", .Some(img.Base.Base.Text()))
         }
         discard self.Body().Start("draw:image")
         if self.Flat() {
@@ -787,16 +787,16 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
 
     fn WriteTable(self, p Page, t TableShape) void {
         discard self.Body().Start("draw:frame")
-        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(t.base.base.Style(), false)))
-        self.IdAttrs(t.base.base)
-        self.BoxAttrs(t.base)
-        self.CommonAttrs(p, t.base.base)
-        self.ShapeNative(t.base)
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(t.Base.Base.Style(), false)))
+        self.IdAttrs(t.Base.Base)
+        self.BoxAttrs(t.Base)
+        self.CommonAttrs(p, t.Base.Base)
+        self.ShapeNative(t.Base)
         discard self.Body().Attr("sdraw:rows", .Some(format.I32(t.Rows()))).Attr("sdraw:cols", .Some(format.I32(t.Cols())))
         discard self.Body().Attr("sdraw:header", .Some("1") if t.HeaderRow() else .Some("0")).Attr("sdraw:header-fill", .Some(t.HeaderFill()))
         discard self.Body().Attr("sdraw:col-fracs", .Some(OdgWriterFracs(t.ColFracs()))).Attr("sdraw:row-fracs", .Some(OdgWriterFracs(t.RowFracs())))
-        if t.base.base.Text() != "" {
-            discard self.Body().Attr("sdraw:text", .Some(t.base.base.Text()))
+        if t.Base.Base.Text() != "" {
+            discard self.Body().Attr("sdraw:text", .Some(t.Base.Base.Text()))
         }
         discard self.Body().Start("table:table")
         if t.HeaderRow() {
@@ -817,7 +817,7 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
             var c2 = 0
             while c2 < t.Cols() {
                 discard self.Body().Start("table:table-cell")
-                self.WriteText(t.GetCell(r, c2), t.base.base.Style(), false, true, cells.NullList<TextRun>())
+                self.WriteText(t.GetCell(r, c2), t.Base.Base.Style(), false, true, cells.NullList<TextRun>())
                 discard self.Body().End()
                 c2 += 1
             }
@@ -833,9 +833,9 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
 
     fn WriteConnector(self, p Page, c Connector) void {
         discard self.Body().Start("draw:connector")
-        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(c.base.Style(), true)))
-        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(c.base.Style())))
-        self.IdAttrs(c.base)
+        discard self.Body().Attr("draw:style-name", .Some(self.GraphicStyle(c.Base.Style(), true)))
+        discard self.Body().Attr("draw:text-style-name", .Some(self.ParaStyle(c.Base.Style())))
+        self.IdAttrs(c.Base)
         const typeValue = "line" if c.Route() == RouteKind.Straight else ("curve" if c.Route() == RouteKind.Curved else "standard")
         discard self.Body().Attr("draw:type", .Some(strings.Copy(typeValue)))
         const a = c.Points().At(0) if c.Points().Size() > 0 else NewPoint(c.Src().X(), c.Src().Y())
@@ -853,7 +853,7 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
                 discard self.Body().Attr("draw:end-glue-point", .Some(format.I32(c.Dst().Port())))
             }
         }
-        self.CommonAttrs(p, c.base)
+        self.CommonAttrs(p, c.Base)
         discard self.Body().Attr("sdraw:route", .Some(c.Route().ToId())).Attr("sdraw:label-pos", .Some(OdgWriterNum(c.LabelPos(), 6)))
         if c.Jumps() {
             discard self.Body().Attr("sdraw:jumps", .Some("1"))
@@ -863,7 +863,7 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
         if c.Waypoints().Size() > 0 {
             discard self.Body().Attr("sdraw:waypoints", .Some(NativeFormatPointsToString(c.Waypoints())))
         }
-        self.WriteText(c.base.Text(), c.base.Style(), true, false, c.base.RichRuns())
+        self.WriteText(c.Base.Text(), c.Base.Style(), true, false, c.Base.RichRuns())
         discard self.Body().End()
     }
 
@@ -2347,12 +2347,12 @@ struct OdgReader implements cells.Handle<OdgReader> {
 
     fn ReadGroup(self, n xmldoc.Node) Item {
         const g = NewGroup()
-        self.ReadCommon(n, g.base, false)
+        self.ReadCommon(n, g.Base, false)
         if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
-            g.base.SetStyle(NewStyle())
+            g.Base.SetStyle(NewStyle())
         }
         if OdgReaderA(n, NativeFormatNs(), "text").IsNone() {
-            g.base.SetText("")
+            g.Base.SetText("")
         }
         for c in Children(n, .None, .None).Items() {
             const it = self.ReadElement(c)
@@ -2360,7 +2360,7 @@ struct OdgReader implements cells.Handle<OdgReader> {
                 g.Children().Add(it.Clone())
             }
         }
-        return g.base.Clone()
+        return g.Base.Clone()
     }
 
     fn ReadCustom(self, n xmldoc.Node) Item {
@@ -2368,11 +2368,11 @@ struct OdgReader implements cells.Handle<OdgReader> {
         const nkind = OdgReaderA(n, NativeFormatNs(), "kind")
         if !nkind.IsNone() {
             const s = NewShape(cells.OrEmpty(nkind), 0.0, 0.0, 120.0, 60.0)
-            self.ReadCommon(n, s.base, false)
+            self.ReadCommon(n, s.Base, false)
             if !self.ReadNativeBox(n, s) {
                 self.Place(n, s, OdgReaderLen(n, Svg(), "width", 100.0), OdgReaderLen(n, Svg(), "height", 60.0))
             }
-            return s.base.Clone()
+            return s.Base.Clone()
         }
         const w = OdgReaderLen(n, Svg(), "width", 100.0)
         const h = OdgReaderLen(n, Svg(), "height", 60.0)
@@ -2386,11 +2386,11 @@ struct OdgReader implements cells.Handle<OdgReader> {
             ps.SetPath(eg.BuildPath(cells.OrEmpty(epath), w, h))
             ps.SetNaturalW(w)
             ps.SetNaturalH(h)
-            s = ps.base.Clone()
+            s = ps.Base.Clone()
         } else {
             s = NewShape(cells.Or(kind, "rectangle"), 0.0, 0.0, 120.0, 60.0)
         }
-        self.ReadCommon(n, s.base, false)
+        self.ReadCommon(n, s.Base, false)
         self.Place(n, s, w, h)
         if !geo.IsNull() {
             if cells.IsText(OdgReaderA(geo, Draw(), "mirror-horizontal"), "true") {
@@ -2400,25 +2400,25 @@ struct OdgReader implements cells.Handle<OdgReader> {
                 s.SetFlipV(!s.FlipV())
             }
         }
-        if s.Kind() == "rounded-rectangle" && s.base.Style().CornerRadius() == 0.0 {
-            s.base.Style().SetCornerRadius(numeric.Min(s.W(), s.H()) * 0.15)
+        if s.Kind() == "rounded-rectangle" && s.Base.Style().CornerRadius() == 0.0 {
+            s.Base.Style().SetCornerRadius(numeric.Min(s.W(), s.H()) * 0.15)
         }
-        return s.base.Clone()
+        return s.Base.Clone()
     }
 
     fn ReadRect(self, n xmldoc.Node) Item {
         const s = NewShape("rectangle", 0.0, 0.0, 120.0, 60.0)
-        self.ReadCommon(n, s.base, false)
+        self.ReadCommon(n, s.Base, false)
         if !self.ReadNativeBox(n, s) {
             self.Place(n, s, OdgReaderLen(n, Svg(), "width", 100.0), OdgReaderLen(n, Svg(), "height", 60.0))
         }
         if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
             const r = OdgReaderLen(n, Draw(), "corner-radius", 0.0)
             if r > 0.0 {
-                s.base.Style().SetCornerRadius(r)
+                s.Base.Style().SetCornerRadius(r)
             }
         }
-        return s.base.Clone()
+        return s.Base.Clone()
     }
 
     fn ReadEllipse(self, n xmldoc.Node) Item {
@@ -2456,10 +2456,10 @@ struct OdgReader implements cells.Handle<OdgReader> {
             ps.SetPath(p.Clone())
             ps.SetNaturalW(w)
             ps.SetNaturalH(h)
-            s = ps.base.Clone()
+            s = ps.Base.Clone()
         }
         const isArc = k == "arc"
-        self.ReadCommon(n, s.base, isArc)
+        self.ReadCommon(n, s.Base, isArc)
         if !OdgReaderA(n, Svg(), "cx").IsNone() && OdgReaderA(n, Svg(), "x").IsNone() {
             s.SetX(OdgReaderLen(n, Svg(), "cx", 0.0) - w / 2.0)
             s.SetY(OdgReaderLen(n, Svg(), "cy", 0.0) - h / 2.0)
@@ -2470,7 +2470,7 @@ struct OdgReader implements cells.Handle<OdgReader> {
                 self.Place(n, s, w, h)
             }
         }
-        return s.base.Clone()
+        return s.Base.Clone()
     }
 
     fn ReadLine(self, n xmldoc.Node) Item {
@@ -2493,11 +2493,11 @@ struct OdgReader implements cells.Handle<OdgReader> {
         p.MoveTo(x1, y1)
         p.LineTo(x2, y2)
         ps.SetPagePath(p)
-        self.ReadCommon(n, ps.base.base, true)
+        self.ReadCommon(n, ps.Base.Base, true)
         if self.ReadNativePath(n, ps) {
-            discard self.ReadNativeBox(n, ps.base)
+            discard self.ReadNativeBox(n, ps.Base)
         }
-        return ps.base.base.Clone()
+        return ps.Base.Base.Clone()
     }
 
     fn ReadNativePath(self, n xmldoc.Node, ps PathShape) bool {
@@ -2540,11 +2540,11 @@ struct OdgReader implements cells.Handle<OdgReader> {
         ps.SetPath(p.Clone())
         ps.SetNaturalW(w)
         ps.SetNaturalH(h)
-        self.ReadCommon(n, ps.base.base, n.Name() == "polyline")
-        if !self.ReadNativePath(n, ps) || !self.ReadNativeBox(n, ps.base) {
-            self.Place(n, ps.base, w, h)
+        self.ReadCommon(n, ps.Base.Base, n.Name() == "polyline")
+        if !self.ReadNativePath(n, ps) || !self.ReadNativeBox(n, ps.Base) {
+            self.Place(n, ps.Base, w, h)
         }
-        return ps.base.base.Clone()
+        return ps.Base.Base.Clone()
     }
 
     fn ReadPath(self, n xmldoc.Node) Item {
@@ -2557,18 +2557,18 @@ struct OdgReader implements cells.Handle<OdgReader> {
         ps.SetNaturalW(w)
         ps.SetNaturalH(h)
         const native = self.ReadNativePath(n, ps)
-        self.ReadCommon(n, ps.base.base, !ps.IsClosed())
-        if !native || !self.ReadNativeBox(n, ps.base) {
-            self.Place(n, ps.base, w, h)
+        self.ReadCommon(n, ps.Base.Base, !ps.IsClosed())
+        if !native || !self.ReadNativeBox(n, ps.Base) {
+            self.Place(n, ps.Base, w, h)
         }
-        return ps.base.base.Clone()
+        return ps.Base.Base.Clone()
     }
 
     fn ReadConnector(self, n xmldoc.Node) Item {
         const c = NewConnector()
-        self.ReadCommon(n, c.base, true)
+        self.ReadCommon(n, c.Base, true)
         if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
-            c.base.Style().SetFillKind(FillKind.None)
+            c.Base.Style().SetFillKind(FillKind.None)
         }
         const route = OdgReaderA(n, NativeFormatNs(), "route")
         if !route.IsNone() {
@@ -2623,7 +2623,7 @@ struct OdgReader implements cells.Handle<OdgReader> {
             }
             self.Pending().Add(pc.Clone())
         }
-        return c.base.Clone()
+        return c.Base.Clone()
     }
 
     fn ReadFrame(self, n xmldoc.Node) Item {
@@ -2634,7 +2634,7 @@ struct OdgReader implements cells.Handle<OdgReader> {
         const tbox = Child(n, "text-box", .Some(Draw()))
         if !table.IsNull() return self.ReadTable(n, table, w, h)
         if !img.IsNull() {
-            const shape = NewRasterItem().base.Clone() if cells.IsText(OdgReaderA(n, NativeFormatNs(), "kind"), "raster") else NewImageShape()
+            const shape = NewRasterItem().Base.Clone() if cells.IsText(OdgReaderA(n, NativeFormatNs(), "kind"), "raster") else NewImageShape()
             var bytes = values.NoOctets()
             for im in Children(n, .Some("image"), .Some(Draw())).Items() {
                 bytes = self.ImageBytes(im)
@@ -2646,36 +2646,36 @@ struct OdgReader implements cells.Handle<OdgReader> {
             if !bytes.IsNull() {
                 shape.SetBytes(bytes.Copy())
             }
-            self.ReadCommon(n, shape.base.base, false)
+            self.ReadCommon(n, shape.Base.Base, false)
             if OdgReaderA(n, NativeFormatNs(), "style").IsNone() {
-                shape.base.base.Style().SetFillKind(FillKind.None)
+                shape.Base.Base.Style().SetFillKind(FillKind.None)
                 const props = self.GraphicProps(OdgReaderA(n, Draw(), "style-name"))
                 if !cells.IsText(props.Get("stroke"), "solid") && !cells.IsText(props.Get("stroke"), "dash") {
-                    shape.base.base.Style().SetStroke("none")
-                    shape.base.base.Style().SetStrokeWidth(0.0)
+                    shape.Base.Base.Style().SetStroke("none")
+                    shape.Base.Base.Style().SetStrokeWidth(0.0)
                 }
             }
             if OdgReaderA(n, NativeFormatNs(), "text").IsNone() {
-                shape.base.base.SetText("")
+                shape.Base.Base.SetText("")
             }
             shape.SetMime(cells.Or(OdgReaderA(n, NativeFormatNs(), "mime"), cells.Or(OdgReaderA(img, Draw(), "mime-type"), ImageShapeSniffMime(shape.Bytes()))))
             if shape.Mime() == "" || !strings.StartsWith(shape.Mime(), "image/") {
                 shape.SetMime(ImageShapeSniffMime(shape.Bytes()))
             }
-            if !self.ReadNativeBox(self.ShapeNode(n), shape.base) {
-                self.Place(n, shape.base, w, h)
+            if !self.ReadNativeBox(self.ShapeNode(n), shape.Base) {
+                self.Place(n, shape.Base, w, h)
             }
-            return shape.base.base.Clone()
+            return shape.Base.Base.Clone()
         }
         const s = NewShape("text", 0.0, 0.0, 120.0, 60.0)
-        self.ReadCommon(n, s.base, false)
+        self.ReadCommon(n, s.Base, false)
         if OdgReaderA(n, NativeFormatNs(), "style").IsNone() && !tbox.IsNull() {
             const props = self.GraphicProps(OdgReaderA(n, Draw(), "style-name"))
             if !props.Has("fill") {
-                s.base.Style().SetFillKind(FillKind.None)
+                s.Base.Style().SetFillKind(FillKind.None)
             }
             if !props.Has("stroke") {
-                s.base.Style().SetStroke("none")
+                s.Base.Style().SetStroke("none")
             }
         }
         if !self.ReadNativeBox(n, s) {
@@ -2684,7 +2684,7 @@ struct OdgReader implements cells.Handle<OdgReader> {
         if !OdgReaderA(n, NativeFormatNs(), "kind").IsNone() {
             s.SetKind(cells.OrEmpty(OdgReaderA(n, NativeFormatNs(), "kind")))
         }
-        return s.base.Clone()
+        return s.Base.Clone()
     }
 
     fn ShapeNode(self, n xmldoc.Node) xmldoc.Node {
@@ -2769,18 +2769,18 @@ struct OdgReader implements cells.Handle<OdgReader> {
         ncols = numeric.ClampInt(numeric.MaxInt(ncols, 1), 1, 100)
         nrows = numeric.ClampInt(nrows, 1, 500)
         const t = NewTableShape(nrows, ncols)
-        self.ReadCommon(frame, t.base.base, false)
+        self.ReadCommon(frame, t.Base.Base, false)
         if OdgReaderA(frame, NativeFormatNs(), "text").IsNone() {
-            t.base.base.SetText("")
+            t.Base.Base.SetText("")
         }
         if OdgReaderA(frame, NativeFormatNs(), "style").IsNone() {
-            t.base.base.Style().SetFill("#ffffff")
-            t.base.base.Style().SetFillKind(FillKind.Solid)
-            t.base.base.Style().SetHalign(TextHAlign.Left)
-            if IsNone(.Some(t.base.base.Style().Stroke())) {
-                t.base.base.Style().SetStroke("#2e3436")
+            t.Base.Base.Style().SetFill("#ffffff")
+            t.Base.Base.Style().SetFillKind(FillKind.Solid)
+            t.Base.Base.Style().SetHalign(TextHAlign.Left)
+            if IsNone(.Some(t.Base.Base.Style().Stroke())) {
+                t.Base.Base.Style().SetStroke("#2e3436")
             }
-            t.base.base.Style().SetStrokeWidth(1.0)
+            t.Base.Base.Style().SetStrokeWidth(1.0)
         }
         var r2 = 0
         while r2 < rows.Size() && r2 < nrows {
@@ -2877,10 +2877,10 @@ struct OdgReader implements cells.Handle<OdgReader> {
                 }
             }
         }
-        if !self.ReadNativeBox(frame, t.base) {
-            self.Place(frame, t.base, w, h)
+        if !self.ReadNativeBox(frame, t.Base) {
+            self.Place(frame, t.Base, w, h)
         }
-        return t.base.base.Clone()
+        return t.Base.Base.Clone()
     }
 }
 

@@ -1,0 +1,366 @@
+package main
+
+import draw
+import sinty.cells
+import sinty.fibers
+import sinty.jsondoc
+import sinty.live
+import sinty.numeric
+import sinty.values
+import std.text as strings
+
+struct relayData {
+    a draw.DrawLiveSync
+    b draw.DrawLiveSync
+    toA cells.List<jsondoc.Object>
+    toB cells.List<jsondoc.Object>
+}
+
+struct Relay implements cells.Handle<Relay> {
+    cell cells.Cell<relayData>
+
+    fn Clone(self) Relay { Relay { cell = self.cell.Clone() } }
+
+    fn Same(self, other Relay) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn A(self) draw.DrawLiveSync { cells.Read(self.cell, fn(data relayData) draw.DrawLiveSync { data.a.Clone() }) }
+
+    fn SetA(self, value draw.DrawLiveSync) void { self.cell.Edit(fn(&data relayData) void capture(value) { data.a = value.Clone() }) }
+
+    fn B(self) draw.DrawLiveSync { cells.Read(self.cell, fn(data relayData) draw.DrawLiveSync { data.b.Clone() }) }
+
+    fn SetB(self, value draw.DrawLiveSync) void { self.cell.Edit(fn(&data relayData) void capture(value) { data.b = value.Clone() }) }
+
+    fn ToA(self) cells.List<jsondoc.Object> { cells.Read(self.cell, fn(data relayData) cells.List<jsondoc.Object> { data.toA.Clone() }) }
+
+    fn SetToA(self, value cells.List<jsondoc.Object>) void { self.cell.Edit(fn(&data relayData) void capture(value) { data.toA = value.Clone() }) }
+
+    fn ToB(self) cells.List<jsondoc.Object> { cells.Read(self.cell, fn(data relayData) cells.List<jsondoc.Object> { data.toB.Clone() }) }
+
+    fn SetToB(self, value cells.List<jsondoc.Object>) void { self.cell.Edit(fn(&data relayData) void capture(value) { data.toB = value.Clone() }) }
+
+    fn Flush(self) void {
+        while self.ToA().Size() > 0 || self.ToB().Size() > 0 {
+            const la = cells.NewList<jsondoc.Object>(fn(value jsondoc.Object) jsondoc.Object { value.Clone() }, fn(left jsondoc.Object, right jsondoc.Object) bool { left.Same(right) })
+            la.AddAll(self.ToA())
+            self.ToA().Clear()
+            const lb = cells.NewList<jsondoc.Object>(fn(value jsondoc.Object) jsondoc.Object { value.Clone() }, fn(left jsondoc.Object, right jsondoc.Object) bool { left.Same(right) })
+            lb.AddAll(self.ToB())
+            self.ToB().Clear()
+            for m in la.Items() {
+                self.A().Receive(m)
+            }
+            for m in lb.Items() {
+                self.B().Receive(m)
+            }
+        }
+    }
+}
+
+fn NoRelay() Relay { Relay { cell = cells.NullCell<relayData>() } }
+
+fn relayFields() relayData {
+
+    relayData {
+        a = draw.NoDrawLiveSync()
+        b = draw.NoDrawLiveSync()
+        toA = cells.NewList<jsondoc.Object>(fn(value jsondoc.Object) jsondoc.Object { value.Clone() }, fn(left jsondoc.Object, right jsondoc.Object) bool { left.Same(right) })
+        toB = cells.NewList<jsondoc.Object>(fn(value jsondoc.Object) jsondoc.Object { value.Clone() }, fn(left jsondoc.Object, right jsondoc.Object) bool { left.Same(right) })
+    }
+}
+
+fn freshRelay() Relay {
+
+    Relay { cell = cells.NewCell(relayFields()) }
+}
+
+fn NewRelay(a draw.DrawLiveSync, b draw.DrawLiveSync) Relay {
+    const made = freshRelay()
+    made.SetA(a.Clone())
+    made.SetB(b.Clone())
+    const owner = made.Clone()
+    discard a.OnOutgoing(fn(m jsondoc.Object) void capture($owner) {
+        owner.ToB().Add(RelayCopy(m))
+    })
+    const owner2 = made.Clone()
+    discard b.OnOutgoing(fn(m jsondoc.Object) void capture($owner2) {
+        owner2.ToA().Add(RelayCopy(m))
+    })
+    made
+}
+
+fn liveCheck(ok bool) void {
+    if !ok { panic("the two drawings differ") }
+}
+
+fn RelayCopy(m jsondoc.Object) jsondoc.Object {
+    const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+    node.SetObject(m)
+    const p = jsondoc.NewParser()
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = p.LoadFromData(jsondoc.ToString(node, false)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            panic("not reached")
+        }
+        None: {}
+    }
+    return p.GetRoot().GetObject()
+}
+
+fn liveItems(d draw.Document) String {
+    const sb = cells.NewWriter()
+    for p in d.Pages().Items() {
+        sb.Append(p.IdValue())
+        sb.Append(":")
+        sb.Append(p.Name())
+        sb.Append("[")
+        for it in p.Items().Items() {
+            sb.Append(it.IdValue())
+            sb.Append("=")
+            sb.Append(it.Text())
+            sb.Append("@" + values.Fixed(it.Bounds().X, 0) + "," + values.Fixed(it.Bounds().Y, 0) + " ")
+        }
+        sb.Append("]")
+    }
+    return sb.Text()
+}
+
+fn liveGuest(host draw.DrawLiveSync) draw.Document {
+    var failure Option<values.Fault> = .None
+    while true {
+        const st = host.Snapshot()
+        const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+        node.SetObject(st)
+        const p = jsondoc.NewParser()
+        const got = p.LoadFromData(jsondoc.ToString(node, false)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got2 = draw.DrawLiveSyncDocumentFrom(p.GetRoot().GetObject()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        return got2.Clone()
+    }
+    match failure {
+        Some(e): {
+            panic("document_from: " + e.Message)
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+test "live join-and-edit" {
+    const ha = draw.NewDocument()
+    ha.SetLiveTag("_aaa")
+    ha.Edit("Add", draw.NewCallback(fn() void capture(ha) {
+        const s = draw.NewShape("rectangle", 10.0, 20.0, 100.0, 50.0)
+        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetText("Start")
+        ha.AddItem(s.Base, -1)
+    }))
+    const sa = draw.NewDrawLiveSync(ha, "pa")
+    const hb = liveGuest(sa)
+    hb.SetLiveTag("_bbb")
+    liveCheck(liveItems(ha) == liveItems(hb))
+    const sb = draw.NewDrawLiveSync(hb, "pb")
+    const relay = NewRelay(sa, sb)
+    ha.Edit("Add", draw.NewCallback(fn() void capture(ha) {
+        const s = draw.NewShape("ellipse", 200.0, 20.0, 80.0, 80.0)
+        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetText("From A")
+        ha.AddItem(s.Base, -1)
+    }))
+    hb.Edit("Add", draw.NewCallback(fn() void capture(hb) {
+        const s = draw.NewShape("rectangle", 10.0, 200.0, 80.0, 40.0)
+        s.Base.SetIdValue(hb.NewId("s"))
+        s.Base.SetText("From B")
+        hb.AddItem(s.Base, -1)
+    }))
+    relay.Flush()
+    liveCheck(liveItems(ha) == liveItems(hb))
+    liveCheck(ha.Page().Items().Size() == 3)
+    liveCheck(ha.Page().Items().At(0).IdValue() != ha.Page().Items().At(1).IdValue() && ha.Page().Items().At(1).IdValue() != ha.Page().Items().At(2).IdValue())
+    const firstB = hb.Page().Find(ha.Page().Items().At(0).IdValue())
+    hb.Edit("Move", draw.NewCallback(fn() void capture(hb, firstB) {
+        const items = cells.Handles<draw.Item>()
+        items.Add(firstB.Clone())
+        hb.MoveItems(items, 30.0, 0.0)
+    }))
+    relay.Flush()
+    liveCheck(liveItems(ha) == liveItems(hb))
+    liveCheck(numeric.Abs(ha.Page().Items().At(0).Bounds().X - 40.0) < 0.01)
+    const t1 = ha.Page().Items().At(1)
+    const t2 = hb.Page().Find(t1.IdValue())
+    ha.Edit("Text", draw.NewCallback(fn() void capture(t1) {
+        t1.SetText("A wins?")
+    }))
+    hb.Edit("Text", draw.NewCallback(fn() void capture(t2) {
+        t2.SetText("B wins?")
+    }))
+    relay.Flush()
+    liveCheck(liveItems(ha) == liveItems(hb))
+    liveCheck(sa.ConflictsLost() + sb.ConflictsLost() >= 1)
+    const gone = hb.Page().Items().At(2)
+    hb.Edit("Delete", draw.NewCallback(fn() void capture(hb, gone) {
+        const items = cells.Handles<draw.Item>()
+        items.Add(gone.Clone())
+        hb.DeleteItems(items)
+    }))
+    relay.Flush()
+    liveCheck(liveItems(ha) == liveItems(hb))
+    liveCheck(ha.Page().Items().Size() == 2)
+    ha.Edit("Page", draw.NewCallback(fn() void capture(ha) {
+        const p = ha.AddPage(-1, .Some("Second"))
+        const s = draw.NewShape("rectangle", 5.0, 5.0, 30.0, 30.0)
+        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetText("On page 2")
+        p.Items().Add(s.Base.Clone())
+    }))
+    relay.Flush()
+    liveCheck(liveItems(ha) == liveItems(hb))
+    liveCheck(hb.Pages().Size() == 2 && hb.Pages().At(1).Name() == "Second")
+}
+
+test "live undo-keeps-remote" {
+    const ha = draw.NewDocument()
+    ha.SetLiveTag("_aaa")
+    const sa = draw.NewDrawLiveSync(ha, "pa")
+    const hb = liveGuest(sa)
+    hb.SetLiveTag("_bbb")
+    const sb = draw.NewDrawLiveSync(hb, "pb")
+    const relay = NewRelay(sa, sb)
+    ha.Edit("Add", draw.NewCallback(fn() void capture(ha) {
+        const s = draw.NewShape("rectangle", 0.0, 0.0, 50.0, 50.0)
+        s.Base.SetIdValue(ha.NewId("s"))
+        s.Base.SetText("Mine")
+        ha.AddItem(s.Base, -1)
+    }))
+    relay.Flush()
+    hb.Edit("Add", draw.NewCallback(fn() void capture(hb) {
+        const s = draw.NewShape("rectangle", 100.0, 0.0, 50.0, 50.0)
+        s.Base.SetIdValue(hb.NewId("s"))
+        s.Base.SetText("Theirs")
+        hb.AddItem(s.Base, -1)
+    }))
+    relay.Flush()
+    liveCheck(ha.Page().Items().Size() == 2)
+    ha.Undo()
+    relay.Flush()
+    liveCheck(liveItems(ha) == liveItems(hb))
+    liveCheck(ha.Page().Items().Size() == 1 && ha.Page().Items().At(0).Text() == "Theirs")
+}
+
+fn liveShape(doc draw.Document, kind String, x f64, y f64, w f64, h f64, text String) void {
+    doc.Edit("Add", draw.NewCallback(fn() void capture(doc, kind, x, y, w, h, text) {
+        const s = draw.NewShape(kind, x, y, w, h)
+        s.Base.SetIdValue(doc.NewId("s"))
+        s.Base.SetText(text)
+        doc.AddItem(s.Base, -1)
+    }))
+}
+
+fn liveSession(secure bool) void {
+    const hostDoc = draw.NewDocument()
+    liveShape(hostDoc, "rectangle", 10.0, 10.0, 60.0, 30.0, "Host")
+    const host = live.NewLiveSession("Alice", "draw-live", "/draw")
+    const guest = live.NewLiveSession("Bruno", "draw-live", "/draw")
+    const hs = draw.NewDrawLiveSync(hostDoc, host.MyId())
+    const sender = host.Clone()
+    discard hs.OnOutgoing(fn(m jsondoc.Object) void capture($sender) { sender.Send(m) })
+    const publisher = host.Clone()
+    const source = hs.Clone()
+    discard host.OnStateRequested(fn() void capture($publisher, $source) { publisher.PublishState(source.Snapshot()) })
+    const sink = hs.Clone()
+    discard host.OnMessage(fn(m jsondoc.Object) void capture($sink) {
+        if m.GetStringMember("t") == "draw" { sink.Receive(m) }
+    })
+    if secure {
+        const started = host.HostSecure(hs.Snapshot(), 0, .Some("127.0.0.1")) else fault { panic("host: " + fault.Message) }
+        discard started
+    } else {
+        const started = host.Host(hs.Snapshot(), 0, .Some("127.0.0.1")) else fault { panic("host: " + fault.Message) }
+        discard started
+    }
+    const guestDoc = values.NewVar<draw.Document>(draw.NoDocument(), fn(value draw.Document) draw.Document { value.Clone() })
+    const guestSync = values.NewVar<draw.DrawLiveSync>(draw.NoDrawLiveSync(), fn(value draw.DrawLiveSync) draw.DrawLiveSync { value.Clone() })
+    const hostSaw = values.NewFlagVar(false)
+    const madeDoc = guestDoc.Clone()
+    const madeSync = guestSync.Clone()
+    const mine = guest.Clone()
+    discard guest.OnWelcome(fn(st jsondoc.Object) void capture($madeDoc, $madeSync, $mine) {
+        const doc = draw.DrawLiveSyncDocumentFrom(st) else fault { panic("welcome: " + fault.Message) }
+        madeDoc.Set(doc)
+        doc.SetLiveTag("_g")
+        const sync = draw.NewDrawLiveSync(doc, mine.MyId())
+        madeSync.Set(sync)
+        sync.LoadStamps(st)
+        const out = mine.Clone()
+        discard sync.OnOutgoing(fn(m jsondoc.Object) void capture($out) { out.Send(m) })
+        liveShape(doc, "ellipse", 100.0, 100.0, 40.0, 40.0, "Guest")
+    })
+    const saw = hostSaw.Clone()
+    discard hs.OnApplied(fn() void capture($saw) { saw.Set(true) })
+    const joining = guest.Clone()
+    const link = host.Link()
+    fibers.Start(fn() void capture($joining, $link) {
+        const joined = joining.Join(link) else fault { panic("join: " + fault.Message) }
+        discard joined
+    })
+    var turns = 0
+    while !hostSaw.Get() && turns < 800 {
+        fibers.Sleep(10)
+        turns += 1
+    }
+    if guestDoc.Get().IsNull() { panic("the guest was not welcomed") }
+    if !hostSaw.Get() { panic("the host saw no change") }
+    if secure && !(strings.Contains(host.Link(), "&fp=") && guest.Secure() && guest.Fingerprint() == host.Fingerprint()) { panic("the fingerprint") }
+    if hostDoc.Page().Items().Size() != 2 { panic("the host has not both shapes") }
+    liveCheck(liveItems(hostDoc) == liveItems(guestDoc.Get()))
+    guest.Leave()
+    host.Leave()
+}
+
+test "live session" { liveSession(false) }
+
+test "live secure-session" { liveSession(true) }
+
+test "live wrong-fingerprint" {
+    const host = live.NewLiveSession("Alice", "draw-live", "/draw")
+    const guest = live.NewLiveSession("Eve", "draw-live", "/draw")
+    const started = host.HostSecure(jsondoc.NewObject(), 0, .Some("127.0.0.1")) else fault { panic("host: " + fault.Message) }
+    discard started
+    const bad = values.Replaced(host.Link(), "&fp=" + host.Fingerprint(), "&fp=" + values.RepeatText(48, 64))
+    const welcomed = values.NewFlagVar(false)
+    const failed = values.NewFlagVar(false)
+    const seen = welcomed.Clone()
+    discard guest.OnWelcome(fn(st jsondoc.Object) void capture($seen) { seen.Set(true) })
+    const refused = failed.Clone()
+    const joining = guest.Clone()
+    fibers.Start(fn() void capture($joining, $bad, $refused) {
+        const joined = joining.Join(bad) else {
+            refused.Set(true)
+            return
+        }
+        discard joined
+    })
+    var turns = 0
+    while !failed.Get() && turns < 800 {
+        fibers.Sleep(10)
+        turns += 1
+    }
+    if !failed.Get() || welcomed.Get() { panic("a wrong fingerprint was accepted") }
+    host.Leave()
+}

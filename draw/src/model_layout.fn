@@ -185,14 +185,14 @@ struct AutoLayout implements cells.Handle<AutoLayout> {
         const shapes = cells.Handles<Shape>()
         for it in selection.Items() {
             const s = it.AsShape()
-            if !s.IsNull() && !s.IsContainer() && !page.ItemLocked(s.base) {
+            if !s.IsNull() && !s.IsContainer() && !page.ItemLocked(s.Base) {
                 shapes.Add(s.Clone())
             }
         }
         if shapes.Size() == 0 {
             for it2 in page.Items().Items() {
                 const s = it2.AsShape()
-                if !s.IsNull() && !s.IsContainer() && !page.ItemLocked(s.base) {
+                if !s.IsNull() && !s.IsContainer() && !page.ItemLocked(s.Base) {
                     shapes.Add(s.Clone())
                 }
             }
@@ -212,7 +212,7 @@ struct AutoLayout implements cells.Handle<AutoLayout> {
             n.SetX(b.Cx())
             n.SetY(b.Cy())
             self.Nodes().Add(n.Clone())
-            self.ById().Set(s2.base.IdValue(), n.Clone())
+            self.ById().Set(s2.Base.IdValue(), n.Clone())
         }
         const edgeKeys = cells.TextSet()
         for c in page.Connectors().Items() {

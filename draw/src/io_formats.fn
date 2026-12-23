@@ -315,10 +315,10 @@ fn FormatsImageItem(data values.Octets, x f64, y f64) ImageShape {
             h *= sc
         }
     }
-    img.base.SetX(x)
-    img.base.SetY(y)
-    img.base.SetW(w)
-    img.base.SetH(h)
+    img.Base.SetX(x)
+    img.Base.SetY(y)
+    img.Base.SetW(w)
+    img.Base.SetH(h)
     return img
 }
 

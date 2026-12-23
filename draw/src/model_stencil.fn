@@ -1124,10 +1124,10 @@ fn StencilImportLoadMxlibrary(text String) Result<UserStencil, values.Fault> {
                 } else {
                     const img = FormatsImageItem(bytes, 0.0, 0.0)
                     if o.HasMember("w") && o.HasMember("h") {
-                        img.base.SetW(o.GetDoubleMember("w"))
-                        img.base.SetH(o.GetDoubleMember("h"))
+                        img.Base.SetW(o.GetDoubleMember("w"))
+                        img.Base.SetH(o.GetDoubleMember("h"))
                     }
-                    items.Add(img.base.base.Clone())
+                    items.Add(img.Base.Base.Clone())
                 }
             }
         }

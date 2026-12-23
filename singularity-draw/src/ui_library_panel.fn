@@ -87,7 +87,7 @@ fn NewShapeTile(entry draw.LibEntry) ShapeTile {
     source.SetActions(sit.DragActionCopy())
     const entry3 = entry.Clone()
     discard source.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture($entry3) {
-        .Some(sit.NewContentProviderForValue("sdraw-kind:" + entry3.Kind()))
+        .Some(sit.NewContentProviderForValue(sit.ContentValueOfString("sdraw-kind:" + entry3.Kind())))
     })
     const entry4 = entry.Clone()
     discard source.OnDragBegin(fn(drag sit.Drag) void capture($entry4, area, source) {
@@ -96,7 +96,7 @@ fn NewShapeTile(entry draw.LibEntry) ShapeTile {
             ShapeTilePaintPreview(cr, entry4.Kind(), 60.0, 50.0, area.GetColor())
         })
         const paintable = snap.ToPaintable(60.0, 50.0)
-        source.SetIcon(paintable, 30, 25)
+        source.SetIcon(.Some(paintable), 30, 25)
     })
     made.base().AddController(source)
     const right = sit.NewGestureClick()
@@ -129,10 +129,10 @@ fn ShapeTilePaintPreview(cr sit.Canvas, kind String, w f64, h f64, fg sit.Rgba) 
         }
     }
     if !colored {
-        s.base.Style().SetStroke(strings.Copy(ink))
-        if s.base.Style().FillKind() != draw.FillKind.None {
-            s.base.Style().SetFillKind(draw.FillKind.Solid)
-            s.base.Style().SetFill(draw.ToHex(draw.NewRgba(fg.Red, fg.Green, fg.Blue, 0.1), true))
+        s.Base.Style().SetStroke(strings.Copy(ink))
+        if s.Base.Style().FillKind() != draw.FillKind.None {
+            s.Base.Style().SetFillKind(draw.FillKind.Solid)
+            s.Base.Style().SetFill(draw.ToHex(draw.NewRgba(fg.Red, fg.Green, fg.Blue, 0.1), true))
         }
     }
     if kind == "text" {
@@ -160,9 +160,9 @@ fn ShapeTilePaintPreview(cr sit.Canvas, kind String, w f64, h f64, fg sit.Rgba) 
     cr.Translate((w - bounds.W * sc) / 2.0, (h - bounds.H * sc) / 2.0)
     cr.Scale(sc, sc)
     cr.Translate(-bounds.X, -bounds.Y)
-    s.base.Style().SetStrokeWidth(1.4 / sc)
+    s.Base.Style().SetStrokeWidth(1.4 / sc)
     const opts = draw.NewRenderOptions()
-    opts.SetEditingId(.Some(s.base.IdValue()))
+    opts.SetEditingId(.Some(s.Base.IdValue()))
     draw.RendererDrawShape(cr, s, opts)
     cr.Restore()
 }
@@ -770,12 +770,12 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
         const owner6 = self.Clone()
         const st7 = st.Clone()
         menu.AddStyledItem(i18n.TrIn("singularity-draw", "Delete Stencil"), "user-trash-symbolic", "destructive", fn() void capture($owner6, $st7) {
-            const dlg = sinty.NewConfirmDialog(values.Must(owner6.Win().base().Window.GetApplication()), i18n.TrIn("singularity-draw", "Delete Stencil?"), "user-trash-symbolic", i18n.Fill1(i18n.TrIn("singularity-draw", "Deletes \"%s\" and its shapes."), st7.Name()), i18n.TrIn("singularity-draw", "Delete"), sinty.ConfirmActionStyle.Destructive)
-            dlg.Dialog.Window.SetTransientFor(values.Must(owner6.Win()))
+            const dlg = sinty.NewConfirmDialog(owner6.Win().base().Window, i18n.TrIn("singularity-draw", "Delete Stencil?"), "user-trash-symbolic", i18n.Fill1(i18n.TrIn("singularity-draw", "Deletes \"%s\" and its shapes."), st7.Name()), i18n.TrIn("singularity-draw", "Delete"), sinty.ConfirmActionStyle.Destructive)
+            dlg.Dialog.Window.SetTransientFor(owner6.Win().base().Window)
             const st6 = st7.Clone()
             const owner5 = owner6.Clone()
             discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($st6, $owner5) {
-                if !r.Same(sinty.ConfirmResponse.Primary) return
+                if r != sinty.ConfirmResponse.Primary return
                 draw.UserStencilsRemove(st6)
                 discard owner5.OpenIds().Remove("user:" + st6.IdValue())
                 owner5.SaveState()
@@ -839,9 +839,9 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
                 s.SetW(e.W() if !e.IsNull() else 120.0)
                 s.SetH(e.H() if !e.IsNull() else 60.0)
                 draw.ShapeLibraryApplyDefaults(s)
-                s.base.SetText(draw.ShapeLibraryDefaultText(kind3))
+                s.Base.SetText(draw.ShapeLibraryDefaultText(kind3))
                 const list = cells.Handles<draw.Item>()
-                list.Add(s.base.Clone())
+                list.Add(s.Base.Clone())
                 const m = draw.StencilMasterFromItems(tile2.Entry().Name(), list)
                 m.SetIdValue(fav.NewMasterId())
                 m.SetKeywords(tile2.Entry().Keywords())
@@ -930,8 +930,8 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
         for s in cells.TextsOf(["vssx", "vssm", "vss", "vsdx", "vsd", "sdstencil", "xml", "mxlibrary", "svg"]).Items() {
             f.AddSuffix(s)
         }
-        filters.Append(f)
-        dialog.SetFilters(filters)
+        filters.Add(f)
+        filters.Apply(dialog)
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
             var failure Option<values.Fault> = .None
@@ -946,7 +946,7 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
                 for gf in files.Items() {
                     const p = cells.OrEmpty(gf.GetPath())
                     if strings.EndsWith(values.Down(p), ".svg") {
-                        svgs.Add(p)
+                        svgs.Add($p)
                     } else {
                         if other.IsNone() { other = .Some(p) }
                     }
@@ -972,7 +972,7 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
             }
             match failure {
                 Some(e): {
-                    if !e.Matches("Sit.DialogError") {
+                    if !e.Matches("Sit.DialogError.DISMISSED") {
                         owner.Win().ShowError(i18n.TrIn("singularity-draw", "Can't Import Stencil"), e.Message)
                     }
                 }

@@ -489,10 +489,10 @@ struct SvgReader implements cells.Handle<SvgReader> {
                 const g = NewGroup()
                 const gid = Attr(n, "id", .None)
                 if !gid.IsNone() {
-                    g.base.SetName(cells.OrEmpty(gid))
+                    g.Base.SetName(cells.OrEmpty(gid))
                 }
                 g.Children().AddAll(list)
-                outItems.Add(g.base.Clone())
+                outItems.Add(g.Base.Clone())
             } else {
                 outItems.AddAll(list)
             }
@@ -524,7 +524,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
                     if symbolItems.Size() >= 2 {
                         const sg = NewGroup()
                         sg.Children().AddAll(symbolItems)
-                        outItems.Add(sg.base.Clone())
+                        outItems.Add(sg.Base.Clone())
                     } else {
                         outItems.AddAll(symbolItems)
                     }
@@ -595,12 +595,12 @@ struct SvgReader implements cells.Handle<SvgReader> {
         ry = numeric.Min(ry, h / 2.0)
         const s = NewShape("rounded-rectangle" if rx > 0.0 else "rectangle", 0.0, 0.0, 120.0, 60.0)
         if SvgReaderPlaceBox(s, ctx.M(), x, y, w, h) {
-            s.base.SetStyle(self.MakeStyle(ctx, true))
+            s.Base.SetStyle(self.MakeStyle(ctx, true))
             if rx > 0.0 {
-                s.base.Style().SetCornerRadius(numeric.Max(rx, ry) * SvgReaderScaleOf(ctx.M()))
+                s.Base.Style().SetCornerRadius(numeric.Max(rx, ry) * SvgReaderScaleOf(ctx.M()))
             }
-            s.base.SetText("")
-            outItems.Add(s.base.Clone())
+            s.Base.SetText("")
+            outItems.Add(s.Base.Clone())
             return
         }
         const p = NewPathData()
@@ -623,8 +623,8 @@ struct SvgReader implements cells.Handle<SvgReader> {
         if rx <= 0.0 || ry <= 0.0 return
         const s = NewShape("ellipse", 0.0, 0.0, 120.0, 60.0)
         if SvgReaderPlaceBox(s, ctx.M(), cx - rx, cy - ry, rx * 2.0, ry * 2.0) {
-            s.base.SetStyle(self.MakeStyle(ctx, true))
-            outItems.Add(s.base.Clone())
+            s.Base.SetStyle(self.MakeStyle(ctx, true))
+            outItems.Add(s.Base.Clone())
             return
         }
         self.AddPath(NewPathDataEllipse(cx, cy, rx, ry), ctx, outItems)
@@ -636,10 +636,10 @@ struct SvgReader implements cells.Handle<SvgReader> {
         if b.IsEmpty() return
         const ps = NewPathShape()
         ps.SetPagePath(pagePath)
-        ps.base.base.SetStyle(self.MakeStyle(ctx, local.HasClosedSubpath()))
-        ps.base.base.Style().SetArrowStart(self.Marker(ctx.Props().Get("marker-start")))
-        ps.base.base.Style().SetArrowEnd(self.Marker(ctx.Props().Get("marker-end")))
-        outItems.Add(ps.base.base.Clone())
+        ps.Base.Base.SetStyle(self.MakeStyle(ctx, local.HasClosedSubpath()))
+        ps.Base.Base.Style().SetArrowStart(self.Marker(ctx.Props().Get("marker-start")))
+        ps.Base.Base.Style().SetArrowEnd(self.Marker(ctx.Props().Get("marker-end")))
+        outItems.Add(ps.Base.Base.Clone())
     }
 
     fn Marker(self, v Option<String>) ArrowKind {
@@ -938,13 +938,13 @@ struct SvgReader implements cells.Handle<SvgReader> {
             }
         }
         const s = NewShape("text", 0.0, 0.0, 120.0, 60.0)
-        s.base.SetText(strings.Copy(text))
-        s.base.SetStyle(st.Clone())
+        s.Base.SetText(strings.Copy(text))
+        s.Base.SetStyle(st.Clone())
         if segLines.Size() == lines.Size() {
-            s.base.SetMarkup(self.RichMarkup(segLines, lines, st, sc))
+            s.Base.SetMarkup(self.RichMarkup(segLines, lines, st, sc))
         }
-        if s.base.Markup() != "" {
-            block = SvgWriterMeasure(st, text, 0.0, false, s.base.RichRuns())
+        if s.Base.Markup() != "" {
+            block = SvgWriterMeasure(st, text, 0.0, false, s.Base.RichRuns())
             baseline = block.Lines().At(0).Baseline() if block.Lines().Size() > 0 else baseline
             w = block.Width() + 2.0
             h = numeric.Max(block.Height(), 1.0)
@@ -971,7 +971,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         }
         s.SetW(w)
         s.SetH(h)
-        outItems.Add(s.base.Clone())
+        outItems.Add(s.Base.Clone())
     }
 
     fn AddImage(self, n xmldoc.Node, ctx Ctx, outItems cells.List<Item>) void {
@@ -982,7 +982,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         const head = cells.Substring(cells.OrEmpty(href), 5, comma - 5)
         const payload = cells.Substring(cells.OrEmpty(href), comma + 1, -1)
         const raster = cells.IsText(Attr(n, "data-sdraw-raster", .None), "1")
-        const img = NewRasterItem().base.Clone() if raster else NewImageShape()
+        const img = NewRasterItem().Base.Clone() if raster else NewImageShape()
         const mime = cells.Split(head, ";", 0).At(0)
         if strings.Contains(head, "base64") {
             img.SetBytes(values.DecodeBase64(values.Replaced(values.Replaced(payload, " ", ""), "\n", "")))
@@ -1008,13 +1008,13 @@ struct SvgReader implements cells.Handle<SvgReader> {
             }
         }
         if w <= 0.0 || h <= 0.0 return
-        if !SvgReaderPlaceBox(img.base, ctx.M(), x, y, w, h) {
+        if !SvgReaderPlaceBox(img.Base, ctx.M(), x, y, w, h) {
             const r = NewPathDataRect(x, y, w, h).Transformed(ctx.M()).ControlBounds()
-            img.base.SetBounds(r)
+            img.Base.SetBounds(r)
         }
-        img.base.base.Style().SetOpacity(ctx.Opacity())
+        img.Base.Base.Style().SetOpacity(ctx.Opacity())
         if raster {
-            img.base.base.Style().SetOpacity(1.0)
+            img.Base.Base.Style().SetOpacity(1.0)
             const l = NewLayer("paint" + format.I32(self.RasterLayers().Size() + 1), AttrOr(n, "data-sdraw-layer", i18n.Fill1(i18n.Tr("Paint Layer %d"), format.I32(self.RasterLayers().Size() + 1)), .None))
             l.SetRaster(true)
             l.SetVisible(!cells.IsText(Attr(n, "data-sdraw-hidden", .None), "1"))
@@ -1026,9 +1026,9 @@ struct SvgReader implements cells.Handle<SvgReader> {
                 l.SetBlend(BlendModeFromId(.Some(cells.Split(cells.Substring(st, bi + 15, -1), ";", 0).At(0))))
             }
             self.RasterLayers().Add(l.Clone())
-            img.base.base.SetLayerId(l.IdValue())
+            img.Base.Base.SetLayerId(l.IdValue())
         }
-        outItems.Add(img.base.base.Clone())
+        outItems.Add(img.Base.Base.Clone())
     }
 }
 

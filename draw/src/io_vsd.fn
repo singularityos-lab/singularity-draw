@@ -3604,7 +3604,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
         var bestArea = numeric.Infinity()
         for it in self.Items().Values().Items() {
             const s = it.AsShape()
-            if s.IsNull() || it.Same(c.base) continue
+            if s.IsNull() || it.Same(c.Base) continue
             const b = s.Bounds()
             if !b.Inflate(2.0).Contains(e.X(), e.Y()) continue
             const d = numeric.Min(numeric.Min(numeric.Abs(e.X() - b.X), numeric.Abs(e.X() - b.X2())), numeric.Min(numeric.Abs(e.Y() - b.Y), numeric.Abs(e.Y() - b.Y2())))
@@ -3616,7 +3616,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
             }
         }
         if best.IsNull() return
-        e.SetItemId(best.base.IdValue())
+        e.SetItemId(best.Base.IdValue())
         e.SetPort(-1)
     }
 
@@ -3755,13 +3755,13 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
         var it = NoItem()
         const kids = owner.ChildrenOf(s)
         if oneD {
-            it = self.BuildConnector(s, master, xf, parent, local).base.Clone()
+            it = self.BuildConnector(s, master, xf, parent, local).Base.Clone()
             self.ConnectorShapes().Add(s.Clone())
         } else {
             if s.Type() == 0x47 || kids.Size() > 0 {
                 const g = NewGroup()
-                self.ApplyStyle(s, master, g.base.Style(), false)
-                g.base.SetText(VsdBuilderCleanText(values.EitherText(s.Text(), master.Text() if !master.IsNull() else .None)))
+                self.ApplyStyle(s, master, g.Base.Style(), false)
+                g.Base.SetText(VsdBuilderCleanText(values.EitherText(s.Text(), master.Text() if !master.IsNull() else .None)))
                 for c in kids.Items() {
                     const ci = self.BuildItem(c, owner, local, childScope)
                     if !ci.IsNull() {
@@ -3777,12 +3777,12 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
                     }
                 }
                 if g.Children().Size() == 0 {
-                    it = self.BuildShape(s, master, xf, local).base.Clone()
+                    it = self.BuildShape(s, master, xf, local).Base.Clone()
                 } else {
-                    it = g.base.Clone()
+                    it = g.Base.Clone()
                 }
             } else {
-                it = self.BuildShape(s, master, xf, local).base.Clone()
+                it = self.BuildShape(s, master, xf, local).Base.Clone()
             }
         }
         if it.IsNull() return NoItem()
@@ -3879,7 +3879,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
             const fformat = s.ForeignFormat() if s.ForeignType() >= 0 else (master.ForeignFormat() if !master.IsNull() else 0)
             img.SetBytes(VsdBuilderImageBytes(fdata, ftype, fformat))
             img.SetMime(ImageShapeSniffMime(img.Bytes()))
-            shape = img.base.Clone()
+            shape = img.Base.Clone()
         } else {
             if !mapped.IsNone() && parts.Size() > 0 {
                 shape = NewShape(cells.OrEmpty(mapped), 0.0, 0.0, 120.0, 60.0)
@@ -3907,18 +3907,18 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
                         ps.SetPath(path.Clone())
                         ps.SetNaturalW(numeric.Max(wpx, 1e-3))
                         ps.SetNaturalH(numeric.Max(hpx, 1e-3))
-                        shape = ps.base.Clone()
-                        self.ApplyStyle(s, master, shape.base.Style(), false)
+                        shape = ps.Base.Clone()
+                        self.ApplyStyle(s, master, shape.Base.Style(), false)
                         if !anyFill {
-                            shape.base.Style().SetFillKind(FillKind.None)
+                            shape.Base.Style().SetFillKind(FillKind.None)
                         }
                         if !anyLine {
-                            shape.base.Style().SetStroke("none")
+                            shape.Base.Style().SetStroke("none")
                         }
                         shape.SetW(wpx)
                         shape.SetH(hpx)
                         VsdBuilderDecompose(a, shape)
-                        shape.base.SetText(strings.Copy(text))
+                        shape.Base.SetText(strings.Copy(text))
                         return shape
                     }
                 }
@@ -3927,16 +3927,16 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
         shape.SetW(wpx)
         shape.SetH(hpx)
         VsdBuilderDecompose(a, shape)
-        self.ApplyStyle(s, master, shape.base.Style(), false)
-        if shape.Kind() == "text" && !shape.base.IsImageShape() {
-            shape.base.Style().SetFillKind(FillKind.None)
-            shape.base.Style().SetStroke("none")
+        self.ApplyStyle(s, master, shape.Base.Style(), false)
+        if shape.Kind() == "text" && !shape.Base.IsImageShape() {
+            shape.Base.Style().SetFillKind(FillKind.None)
+            shape.Base.Style().SetStroke("none")
         }
-        if shape.base.IsImageShape() {
-            shape.base.Style().SetFillKind(FillKind.None)
-            shape.base.Style().SetStroke("none")
+        if shape.Base.IsImageShape() {
+            shape.Base.Style().SetFillKind(FillKind.None)
+            shape.Base.Style().SetStroke("none")
         } else {
-            shape.base.SetText(strings.Copy(text))
+            shape.Base.SetText(strings.Copy(text))
         }
         return shape
     }
@@ -3953,8 +3953,8 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
 
     fn BuildConnector(self, s VsdShape, master VsdShape, xf VsdShape, parent sit.Matrix, local sit.Matrix) Connector {
         const c = NewConnector()
-        self.ApplyStyle(s, master, c.base.Style(), true)
-        c.base.Style().SetFillKind(FillKind.None)
+        self.ApplyStyle(s, master, c.Base.Style(), true)
+        c.Base.Style().SetFillKind(FillKind.None)
         const src = s.Clone() if s.OneD() else master.Clone()
         const b = self.PagePoint(parent, src.Bx(), src.By())
         const e = self.PagePoint(parent, src.Ex(), src.Ey())
@@ -4013,7 +4013,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
             }
             c.SetWaypoints(wp.Copy())
         }
-        c.base.SetText(VsdBuilderCleanText(values.EitherText(s.Text(), master.Text() if !master.IsNull() else .None)))
+        c.Base.SetText(VsdBuilderCleanText(values.EitherText(s.Text(), master.Text() if !master.IsNull() else .None)))
         return c
     }
 

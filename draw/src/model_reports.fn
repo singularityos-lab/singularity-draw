@@ -136,8 +136,8 @@ struct ShapeReport implements cells.Handle<ShapeReport> {
             }
             r += 1
         }
-        t.base.SetW(numeric.Min(f64.From(140 * ncols), 900.0))
-        t.base.SetH(f64.From(26 * nrows))
+        t.Base.SetW(numeric.Min(f64.From(140 * ncols), 900.0))
+        t.Base.SetH(f64.From(26 * nrows))
         return t
     }
 }

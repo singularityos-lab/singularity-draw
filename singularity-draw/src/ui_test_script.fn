@@ -1,6 +1,7 @@
 package main
 
 import draw
+import sinty
 import sinty.cells
 import sinty.i18n
 import sinty.numeric
@@ -451,11 +452,11 @@ struct TestScript implements cells.Handle<TestScript> {
             const size = TestScriptPoint(a.At(3))
             const ns = draw.NewShape(a.At(1), box.X, box.Y, size.X, size.Y)
             draw.ShapeLibraryApplyDefaults(ns)
-            ns.base.SetText(cells.Substring(line, cells.IndexOf(line, a.At(3), 0) + cells.Length(a.At(3)) + 1, -1) if a.Size() > 4 else "")
+            ns.Base.SetText(cells.Substring(line, cells.IndexOf(line, a.At(3), 0) + cells.Length(a.At(3)) + 1, -1) if a.Size() > 4 else "")
             self.Win().Doc().Begin("Add")
-            self.Win().Doc().AddItem(ns.base, -1)
+            self.Win().Doc().AddItem(ns.Base, -1)
             self.Win().Doc().Commit()
-            self.Win().Canvas().SelectOne(ns.base)
+            self.Win().Canvas().SelectOne(ns.Base)
             return .Ok(300)
         }
         if subject == "snippet" {

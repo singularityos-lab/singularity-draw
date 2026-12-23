@@ -2,8 +2,8 @@ package main
 
 import draw
 import sinty
+import sinty.appcore
 import sinty.cells
-import sinty.drawing
 import sinty.fibers
 import sinty.i18n
 import sinty.numeric
@@ -108,7 +108,7 @@ fn NewOfficeUi() OfficeUi {
 fn OfficeUiMake(win DrawWindow, title String, width i32, height i32) sinty.AppDialog {
     const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
     dlg.Window.SetTitle(title)
-    dlg.Window.SetTransientFor(win.Clone())
+    dlg.Window.SetTransientFor(win.base().Window)
     dlg.Window.SetDefaultSize(width, height)
     dlg.Window.AddCssClass("draw-dialog")
     return dlg
@@ -177,7 +177,7 @@ fn OfficeUiCloseFooter(dlg sinty.AppDialog) sit.Button {
 fn OfficeUiPopoverAt(parent sit.WidgetRef, x f64, y f64) sit.Popover {
     const pop = sit.NewPopover()
     pop.SetParent(parent)
-    const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+    var rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
     rect.X = values.IntOfF64(x)
     rect.Y = values.IntOfF64(y)
     rect.Width = 1
@@ -422,11 +422,11 @@ fn OfficeUiDesignPopover(win DrawWindow, anchor sit.WidgetRef) void {
             const st2 = st.Clone()
             area.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($st2) {
                 const s = draw.NewShape("rounded-rectangle", 2.0, 2.0, f64.From(w - 4), f64.From(h - 4))
-                s.base.SetStyle(st2.Clone())
-                s.base.Style().SetCornerRadius(4.0)
-                s.base.Style().SetShadow(false)
-                s.base.SetText("Ab")
-                s.base.Style().SetFontSize(7.0)
+                s.Base.SetStyle(st2.Clone())
+                s.Base.Style().SetCornerRadius(4.0)
+                s.Base.Style().SetShadow(false)
+                s.Base.SetText("Ab")
+                s.Base.Style().SetFontSize(7.0)
                 draw.RendererDrawShape(cr, s, draw.NewRenderOptions())
             })
             b.SetChild(area)
@@ -669,9 +669,11 @@ fn OfficeUiSpelling(win DrawWindow) void {
     const ignored2 = ignored.Clone()
     const win2 = win.Clone()
     const doc2 = doc.Clone()
-    next.Set(NewApply(fn() void capture($index2, $found2, $ignored2, sc, dlg, $win2, $doc2, wordRow, sugg, change) {
+    const sc2 = sinty.DefaultSpellChecker()
+    const sc3 = sinty.DefaultSpellChecker()
+    next.Set(NewApply(fn() void capture($index2, $found2, $ignored2, $sc2, dlg, $win2, $doc2, wordRow, sugg, change) {
         index2.Set(index2.Get() + 1)
-        while index2.Get() < found2.Size() && (ignored2.Has(found2.At(index2.Get()).Word()) || sc.Check(found2.At(index2.Get()).Word())) {
+        while index2.Get() < found2.Size() && (ignored2.Has(found2.At(index2.Get()).Word()) || sc2.Check(found2.At(index2.Get()).Word())) {
             index2.Set(index2.Get() + 1)
         }
         if index2.Get() >= found2.Size() {
@@ -689,9 +691,10 @@ fn OfficeUiSpelling(win DrawWindow) void {
         wordRow.SetTitle(m.Word())
         wordRow.SetSubtitle(values.Replaced(m.Item().DisplayText(), "\n", " "))
         sugg.Clear()
-        const list = sc.Suggest(m.Word(), 6)
-        change.Entry.SetText(list.At(0) if list.Size() > 0 else m.Word())
-        for s in list.Items() {
+        const list = sc2.Suggest(m.Word(), 6)
+        change.Entry.SetText(list.At(0) if list.Len() > 0 else m.Word())
+        for at in range(0, list.Len(), 1) {
+            const s = strings.Copy(list.At(at))
             const cand = strings.Copy(s)
             const r = sinty.NewActionRow(s, "")
             const useValue = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Use"))
@@ -719,8 +722,8 @@ fn OfficeUiSpelling(win DrawWindow) void {
     const found4 = found.Clone()
     const index4 = index.Clone()
     const next4 = next.Clone()
-    discard add.OnClicked(fn() void capture(sc, $found4, $index4, $next4) {
-        sc.AddToDictionary(found4.At(index4.Get()).Word())
+    discard add.OnClicked(fn() void capture($sc3, $found4, $index4, $next4) {
+        sc3.AddToDictionary(found4.At(index4.Get()).Word())
         next4.Get().Call()
     })
     const found5 = found.Clone()
@@ -953,13 +956,16 @@ fn OfficeUiOpenLink(win DrawWindow, link String) void {
             uri = "https://" + uri
         }
     }
-    const launcher = sit.NewUriLauncher(uri)
+    const target = strings.Copy(uri)
     const win2 = win.Clone()
-    fibers.Start(fn() void capture(launcher, $win2) {
-        const outcome = launcher.Launch(.Some(win2.Clone()), .None)
+    fibers.Start(fn() void capture($target, $win2) {
         var failure Option<values.Fault> = .None
         while true {
-            discard outcome
+            const done = appcore.LaunchUri(target) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
             break
         }
         match failure {
@@ -980,14 +986,16 @@ fn OfficeUiChooseDataFile(win DrawWindow, linkOnly bool) void {
     for s in cells.TextsOf(["csv", "tsv", "txt", "xlsx", "xlsm", "ods", "db", "sqlite", "sqlite3"]).Items() {
         f.AddSuffix(s)
     }
-    filters.Append(f)
-    dialog.SetFilters(filters)
+    filters.Add(f)
+    filters.Apply(dialog)
     const win2 = win.Clone()
     fibers.Start(fn() void capture(dialog, $win2, linkOnly) {
-        const outcome = dialog.Open(.Some(win2.Clone()), .None)
         var failure Option<values.Fault> = .None
         while true {
-            const file = outcome
+            const file = appcore.ChooseOpen(.Some(win2.base().Window), dialog) else fault {
+                failure = .Some(fault)
+                break
+            }
             if file.IsNull() return
             const done = OfficeUiSourceOptions(win2, cells.OrEmpty(file.GetPath()), linkOnly) else fault {
                 failure = .Some(fault)
@@ -998,7 +1006,7 @@ fn OfficeUiChooseDataFile(win DrawWindow, linkOnly bool) void {
         }
         match failure {
             Some(e): {
-                if !e.Matches("Sit.DialogError") {
+                if !e.Matches("Sit.DialogError.DISMISSED") {
                     win2.ShowError(i18n.TrIn("singularity-draw", "Can't Import"), e.Message)
                 }
             }
@@ -1700,7 +1708,7 @@ fn OfficeUiPresentation(win DrawWindow) void {
     if pages.Size() == 0 return
     doc.LinkBackgrounds()
     const w = sit.NewWindow()
-    w.SetTransientFor(win.Clone())
+    w.SetTransientFor(win.base().Window)
     w.SetTitle(i18n.TrIn("singularity-draw", "Presentation"))
     w.AddCssClass("draw-presentation")
     const index = values.NewIntVar(numeric.ClampInt(pages.IndexOf(doc.Page()), 0, pages.Size() - 1))

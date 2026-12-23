@@ -111,7 +111,7 @@ struct DrawRibbon implements cells.Handle<DrawRibbon> {
     }
 
     fn AnchorFor(self, item sinty.RibbonItem) sit.WidgetRef {
-        return item.Widget if item.Widget.GetMapped() else self.base().Root
+        return item.Widget if item.Widget.GetMapped() else self.base().Root.AsWidget()
     }
 
     fn BuildHome(self, c sinty.RibbonContext) void {
@@ -225,7 +225,7 @@ struct DrawRibbon implements cells.Handle<DrawRibbon> {
         const owner = self.Clone()
         const themes2 = themes.Clone()
         themes.Set(.Some(self.Call(c, "draw-design-symbolic", i18n.TrIn("singularity-draw", "Themes"), .Some(i18n.TrIn("singularity-draw", "Themes and Quick Styles")), NewAct(fn() void capture($owner, $themes2) {
-            owner.Win().ShowDesign(owner.AnchorFor(values.Must(themes2.Get())))
+            owner.Win().ShowDesign(owner.AnchorFor(values.Must(themes2.Get()).Item))
         }))))
         values.Must(themes.Get()).Item.SetLabelInCompact(true)
         discard c.AddSeparator()
@@ -350,7 +350,7 @@ struct DrawRibbon implements cells.Handle<DrawRibbon> {
         const owner = self.Clone()
         const show2 = show.Clone()
         show.Set(.Some(self.Call(c, "view-reveal-symbolic", i18n.TrIn("singularity-draw", "Show Comments"), .None, NewAct(fn() void capture($owner, $show2) {
-            owner.Win().ShowComments(owner.AnchorFor(values.Must(show2.Get())))
+            owner.Win().ShowComments(owner.AnchorFor(values.Must(show2.Get()).Item))
         }))))
         discard c.AddSeparator()
         discard c.AddButton("document-open-symbolic", i18n.TrIn("singularity-draw", "Merge Changes"), i18n.TrIn("singularity-draw", "Merge Changes from a Copy"), "win.merge-drawing", .None)

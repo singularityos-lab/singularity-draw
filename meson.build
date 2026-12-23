@@ -286,11 +286,11 @@ endif
 
 if not get_option('legacy_vala')
   install_subdir('data/icons/symbolic',
-    install_dir: get_option('datadir') / 'singularity-draw' / 'icons' / 'scalable' / 'actions',
+    install_dir: get_option('datadir') / 'singularity-draw' / 'icons' / 'hicolor' / 'scalable' / 'actions',
     strip_directory: true
   )
   install_data('data/icons/draw-paint.svg',
-    install_dir: get_option('datadir') / 'singularity-draw' / 'icons' / 'scalable' / 'actions'
+    install_dir: get_option('datadir') / 'singularity-draw' / 'icons' / 'hicolor' / 'scalable' / 'actions'
   )
 endif
 

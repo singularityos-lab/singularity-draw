@@ -234,12 +234,12 @@ fn DataImportShapesFromTable(doc Document, table CsvTable, kind String, textTemp
         ShapeLibraryApplyDefaults(s)
         var c = 0
         while c < table.Header().Size() {
-            s.base.SetField(table.Header().At(c), table.Cell(row, c))
+            s.Base.SetField(table.Header().At(c), table.Cell(row, c))
             c += 1
         }
-        s.base.SetText(strings.Copy(textTemplate))
-        doc.AddItem(s.base, -1)
-        items.Add(s.base.Clone())
+        s.Base.SetText(strings.Copy(textTemplate))
+        doc.AddItem(s.Base, -1)
+        items.Add(s.Base.Clone())
         i += 1
     }
     return items
@@ -280,14 +280,14 @@ fn DataImportOrgChart(doc Document, table CsvTable, idCol i32, parentCol i32, na
         ShapeLibraryApplyDefaults(s)
         var c = 0
         while c < table.Header().Size() {
-            s.base.SetField(table.Header().At(c), table.Cell(row, c))
+            s.Base.SetField(table.Header().At(c), table.Cell(row, c))
             c += 1
         }
         const nameKey Option<String> = .Some(table.Header().At(nameCol)) if nameCol >= 0 && nameCol < table.Header().Size() else .Some("")
         const titleKey Option<String> = .Some(table.Header().At(titleCol)) if titleCol >= 0 && titleCol < table.Header().Size() else .Some("")
-        s.base.SetText(("{" + cells.OrEmpty(nameKey) + "}" if !cells.IsText(nameKey, "") else strings.Copy(key)) + ("\n{" + cells.OrEmpty(titleKey) + "}" if !cells.IsText(titleKey, "") else ""))
-        doc.AddItem(s.base, -1)
-        items.Add(s.base.Clone())
+        s.Base.SetText(("{" + cells.OrEmpty(nameKey) + "}" if !cells.IsText(nameKey, "") else strings.Copy(key)) + ("\n{" + cells.OrEmpty(titleKey) + "}" if !cells.IsText(titleKey, "") else ""))
+        doc.AddItem(s.Base, -1)
+        items.Add(s.Base.Clone())
         if key != "" {
             byKey.Set(strings.Copy(key), s.Clone())
         }
@@ -299,13 +299,13 @@ fn DataImportOrgChart(doc Document, table CsvTable, idCol i32, parentCol i32, na
         const entry = parents.At(key)
         if !byKey.Has(entry) continue
         const c = NewConnector()
-        c.Src().SetItemId(values.ValueOr<Shape>(byKey.Get(entry), NoShape()).base.IdValue())
-        c.Dst().SetItemId(key.base.IdValue())
+        c.Src().SetItemId(values.ValueOr<Shape>(byKey.Get(entry), NoShape()).Base.IdValue())
+        c.Dst().SetItemId(key.Base.IdValue())
         c.Src().SetPort(2)
         c.Dst().SetPort(0)
-        c.base.Style().SetArrowEnd(ArrowKind.None)
-        doc.AddItem(c.base, 0)
-        items.Add(c.base.Clone())
+        c.Base.Style().SetArrowEnd(ArrowKind.None)
+        doc.AddItem(c.Base, 0)
+        items.Add(c.Base.Clone())
     }
     discard AutoLayoutApply(doc.Page(), items, LayoutKind.TreeDown, 30.0, 50.0)
     return items

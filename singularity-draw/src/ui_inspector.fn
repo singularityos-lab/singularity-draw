@@ -194,7 +194,7 @@ struct ColorButton implements cells.Handle<ColorButton> {
         chooser.SetUseAlpha(true)
         chooser.SetShowEditor(true)
         var c = draw.ZeroRgba()
-        const g = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+        var g = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
         if draw.ColorsParse(.Some(self.ValueKept()), &c) {
             g.Red = values.Single(c.R)
             g.Green = values.Single(c.G)
@@ -856,7 +856,7 @@ struct Inspector implements cells.Handle<Inspector> {
                 })).AsWidget())
                 const owner11 = self.Clone()
                 const sel2 = sel.Clone()
-                arrange.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Locked"), sh.base.Locked(), NewToggleCallback(fn(on bool) void capture($owner11, $sel2) {
+                arrange.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Locked"), sh.Base.Locked(), NewToggleCallback(fn(on bool) void capture($owner11, $sel2) {
                     owner11.Doc().Begin(i18n.TrIn("singularity-draw", "Lock") if on else i18n.TrIn("singularity-draw", "Unlock"))
                     sel2.SetLocked(on)
                     owner11.Doc().Commit()
@@ -875,7 +875,7 @@ struct Inspector implements cells.Handle<Inspector> {
                 if !lanePool.IsNull() {
                     self.Content().Append(self.SwimlaneGroup(sh, lanePool).AsWidget())
                 }
-                const gs = sh.base.AsGanttShape()
+                const gs = sh.Base.AsGanttShape()
                 if !gs.IsNull() {
                     self.Content().Append(self.GanttGroup(gs).AsWidget())
                 }
@@ -1317,7 +1317,7 @@ struct Inspector implements cells.Handle<Inspector> {
             const idx = ls.IndexOf(sel2) + 1 if lane else ls.Size()
             const nl = draw.SwimlanesAddLane(owner.Doc(), pool2, idx, i18n.Fill1(i18n.TrIn("singularity-draw", "Function %d"), format.I32(ls.Size() + 1)))
             owner.Doc().Commit()
-            owner.Canvas().SelectOne(nl.base)
+            owner.Canvas().SelectOne(nl.Base)
         })))
         g.AddRow(lanesRow.AsWidget())
         if lane {
@@ -1349,7 +1349,7 @@ struct Inspector implements cells.Handle<Inspector> {
                 owner4.Doc().Begin(i18n.TrIn("singularity-draw", "Delete Lane"))
                 draw.SwimlanesRemoveLane(owner4.Doc(), sel5)
                 owner4.Doc().Commit()
-                owner4.Canvas().SelectOne(pool3.base)
+                owner4.Canvas().SelectOne(pool3.Base)
             })))
             g.AddRow(lr.AsWidget())
         }

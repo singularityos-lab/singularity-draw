@@ -39,7 +39,7 @@ fn NewShapeOps() ShapeOps {
 }
 
 fn ShapeOpsOutlineOf(s Shape) PathData {
-    const ps = s.base.AsPathShape()
+    const ps = s.Base.AsPathShape()
     if !ps.IsNull() return ps.PagePath()
     return s.PageOutline()
 }
@@ -87,7 +87,7 @@ fn ShapeOpsCombine(shapes cells.List<Shape>) PathData {
 fn ShapeOpsJoin(shapes cells.List<Shape>) PathData {
     const p = NewPathData()
     for s in shapes.Items() {
-        const ps = s.base.AsPathShape()
+        const ps = s.Base.AsPathShape()
         if !ps.IsNull() {
             p.Append(ps.PagePath())
         } else {
@@ -110,7 +110,7 @@ fn ShapeOpsTrim(shapes cells.List<Shape>) cells.List<PathData> {
         }
     }
     for s2 in shapes.Items() {
-        const ps = s2.base.AsPathShape()
+        const ps = s2.Base.AsPathShape()
         if !ps.IsNull() && !ps.IsClosed() {
             for poly in ps.PagePath().Flatten(0.5).Items() {
                 var cur = NewPathData()

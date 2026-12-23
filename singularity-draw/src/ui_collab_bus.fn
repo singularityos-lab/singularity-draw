@@ -96,9 +96,10 @@ fn ExportDrawCollabBus(bus sinty.Bus, target DrawCollabBus) void {
         "<arg type='s' name='payload' direction='in'/><arg type='s' name='from' direction='in'/></method>" +
         "<method name='Join'><arg type='s' name='session' direction='in'/><arg type='s' name='title' direction='in'/><arg type='s' name='snapshot' direction='in'/>" +
         "<arg type='s' name='role' direction='in'/><arg type='s' name='from' direction='in'/></method></interface></node>"
-    const exported = bus.Export("/dev/sinty/draw/Collab", xml, "dev.sinty.Collab.Drawing1", fn(call sinty.Invocation, parameters sinty.Variant) void capture($target) {
+    const receiver = target.Clone()
+    const exported = bus.Export("/dev/sinty/draw/Collab", xml, "dev.sinty.Collab.Drawing1", fn(call sinty.Invocation, parameters sinty.Variant) void capture($receiver) {
         const received = call.Method == "Receive"
-        const outcome = target.Receive(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text()) if received else target.Join(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text(), parameters.At(3).Text(), parameters.At(4).Text())
+        const outcome = receiver.Receive(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text()) if received else receiver.Join(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text(), parameters.At(3).Text(), parameters.At(4).Text())
         match outcome {
             Ok(_): call.ReturnEmpty()
             Err(fault): call.Fail(busErrorName(fault), fault.Message)
