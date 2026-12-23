@@ -598,12 +598,10 @@ fn odgTestFormulas() void {
 
 
 test "odg formulas" {
-    values.UseLocale()
     odgTestFormulas()
 }
 
 test "odg roundtrip" {
-    values.UseLocale()
     match odgTestRoundtrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -611,7 +609,6 @@ test "odg roundtrip" {
 }
 
 test "odg flat roundtrip" {
-    values.UseLocale()
     match odgTestFlatRoundtrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -619,7 +616,6 @@ test "odg flat roundtrip" {
 }
 
 test "odg libreoffice fixture" {
-    values.UseLocale()
     match odgTestLibreofficeFixture() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }

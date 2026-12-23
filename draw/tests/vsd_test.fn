@@ -342,46 +342,37 @@ fn vsdTestFuzz() void {
 
 
 test "vsd sniff" {
-    values.UseLocale()
     vsdTestSniff()
 }
 
 test "vsd v11-text" {
-    values.UseLocale()
     vsdTestV11Text()
 }
 
 test "vsd v6-connector" {
-    values.UseLocale()
     vsdTestV6Connector()
 }
 
 test "vsd v5" {
-    values.UseLocale()
     vsdTestV5()
 }
 
 test "vsd ansi-boxes" {
-    values.UseLocale()
     vsdTestAnsiAndBoxes()
 }
 
 test "vsd embedded" {
-    values.UseLocale()
     vsdTestEmbedded()
 }
 
 test "vsd stencil" {
-    values.UseLocale()
     vsdTestStencilMasters()
 }
 
 test "vsd vdx" {
-    values.UseLocale()
     vsdTestVdx()
 }
 
 test "vsd fuzz" {
-    values.UseLocale()
     vsdTestFuzz()
 }

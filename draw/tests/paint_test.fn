@@ -591,71 +591,57 @@ fn paintTestOraFlattenedLayers() void {
 
 
 test "paint dab spacing" {
-    values.UseLocale()
     paintTestDabSpacing()
 }
 
 test "paint pressure curves" {
-    values.UseLocale()
     paintTestPressureCurves()
 }
 
 test "paint smoothing" {
-    values.UseLocale()
     paintTestSmoothing()
 }
 
 test "paint airbrush accumulation" {
-    values.UseLocale()
     paintTestAirbrushAccumulation()
 }
 
 test "paint eraser alpha" {
-    values.UseLocale()
     paintTestEraserAlpha()
 }
 
 test "paint flood fill" {
-    values.UseLocale()
     paintTestFloodFill()
 }
 
 test "paint blend modes" {
-    values.UseLocale()
     paintTestBlendModes()
 }
 
 test "paint pressure stroke" {
-    values.UseLocale()
     paintTestPressureStroke()
 }
 
 test "paint marker" {
-    values.UseLocale()
     paintTestMarker()
 }
 
 test "paint selection and transform" {
-    values.UseLocale()
     paintTestSelectionAndTransform()
 }
 
 test "paint color picker" {
-    values.UseLocale()
     paintTestColorPicker()
 }
 
 test "paint layers model" {
-    values.UseLocale()
     paintTestLayersModel()
 }
 
 test "paint pixel clipboard" {
-    values.UseLocale()
     paintTestPixelClipboard()
 }
 
 test "paint ora flattened layers" {
-    values.UseLocale()
     paintTestOraFlattenedLayers()
 }

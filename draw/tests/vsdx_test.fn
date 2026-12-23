@@ -1109,31 +1109,25 @@ fn vsdxTestStencilRoundTrip() void {
 
 
 test "vsdx round trip" {
-    values.UseLocale()
     vsdxTestRoundTrip()
 }
 
 test "vsdx real file shapes" {
-    values.UseLocale()
     vsdxTestRealFileShapes()
 }
 
 test "vsdx fixture" {
-    values.UseLocale()
     vsdxTestFixture()
 }
 
 test "vsdx poi files" {
-    values.UseLocale()
     vsdxTestPoiFiles()
 }
 
 test "vsdx writer features" {
-    values.UseLocale()
     vsdxTestWriterFeatures()
 }
 
 test "vsdx stencil round trip" {
-    values.UseLocale()
     vsdxTestStencilRoundTrip()
 }

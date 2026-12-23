@@ -277,7 +277,6 @@ fn svgTestRoundTrip() Result<bool, values.Fault> {
 
 
 test "svg fixture" {
-    values.UseLocale()
     match svgTestFixture() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -285,7 +284,6 @@ test "svg fixture" {
 }
 
 test "svg small cases" {
-    values.UseLocale()
     match svgTestSmallCases() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -293,7 +291,6 @@ test "svg small cases" {
 }
 
 test "svg round trip" {
-    values.UseLocale()
     match svgTestRoundTrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }

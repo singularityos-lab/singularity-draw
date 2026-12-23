@@ -279,7 +279,6 @@ fn ioTestVisualSheets() Result<bool, values.Fault> {
 
 
 test "io native roundtrip" {
-    values.UseLocale()
     match ioTestNativeRoundtrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -287,7 +286,6 @@ test "io native roundtrip" {
 }
 
 test "io sniff" {
-    values.UseLocale()
     match ioTestSniff() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -295,7 +293,6 @@ test "io sniff" {
 }
 
 test "io svg writer" {
-    values.UseLocale()
     match ioTestSvgWriter() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -303,7 +300,6 @@ test "io svg writer" {
 }
 
 test "io png pdf" {
-    values.UseLocale()
     match ioTestPngPdf() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -311,7 +307,6 @@ test "io png pdf" {
 }
 
 test "io visual sheets" {
-    values.UseLocale()
     match ioTestVisualSheets() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }

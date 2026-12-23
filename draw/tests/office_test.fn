@@ -396,17 +396,14 @@ fn officeTestStencilImport() Result<bool, values.Fault> {
 
 
 test "office rich-model" {
-    values.UseLocale()
     officeTestRichModel()
 }
 
 test "office rich-render" {
-    values.UseLocale()
     officeTestRichRender()
 }
 
 test "office rich-formats" {
-    values.UseLocale()
     match officeTestRichFormats() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -414,7 +411,6 @@ test "office rich-formats" {
 }
 
 test "office pptx" {
-    values.UseLocale()
     match officeTestPptx() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -422,7 +418,6 @@ test "office pptx" {
 }
 
 test "office stencil-import" {
-    values.UseLocale()
     match officeTestStencilImport() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }

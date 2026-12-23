@@ -611,81 +611,65 @@ fn modelTestTemplates() void {
 
 
 test "model path parse" {
-    values.UseLocale()
     modelTestPathParse()
 }
 
 test "model path geometry" {
-    values.UseLocale()
     modelTestPathGeometry()
 }
 
 test "model colors and style" {
-    values.UseLocale()
     modelTestColorsAndStyle()
 }
 
 test "model library" {
-    values.UseLocale()
     modelTestLibrary()
 }
 
 test "model shape transform" {
-    values.UseLocale()
     modelTestShapeTransform()
 }
 
 test "model display text" {
-    values.UseLocale()
     modelTestDisplayText()
 }
 
 test "model document undo" {
-    values.UseLocale()
     modelTestDocumentUndo()
 }
 
 test "model arrange" {
-    values.UseLocale()
     modelTestArrange()
 }
 
 test "model containers" {
-    values.UseLocale()
     modelTestContainers()
 }
 
 test "model router" {
-    values.UseLocale()
     modelTestRouter()
 }
 
 test "model find replace" {
-    values.UseLocale()
     modelTestFindReplace()
 }
 
 test "model render smoke" {
-    values.UseLocale()
     modelTestRenderSmoke()
 }
 
 test "model boolean" {
-    values.UseLocale()
     modelTestBoolean()
 }
 
 test "model layout" {
-    values.UseLocale()
     modelTestLayout()
 }
 
 test "model csv" {
-    values.UseLocale()
     modelTestCsv()
 }
 
 test "model templates" {
-    values.UseLocale()
     modelTestTemplates()
 }

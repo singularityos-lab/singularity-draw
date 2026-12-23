@@ -284,31 +284,25 @@ fn shapesheetTestNativeRoundTrip() void {
 
 
 test "shapesheet arithmetic" {
-    values.UseLocale()
     shapesheetTestArithmetic()
 }
 
 test "shapesheet references" {
-    values.UseLocale()
     shapesheetTestReferences()
 }
 
 test "shapesheet sheet-reference" {
-    values.UseLocale()
     shapesheetTestSheetReferenceAndPage()
 }
 
 test "shapesheet recalc" {
-    values.UseLocale()
     shapesheetTestRecalcDrivesModel()
 }
 
 test "shapesheet geometry" {
-    values.UseLocale()
     shapesheetTestSheetShapeGeometry()
 }
 
 test "shapesheet native" {
-    values.UseLocale()
     shapesheetTestNativeRoundTrip()
 }

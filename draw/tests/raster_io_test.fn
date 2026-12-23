@@ -300,7 +300,6 @@ fn rasterIoTestBackwardCompat() Result<bool, values.Fault> {
 
 
 test "raster io odg round trip" {
-    values.UseLocale()
     match rasterIoTestOdgRoundTrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -308,7 +307,6 @@ test "raster io odg round trip" {
 }
 
 test "raster io svg round trip" {
-    values.UseLocale()
     match rasterIoTestSvgRoundTrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -316,7 +314,6 @@ test "raster io svg round trip" {
 }
 
 test "raster io native round trip" {
-    values.UseLocale()
     match rasterIoTestNativeRoundTrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -324,7 +321,6 @@ test "raster io native round trip" {
 }
 
 test "raster io ora" {
-    values.UseLocale()
     match rasterIoTestOra() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -332,7 +328,6 @@ test "raster io ora" {
 }
 
 test "raster io images" {
-    values.UseLocale()
     match rasterIoTestImages() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -340,7 +335,6 @@ test "raster io images" {
 }
 
 test "raster io backward compat" {
-    values.UseLocale()
     match rasterIoTestBackwardCompat() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }

@@ -101,16 +101,13 @@ fn stencilSvgExportAll() void {
 
 
 test "stencil geometry" {
-    values.UseLocale()
     stencilCheckGeometry()
 }
 
 test "stencil contact" {
-    values.UseLocale()
     stencilContactSheets()
 }
 
 test "stencil svg" {
-    values.UseLocale()
     stencilSvgExportAll()
 }

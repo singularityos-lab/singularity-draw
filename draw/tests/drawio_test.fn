@@ -461,7 +461,6 @@ fn drawioFirstOf(items cells.List<Item>, kind String) Item {
 }
 
 test "drawio round trip" {
-    values.UseLocale()
     match drawioTestRoundTrip() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -469,7 +468,6 @@ test "drawio round trip" {
 }
 
 test "drawio fixture" {
-    values.UseLocale()
     match drawioTestFixture() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }
@@ -477,7 +475,6 @@ test "drawio fixture" {
 }
 
 test "drawio compressed" {
-    values.UseLocale()
     match drawioTestCompressed() {
         Ok(_): {}
         Err(fault): { panic(fault.Message) }

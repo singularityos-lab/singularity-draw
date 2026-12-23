@@ -657,71 +657,57 @@ fn featuresTestTemplates() void {
 
 
 test "features jumps" {
-    values.UseLocale()
     featuresTestJumps()
 }
 
 test "features validation" {
-    values.UseLocale()
     featuresTestValidation()
 }
 
 test "features swimlanes" {
-    values.UseLocale()
     featuresTestSwimlanes()
 }
 
 test "features data-sources" {
-    values.UseLocale()
     featuresTestDataSources()
 }
 
 test "features graphics" {
-    values.UseLocale()
     featuresTestGraphics()
 }
 
 test "features native" {
-    values.UseLocale()
     featuresTestNativeRoundtrip()
 }
 
 test "features background" {
-    values.UseLocale()
     featuresTestBackgroundRender()
 }
 
 test "features theme" {
-    values.UseLocale()
     featuresTestTheme()
 }
 
 test "features shape-ops" {
-    values.UseLocale()
     featuresTestShapeOps()
 }
 
 test "features report-merge-html" {
-    values.UseLocale()
     featuresTestReportMergeHtml()
 }
 
 test "features user-stencils" {
-    values.UseLocale()
     featuresTestUserStencils()
 }
 
 test "features gantt" {
-    values.UseLocale()
     featuresTestGantt()
 }
 
 test "features split-connector" {
-    values.UseLocale()
     featuresTestSplitAndAutoconnect()
 }
 
 test "features templates" {
-    values.UseLocale()
     featuresTestTemplates()
 }
