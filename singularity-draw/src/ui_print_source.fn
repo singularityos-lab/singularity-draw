@@ -1,0 +1,261 @@
+package main
+
+import draw
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.printing
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct tileData {
+    page draw.Page
+    col i32
+    row i32
+    cols i32
+    rows i32
+    scale f64
+}
+
+struct Tile implements cells.Handle<Tile> {
+    cell cells.Cell<tileData>
+
+    fn Clone(self) Tile { Tile { cell = self.cell.Clone() } }
+
+    fn Same(self, other Tile) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Page(self) draw.Page { cells.Read(self.cell, fn(data tileData) draw.Page { data.page.Clone() }) }
+
+    fn SetPage(self, value draw.Page) void { self.cell.Edit(fn(&data tileData) void capture(value) { data.page = value.Clone() }) }
+
+    fn Col(self) i32 { cells.Read(self.cell, fn(data tileData) i32 { data.col }) }
+
+    fn SetCol(self, value i32) void { self.cell.Edit(fn(&data tileData) void capture(value) { data.col = value }) }
+
+    fn Row(self) i32 { cells.Read(self.cell, fn(data tileData) i32 { data.row }) }
+
+    fn SetRow(self, value i32) void { self.cell.Edit(fn(&data tileData) void capture(value) { data.row = value }) }
+
+    fn Cols(self) i32 { cells.Read(self.cell, fn(data tileData) i32 { data.cols }) }
+
+    fn SetCols(self, value i32) void { self.cell.Edit(fn(&data tileData) void capture(value) { data.cols = value }) }
+
+    fn Rows(self) i32 { cells.Read(self.cell, fn(data tileData) i32 { data.rows }) }
+
+    fn SetRows(self, value i32) void { self.cell.Edit(fn(&data tileData) void capture(value) { data.rows = value }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data tileData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data tileData) void capture(value) { data.scale = value }) }
+}
+
+fn NoTile() Tile { Tile { cell = cells.NullCell<tileData>() } }
+
+fn tileFields() tileData {
+
+    tileData {
+        page = draw.NoPage()
+        col = 0
+        row = 0
+        cols = 0
+        rows = 0
+        scale = 0.0
+    }
+}
+
+fn freshTile() Tile {
+
+    Tile { cell = cells.NewCell(tileFields()) }
+}
+
+fn NewTile() Tile {
+    const made = freshTile()
+    made
+}
+
+struct drawPrintSourceData {
+    doc draw.Document
+    pages cells.List<draw.Page>
+    tiles cells.List<Tile>
+    format printing.PageFormat
+}
+
+struct DrawPrintSource implements cells.Handle<DrawPrintSource> {
+    base printing.PageSource
+    cell cells.Cell<drawPrintSourceData>
+
+    fn Clone(self) DrawPrintSource { DrawPrintSource { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawPrintSource) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) draw.Document { cells.Read(self.cell, fn(data drawPrintSourceData) draw.Document { data.doc.Clone() }) }
+
+    fn SetDoc(self, value draw.Document) void { self.cell.Edit(fn(&data drawPrintSourceData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Pages(self) cells.List<draw.Page> { cells.Read(self.cell, fn(data drawPrintSourceData) cells.List<draw.Page> { data.pages.Clone() }) }
+
+    fn SetPages(self, value cells.List<draw.Page>) void { self.cell.Edit(fn(&data drawPrintSourceData) void capture(value) { data.pages = value.Clone() }) }
+
+    fn Tiles(self) cells.List<Tile> { cells.Read(self.cell, fn(data drawPrintSourceData) cells.List<Tile> { data.tiles.Clone() }) }
+
+    fn SetTiles(self, value cells.List<Tile>) void { self.cell.Edit(fn(&data drawPrintSourceData) void capture(value) { data.tiles = value.Clone() }) }
+
+    fn Format(self) printing.PageFormat { cells.Read(self.cell, fn(data drawPrintSourceData) printing.PageFormat { data.format.Clone() }) }
+
+    fn SetFormat(self, value printing.PageFormat) void { self.cell.Edit(fn(&data drawPrintSourceData) void capture(value) { data.format = value.Clone() }) }
+
+    fn TileCount(self) i32 {
+        return self.Tiles().Size()
+    }
+
+    fn Layout(self, cw f64, ch f64) void {
+        self.Tiles().Clear()
+        const ptPerPx = 72.0 / draw.PxPerIn()
+        for p in self.Pages().Items() {
+            var cols = 1
+            var rows = 1
+            var sc = 0.0
+            if p.PrintTilesX() > 0 {
+                cols = p.PrintTilesX()
+                rows = numeric.MaxInt(p.PrintTilesY(), 1)
+                sc = numeric.Min(cw * f64.From(cols) / p.Width(), ch * f64.From(rows) / p.Height())
+            } else {
+                if p.PrintZoom() > 0.0 {
+                    sc = ptPerPx * p.PrintZoom()
+                    cols = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(p.Width() * sc / cw - 1e-6)))
+                    rows = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(p.Height() * sc / ch - 1e-6)))
+                } else {
+                    sc = numeric.Min(cw / p.Width(), ch / p.Height())
+                }
+            }
+            var r = 0
+            while r < rows {
+                var c = 0
+                while c < cols {
+                    const t = NewTile()
+                    t.SetPage(p.Clone())
+                    t.SetCol(c)
+                    t.SetRow(r)
+                    t.SetCols(cols)
+                    t.SetRows(rows)
+                    t.SetScale(sc)
+                    self.Tiles().Add(t.Clone())
+                    c += 1
+                }
+                r += 1
+            }
+        }
+    }
+
+    fn Paginate(self, formatValue printing.PageFormat) Result<i32, values.Fault> {
+        self.SetFormat(formatValue.Clone())
+        self.base.SetPageWidth(formatValue.Width())
+        self.base.SetPageHeight(formatValue.Height())
+        self.Layout(formatValue.ContentWidth(), formatValue.ContentHeight())
+        self.base.SetDocumentPages(self.Tiles().Size())
+        return .Ok(self.Tiles().Size())
+    }
+
+    fn RenderPage(self, cr sit.Canvas, index i32) void {
+        self.RenderTile(cr, index, self.Format().MarginLeft(), self.Format().MarginTop(), self.Format().ContentWidth(), self.Format().ContentHeight())
+    }
+
+    fn RenderTile(self, cr sit.Canvas, index i32, ox f64, oy f64, cw f64, ch f64) void {
+        if index < 0 || index >= self.Tiles().Size() return
+        const t = self.Tiles().At(index)
+        const p = t.Page()
+        cr.Save()
+        cr.Translate(ox, oy)
+        cr.Rectangle(0.0, 0.0, cw, ch)
+        cr.Clip()
+        if t.Cols() == 1 && t.Rows() == 1 {
+            cr.Translate((cw - p.Width() * t.Scale()) / 2.0, (ch - p.Height() * t.Scale()) / 2.0)
+        } else {
+            cr.Translate(f64.From(-t.Col()) * cw, f64.From(-t.Row()) * ch)
+        }
+        cr.Scale(t.Scale(), t.Scale())
+        if !draw.IsNone(.Some(p.Background())) {
+            var bg = draw.ZeroRgba()
+            discard draw.ColorsParse(.Some(p.Background()), &bg)
+            bg.Apply(cr, 1.0)
+            cr.Rectangle(0.0, 0.0, p.Width(), p.Height())
+            cr.Fill()
+        }
+        const opts = draw.NewRenderOptions()
+        opts.SetPrint(true)
+        opts.SetBackground(false)
+        draw.RendererDrawPage(cr, p, opts)
+        cr.Restore()
+        if t.Cols() > 1 || t.Rows() > 1 {
+            cr.Save()
+            cr.Translate(ox, oy)
+            cr.SetSourceRgba(0.0, 0.0, 0.0, 0.5)
+            cr.SetLineWidth(0.5)
+            const m = 12.0
+            for x in cells.RealsOf([0.0, cw]).Items() {
+                for y in cells.RealsOf([0.0, ch]).Items() {
+                    cr.MoveTo(x, y + (m if y == 0.0 else -m))
+                    cr.LineTo(x, y)
+                    cr.LineTo(x + (m if x == 0.0 else -m), y)
+                }
+            }
+            cr.Stroke()
+            const layout = drawing.NewTextLayout(cr)
+            layout.SetFont(drawing.ParseFontSpec("Sans 6"))
+            layout.SetText(i18n.Fill3(i18n.TrIn("singularity-draw", "%s, sheet %d of %d"), p.Name(), format.I32(t.Row() * t.Cols() + t.Col() + 1), format.I32(t.Cols() * t.Rows())))
+            cr.MoveTo(2.0, ch + 2.0)
+            layout.Show(cr)
+            cr.Restore()
+        }
+    }
+}
+
+fn NoDrawPrintSource() DrawPrintSource { DrawPrintSource { base = printing.NoPageSource() cell = cells.NullCell<drawPrintSourceData>() } }
+
+fn drawPrintSourceFields() drawPrintSourceData {
+
+    drawPrintSourceData {
+        doc = draw.NoDocument()
+        pages = cells.NullList<draw.Page>()
+        tiles = cells.Handles<Tile>()
+        format = printing.NewPageFormat()
+    }
+}
+
+fn freshDrawPrintSource() DrawPrintSource {
+    const cell0 = cells.NewCell(drawPrintSourceFields())
+    DrawPrintSource { base = printing.FreshPageSource() cell = cell0 }
+}
+
+fn NewDrawPrintSource(doc draw.Document, title String) DrawPrintSource {
+    const made = freshDrawPrintSource()
+    const at0 = made.cell.Clone()
+    made.base.RoutePaginate(fn(node printing.PageSource, formatValue printing.PageFormat) Result<i32, values.Fault> capture($at0) {
+        DrawPrintSource { base = node.Clone() cell = at0.Clone() }.Paginate(formatValue)
+    })
+    const at1 = made.cell.Clone()
+    made.base.RouteRenderPage(fn(node printing.PageSource, cr sit.Canvas, index i32) void capture($at1) {
+        DrawPrintSource { base = node.Clone() cell = at1.Clone() }.RenderPage(cr, index)
+    })
+    printing.BuildPageSource(made.base)
+    made.SetDoc(doc.Clone())
+    made.base.SetTitle(strings.Copy(title))
+    doc.LinkBackgrounds()
+    made.SetPages(doc.ForegroundPages())
+    if made.Pages().Size() == 0 {
+        made.SetPages(doc.Pages())
+    }
+    made.base.SetCurrentPage(numeric.MaxInt(made.Pages().IndexOf(doc.Page()), 0))
+    made
+}

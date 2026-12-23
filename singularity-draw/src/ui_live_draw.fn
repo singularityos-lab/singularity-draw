@@ -1,0 +1,1026 @@
+package main
+
+import sit.gio
+import draw
+import gvariant
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.collab
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.jsondoc
+import sinty.live
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct drawLiveStateData {
+    session live.LiveSession
+    sync draw.DrawLiveSync
+    chip Option<sit.Button>
+    dots Option<sit.Box>
+    count Option<sit.Label>
+    layer Option<sit.DrawingArea>
+    drawn Canvas
+    selectionHandler u64
+    viewHandler u64
+    loading bool
+    installed bool
+    settings appcore.Settings
+    agentItems cells.List<draw.Item>
+    agentTimer u32
+}
+
+struct DrawLiveState implements cells.Handle<DrawLiveState> {
+    cell cells.Cell<drawLiveStateData>
+
+    fn Clone(self) DrawLiveState { DrawLiveState { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawLiveState) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Session(self) live.LiveSession { cells.Read(self.cell, fn(data drawLiveStateData) live.LiveSession { data.session.Clone() }) }
+
+    fn SetSession(self, value live.LiveSession) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.session = value.Clone() }) }
+
+    fn Sync(self) draw.DrawLiveSync { cells.Read(self.cell, fn(data drawLiveStateData) draw.DrawLiveSync { data.sync.Clone() }) }
+
+    fn SetSync(self, value draw.DrawLiveSync) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.sync = value.Clone() }) }
+
+    fn Chip(self) sit.Button { cells.Read(self.cell, fn(data drawLiveStateData) sit.Button { values.Must(data.chip) }) }
+
+    fn SetChip(self, value sit.Button) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.chip = .Some(value) }) }
+
+    fn Dots(self) sit.Box { cells.Read(self.cell, fn(data drawLiveStateData) sit.Box { values.Must(data.dots) }) }
+
+    fn SetDots(self, value sit.Box) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.dots = .Some(value) }) }
+
+    fn Count(self) sit.Label { cells.Read(self.cell, fn(data drawLiveStateData) sit.Label { values.Must(data.count) }) }
+
+    fn SetCount(self, value sit.Label) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.count = .Some(value) }) }
+
+    fn Layer(self) Option<sit.DrawingArea> { cells.Read(self.cell, fn(data drawLiveStateData) Option<sit.DrawingArea> { data.layer }) }
+
+    fn SetLayer(self, value Option<sit.DrawingArea>) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.layer = value }) }
+
+    fn Drawn(self) Canvas { cells.Read(self.cell, fn(data drawLiveStateData) Canvas { data.drawn.Clone() }) }
+
+    fn SetDrawn(self, value Canvas) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.drawn = value.Clone() }) }
+
+    fn SelectionHandler(self) u64 { cells.Read(self.cell, fn(data drawLiveStateData) u64 { data.selectionHandler }) }
+
+    fn SetSelectionHandler(self, value u64) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.selectionHandler = value }) }
+
+    fn ViewHandler(self) u64 { cells.Read(self.cell, fn(data drawLiveStateData) u64 { data.viewHandler }) }
+
+    fn SetViewHandler(self, value u64) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.viewHandler = value }) }
+
+    fn Loading(self) bool { cells.Read(self.cell, fn(data drawLiveStateData) bool { data.loading }) }
+
+    fn SetLoading(self, value bool) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.loading = value }) }
+
+    fn Installed(self) bool { cells.Read(self.cell, fn(data drawLiveStateData) bool { data.installed }) }
+
+    fn SetInstalled(self, value bool) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.installed = value }) }
+
+    fn Settings(self) appcore.Settings { cells.Read(self.cell, fn(data drawLiveStateData) appcore.Settings { data.settings.Clone() }) }
+
+    fn SetSettings(self, value appcore.Settings) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.settings = value.Clone() }) }
+
+    fn AgentItems(self) cells.List<draw.Item> { cells.Read(self.cell, fn(data drawLiveStateData) cells.List<draw.Item> { data.agentItems.Clone() }) }
+
+    fn SetAgentItems(self, value cells.List<draw.Item>) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.agentItems = value.Clone() }) }
+
+    fn AgentTimer(self) u32 { cells.Read(self.cell, fn(data drawLiveStateData) u32 { data.agentTimer }) }
+
+    fn SetAgentTimer(self, value u32) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.agentTimer = value }) }
+}
+
+fn NoDrawLiveState() DrawLiveState { DrawLiveState { cell = cells.NullCell<drawLiveStateData>() } }
+
+fn drawLiveStateFields() drawLiveStateData {
+
+    drawLiveStateData {
+        session = live.NoLiveSession()
+        sync = draw.NoDrawLiveSync()
+        chip = .None
+        dots = .None
+        count = .None
+        layer = .None
+        drawn = NoCanvas()
+        selectionHandler = 0
+        viewHandler = 0
+        loading = false
+        installed = false
+        settings = appcore.NoSettings()
+        agentItems = cells.Handles<draw.Item>()
+        agentTimer = 0
+    }
+}
+
+fn freshDrawLiveState() DrawLiveState {
+
+    DrawLiveState { cell = cells.NewCell(drawLiveStateFields()) }
+}
+
+fn NewDrawLiveState() DrawLiveState {
+    const made = freshDrawLiveState()
+    made
+}
+
+struct drawLiveData {
+    made bool
+}
+
+struct DrawLive implements cells.Handle<DrawLive> {
+    cell cells.Cell<drawLiveData>
+
+    fn Clone(self) DrawLive { DrawLive { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawLive) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDrawLive() DrawLive { DrawLive { cell = cells.NullCell<drawLiveData>() } }
+
+fn drawLiveFields() drawLiveData {
+
+    drawLiveData {
+        made = true
+    }
+}
+
+fn freshDrawLive() DrawLive {
+
+    DrawLive { cell = cells.NewCell(drawLiveFields()) }
+}
+
+fn NewDrawLive() DrawLive {
+    const made = freshDrawLive()
+    made
+}
+
+fn DrawLiveScheme() String { "draw-live" }
+
+fn DrawLivePath() String { "/draw" }
+
+fn DrawLiveAgentMs() u32 { 4000 }
+
+fn DrawLiveAgentColor() String { "#9141ac" }
+
+fn DrawLiveStateOf(win DrawWindow) DrawLiveState {
+    if win.LiveState().IsNull() { win.SetLiveState(NewDrawLiveState()) }
+    win.LiveState()
+}
+
+fn DrawLiveActive(win DrawWindow) bool {
+    return !DrawLiveStateOf(win).Session().IsNull()
+}
+
+fn DrawLiveInstall(win DrawWindow) void {
+    const st = DrawLiveStateOf(win)
+    if st.Installed() return
+    st.SetInstalled(true)
+    if gio.SchemaInstalled("dev.sinty.draw") && gio.SchemaHasKey("dev.sinty.draw", "author-name") {
+        st.SetSettings(appcore.NewSettings("dev.sinty.draw"))
+        draw.SetCommentAuthorName(st.Settings().GetString("author-name"))
+        const st2 = st.Clone()
+        discard st.Settings().OnChanged("author-name", fn(key String) void capture($st2) {
+            draw.SetCommentAuthorName(st2.Settings().GetString("author-name"))
+        })
+    }
+    const a = sit.NewSimpleAction("edit-together", .None)
+    const win2 = win.Clone()
+    const chosen = fn(parameter appcore.Variant) void capture($win2) {
+        if !win2.Doc().IsNull() {
+            DrawLiveDialog(win2)
+        }
+    }
+    discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantSeen(value)) })
+    values.Must(win.base().Window.AsApplicationWindow()).AddAction(a)
+    const box = sit.NewBox(sit.Orientation.Horizontal, 6)
+    st.SetDots(sit.NewBox(sit.Orientation.Horizontal, 3))
+    st.SetCount(sit.NewLabel(""))
+    box.Append(st.Dots())
+    box.Append(st.Count())
+    st.SetChip(sit.NewButton())
+    st.Chip().SetChild(box)
+    st.Chip().AddCssClass("flat")
+    st.Chip().SetTooltipText(i18n.TrIn("singularity-draw", "People editing this drawing"))
+    const win3 = win.Clone()
+    discard st.Chip().OnClicked(fn() void capture($win3) {
+        DrawLiveDialog(win3)
+    })
+    st.Chip().SetVisible(false)
+    win.base().AddBubbleWidget(st.Chip())
+}
+
+fn DrawLiveAttach(win DrawWindow, overlay sit.Overlay) void {
+    DrawLiveInstall(win)
+    const st = DrawLiveStateOf(win)
+    if !st.Loading() && !st.Sync().IsNull() && !st.Sync().Doc().Same(win.Doc()) {
+        DrawLiveStop(win, false)
+    }
+    const layer = sit.NewDrawingArea()
+    layer.SetCanTarget(false)
+    layer.SetCanFocus(false)
+    layer.SetVexpand(true)
+    layer.SetHexpand(layer.GetVexpand())
+    const win2 = win.Clone()
+    layer.SetDrawFunc(fn(area sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($win2) {
+        DrawLiveDraw(win2, cr)
+    })
+    overlay.AddOverlay(layer)
+    st.SetLayer(.Some(layer))
+    if !st.Drawn().IsNull() {
+        if st.SelectionHandler() != 0 {
+            st.Drawn().DisconnectHandler(st.SelectionHandler())
+        }
+        if st.ViewHandler() != 0 {
+            st.Drawn().DisconnectHandler(st.ViewHandler())
+        }
+    }
+    st.SetDrawn(win.Canvas())
+    const win3 = win.Clone()
+    st.SetSelectionHandler(win.Canvas().OnSelectionChanged(fn() void capture($win3) {
+        DrawLiveSendPresence(win3)
+    }))
+    const st2 = st.Clone()
+    st.SetViewHandler(win.Canvas().OnViewChanged(fn() void capture($st2) {
+        if !st2.Layer().IsNone() {
+            values.Must(st2.Layer()).QueueDraw()
+        }
+    }))
+}
+
+fn DrawLiveRgb(cr sit.Canvas, hex String, alpha f64) void {
+    const c = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+    const parsed = sit.ParseRgba(hex)
+    match parsed {
+        Some(color): { c = color }
+        None: {}
+    }
+    if !parsed.IsSome() {
+        const parsed2 = sit.ParseRgba("#1c71d8")
+        match parsed2 {
+            Some(color2): { c = color2 }
+            None: {}
+        }
+        discard parsed2.IsSome()
+    }
+    cr.SetSourceRgba(c.Red, c.Green, c.Blue, alpha)
+}
+
+fn DrawLiveAgentTouch(win DrawWindow, items cells.List<draw.Item>) void {
+    const st = DrawLiveStateOf(win)
+    st.AgentItems().Clear()
+    st.AgentItems().AddAll(items)
+    if st.AgentTimer() != 0 {
+        discard sit.RemoveSource(st.AgentTimer())
+    }
+    const st2 = st.Clone()
+    st.SetAgentTimer(sit.AddTimeout(0, DrawLiveAgentMs(), fn() bool capture($st2) {
+        st2.SetAgentTimer(0)
+        st2.AgentItems().Clear()
+        if !st2.Layer().IsNone() {
+            values.Must(st2.Layer()).QueueDraw()
+        }
+        return false
+    }))
+    if !st.Layer().IsNone() {
+        values.Must(st.Layer()).QueueDraw()
+    }
+}
+
+fn DrawLiveAgentVisible(win DrawWindow) bool {
+    return DrawLiveStateOf(win).AgentItems().Size() > 0
+}
+
+fn DrawLiveDrawAgent(win DrawWindow, cr sit.Canvas) void {
+    const st = DrawLiveStateOf(win)
+    if st.AgentItems().Size() == 0 || win.Canvas().IsNull() || win.Doc().IsNull() return
+    var any = false
+    var x0 = 0.0
+    var y0 = 0.0
+    var x1 = 0.0
+    var y1 = 0.0
+    for it in st.AgentItems().Items() {
+        if win.Doc().Page().Find(it.IdValue()).IsNull() continue
+        const b = it.Bounds()
+        const a = win.Canvas().ToScreen(b.X, b.Y)
+        const z = win.Canvas().ToScreen(b.X + b.W, b.Y + b.H)
+        const ax = numeric.Min(a.X, z.X)
+        const ay = numeric.Min(a.Y, z.Y)
+        const bx = numeric.Max(a.X, z.X)
+        const by = numeric.Max(a.Y, z.Y)
+        if !any {
+            x0 = ax
+            y0 = ay
+            x1 = bx
+            y1 = by
+            any = true
+        } else {
+            x0 = numeric.Min(x0, ax)
+            y0 = numeric.Min(y0, ay)
+            x1 = numeric.Max(x1, bx)
+            y1 = numeric.Max(y1, by)
+        }
+    }
+    if !any return
+    x0 = x0 - 8.0
+    y0 = y0 - 8.0
+    x1 = x1 + 8.0
+    y1 = y1 + 8.0
+    cr.Save()
+    DrawLiveRgb(cr, DrawLiveAgentColor(), 0.08)
+    cr.Rectangle(x0, y0, x1 - x0, y1 - y0)
+    cr.Fill()
+    DrawLiveRgb(cr, DrawLiveAgentColor(), 1.0)
+    cr.SetLineWidth(2.0)
+    drawing.SetDash(cr, cells.RealsOf([6.0, 3.0]), 0.0)
+    cr.Rectangle(x0, y0, x1 - x0, y1 - y0)
+    cr.Stroke()
+    drawing.SetDash(cr, cells.Reals(), 0.0)
+    cr.MoveTo(x1, y1)
+    cr.LineTo(x1, y1 + 16.0)
+    cr.LineTo(x1 + 4.5, y1 + 12.0)
+    cr.LineTo(x1 + 11.0, y1 + 12.0)
+    cr.ClosePath()
+    cr.Fill()
+    const layout = drawing.NewTextLayout(cr)
+    layout.SetText(i18n.TrIn("singularity-draw", "Sinty AI"))
+    layout.SetFont(drawing.ParseFontSpec("Sans Bold 8"))
+    var tw = 0
+    var th = 0
+    const size = layout.PixelSize()
+    tw = size.Width
+    th = size.Height
+    cr.Rectangle(x1 + 10.0, y1 + 14.0, f64.From(tw + 8), f64.From(th + 4))
+    cr.Fill()
+    cr.SetSourceRgb(1.0, 1.0, 1.0)
+    cr.MoveTo(x1 + 14.0, y1 + 16.0)
+    layout.Show(cr)
+    cr.Restore()
+}
+
+fn DrawLiveDraw(win DrawWindow, cr sit.Canvas) void {
+    DrawLiveDrawAgent(win, cr)
+    const st = DrawLiveStateOf(win)
+    if st.Session().IsNull() || win.Canvas().IsNull() || win.Doc().IsNull() return
+    const page = win.Doc().Page()
+    for p in st.Session().Peers().Values().Items() {
+        if p.Info().IsNull() || !p.Info().HasMember("page") || p.Info().GetStringMember("page") != page.IdValue() continue
+        if !p.Info().HasMember("sel") continue
+        var labelled = false
+        for n in p.Info().GetArrayMember("sel").GetElements().Items() {
+            const it = page.Find(cells.OrEmpty(n.GetString()))
+            if it.IsNull() continue
+            const b = it.Bounds()
+            const a = win.Canvas().ToScreen(b.X, b.Y)
+            const z = win.Canvas().ToScreen(b.X + b.W, b.Y + b.H)
+            const x = numeric.Min(a.X, z.X) - 4.0
+            const y = numeric.Min(a.Y, z.Y) - 4.0
+            const w = numeric.Abs(a.X - z.X) + 8.0
+            const h = numeric.Abs(a.Y - z.Y) + 8.0
+            cr.Save()
+            DrawLiveRgb(cr, p.Color(), 1.0)
+            cr.SetLineWidth(2.0)
+            drawing.SetDash(cr, cells.RealsOf([6.0, 3.0]), 0.0)
+            cr.Rectangle(x, y, w, h)
+            cr.Stroke()
+            if !labelled {
+                labelled = true
+                const layout = drawing.NewTextLayout(cr)
+                layout.SetText(p.Name())
+                layout.SetFont(drawing.ParseFontSpec("Sans Bold 8"))
+                var tw = 0
+                var th = 0
+                const size = layout.PixelSize()
+                tw = size.Width
+                th = size.Height
+                const ly = y + h if y - f64.From(th) - 4.0 < 0.0 else y - f64.From(th) - 4.0
+                drawing.SetDash(cr, cells.Reals(), 0.0)
+                cr.Rectangle(x, ly, f64.From(tw + 8), f64.From(th + 4))
+                cr.Fill()
+                cr.SetSourceRgb(1.0, 1.0, 1.0)
+                cr.MoveTo(x + 4.0, ly + 2.0)
+                layout.Show(cr)
+            }
+            cr.Restore()
+        }
+    }
+}
+
+fn DrawLiveSendPresence(win DrawWindow) void {
+    const st = DrawLiveStateOf(win)
+    if st.Session().IsNull() || win.Doc().IsNull() || win.Canvas().IsNull() return
+    const info = jsondoc.NewObject()
+    info.SetStringMember("page", win.Doc().Page().IdValue())
+    const sel = jsondoc.NewArray()
+    for it in win.Canvas().Selection().Items() {
+        sel.AddStringElement(it.IdValue())
+    }
+    info.SetArrayMember("sel", sel)
+    st.Session().Presence(info)
+}
+
+fn DrawLiveUpdateChip(win DrawWindow) void {
+    const st = DrawLiveStateOf(win)
+    var c Option<sit.WidgetRef> = .None
+    while true {
+        c = st.Dots().GetFirstChild()
+        if !(!c.IsNone()) break
+        st.Dots().Remove(values.Must(c))
+    }
+    if st.Session().IsNull() {
+        st.Chip().SetVisible(false)
+        return
+    }
+    const colors = cells.Texts()
+    colors.Add(st.Session().Color())
+    for p in st.Session().Peers().Values().Items() {
+        colors.Add(p.Color())
+    }
+    var shown = 0
+    for colValue in colors.Items() {
+        const before = shown
+        shown += 1
+        if before >= 5 break
+        const dot = sit.NewDrawingArea()
+        dot.SetSizeRequest(10, 10)
+        dot.SetValign(sit.Align.Center)
+        const cc = strings.Copy(colValue)
+        const cc2 = strings.Copy(cc)
+        dot.SetDrawFunc(fn(area sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($cc2) {
+            DrawLiveRgb(cr, cc2, 1.0)
+            cr.Arc(f64.From(w) / 2.0, f64.From(h) / 2.0, numeric.Min(f64.From(w), f64.From(h)) / 2.0, 0.0, 2.0 * numeric.Pi())
+            cr.Fill()
+        })
+        st.Dots().Append(dot)
+    }
+    const n = colors.Size()
+    st.Count().SetLabel(i18n.Fill1(i18n.TrNIn("singularity-draw", "%d person", "%d people", n), format.I32(n)))
+    st.Chip().SetVisible(true)
+}
+
+fn DrawLiveToast(win DrawWindow, text String) void {
+    win.base().AddLiveToast(sinty.NewLiveToast(text))
+}
+
+fn DrawLiveWire(win DrawWindow, s live.LiveSession) void {
+    const st = DrawLiveStateOf(win)
+    st.SetSession(s.Clone())
+    const st2 = st.Clone()
+    discard s.OnMessage(fn(o jsondoc.Object) void capture($st2) {
+        if !st2.Sync().IsNull() && o.HasMember("t") && o.GetStringMember("t") == "draw" {
+            st2.Sync().Receive(o)
+        }
+    })
+    const win2 = win.Clone()
+    const st3 = st.Clone()
+    discard s.OnPeersChanged(fn() void capture($win2, $st3) {
+        DrawLiveUpdateChip(win2)
+        if !st3.Layer().IsNone() {
+            values.Must(st3.Layer()).QueueDraw()
+        }
+    })
+    const win3 = win.Clone()
+    discard s.OnPeerJoined(fn(p live.LivePeer) void capture($win3) {
+        DrawLiveToast(win3, i18n.Fill1(i18n.TrIn("singularity-draw", "%s joined"), p.Name()))
+    })
+    const win4 = win.Clone()
+    discard s.OnPeerLeft(fn(p live.LivePeer) void capture($win4) {
+        DrawLiveToast(win4, i18n.Fill1(i18n.TrIn("singularity-draw", "%s left"), p.Name()))
+    })
+    const st4 = st.Clone()
+    const s2 = s.Clone()
+    const win5 = win.Clone()
+    discard s.OnEnded(fn(reason String) void capture($st4, $s2, $win5) {
+        if !st4.Session().Same(s2) return
+        DrawLiveToast(win5, reason)
+        DrawLiveStop(win5, true)
+    })
+    const st5 = st.Clone()
+    const s3 = s.Clone()
+    discard s.OnStateRequested(fn() void capture($st5, $s3) {
+        if !st5.Sync().IsNull() {
+            s3.PublishState(st5.Sync().Snapshot())
+        }
+    })
+    DrawLiveUpdateChip(win)
+}
+
+fn DrawLiveAttachSync(win DrawWindow, stamps jsondoc.Object) void {
+    const st = DrawLiveStateOf(win)
+    if !st.Sync().IsNull() {
+        st.Sync().Detach()
+    }
+    win.Doc().SetLiveTag("_" + DrawLiveRandomTag())
+    const sy = draw.NewDrawLiveSync(win.Doc(), st.Session().MyId())
+    if !stamps.IsNull() {
+        sy.LoadStamps(stamps)
+    }
+    const st2 = st.Clone()
+    discard sy.OnOutgoing(fn(m jsondoc.Object) void capture($st2) {
+        if !st2.Session().IsNull() {
+            st2.Session().Send(m)
+        }
+    })
+    const st3 = st.Clone()
+    const win2 = win.Clone()
+    discard sy.OnApplied(fn() void capture($st3, $win2) {
+        if !st3.Layer().IsNone() {
+            values.Must(st3.Layer()).QueueDraw()
+        }
+        win2.Inspector().Refresh()
+    })
+    st.SetSync(sy.Clone())
+    DrawLiveSendPresence(win)
+}
+
+fn DrawLiveRandomTag() String {
+    const letters = "abcdefghijkmnpqrstuvwxyz"
+    const sb = cells.NewWriter()
+    for i in range(0, 3, 1) {
+        sb.Append(values.ByteText(cells.ByteAt(letters, values.RandomBetween(0, cells.Length(letters)))))
+    }
+    return sb.Text()
+}
+
+fn DrawLiveMe() String {
+    return draw.CommentCurrentAuthor()
+}
+
+fn DrawLiveStartHost(win DrawWindow) Result<bool, values.Fault> {
+    const s = live.NewLiveSession(DrawLiveMe(), DrawLiveScheme(), DrawLivePath())
+    DrawLiveWire(win, s)
+    DrawLiveAttachSync(win, jsondoc.NoObject())
+    const done = s.HostSecure(DrawLiveStateOf(win).Sync().Snapshot(), 0, .None) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn DrawLiveLoadShared(win DrawWindow, stateValue jsondoc.Object) Result<bool, values.Fault> {
+    const got = draw.DrawLiveSyncDocumentFrom(stateValue) else fault { return .Err(fault) }
+    const d = got.Clone()
+    const st = DrawLiveStateOf(win)
+    st.SetLoading(true)
+    win.LoadDocument(d)
+    st.SetLoading(false)
+    DrawLiveAttachSync(win, stateValue)
+    DrawLiveUpdateChip(win)
+    .Ok(true)
+}
+
+fn DrawLiveJoin(win DrawWindow, link String) void {
+    const s = live.NewLiveSession(DrawLiveMe(), DrawLiveScheme(), DrawLivePath())
+    DrawLiveWire(win, s)
+    const win2 = win.Clone()
+    discard s.OnWelcome(fn(stateValue jsondoc.Object) void capture($win2) {
+        var failure Option<values.Fault> = .None
+        while true {
+            const done = DrawLiveLoadShared(win2, stateValue) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            DrawLiveToast(win2, i18n.TrIn("singularity-draw", "Joined the live drawing."))
+            break
+        }
+        match failure {
+            Some(e): {
+                DrawLiveToast(win2, e.Message)
+                DrawLiveStop(win2, true)
+            }
+            None: {}
+        }
+    })
+    const s2 = s.Clone()
+    const link2 = strings.Copy(link)
+    const win3 = win.Clone()
+    fibers.Start(fn() void capture($s2, $link2, $win3) {
+        var failure Option<values.Fault> = .None
+        while true {
+            const outcome = s2.Join(link2)
+            const done = outcome else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            break
+        }
+        match failure {
+            Some(e): {
+                DrawLiveToast(win3, e.Message)
+                DrawLiveStop(win3, true)
+            }
+            None: {}
+        }
+    })
+}
+
+fn DrawLiveDocTitle(win DrawWindow) String {
+    const found = win.base().Window.GetTitle()
+    const t = strings.Copy(found) if !false else ""
+    return strings.Copy(t) if t != "" else i18n.TrIn("singularity-draw", "Drawing")
+}
+
+fn DrawLiveStartCollab(win DrawWindow, person collab.Person) void {
+    const st = DrawLiveStateOf(win)
+    if !st.Session().IsNull() && st.Session().Mode() == live.LiveMode.Collab {
+        const st2 = st.Clone()
+        const person2 = person.Clone()
+        const win2 = win.Clone()
+        fibers.Start(fn() void capture($st2, $person2, $win2) {
+            var failure Option<values.Fault> = .None
+            while true {
+                const outcome = st2.Session().HostCollab(jsondoc.NewObject(), person2, "Drawing", DrawLiveDocTitle(win2))
+                const done = outcome else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                DrawLiveToast(win2, i18n.Fill1(i18n.TrIn("singularity-draw", "Invitation sent to %s."), person2.Name()))
+                break
+            }
+            match failure {
+                Some(e): {
+                    DrawLiveToast(win2, e.Message)
+                }
+                None: {}
+            }
+        })
+        return
+    }
+    if !st.Session().IsNull() {
+        DrawLiveStop(win, true)
+    }
+    const s = live.NewLiveSession(DrawLiveMe(), DrawLiveScheme(), DrawLivePath())
+    DrawLiveWire(win, s)
+    DrawLiveAttachSync(win, jsondoc.NoObject())
+    const s2 = s.Clone()
+    const win2 = win.Clone()
+    const person2 = person.Clone()
+    fibers.Start(fn() void capture($s2, $win2, $person2) {
+        var failure Option<values.Fault> = .None
+        while true {
+            const outcome = s2.HostCollab(DrawLiveStateOf(win2).Sync().Snapshot(), person2, "Drawing", DrawLiveDocTitle(win2))
+            const done = outcome else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            DrawLiveUpdateChip(win2)
+            DrawLiveToast(win2, i18n.Fill1(i18n.TrIn("singularity-draw", "Invitation sent to %s."), person2.Name()))
+            break
+        }
+        match failure {
+            Some(e): {
+                DrawLiveToast(win2, e.Message)
+                DrawLiveStop(win2, true)
+            }
+            None: {}
+        }
+    })
+}
+
+fn DrawLiveJoinCollab(win DrawWindow, session String, snapshot String, from String) void {
+    const s = live.NewLiveSession(DrawLiveMe(), DrawLiveScheme(), DrawLivePath())
+    DrawLiveWire(win, s)
+    const win2 = win.Clone()
+    const from2 = strings.Copy(from)
+    discard s.OnWelcome(fn(stateValue jsondoc.Object) void capture($win2, $from2) {
+        var failure Option<values.Fault> = .None
+        while true {
+            const done = DrawLiveLoadShared(win2, stateValue) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            DrawLiveToast(win2, i18n.Fill1(i18n.TrIn("singularity-draw", "You are drawing with %s."), from2))
+            break
+        }
+        match failure {
+            Some(e): {
+                DrawLiveToast(win2, e.Message)
+                DrawLiveStop(win2, true)
+            }
+            None: {}
+        }
+    })
+    s.JoinCollab(session, snapshot)
+}
+
+fn DrawLivePeopleGroup(win DrawWindow, box sit.Box, dlg sinty.AppDialog, inviting bool) void {
+    if !collab.ClientInstalled() return
+    const client = collab.ClientGetDefault()
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Invite More People") if inviting else i18n.TrIn("singularity-draw", "People Nearby"), i18n.TrIn("singularity-draw", "They are asked to accept, then they draw with you in real time."))
+    box.Prepend(g.AsWidget())
+    const client2 = client.Clone()
+    const win3 = win.Clone()
+    fibers.Start(fn() void capture($client2, dlg, $win3, g) {
+        client2.RefreshPeople()
+        var shown = 0
+        for p in client2.People().Items() {
+            if !p.CanJoin() continue
+            const person = p.Clone()
+            const row = sinty.NewActionRow(p.Name(), p.ProviderName())
+            row.SetIconName(p.IconName())
+            const row2 = row
+            row2.Row.SetActivatable(true)
+            const win2 = win3.Clone()
+            const person2 = person.Clone()
+            discard row2.OnActivated(fn() void capture(dlg, $win2, $person2) {
+                dlg.CloseDialog()
+                DrawLiveStartCollab(win2, person2)
+            })
+            g.AddRow(row2.AsWidget())
+            shown += 1
+        }
+        if shown == 0 {
+            const row = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Nobody Is Reachable"), i18n.TrIn("singularity-draw", "Pair a computer in Settings, Connected Devices"))
+            row.SetIconName("network-offline-symbolic")
+            const none = row
+            none.Row.SetActivatable(false)
+            g.AddRow(none.AsWidget())
+        }
+    })
+}
+
+fn DrawLiveStartFolder(win DrawWindow, dir String, create bool) Result<bool, values.Fault> {
+    const s = live.NewLiveSession(DrawLiveMe(), DrawLiveScheme(), DrawLivePath())
+    DrawLiveWire(win, s)
+    if create {
+        DrawLiveAttachSync(win, jsondoc.NoObject())
+        const done = s.StartFolder(dir, DrawLiveStateOf(win).Sync().Snapshot()) else fault { return .Err(fault) }
+        discard done
+        return .Ok(true)
+    }
+    const loaded = values.NewFlagVar(false)
+    const failure = values.NewVar<values.Fault>(values.NoFault(), fn(value values.Fault) values.Fault { value.Clone() })
+    const win2 = win.Clone()
+    const loaded2 = loaded.Clone()
+    const failure3 = failure.Clone()
+    discard s.OnWelcome(fn(stateValue jsondoc.Object) void capture($win2, $loaded2, $failure3) {
+        var failure2 Option<values.Fault> = .None
+        while true {
+            const done = DrawLiveLoadShared(win2, stateValue) else fault {
+                failure2 = .Some(fault)
+                break
+            }
+            discard done
+            loaded2.Set(true)
+            break
+        }
+        match failure2 {
+            Some(e): {
+                failure3.Set(e.Clone())
+            }
+            None: {}
+        }
+    })
+    const done = s.StartFolder(dir, jsondoc.NoObject()) else fault { return .Err(fault) }
+    discard done
+    if !failure.Get().IsNull() {
+        return .Err(failure.Get())
+    }
+    if !loaded.Get() {
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-draw", "Couldn't read the shared folder.")))
+    }
+    .Ok(true)
+}
+
+fn DrawLiveStop(win DrawWindow, quiet bool) void {
+    const st = DrawLiveStateOf(win)
+    if !st.Sync().IsNull() {
+        st.Sync().Detach()
+    }
+    st.SetSync(draw.NoDrawLiveSync())
+    if !win.Doc().IsNull() {
+        win.Doc().SetLiveTag("")
+    }
+    if !st.Session().IsNull() {
+        const s = st.Session()
+        st.SetSession(live.NoLiveSession())
+        s.Leave()
+        if !quiet {
+            DrawLiveToast(win, i18n.TrIn("singularity-draw", "You left the live session."))
+        }
+    }
+    DrawLiveUpdateChip(win)
+    if !st.Layer().IsNone() {
+        values.Must(st.Layer()).QueueDraw()
+    }
+}
+
+fn DrawLiveMake(win DrawWindow, title String) sinty.AppDialog {
+    const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
+    dlg.Window.SetTitle(title)
+    dlg.Window.SetTransientFor(win.Clone())
+    dlg.Window.SetDefaultSize(500, 560)
+    dlg.Window.AddCssClass("draw-dialog")
+    return dlg
+}
+
+fn DrawLiveBody(dlg sinty.AppDialog) sit.Box {
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    const box = sit.NewBox(sit.Orientation.Vertical, 14)
+    box.SetMarginEnd(18)
+    box.SetMarginStart(box.GetMarginEnd())
+    box.SetMarginTop(6)
+    box.SetMarginBottom(12)
+    scroll.SetChild(box)
+    dlg.Content.Append(scroll)
+    return box
+}
+
+fn DrawLiveFooter(dlg sinty.AppDialog) sit.Box {
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    bar.SetMarginTop(4)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    const close = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Close"))
+    close.AddCssClass("suggested-action")
+    discard close.OnClicked(fn() void capture(dlg) {
+        dlg.CloseDialog()
+    })
+    bar.Append(close)
+    dlg.Content.Append(bar)
+    return bar
+}
+
+fn DrawLiveRowButton(label String) sit.Button {
+    const b = sit.NewButtonWithLabel(label)
+    b.SetValign(sit.Align.Center)
+    return b
+}
+
+fn DrawLiveDialog(win DrawWindow) void {
+    const st = DrawLiveStateOf(win)
+    const dlg = DrawLiveMake(win, i18n.TrIn("singularity-draw", "Edit Together"))
+    const box = DrawLiveBody(dlg)
+    if !st.Session().IsNull() {
+        const s = st.Session()
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Shared through a folder") if s.Mode() == live.LiveMode.Folder else i18n.TrIn("singularity-draw", "Live session"))
+        if s.Mode() == live.LiveMode.Collab {
+            g.AddRow(sinty.NewActionRow(i18n.TrIn("singularity-draw", "Shared with People Nearby"), i18n.TrIn("singularity-draw", "You started this session") if s.CollabHosting() else i18n.TrIn("singularity-draw", "You joined this session")).AsWidget())
+        } else {
+            if s.Mode() == live.LiveMode.Host {
+                const link = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Link"), s.Link())
+                const copy = sit.NewButtonFromIconName("edit-copy-symbolic")
+                copy.SetTooltipText(i18n.TrIn("singularity-draw", "Copy Link"))
+                copy.SetValign(sit.Align.Center)
+                copy.AddCssClass("flat")
+                const s2 = s.Clone()
+                const win2 = win.Clone()
+                discard copy.OnClicked(fn() void capture(copy, $s2, $win2) {
+                    copy.GetClipboard().SetText(s2.Link())
+                    DrawLiveToast(win2, i18n.TrIn("singularity-draw", "Link copied."))
+                })
+                link.AddSuffix(copy)
+                g.AddRow(link.AsWidget())
+            } else {
+                g.AddRow(sinty.NewActionRow(i18n.TrIn("singularity-draw", "Folder") if s.Mode() == live.LiveMode.Folder else i18n.TrIn("singularity-draw", "Link"), s.Link()).AsWidget())
+            }
+        }
+        box.Append(g.AsWidget())
+        const pg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "People"))
+        pg.AddRow(sinty.NewActionRow(s.Name(), i18n.TrIn("singularity-draw", "You")).AsWidget())
+        for p in s.Peers().Values().Items() {
+            var where = ""
+            if !p.Info().IsNull() && p.Info().HasMember("page") {
+                const page = win.Doc().FindPage(p.Info().GetStringMember("page"))
+                if !page.IsNull() {
+                    where = page.Name()
+                }
+            }
+            pg.AddRow(sinty.NewActionRow(p.Name(), where).AsWidget())
+        }
+        box.Append(pg.AsWidget())
+        const bar = DrawLiveFooter(dlg)
+        const stopBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Stop Sharing"))
+        stopBtn.AddCssClass("destructive-action")
+        const win2 = win.Clone()
+        discard stopBtn.OnClicked(fn() void capture($win2, dlg) {
+            DrawLiveStop(win2, false)
+            dlg.CloseDialog()
+        })
+        bar.Prepend(stopBtn)
+        if s.Mode() == live.LiveMode.Collab && s.CollabHosting() {
+            DrawLivePeopleGroup(win, box, dlg, true)
+        }
+        dlg.OpenDialog()
+        return
+    }
+    DrawLivePeopleGroup(win, box, dlg, false)
+    const hg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "On this network"), i18n.TrIn("singularity-draw", "Others join with the link and its key. Every change merges shape by shape, and everyone sees what the others select."))
+    const start = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Start a Live Session"), i18n.TrIn("singularity-draw", "Creates a link to share"))
+    const sb = DrawLiveRowButton(i18n.TrIn("singularity-draw", "Start"))
+    const win2 = win.Clone()
+    discard sb.OnClicked(fn() void capture($win2, dlg) {
+        var failure Option<values.Fault> = .None
+        while true {
+            const done = DrawLiveStartHost(win2) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            dlg.CloseDialog()
+            DrawLiveDialog(win2)
+            break
+        }
+        match failure {
+            Some(e): {
+                DrawLiveToast(win2, e.Message)
+            }
+            None: {}
+        }
+    })
+    start.AddSuffix(sb)
+    hg.AddRow(start.AsWidget())
+    const joinRow = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Join with a Link"), "")
+    const jb = DrawLiveRowButton(i18n.TrIn("singularity-draw", "Join"))
+    const win3 = win.Clone()
+    discard jb.OnClicked(fn() void capture(joinRow, dlg, $win3) {
+        const l = cells.Strip(joinRow.Entry.GetText())
+        if l == "" return
+        dlg.CloseDialog()
+        DrawLiveJoin(win3, l)
+    })
+    discard joinRow.Entry.OnActivate(fn() void capture(jb) {
+        jb.Click()
+    })
+    joinRow.AddSuffix(jb)
+    hg.AddRow(joinRow.AsWidget())
+    box.Append(hg.AsWidget())
+    const cg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Through a cloud folder"), i18n.TrIn("singularity-draw", "Choose a folder of an online account that everyone can open. The session is kept in it, so it also works across networks."))
+    const fstart = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Share in a Folder"), i18n.TrIn("singularity-draw", "Start editing together in a folder"))
+    const fjoin = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Join from a Folder"), i18n.TrIn("singularity-draw", "Open a drawing someone shared in a folder"))
+    const fsb = DrawLiveRowButton(i18n.TrIn("singularity-draw", "Share"))
+    const fjb = DrawLiveRowButton(i18n.TrIn("singularity-draw", "Join"))
+    fstart.AddSuffix(fsb)
+    fjoin.AddSuffix(fjb)
+    cg.AddRow(fstart.AsWidget())
+    cg.AddRow(fjoin.AsWidget())
+    box.Append(cg.AsWidget())
+    const items = cells.NewList<sit.Button>(fn(value sit.Button) sit.Button { value }, fn(left sit.Button, right sit.Button) bool { false })
+    items.Add(fsb)
+    items.Add(fjb)
+    for b in items.Items() {
+        const create = b.Same(fsb)
+        const win5 = win.Clone()
+        discard b.OnClicked(fn() void capture(create, $win5, dlg) {
+            const fd = sit.NewFileDialog()
+            fd.SetTitle(i18n.TrIn("singularity-draw", "Choose a Shared Folder") if create else i18n.TrIn("singularity-draw", "Choose the Shared Folder"))
+            const cloudValue = values.JoinPath([values.HomeDirectory(), "Cloud"])
+            if values.IsDirectory(cloudValue) {
+                fd.SetInitialFolder(platform.FileForPath(cloudValue))
+            }
+            const win4 = win5.Clone()
+            fibers.Start(fn() void capture(fd, $win4, create, dlg) {
+                const outcome = fd.SelectFolder(.Some(win4.Clone()), .None)
+                var failure Option<values.Fault> = .None
+                while true {
+                    const folder = outcome
+                    if folder.IsNull() || folder.GetPath().IsNone() return
+                    const done = DrawLiveStartFolder(win4, values.JoinPath([cells.OrEmpty(folder.GetPath()), ".draw-live"]), create) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                    dlg.CloseDialog()
+                    DrawLiveToast(win4, i18n.TrIn("singularity-draw", "The drawing is shared in the folder.") if create else i18n.TrIn("singularity-draw", "Joined the shared drawing."))
+                    break
+                }
+                match failure {
+                    Some(e): {
+                        if !e.Matches("Sit.DialogError") {
+                            DrawLiveToast(win4, e.Message)
+                        }
+                    }
+                    None: {}
+                }
+            })
+        })
+    }
+    discard DrawLiveFooter(dlg)
+    dlg.OpenDialog()
+}

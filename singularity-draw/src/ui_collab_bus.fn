@@ -1,0 +1,111 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.collections
+import sinty.live
+import sinty.values
+
+struct drawCollabBusData {
+    app weakDrawApp
+}
+
+struct DrawCollabBus implements cells.Handle<DrawCollabBus> {
+    cell cells.Cell<drawCollabBusData>
+
+    fn Clone(self) DrawCollabBus { DrawCollabBus { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawCollabBus) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn App(self) DrawApp { cells.Read(self.cell, fn(data drawCollabBusData) DrawApp { data.app.Get() }) }
+
+    fn SetApp(self, value DrawApp) void { self.cell.Edit(fn(&data drawCollabBusData) void capture(value) { data.app = value.Weak() }) }
+
+    fn Receive(self, title String, payload String, from String) Result<bool, values.Fault> {
+        const stateValue = live.LiveSessionDecodeText(payload)
+        if stateValue.IsNull() {
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", "not a drawing"))
+        }
+        const w = NewDrawWindow(self.App())
+        w.base().Present()
+        const got = draw.DrawLiveSyncDocumentFrom(stateValue) else fault { return .Err(fault) }
+        w.LoadDocument(got)
+        .Ok(true)
+    }
+
+    fn Join(self, session String, title String, snapshot String, role String, from String) Result<bool, values.Fault> {
+        const w = NewDrawWindow(self.App())
+        w.base().Present()
+        w.NewDocument()
+        DrawLiveJoinCollab(w, session, snapshot, from)
+        .Ok(true)
+    }
+}
+
+fn NoDrawCollabBus() DrawCollabBus { DrawCollabBus { cell = cells.NullCell<drawCollabBusData>() } }
+
+fn drawCollabBusFields() drawCollabBusData {
+
+    drawCollabBusData {
+        app = NoDrawApp().Weak()
+    }
+}
+
+fn freshDrawCollabBus() DrawCollabBus {
+
+    DrawCollabBus { cell = cells.NewCell(drawCollabBusFields()) }
+}
+
+fn NewDrawCollabBus(app DrawApp) DrawCollabBus {
+    const made = freshDrawCollabBus()
+    made.SetApp(app.Clone())
+    made
+}
+
+@threadlocal
+var busObjects collections.Vec<own sinty.Export> = collections.NewVec<own sinty.Export>()
+
+/// Keeps an object on the bus until the application leaves it.
+fn keepObject($exported own sinty.Export) void {
+    var pending Option<own sinty.Export> = .Some($exported)
+    busObjects.Edit(fn(&all collections.Vec<own sinty.Export>) void capture(&pending) {
+        const kept = replace pending with .None else { return }
+        all.Push($kept)
+    })
+}
+
+/// Takes the object of shared drawings off the bus.
+fn DropDrawCollabBus() void {
+    busObjects.Edit(fn(&all collections.Vec<own sinty.Export>) void { all = collections.NewVec<own sinty.Export>() })
+}
+
+/// Names a fault the way the bus names the GLib error it stands for.
+fn busErrorName(fault values.Fault) String {
+    if fault.Matches("GLib.IOError.INVALID_DATA") return "org.gtk.GDBus.UnmappedGError.Quark._g_2dio_2derror_2dquark.Code13"
+    "org.gtk.GDBus.UnmappedGError.Quark._g_2dio_2derror_2dquark.Code0"
+}
+
+/// Puts the object that receives shared drawings on the bus.
+fn ExportDrawCollabBus(bus sinty.Bus, target DrawCollabBus) void {
+    const xml = "<node><interface name='dev.sinty.Collab.Drawing1'><method name='Receive'><arg type='s' name='title' direction='in'/>" +
+        "<arg type='s' name='payload' direction='in'/><arg type='s' name='from' direction='in'/></method>" +
+        "<method name='Join'><arg type='s' name='session' direction='in'/><arg type='s' name='title' direction='in'/><arg type='s' name='snapshot' direction='in'/>" +
+        "<arg type='s' name='role' direction='in'/><arg type='s' name='from' direction='in'/></method></interface></node>"
+    const exported = bus.Export("/dev/sinty/draw/Collab", xml, "dev.sinty.Collab.Drawing1", fn(call sinty.Invocation, parameters sinty.Variant) void capture($target) {
+        const received = call.Method == "Receive"
+        const outcome = target.Receive(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text()) if received else target.Join(parameters.At(0).Text(), parameters.At(1).Text(), parameters.At(2).Text(), parameters.At(3).Text(), parameters.At(4).Text())
+        match outcome {
+            Ok(_): call.ReturnEmpty()
+            Err(fault): call.Fail(busErrorName(fault), fault.Message)
+        }
+    }) else problem {
+        values.Warn("draw: " + problem)
+        return
+    }
+    keepObject($exported)
+}

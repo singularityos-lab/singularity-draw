@@ -1,0 +1,486 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct valueCallbackData {
+    run fn(f64) void
+}
+
+struct ValueCallback implements cells.Handle<ValueCallback> {
+    cell cells.Cell<valueCallbackData>
+
+    fn Clone(self) ValueCallback { ValueCallback { cell = self.cell.Clone() } }
+
+    fn Same(self, other ValueCallback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, v f64) void { self.cell.With(fn(data valueCallbackData) void capture(v) { runValueCallback(data.run, v) }) }
+}
+
+fn NoValueCallback() ValueCallback { ValueCallback { cell = cells.NullCell<valueCallbackData>() } }
+
+fn NewValueCallback($run fn(f64) void) ValueCallback { ValueCallback { cell = cells.NewCell<valueCallbackData>(valueCallbackData { run = run }) } }
+
+fn runValueCallback(call fn(f64) void, v f64) void { call(v) }
+
+struct toggledData {
+    run fn(bool) void
+}
+
+struct Toggled implements cells.Handle<Toggled> {
+    cell cells.Cell<toggledData>
+
+    fn Clone(self) Toggled { Toggled { cell = self.cell.Clone() } }
+
+    fn Same(self, other Toggled) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, on bool) void { self.cell.With(fn(data toggledData) void capture(on) { runToggled(data.run, on) }) }
+}
+
+fn NoToggled() Toggled { Toggled { cell = cells.NullCell<toggledData>() } }
+
+fn NewToggled($run fn(bool) void) Toggled { Toggled { cell = cells.NewCell<toggledData>(toggledData { run = run }) } }
+
+fn runToggled(call fn(bool) void, on bool) void { call(on) }
+
+struct paintPanelData {
+    made bool
+}
+
+struct PaintPanel implements cells.Handle<PaintPanel> {
+    cell cells.Cell<paintPanelData>
+
+    fn Clone(self) PaintPanel { PaintPanel { cell = self.cell.Clone() } }
+
+    fn Same(self, other PaintPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPaintPanel() PaintPanel { PaintPanel { cell = cells.NullCell<paintPanelData>() } }
+
+fn paintPanelFields() paintPanelData {
+
+    paintPanelData {
+        made = true
+    }
+}
+
+fn freshPaintPanel() PaintPanel {
+
+    PaintPanel { cell = cells.NewCell(paintPanelFields()) }
+}
+
+fn NewPaintPanel() PaintPanel {
+    const made = freshPaintPanel()
+    made
+}
+
+fn PaintPanelSpin(title String, subtitle Option<String>, min f64, max f64, step f64, valueValue f64, digits i32, cb ValueCallback) sinty.SpinRow {
+    const row = sinty.NewSpinRow(title, cells.OrEmpty(subtitle), min, max, step, valueValue)
+    row.Spin.SetDigits(values.UintOfI32(digits))
+    const cb2 = cb.Clone()
+    discard row.Row.OnNotify("value", fn() void capture(row, $cb2) {
+        cb2.Call(row.Spin.GetValue())
+    })
+    return row
+}
+
+fn PaintPanelSwitchRow(title String, subtitle Option<String>, active bool, cb Toggled) sinty.SwitchRow {
+    const row = sinty.NewSwitchRow(title, cells.OrEmpty(subtitle), active)
+    const cb2 = cb.Clone()
+    discard row.OnActiveChanged(fn() void capture(row, $cb2) {
+        cb2.Call(row.GetActive())
+    })
+    return row
+}
+
+fn PaintPanelColorRow(paint PaintController) sinty.ActionRow {
+    const row = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Color"), "")
+    const btn = NewColorButton(paint.Color(), false)
+    const paint2 = paint.Clone()
+    discard btn.OnPicked(fn(c String) void capture($paint2) {
+        var rc = draw.ZeroRgba()
+        if !draw.ColorsParse(.Some(strings.Copy(c)), &rc) return
+        paint2.SetColor(draw.ToHex(draw.NewRgba(rc.R, rc.G, rc.B, 1.0), false))
+        paint2.Canvas().base().QueueDraw()
+    })
+    row.AddSuffix(btn.base())
+    return row
+}
+
+fn PaintPanelButtonRow(title String, subtitle Option<String>, label String, cb ActionHandler) sinty.ActionRow {
+    const row = sinty.NewActionRow(title, cells.OrEmpty(subtitle))
+    const b = sit.NewButtonWithLabel(label)
+    b.SetValign(sit.Align.Center)
+    const cb2 = cb.Clone()
+    discard b.OnClicked(fn() void capture($cb2) {
+        cb2.Call()
+    })
+    row.AddSuffix(b)
+    return row
+}
+
+fn PaintPanelBuild(win DrawWindow, content sit.Box) void {
+    const paint = win.Paint()
+    const head = sit.NewLabel(paint.Tool().Label())
+    head.AddCssClass("title-4")
+    head.SetHalign(sit.Align.Start)
+    content.Append(head)
+    if paint.Tool().IsBrush() {
+        content.Append(PaintPanelStrokeGroup(paint).AsWidget())
+    } else {
+        const subject = paint.Tool()
+        if subject == PaintTool.Fill {
+            const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Options"), i18n.TrIn("singularity-draw", "Fills the connected area of similar color under the pointer."))
+            g.AddRow(PaintPanelColorRow(paint).AsWidget())
+            const paint2 = paint.Clone()
+            g.AddRow(PaintPanelSpin(i18n.TrIn("singularity-draw", "Tolerance"), .Some(i18n.TrIn("singularity-draw", "How different a color can be and still be filled")), 0.0, 100.0, 1.0, paint.Tolerance(), 0, NewValueCallback(fn(v f64) void capture($paint2) {
+                paint2.SetTolerance(v)
+            })).AsWidget())
+            const paint3 = paint.Clone()
+            g.AddRow(PaintPanelSwitchRow(i18n.TrIn("singularity-draw", "Sample All Layers"), .Some(i18n.TrIn("singularity-draw", "Stop at lines drawn on other layers")), paint.SampleMerged(), NewToggled(fn(on bool) void capture($paint3) {
+                paint3.SetSampleMerged(on)
+            })).AsWidget())
+            content.Append(g.AsWidget())
+        }
+        if subject == PaintTool.Picker {
+            const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Options"), i18n.TrIn("singularity-draw", "Click or drag on the canvas to take a color."))
+            g.AddRow(PaintPanelColorRow(paint).AsWidget())
+            const paint2 = paint.Clone()
+            g.AddRow(PaintPanelSwitchRow(i18n.TrIn("singularity-draw", "Sample All Layers"), .Some(i18n.TrIn("singularity-draw", "Take the color you see instead of the active layer")), paint.SampleMerged(), NewToggled(fn(on bool) void capture($paint2) {
+                paint2.SetSampleMerged(on)
+            })).AsWidget())
+            content.Append(g.AsWidget())
+        }
+        if subject == PaintTool.SelectRect || subject == PaintTool.SelectEllipse || subject == PaintTool.Lasso {
+            content.Append(PaintPanelSelectionGroup(paint).AsWidget())
+        }
+        if subject == PaintTool.Transform {
+            content.Append(PaintPanelTransformGroup(paint).AsWidget())
+        }
+    }
+    content.Append(PaintPanelLayersGroup(win).AsWidget())
+    const l = paint.ActiveLayer()
+    if !l.IsNull() && l.Raster() {
+        content.Append(PaintPanelBlendGroup(win, l).AsWidget())
+    }
+    if paint.Tool().IsBrush() {
+        content.Append(PaintPanelPressureGroup(paint).AsWidget())
+    }
+}
+
+fn PaintPanelStrokeGroup(paint PaintController) sinty.PreferencesGroup {
+    const b = paint.CurrentBrush()
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Stroke"))
+    if paint.Tool() != PaintTool.Eraser {
+        g.AddRow(PaintPanelColorRow(paint).AsWidget())
+    }
+    const b2 = b.Clone()
+    const paint2 = paint.Clone()
+    g.AddRow(PaintPanelSpin(i18n.TrIn("singularity-draw", "Size"), .None, 1.0, 500.0, 1.0, b.Size(), 0, NewValueCallback(fn(v f64) void capture($b2, $paint2) {
+        b2.SetSize(v)
+        paint2.Canvas().base().QueueDraw()
+    })).AsWidget())
+    const b3 = b.Clone()
+    g.AddRow(PaintPanelSpin(i18n.TrIn("singularity-draw", "Opacity"), .None, 1.0, 100.0, 5.0, b.Opacity() * 100.0, 0, NewValueCallback(fn(v f64) void capture($b3) {
+        b3.SetOpacity(v / 100.0)
+    })).AsWidget())
+    if b.Kind() == draw.BrushKind.Airbrush {
+        const b4 = b.Clone()
+        g.AddRow(PaintPanelSpin(i18n.TrIn("singularity-draw", "Flow"), .Some(i18n.TrIn("singularity-draw", "How fast paint builds up while you hold still")), 1.0, 100.0, 1.0, b.Flow() * 100.0, 0, NewValueCallback(fn(v f64) void capture($b4) {
+            b4.SetFlow(v / 100.0)
+        })).AsWidget())
+    }
+    if b.Kind() != draw.BrushKind.Pencil {
+        const b4 = b.Clone()
+        g.AddRow(PaintPanelSpin(i18n.TrIn("singularity-draw", "Hardness"), .None, 0.0, 100.0, 5.0, b.Hardness() * 100.0, 0, NewValueCallback(fn(v f64) void capture($b4) {
+            b4.SetHardness(v / 100.0)
+        })).AsWidget())
+    }
+    const b4 = b.Clone()
+    g.AddRow(PaintPanelSpin(i18n.TrIn("singularity-draw", "Smoothing"), .Some(i18n.TrIn("singularity-draw", "Steadies the line as you draw")), 0.0, 95.0, 5.0, b.Smoothing() * 100.0, 0, NewValueCallback(fn(v f64) void capture($b4) {
+        b4.SetSmoothing(v / 100.0)
+    })).AsWidget())
+    return g
+}
+
+fn PaintPanelPressureGroup(paint PaintController) sinty.PreferencesGroup {
+    const b = paint.CurrentBrush()
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Pen Pressure"), i18n.TrIn("singularity-draw", "A drawing tablet changes the stroke as you press harder. A mouse paints at full pressure."))
+    const b2 = b.Clone()
+    g.AddRow(PaintPanelSwitchRow(i18n.TrIn("singularity-draw", "Pressure Changes Size"), .None, b.PressureSize(), NewToggled(fn(on bool) void capture($b2) {
+        b2.SetPressureSize(on)
+    })).AsWidget())
+    const b3 = b.Clone()
+    g.AddRow(PaintPanelSwitchRow(i18n.TrIn("singularity-draw", "Pressure Changes Opacity"), .None, b.PressureOpacity(), NewToggled(fn(on bool) void capture($b3) {
+        b3.SetPressureOpacity(on)
+    })).AsWidget())
+    return g
+}
+
+fn PaintPanelSelectionGroup(paint PaintController) sinty.PreferencesGroup {
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Selection"), i18n.TrIn("singularity-draw", "Hold Shift to add to the selection and Alt to remove from it. Painting stays inside it."))
+    const paint2 = paint.Clone()
+    g.AddRow(PaintPanelButtonRow(i18n.TrIn("singularity-draw", "Whole Layer"), .None, i18n.TrIn("singularity-draw", "Select All"), NewActionHandler(fn() void capture($paint2) {
+        paint2.SelectAll()
+    })).AsWidget())
+    const paint3 = paint.Clone()
+    g.AddRow(PaintPanelButtonRow(i18n.TrIn("singularity-draw", "Swap Selected Area"), .None, i18n.TrIn("singularity-draw", "Invert"), NewActionHandler(fn() void capture($paint3) {
+        paint3.InvertSelection()
+    })).AsWidget())
+    if !paint.Selection().IsNull() {
+        const paint4 = paint.Clone()
+        g.AddRow(PaintPanelButtonRow(i18n.TrIn("singularity-draw", "Selected Pixels"), .None, i18n.TrIn("singularity-draw", "Clear"), NewActionHandler(fn() void capture($paint4) {
+            paint4.ClearSelectionPixels()
+        })).AsWidget())
+        const paint5 = paint.Clone()
+        g.AddRow(PaintPanelButtonRow(i18n.TrIn("singularity-draw", "Fill with Color"), .None, i18n.TrIn("singularity-draw", "Fill"), NewActionHandler(fn() void capture($paint5) {
+            paint5.FillSelection()
+        })).AsWidget())
+        const paint6 = paint.Clone()
+        g.AddRow(PaintPanelButtonRow(i18n.TrIn("singularity-draw", "Current Selection"), .None, i18n.TrIn("singularity-draw", "Deselect"), NewActionHandler(fn() void capture($paint6) {
+            paint6.Deselect()
+        })).AsWidget())
+    }
+    return g
+}
+
+fn PaintPanelTransformGroup(paint PaintController) sinty.PreferencesGroup {
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Placement"), i18n.TrIn("singularity-draw", "Drag inside to move, a corner to scale and the round handle to rotate. Shift keeps proportions."))
+    const f = paint.Floating()
+    const scale = numeric.Round(f.Sx() * 100.0) if !f.IsNull() else 100.0
+    const deg = numeric.Round(f.Angle() * 180.0 / numeric.Pi()) if !f.IsNull() else 0.0
+    const sc = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Scale"), i18n.TrIn("singularity-draw", "Percent of the original size"), 1.0, 1000.0, 5.0, scale)
+    const rot = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Rotation"), i18n.TrIn("singularity-draw", "Degrees"), -360.0, 360.0, 15.0, deg)
+    const paint2 = paint.Clone()
+    discard sc.Row.OnNotify("value", fn() void capture($paint2, sc, rot) {
+        paint2.SetTransform(sc.Spin.GetValue(), rot.Spin.GetValue())
+    })
+    const paint3 = paint.Clone()
+    discard rot.Row.OnNotify("value", fn() void capture($paint3, sc, rot) {
+        paint3.SetTransform(sc.Spin.GetValue(), rot.Spin.GetValue())
+    })
+    g.AddRow(sc.AsWidget())
+    g.AddRow(rot.AsWidget())
+    if !f.IsNull() {
+        const row = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Finish"), "")
+        const box = sit.NewBox(sit.Orientation.Horizontal, 6)
+        box.SetValign(sit.Align.Center)
+        const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Cancel"))
+        const paint4 = paint.Clone()
+        discard cancel.OnClicked(fn() void capture($paint4) {
+            paint4.CancelFloating()
+        })
+        const apply = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Apply"))
+        apply.AddCssClass("suggested-action")
+        const paint5 = paint.Clone()
+        discard apply.OnClicked(fn() void capture($paint5) {
+            paint5.CommitFloating()
+        })
+        box.Append(cancel)
+        box.Append(apply)
+        row.AddSuffix(box)
+        g.AddRow(row.AsWidget())
+    }
+    return g
+}
+
+fn PaintPanelDescribe(page draw.Page, l draw.Layer) String {
+    if l.Raster() {
+        const mode = l.Blend().Label()
+        return i18n.Fill2(i18n.TrIn("singularity-draw", "Paint, %s, %d%%"), mode, format.I32(values.IntOfF64(numeric.Round(l.Opacity() * 100.0)))) if l.Opacity() < 0.999 else i18n.Fill1(i18n.TrIn("singularity-draw", "Paint, %s"), mode)
+    }
+    var count = 0
+    for it in page.Items().Items() {
+        if page.LayerOf(it).Same(l) {
+            count += 1
+        }
+    }
+    return i18n.Fill1(i18n.TrNIn("singularity-draw", "Shapes, %d object", "Shapes, %d objects", count), format.I32(count))
+}
+
+fn PaintPanelLayersGroup(win DrawWindow) sinty.PreferencesGroup {
+    const doc = win.Doc()
+    const page = doc.Page()
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Layers"), i18n.TrIn("singularity-draw", "Paint goes on the active paint layer."))
+    const add = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add Layer"))
+    add.SetValign(sit.Align.Center)
+    const win2 = win.Clone()
+    discard add.OnClicked(fn() void capture($win2) {
+        win2.Run("add-paint-layer")
+    })
+    g.AddHeaderSuffix(add)
+    for i in range(page.Layers().Size() - 1, 0 - 1, -1) {
+        const layer = page.Layers().At(i)
+        const isActive = layer.IdValue() == page.ActiveLayer()
+        const row = sinty.NewActionRow(layer.Name(), i18n.Fill1(i18n.TrIn("singularity-draw", "Active, %s"), PaintPanelDescribe(page, layer)) if isActive else PaintPanelDescribe(page, layer))
+        if isActive {
+            row.Row.AddCssClass("draw-active-layer")
+        }
+        const thumb = sit.NewDrawingArea()
+        thumb.SetSizeRequest(36, 28)
+        thumb.SetValign(sit.Align.Center)
+        thumb.AddCssClass("draw-layer-thumb")
+        const paint = win.Paint()
+        const page2 = page.Clone()
+        const layer2 = layer.Clone()
+        const paint2 = paint.Clone()
+        thumb.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($page2, $layer2, $paint2) {
+            PaintPanelDrawThumb(page2, layer2, paint2, cr, w, h)
+        })
+        const thumbHandler = values.NewVar<u64>(0, fn(value u64) u64 { value })
+        const paint3 = paint.Clone()
+        const thumbHandler2 = thumbHandler.Clone()
+        discard thumb.OnRealize(fn() void capture($paint3, $thumbHandler2, thumb) {
+            if !paint3.IsNull() && thumbHandler2.Get() == 0 {
+                thumbHandler2.Set(paint3.OnChanged(fn() void capture(thumb) {
+                    thumb.QueueDraw()
+                }))
+            }
+        })
+        const paint4 = paint.Clone()
+        const thumbHandler3 = thumbHandler.Clone()
+        discard thumb.OnUnrealize(fn() void capture($paint4, $thumbHandler3) {
+            if !paint4.IsNull() && thumbHandler3.Get() != 0 {
+                paint4.DisconnectHandler(thumbHandler3.Get())
+            }
+            thumbHandler3.Set(0)
+        })
+        row.AddPrefix(thumb)
+        const eye = sit.NewToggleButton()
+        eye.SetIconName("view-reveal-symbolic" if layer.Visible() else "view-conceal-symbolic")
+        eye.SetActive(layer.Visible())
+        eye.AddCssClass("flat")
+        eye.SetValign(sit.Align.Center)
+        eye.SetTooltipText(i18n.TrIn("singularity-draw", "Visible"))
+        const doc2 = doc.Clone()
+        const layer3 = layer.Clone()
+        const win3 = win.Clone()
+        discard eye.OnToggled(fn() void capture($doc2, $layer3, eye, $win3) {
+            doc2.Begin(i18n.TrIn("singularity-draw", "Layer Visibility"))
+            layer3.SetVisible(eye.GetActive())
+            doc2.Commit()
+            win3.Inspector().RefreshLater()
+        })
+        const more = sit.NewButtonFromIconName("view-more-symbolic")
+        more.AddCssClass("flat")
+        more.SetValign(sit.Align.Center)
+        more.SetTooltipText(i18n.TrIn("singularity-draw", "Layer Options"))
+        const win4 = win.Clone()
+        const layer4 = layer.Clone()
+        discard more.OnClicked(fn() void capture($win4, $layer4, more) {
+            win4.LayerMenu(layer4, more.AsWidget())
+        })
+        row.AddSuffix(eye)
+        row.AddSuffix(more)
+        const win5 = win.Clone()
+        const page3 = page.Clone()
+        const layer5 = layer.Clone()
+        discard row.OnActivated(fn() void capture($win5, $page3, $layer5) {
+            win5.Paint().CommitFloating()
+            page3.SetActiveLayer(layer5.IdValue())
+            win5.Inspector().RefreshLater()
+        })
+        g.AddRow(row.AsWidget())
+    }
+    return g
+}
+
+fn PaintPanelDrawThumb(page draw.Page, layer draw.Layer, paint PaintController, cr sit.Canvas, w i32, h i32) void {
+    const sc = numeric.Min(f64.From(w) / numeric.Max(page.Width(), 1.0), f64.From(h) / numeric.Max(page.Height(), 1.0))
+    const tw = page.Width() * sc
+    const th = page.Height() * sc
+    const ox = (f64.From(w) - tw) / 2.0
+    const oy = (f64.From(h) - th) / 2.0
+    cr.Save()
+    cr.Rectangle(ox, oy, tw, th)
+    cr.Clip()
+    const cell = 4.0
+    var y = oy
+    while y < oy + th {
+        var x = ox
+        while x < ox + tw {
+            const dark = (values.IntOfF64((x - ox) / cell) + values.IntOfF64((y - oy) / cell)) % 2 == 0
+            cr.SetSourceRgb(0.8 if dark else 0.95, 0.8 if dark else 0.95, 0.8 if dark else 0.95)
+            cr.Rectangle(x, y, cell, cell)
+            cr.Fill()
+            x += cell
+        }
+        y += cell
+    }
+    cr.Translate(ox, oy)
+    cr.Scale(sc, sc)
+    const opts = draw.NewRenderOptions()
+    opts.SetBackground(false)
+    for it in page.Items().Items() {
+        if !page.LayerOf(it).Same(layer) continue
+        const r = it.AsRasterItem()
+        if !r.IsNull() {
+            draw.RendererDrawRaster(cr, r, 1.0, draw.BlendMode.Normal)
+        } else {
+            draw.RendererDrawItem(cr, it, opts)
+        }
+    }
+    if !paint.IsNull() {
+        paint.PaintFloating(cr, layer, 1.0)
+    }
+    cr.Restore()
+    cr.SetSourceRgba(0.0, 0.0, 0.0, 0.25)
+    cr.SetLineWidth(1.0)
+    cr.Rectangle(ox + 0.5, oy + 0.5, tw - 1.0, th - 1.0)
+    cr.Stroke()
+}
+
+fn PaintPanelBlendGroup(win DrawWindow, l draw.Layer) sinty.PreferencesGroup {
+    const doc = win.Doc()
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Blending"), i18n.Fill1(i18n.TrIn("singularity-draw", "How %s mixes with the layers below."), l.Name()))
+    const modes = draw.BlendModeAll()
+    const labels = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    for m in modes.Items() {
+        labels.Get().Add(m.Label())
+    }
+    const row = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Blend Mode"), values.PlainTexts(labels.Get()), l.Blend().Label())
+    const labels2 = labels.Clone()
+    const modes2 = modes.Clone()
+    const l2 = l.Clone()
+    const doc2 = doc.Clone()
+    const win2 = win.Clone()
+    discard row.OnSelected(fn(item String) void capture($labels2, $modes2, $l2, $doc2, $win2) {
+        for i in range(0, labels2.Get().Size(), 1) {
+            if !strings.Equal(labels2.Get().At(i), item) || modes2.At(i) == l2.Blend() continue
+            doc2.Begin(i18n.TrIn("singularity-draw", "Blend Mode"))
+            l2.SetBlend(modes2.At(i))
+            doc2.Commit()
+            win2.Inspector().RefreshLater()
+        }
+    })
+    g.AddRow(row.AsWidget())
+    const l3 = l.Clone()
+    const doc3 = doc.Clone()
+    g.AddRow(PaintPanelSpin(i18n.TrIn("singularity-draw", "Opacity"), .None, 0.0, 100.0, 5.0, numeric.Round(l.Opacity() * 100.0), 0, NewValueCallback(fn(v f64) void capture($l3, $doc3) {
+        if numeric.Abs(l3.Opacity() * 100.0 - v) < 0.01 return
+        doc3.Begin(i18n.TrIn("singularity-draw", "Layer Opacity"))
+        doc3.MergePending()
+        l3.SetOpacity(v / 100.0)
+        doc3.Commit()
+    })).AsWidget())
+    return g
+}

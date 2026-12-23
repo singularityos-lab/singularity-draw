@@ -1,0 +1,311 @@
+package main
+
+import draw
+import sinty.cells
+import sinty.i18n
+import sinty.platform
+import sinty.streams
+import sinty.values
+import std.text as strings
+
+struct drawCloudSyncData {
+    drive cloud.CloudDrive
+    entry cloud.CloudEntry
+    localPath String
+    baseEtag String
+}
+
+struct DrawCloudSync implements cells.Handle<DrawCloudSync> {
+    cell cells.Cell<drawCloudSyncData>
+
+    fn Clone(self) DrawCloudSync { DrawCloudSync { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawCloudSync) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Drive(self) cloud.CloudDrive { cells.Read(self.cell, fn(data drawCloudSyncData) cloud.CloudDrive { data.drive.Clone() }) }
+
+    fn SetDrive(self, value cloud.CloudDrive) void { self.cell.Edit(fn(&data drawCloudSyncData) void capture(value) { data.drive = value.Clone() }) }
+
+    fn Entry(self) cloud.CloudEntry { cells.Read(self.cell, fn(data drawCloudSyncData) cloud.CloudEntry { data.entry.Clone() }) }
+
+    fn SetEntry(self, value cloud.CloudEntry) void { self.cell.Edit(fn(&data drawCloudSyncData) void capture(value) { data.entry = value.Clone() }) }
+
+    fn LocalPath(self) String { cells.Read(self.cell, fn(data drawCloudSyncData) String { strings.Copy(data.localPath) }) }
+
+    fn SetLocalPath(self, value String) void { self.cell.Edit(fn(&data drawCloudSyncData) void capture(value) { data.localPath = strings.Copy(value) }) }
+
+    fn BaseEtag(self) String { cells.Read(self.cell, fn(data drawCloudSyncData) String { strings.Copy(data.baseEtag) }) }
+
+    fn SetBaseEtag(self, value String) void { self.cell.Edit(fn(&data drawCloudSyncData) void capture(value) { data.baseEtag = strings.Copy(value) }) }
+
+    fn Side(self, suffix String) String {
+        return values.JoinPath([values.DirectoryName(self.LocalPath()), "." + values.BaseName(self.LocalPath()) + suffix])
+    }
+
+    fn LoadState(self) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            var t Option<String> = .None
+            const got = values.ReadFile(self.Side(".sync")) else fault {
+                failure = .Some(fault)
+                break
+            }
+            t = .Some(got.Text())
+            if true {
+                self.SetBaseEtag(cells.Strip(cells.OrEmpty(t)))
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                self.SetBaseEtag("")
+            }
+            None: {}
+        }
+    }
+
+    fn HasBase(self) bool {
+        return values.FileExists(self.Side(".syncbase"))
+    }
+
+    fn RecordBase(self, data values.Octets, etag String) Result<bool, values.Fault> {
+        const done = values.WriteFile(self.Side(".syncbase"), data) else fault { return .Err(fault) }
+        discard done
+        const done2 = values.WriteFile(self.Side(".sync"), values.OctetsOfText(etag)) else fault { return .Err(fault) }
+        discard done2
+        self.SetBaseEtag(strings.Copy(etag))
+        .Ok(true)
+    }
+
+    fn BaseDocument(self) draw.Document {
+        var failure Option<values.Fault> = .None
+        while true {
+            var data = values.NoOctets()
+            const got = values.ReadFile(self.Side(".syncbase")) else fault {
+                failure = .Some(fault)
+                break
+            }
+            data = got.Clone()
+            if !true return draw.NoDocument()
+            const got2 = draw.FormatsLoadData(data, self.LocalPath()) else fault {
+                failure = .Some(fault)
+                break
+            }
+            return got2.Clone()
+        }
+        match failure {
+            Some(e): {
+                return draw.NoDocument()
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn SameDrawing(self, a values.Octets, b values.Octets) bool {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = draw.FormatsLoadData(a, self.LocalPath()) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const da = got.Clone()
+            const got2 = draw.FormatsLoadData(b, self.LocalPath()) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const db = got2.Clone()
+            return draw.NativeFormatSerializeDocument(da) == draw.NativeFormatSerializeDocument(db)
+        }
+        match failure {
+            Some(e): {
+                return false
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn Attach(self, cancellable streams.Cancellable) Result<bool, values.Fault> {
+        if self.HasBase() && self.BaseEtag() != "" return .Ok(true)
+        const got = self.Drive().Stat(self.Entry().IdValue(), cancellable) else fault { return .Err(fault) }
+        const remote = got.Clone()
+        var data = values.NoOctets()
+        const got2 = values.ReadFile(self.LocalPath()) else fault { return .Err(fault) }
+        data = got2.Clone()
+        const done = self.RecordBase(data, remote.Etag()) else fault { return .Err(fault) }
+        discard done
+        self.SetEntry(remote.Clone())
+        .Ok(true)
+    }
+
+    fn RemoteChanged(self, cancellable streams.Cancellable) Result<bool, values.Fault> {
+        const got = self.Drive().Stat(self.Entry().IdValue(), cancellable) else fault { return .Err(fault) }
+        const remote = got.Clone()
+        return .Ok(remote.Etag() != self.BaseEtag())
+    }
+
+    fn DownloadBytes(self, e cloud.CloudEntry, cancellable streams.Cancellable) Result<values.Octets, values.Fault> {
+        const mem = streams.NewMemoryOutput()
+        const done = self.Drive().DownloadTo(e, mem, cancellable) else fault { return .Err(fault) }
+        discard done
+        const got = mem.Close(streams.NoCancellable()) else fault { return .Err(fault) }
+        const bytes = mem.StealData()
+        return .Ok(bytes.Copy())
+    }
+
+    fn Upload(self, expected String, cancellable streams.Cancellable) Result<cloud.CloudEntry, values.Fault> {
+        const f = platform.FileForPath(self.LocalPath())
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = self.Drive().ReplaceIfMatch(self.Entry(), f, expected, cancellable) else fault {
+                failure = .Some(fault)
+                break
+            }
+            return .Ok(got.Clone())
+        }
+        match failure {
+            Some(raised): {
+                if raised.Matches("GLib.IOError") {
+                    const e = raised.Clone()
+                    const got = self.Drive().Replace(self.Entry(), f, cancellable) else fault { return .Err(fault) }
+                    return .Ok(got.Clone())
+                } else {
+                    if raised.Matches("GLib.IOError") {
+                        const e = raised.Clone()
+                        const got = self.Drive().Replace(self.Entry(), f, cancellable) else fault { return .Err(fault) }
+                        return .Ok(got.Clone())
+                    } else {
+                        return .Err(raised.Clone())
+                    }
+                }
+            }
+            None: {}
+        }
+        panic("not reached")
+    }
+
+    fn Sync(self, doc draw.Document, uploadChanges bool, policy draw.ConflictPolicy, cancellable streams.Cancellable) Result<draw.SyncReport, values.Fault> {
+        const report = draw.NewSyncReport()
+        if !self.HasBase() {
+            const done = self.Attach(cancellable) else fault { return .Err(fault) }
+            discard done
+        }
+        for attempt in range(0, 4, 1) {
+            const got = self.Drive().Stat(self.Entry().IdValue(), cancellable) else fault { return .Err(fault) }
+            const remote = got.Clone()
+            if remote.Etag() != self.BaseEtag() {
+                report.SetRemoteChanged(true)
+                const got2 = self.DownloadBytes(remote, cancellable) else fault { return .Err(fault) }
+                const theirsData = got2.Clone()
+                const got3 = draw.FormatsLoadData(theirsData, self.LocalPath()) else fault { return .Err(fault) }
+                const theirs = got3.Clone()
+                const r = draw.ThreeWayMergeMerge(self.BaseDocument(), doc, theirs, policy)
+                report.SetAdded(report.Added() + r.Added())
+                report.SetChanged(report.Changed() + r.Changed())
+                report.SetRemoved(report.Removed() + r.Removed())
+                report.SetPages(report.Pages() + r.Pages())
+                report.SetComments(report.Comments() + r.Comments())
+                report.Conflicts().AddAll(r.Conflicts())
+                const done = self.RecordBase(theirsData, remote.Etag()) else fault { return .Err(fault) }
+                discard done
+                self.SetEntry(remote.Clone())
+            }
+            if !uploadChanges return .Ok(report.Clone())
+            const done = draw.FormatsSave(doc, self.LocalPath()) else fault { return .Err(fault) }
+            discard done
+            var mine = values.NoOctets()
+            const got2 = values.ReadFile(self.LocalPath()) else fault { return .Err(fault) }
+            mine = got2.Clone()
+            var baseData = values.NoOctets()
+            const got3 = values.ReadFile(self.Side(".syncbase")) else fault { return .Err(fault) }
+            baseData = got3.Clone()
+            if DrawCloudSyncSameBytes(mine, baseData) || self.SameDrawing(mine, baseData) return .Ok(report.Clone())
+            var failure Option<values.Fault> = .None
+            while true {
+                const got4 = self.Upload(self.BaseEtag(), cancellable) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                var up = got4.Clone()
+                if up.Etag() == "" {
+                    const got5 = self.Drive().Stat(self.Entry().IdValue(), cancellable) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    up = got5.Clone()
+                }
+                self.SetEntry(up.Clone())
+                const done2 = self.RecordBase(mine, up.Etag()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done2
+                report.SetUploaded(true)
+                return .Ok(report.Clone())
+            }
+            match failure {
+                Some(e): {
+                    const got4 = self.Drive().Stat(self.Entry().IdValue(), cancellable) else fault { return .Err(fault) }
+                    const now = got4.Clone()
+                    if now.Etag() == self.BaseEtag() {
+                        return .Err(e.Clone())
+                    }
+                }
+                None: {}
+            }
+        }
+        return .Err(values.NewFault("GLib.IOError.BUSY", i18n.TrIn("singularity-draw", "The online copy keeps changing; try again in a moment")))
+    }
+}
+
+fn NoDrawCloudSync() DrawCloudSync { DrawCloudSync { cell = cells.NullCell<drawCloudSyncData>() } }
+
+fn drawCloudSyncFields() drawCloudSyncData {
+
+    drawCloudSyncData {
+        drive = cloud.NoCloudDrive()
+        entry = cloud.NoCloudEntry()
+        localPath = ""
+        baseEtag = ""
+    }
+}
+
+fn freshDrawCloudSync() DrawCloudSync {
+
+    DrawCloudSync { cell = cells.NewCell(drawCloudSyncFields()) }
+}
+
+fn NewDrawCloudSync(drive cloud.CloudDrive, entry cloud.CloudEntry, localPath String) DrawCloudSync {
+    const made = freshDrawCloudSync()
+    made.SetDrive(drive.Clone())
+    made.SetEntry(entry.Clone())
+    made.SetLocalPath(strings.Copy(localPath))
+    made.LoadState()
+    made
+}
+
+fn DrawCloudSyncIsCloudCopy(path String) bool {
+    return !cloud.CloudFileForLocal(platform.FileForPath(path)).IsNull()
+}
+
+fn DrawCloudSyncForLocal(path String) DrawCloudSync {
+    const cf = cloud.CloudFileForLocal(platform.FileForPath(path))
+    if cf.IsNull() return NoDrawCloudSync()
+    discard fibers.Await<bool>(fn(answer fibers.Answer<bool>) void {
+        const reply = answer.Clone()
+        sinty.AccountsManagerDefault().Load(fn() void capture($reply) { reply.Give(true) })
+    })
+    const drive = cf.GetDrive()
+    if drive.IsNull() return NoDrawCloudSync()
+    return NewDrawCloudSync(drive, cf.Entry(), path)
+}
+
+fn DrawCloudSyncSameBytes(a values.Octets, b values.Octets) bool {
+    if a.Size() != b.Size() return false
+    return values.CompareBytes(a, 0, b, 0, a.Size()) == 0
+}

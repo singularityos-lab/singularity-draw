@@ -1,0 +1,1080 @@
+package main
+
+import sinty.appcore
+import draw
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct shapeTileContextRequested {
+    tile ShapeTile
+    x f64
+    y f64
+}
+
+struct shapeTileData {
+    entry draw.LibEntry
+    contextRequestedEvent cells.Signal<shapeTileContextRequested>
+}
+
+struct ShapeTile implements cells.Handle<ShapeTile> {
+    native Option<sit.Button>
+    cell cells.Cell<shapeTileData>
+
+    fn Clone(self) ShapeTile { ShapeTile { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeTile) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Button { values.Must(self.native) }
+
+    fn Entry(self) draw.LibEntry { cells.Read(self.cell, fn(data shapeTileData) draw.LibEntry { data.entry.Clone() }) }
+
+    fn SetEntry(self, value draw.LibEntry) void { self.cell.Edit(fn(&data shapeTileData) void capture(value) { data.entry = value.Clone() }) }
+
+    fn OnContextRequested(self, $handler fn(ShapeTile, f64, f64) void) u64 { cells.Read(self.cell, fn(data shapeTileData) cells.Signal<shapeTileContextRequested> { data.contextRequestedEvent.Clone() }).Connect(fn(value shapeTileContextRequested) void capture($handler) { handler(value.tile, value.x, value.y) }) }
+
+    fn EmitContextRequested(self, tile ShapeTile, x f64, y f64) void { cells.Read(self.cell, fn(data shapeTileData) cells.Signal<shapeTileContextRequested> { data.contextRequestedEvent.Clone() }).Emit(shapeTileContextRequested { tile = tile.Clone() x = x y = y }) }
+
+    fn ForgetContextRequested(self, id u64) void { cells.Read(self.cell, fn(data shapeTileData) cells.Signal<shapeTileContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data shapeTileData) cells.Signal<shapeTileContextRequested> { data.contextRequestedEvent.Clone() }).Disconnect(id)
+    }
+}
+
+fn NoShapeTile() ShapeTile { ShapeTile { native = .None cell = cells.NullCell<shapeTileData>() } }
+
+fn shapeTileFields() shapeTileData {
+
+    shapeTileData {
+        entry = draw.NoLibEntry()
+        contextRequestedEvent = cells.NewSignal<shapeTileContextRequested>()
+    }
+}
+
+fn freshShapeTile() ShapeTile {
+    const base = sit.NewButton()
+    ShapeTile { native = .Some(base) cell = cells.NewCell(shapeTileFields()) }
+}
+
+fn NewShapeTile(entry draw.LibEntry) ShapeTile {
+    const made = freshShapeTile()
+    made.SetEntry(entry.Clone())
+    made.base().AddCssClass("flat")
+    made.base().AddCssClass("draw-tile")
+    made.base().SetTooltipText(entry.Name())
+    const area = sit.NewDrawingArea()
+    area.SetSizeRequest(46, 38)
+    const entry2 = entry.Clone()
+    area.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($entry2) {
+        ShapeTilePaintPreview(cr, entry2.Kind(), f64.From(w), f64.From(h), a.GetColor())
+    })
+    made.base().SetChild(area)
+    made.base().UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(entry.Name()))
+    const source = sit.NewDragSource()
+    source.SetActions(sit.DragActionCopy())
+    const entry3 = entry.Clone()
+    discard source.OnPrepare(fn(x f64, y f64) Option<sit.ContentProvider> capture($entry3) {
+        .Some(sit.NewContentProviderForValue("sdraw-kind:" + entry3.Kind()))
+    })
+    const entry4 = entry.Clone()
+    discard source.OnDragBegin(fn(drag sit.Drag) void capture($entry4, area, source) {
+        const snap = sit.NewSnapshot()
+        snap.AppendCairo(0.0, 0.0, 60.0, 50.0, fn(cr sit.Canvas) void capture($entry4, area) {
+            ShapeTilePaintPreview(cr, entry4.Kind(), 60.0, 50.0, area.GetColor())
+        })
+        const paintable = snap.ToPaintable(60.0, 50.0)
+        source.SetIcon(paintable, 30, 25)
+    })
+    made.base().AddController(source)
+    const right = sit.NewGestureClick()
+    right.SetButton(3)
+    const owner = made.Clone()
+    discard right.OnPressed(fn(n i32, x f64, y f64) void capture($owner) {
+        owner.EmitContextRequested(owner, x, y)
+    })
+    made.base().AddController(right)
+    made
+}
+
+fn ShapeTilePaintPreview(cr sit.Canvas, kind String, w f64, h f64, fg sit.Rgba) void {
+    const master = draw.UserStencilsFindMaster(kind)
+    if !master.IsNull() {
+        ShapeTilePaintMaster(cr, master, w, h)
+        return
+    }
+    const e = draw.ShapeLibraryFind(kind)
+    const ew = e.W() if !e.IsNull() else 100.0
+    const eh = numeric.Max(e.H(), 1.0) if !e.IsNull() else 60.0
+    const s = draw.NewShape(kind, 0.0, 0.0, ew, eh)
+    draw.ShapeLibraryApplyDefaults(s)
+    const ink = draw.ToHex(draw.NewRgba(fg.Red, fg.Green, fg.Blue, 1.0), false)
+    var colored = false
+    const probe = s.Geometry()
+    for part in probe.Parts().Items() {
+        if !part.Color().IsNone() && strings.StartsWith(cells.OrEmpty(part.Color()), "#") {
+            colored = true
+        }
+    }
+    if !colored {
+        s.base.Style().SetStroke(strings.Copy(ink))
+        if s.base.Style().FillKind() != draw.FillKind.None {
+            s.base.Style().SetFillKind(draw.FillKind.Solid)
+            s.base.Style().SetFill(draw.ToHex(draw.NewRgba(fg.Red, fg.Green, fg.Blue, 0.1), true))
+        }
+    }
+    if kind == "text" {
+        cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.8)
+        const layout = drawing.NewTextLayout(cr)
+        layout.SetFont(drawing.ParseFontSpec("Serif Bold 16"))
+        layout.SetText("Aa")
+        var lw = 0
+        var lh = 0
+        const size = layout.PixelSize()
+        lw = size.Width
+        lh = size.Height
+        cr.MoveTo((w - f64.From(lw)) / 2.0, (h - f64.From(lh)) / 2.0)
+        layout.Show(cr)
+        return
+    }
+    const g = s.Geometry()
+    var bounds = draw.NewRectEmpty()
+    for part2 in g.Parts().Items() {
+        bounds = bounds.Union(part2.Path().ControlBounds())
+    }
+    if bounds.IsEmpty() return
+    const sc = numeric.Min((w - 6.0) / numeric.Max(bounds.W, 1.0), (h - 6.0) / numeric.Max(bounds.H, 1.0))
+    cr.Save()
+    cr.Translate((w - bounds.W * sc) / 2.0, (h - bounds.H * sc) / 2.0)
+    cr.Scale(sc, sc)
+    cr.Translate(-bounds.X, -bounds.Y)
+    s.base.Style().SetStrokeWidth(1.4 / sc)
+    const opts = draw.NewRenderOptions()
+    opts.SetEditingId(.Some(s.base.IdValue()))
+    draw.RendererDrawShape(cr, s, opts)
+    cr.Restore()
+}
+
+fn ShapeTilePaintMaster(cr sit.Canvas, m draw.StencilMaster, w f64, h f64) void {
+    const items = m.Items()
+    const b = draw.DocumentSelectionBounds(items)
+    if b.IsEmpty() return
+    const sc = numeric.Min((w - 6.0) / numeric.Max(b.W, 1.0), (h - 6.0) / numeric.Max(b.H, 1.0))
+    cr.Save()
+    cr.Translate((w - b.W * sc) / 2.0, (h - b.H * sc) / 2.0)
+    cr.Scale(sc, sc)
+    cr.Translate(-b.X, -b.Y)
+    const page = draw.NewPage("")
+    for it in items.Items() {
+        page.Items().Add(it.Clone())
+    }
+    draw.RouterRouteAll(page)
+    const opts = draw.NewRenderOptions()
+    opts.SetBackground(false)
+    opts.SetDrawHiddenText(false)
+    draw.RendererDrawPage(cr, page, opts)
+    cr.Restore()
+}
+
+struct stencilSectionData {
+    category draw.LibCategory
+    flow Option<sit.FlowBox>
+    revealer Option<sit.Revealer>
+    filled bool
+    arrow Option<sit.Image>
+    closeRequestedEvent cells.Signal<bool>
+    tileCreatedEvent cells.Signal<ShapeTile>
+    collapsedChangedEvent cells.Signal<bool>
+    menuRequestedEvent cells.Signal<sit.WidgetRef>
+}
+
+struct StencilSection implements cells.Handle<StencilSection> {
+    native Option<sit.Box>
+    cell cells.Cell<stencilSectionData>
+
+    fn Clone(self) StencilSection { StencilSection { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other StencilSection) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Category(self) draw.LibCategory { cells.Read(self.cell, fn(data stencilSectionData) draw.LibCategory { data.category.Clone() }) }
+
+    fn SetCategory(self, value draw.LibCategory) void { self.cell.Edit(fn(&data stencilSectionData) void capture(value) { data.category = value.Clone() }) }
+
+    fn Flow(self) sit.FlowBox { cells.Read(self.cell, fn(data stencilSectionData) sit.FlowBox { values.Must(data.flow) }) }
+
+    fn SetFlow(self, value sit.FlowBox) void { self.cell.Edit(fn(&data stencilSectionData) void capture(value) { data.flow = .Some(value) }) }
+
+    fn Revealer(self) sit.Revealer { cells.Read(self.cell, fn(data stencilSectionData) sit.Revealer { values.Must(data.revealer) }) }
+
+    fn SetRevealer(self, value sit.Revealer) void { self.cell.Edit(fn(&data stencilSectionData) void capture(value) { data.revealer = .Some(value) }) }
+
+    fn Filled(self) bool { cells.Read(self.cell, fn(data stencilSectionData) bool { data.filled }) }
+
+    fn SetFilled(self, value bool) void { self.cell.Edit(fn(&data stencilSectionData) void capture(value) { data.filled = value }) }
+
+    fn Arrow(self) sit.Image { cells.Read(self.cell, fn(data stencilSectionData) sit.Image { values.Must(data.arrow) }) }
+
+    fn SetArrow(self, value sit.Image) void { self.cell.Edit(fn(&data stencilSectionData) void capture(value) { data.arrow = .Some(value) }) }
+
+    fn OnCloseRequested(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.closeRequestedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitCloseRequested(self) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.closeRequestedEvent.Clone() }).Emit(true) }
+
+    fn ForgetCloseRequested(self, id u64) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.closeRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn OnTileCreated(self, $handler fn(ShapeTile) void) u64 { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<ShapeTile> { data.tileCreatedEvent.Clone() }).Connect($handler) }
+
+    fn EmitTileCreated(self, tile ShapeTile) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<ShapeTile> { data.tileCreatedEvent.Clone() }).Emit(tile) }
+
+    fn ForgetTileCreated(self, id u64) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<ShapeTile> { data.tileCreatedEvent.Clone() }).Disconnect(id) }
+
+    fn OnCollapsedChanged(self, $handler fn(bool) void) u64 { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.collapsedChangedEvent.Clone() }).Connect($handler) }
+
+    fn EmitCollapsedChanged(self, collapsed bool) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.collapsedChangedEvent.Clone() }).Emit(collapsed) }
+
+    fn ForgetCollapsedChanged(self, id u64) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.collapsedChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMenuRequested(self, $handler fn(sit.WidgetRef) void) u64 { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<sit.WidgetRef> { data.menuRequestedEvent.Clone() }).Connect($handler) }
+
+    fn EmitMenuRequested(self, anchor sit.WidgetRef) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<sit.WidgetRef> { data.menuRequestedEvent.Clone() }).Emit(anchor) }
+
+    fn ForgetMenuRequested(self, id u64) void { cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<sit.WidgetRef> { data.menuRequestedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.closeRequestedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<ShapeTile> { data.tileCreatedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<bool> { data.collapsedChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data stencilSectionData) cells.Signal<sit.WidgetRef> { data.menuRequestedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn SetCollapsed(self, c bool) void {
+        if !c {
+            self.Fill()
+        }
+        self.Revealer().SetRevealChild(!c)
+        self.Arrow().SetFromIconName("pan-end-symbolic" if c else "pan-down-symbolic")
+        self.EmitCollapsedChanged(c)
+    }
+
+    fn Refill(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Flow().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Flow().Remove(values.Must(child))
+        }
+        self.SetFilled(false)
+        if self.Revealer().GetRevealChild() {
+            self.Fill()
+        }
+    }
+
+    fn Fill(self) void {
+        if self.Filled() return
+        self.SetFilled(true)
+        for e in draw.ShapeLibraryAllEntries().Items() {
+            if e.Category() != self.Category().IdValue() continue
+            const tile = NewShapeTile(e)
+            self.EmitTileCreated(tile)
+            self.Flow().Append(tile.base())
+        }
+        if self.Flow().GetFirstChild().IsNone() {
+            const hint = sit.NewLabel(i18n.TrIn("singularity-draw", "Empty stencil. Drag shapes here or use Add Selection to Stencil.") if self.Category().User() else i18n.TrIn("singularity-draw", "No shapes"))
+            hint.AddCssClass("dim-label")
+            hint.SetWrap(true)
+            hint.SetMarginEnd(8)
+            hint.SetMarginStart(hint.GetMarginEnd())
+            hint.SetMarginBottom(8)
+            self.Flow().Append(hint)
+        }
+    }
+}
+
+fn NoStencilSection() StencilSection { StencilSection { native = .None cell = cells.NullCell<stencilSectionData>() } }
+
+fn stencilSectionFields() stencilSectionData {
+
+    stencilSectionData {
+        category = draw.NoLibCategory()
+        flow = .None
+        revealer = .None
+        filled = false
+        arrow = .None
+        closeRequestedEvent = cells.NewSignal<bool>()
+        tileCreatedEvent = cells.NewSignal<ShapeTile>()
+        collapsedChangedEvent = cells.NewSignal<bool>()
+        menuRequestedEvent = cells.NewSignal<sit.WidgetRef>()
+    }
+}
+
+fn freshStencilSection() StencilSection {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    StencilSection { native = .Some(base) cell = cells.NewCell(stencilSectionFields()) }
+}
+
+fn NewStencilSection(category draw.LibCategory, collapsed bool) StencilSection {
+    const made = freshStencilSection()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetCategory(category.Clone())
+    const header = sit.NewBox(sit.Orientation.Horizontal, 2)
+    header.AddCssClass("draw-stencil-header")
+    const toggle = sit.NewButton()
+    toggle.AddCssClass("flat")
+    toggle.AddCssClass("draw-stencil-toggle")
+    toggle.SetHexpand(true)
+    const tbox = sit.NewBox(sit.Orientation.Horizontal, 6)
+    made.SetArrow(sit.NewImageFromIconName("pan-end-symbolic" if collapsed else "pan-down-symbolic"))
+    tbox.Append(made.Arrow())
+    const label = sit.NewLabel(category.Name())
+    label.SetHalign(sit.Align.Start)
+    label.SetHexpand(true)
+    label.SetEllipsize(sit.EllipsizeMode.End)
+    label.AddCssClass("heading")
+    tbox.Append(label)
+    toggle.SetChild(tbox)
+    toggle.SetTooltipText(category.Name())
+    const owner = made.Clone()
+    discard toggle.OnClicked(fn() void capture($owner) {
+        owner.SetCollapsed(owner.Revealer().GetRevealChild())
+    })
+    header.Append(toggle)
+    if category.User() {
+        const more = sit.NewButtonFromIconName("view-more-symbolic")
+        more.AddCssClass("flat")
+        more.SetValign(sit.Align.Center)
+        more.SetTooltipText(i18n.TrIn("singularity-draw", "Stencil Options"))
+        const owner2 = made.Clone()
+        discard more.OnClicked(fn() void capture($owner2, more) {
+            owner2.EmitMenuRequested(more.AsWidget())
+        })
+        header.Append(more)
+    }
+    const close = sit.NewButtonFromIconName("window-close-symbolic")
+    close.AddCssClass("flat")
+    close.SetValign(sit.Align.Center)
+    close.SetTooltipText(i18n.TrIn("singularity-draw", "Close Stencil"))
+    const owner2 = made.Clone()
+    discard close.OnClicked(fn() void capture($owner2) {
+        owner2.EmitCloseRequested()
+    })
+    header.Append(close)
+    made.base().Append(header)
+    made.SetFlow(sit.NewFlowBox())
+    made.Flow().SetSelectionMode(sit.SelectionMode.None)
+    made.Flow().SetHomogeneous(true)
+    made.Flow().SetMaxChildrenPerLine(8)
+    made.Flow().SetMinChildrenPerLine(3)
+    made.Flow().SetColumnSpacing(2)
+    made.Flow().SetRowSpacing(2)
+    made.Flow().AddCssClass("draw-tiles")
+    made.SetRevealer(sit.NewRevealer())
+    made.Revealer().SetTransitionType(sit.RevealerTransitionType.SlideDown)
+    made.Revealer().SetTransitionDuration(160)
+    made.Revealer().SetChild(made.Flow())
+    made.Revealer().SetRevealChild(!collapsed)
+    made.base().Append(made.Revealer())
+    if !collapsed {
+        made.Fill()
+    }
+    made
+}
+
+struct libraryPanelData {
+    win DrawWindow
+    canvas Canvas
+    sections Option<sit.Box>
+    resultsBox Option<sit.Box>
+    results Option<sit.FlowBox>
+    empty Option<sinty.StatusPage>
+    openIds cells.List<String>
+    collapsed cells.Set<String>
+    sectionMap cells.Map<String, StencilSection>
+    query String
+    lastCategory String
+    shapeChosenEvent cells.Signal<String>
+}
+
+struct LibraryPanel implements cells.Handle<LibraryPanel> {
+    native Option<sinty.AppSidebar>
+    cell cells.Cell<libraryPanelData>
+
+    fn Clone(self) LibraryPanel { LibraryPanel { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other LibraryPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.AppSidebar { values.Must(self.native) }
+
+    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data libraryPanelData) DrawWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data libraryPanelData) Canvas { data.canvas.Clone() }) }
+
+    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.canvas = value.Clone() }) }
+
+    fn Sections(self) sit.Box { cells.Read(self.cell, fn(data libraryPanelData) sit.Box { values.Must(data.sections) }) }
+
+    fn SetSections(self, value sit.Box) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.sections = .Some(value) }) }
+
+    fn ResultsBox(self) sit.Box { cells.Read(self.cell, fn(data libraryPanelData) sit.Box { values.Must(data.resultsBox) }) }
+
+    fn SetResultsBox(self, value sit.Box) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.resultsBox = .Some(value) }) }
+
+    fn Results(self) sit.FlowBox { cells.Read(self.cell, fn(data libraryPanelData) sit.FlowBox { values.Must(data.results) }) }
+
+    fn SetResults(self, value sit.FlowBox) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.results = .Some(value) }) }
+
+    fn Empty(self) sinty.StatusPage { cells.Read(self.cell, fn(data libraryPanelData) sinty.StatusPage { values.Must(data.empty) }) }
+
+    fn SetEmpty(self, value sinty.StatusPage) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.empty = .Some(value) }) }
+
+    fn OpenIds(self) cells.List<String> { cells.Read(self.cell, fn(data libraryPanelData) cells.List<String> { data.openIds.Clone() }) }
+
+    fn SetOpenIds(self, value cells.List<String>) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.openIds = value.Clone() }) }
+
+    fn Collapsed(self) cells.Set<String> { cells.Read(self.cell, fn(data libraryPanelData) cells.Set<String> { data.collapsed.Clone() }) }
+
+    fn SetCollapsed(self, value cells.Set<String>) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.collapsed = value.Clone() }) }
+
+    fn SectionMap(self) cells.Map<String, StencilSection> { cells.Read(self.cell, fn(data libraryPanelData) cells.Map<String, StencilSection> { data.sectionMap.Clone() }) }
+
+    fn SetSectionMap(self, value cells.Map<String, StencilSection>) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.sectionMap = value.Clone() }) }
+
+    fn Query(self) String { cells.Read(self.cell, fn(data libraryPanelData) String { strings.Copy(data.query) }) }
+
+    fn SetQuery(self, value String) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.query = strings.Copy(value) }) }
+
+    fn LastCategory(self) String { cells.Read(self.cell, fn(data libraryPanelData) String { strings.Copy(data.lastCategory) }) }
+
+    fn SetLastCategory(self, value String) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.lastCategory = strings.Copy(value) }) }
+
+    fn OnShapeChosen(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data libraryPanelData) cells.Signal<String> { data.shapeChosenEvent.Clone() }).Connect($handler) }
+
+    fn EmitShapeChosen(self, kind String) void { cells.Read(self.cell, fn(data libraryPanelData) cells.Signal<String> { data.shapeChosenEvent.Clone() }).Emit(kind) }
+
+    fn ForgetShapeChosen(self, id u64) void { cells.Read(self.cell, fn(data libraryPanelData) cells.Signal<String> { data.shapeChosenEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data libraryPanelData) cells.Signal<String> { data.shapeChosenEvent.Clone() }).Disconnect(id)
+    }
+
+    fn SetWindow(self, w DrawWindow) void {
+        self.SetWin(w.Clone())
+    }
+
+    fn ApplyCanvas(self, c Canvas) void {
+        self.SetCanvas(c.Clone())
+    }
+
+    fn Category(self, id String) draw.LibCategory {
+        for c in draw.ShapeLibraryCategories().Items() {
+            if c.IdValue() == id return c.Clone()
+        }
+        return draw.NoLibCategory()
+    }
+
+    fn SaveState(self) void {
+        const settings = DrawAppSettings()
+        if settings.IsNull() return
+        var open = cells.Texts()
+        for id in self.OpenIds().Items() {
+            open.Add(strings.Copy(id))
+        }
+        var closed = cells.Texts()
+        for id2 in self.Collapsed().Keys().Items() {
+            closed.Add(strings.Copy(id2))
+        }
+        discard settings.SetStrv("open-stencils", open)
+        discard settings.SetStrv("collapsed-stencils", closed)
+    }
+
+    fn IsOpen(self, id String) bool {
+        return self.OpenIds().Contains(id)
+    }
+
+    fn OpenStencil(self, id String, scroll bool) void {
+        discard self.OpenIds().Remove(id)
+        self.OpenIds().Insert(0, strings.Copy(id))
+        discard self.Collapsed().Remove(id)
+        self.SaveState()
+        self.Rebuild()
+        self.SetLastCategory(strings.Copy(id))
+    }
+
+    fn CloseStencil(self, id String) void {
+        discard self.OpenIds().Remove(id)
+        self.SaveState()
+        self.Rebuild()
+    }
+
+    fn Rebuild(self) void {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Sections().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Sections().Remove(values.Must(child))
+        }
+        self.SectionMap().Clear()
+        for id in self.OpenIds().Items() {
+            const cat = self.Category(id)
+            if cat.IsNull() continue
+            const sec = NewStencilSection(cat, self.Collapsed().Has(id))
+            const owner = self.Clone()
+            discard sec.OnTileCreated(fn(value1 ShapeTile) void capture($owner) { discard owner.HookTile(value1) })
+            const owner2 = self.Clone()
+            const cat2 = cat.Clone()
+            discard sec.OnCloseRequested(fn() void capture($owner2, $cat2) {
+                owner2.CloseStencil(cat2.IdValue())
+            })
+            const owner3 = self.Clone()
+            const cat3 = cat.Clone()
+            discard sec.OnCollapsedChanged(fn(c bool) void capture($owner3, $cat3) {
+                if c {
+                    discard owner3.Collapsed().Add(cat3.IdValue())
+                } else {
+                    discard owner3.Collapsed().Remove(cat3.IdValue())
+                }
+                owner3.SaveState()
+            })
+            const owner4 = self.Clone()
+            const cat4 = cat.Clone()
+            discard sec.OnMenuRequested(fn(anchor sit.WidgetRef) void capture($owner4, $cat4) {
+                owner4.UserStencilMenu(cells.Substring(cat4.IdValue(), 5, -1), anchor)
+            })
+            self.SectionMap().Set(strings.Copy(id), sec.Clone())
+            self.Sections().Append(sec.base())
+        }
+        if self.Query() != "" {
+            self.Filter(self.Query())
+        }
+    }
+
+    fn HookTile(self, tile ShapeTile) void {
+        const owner = self.Clone()
+        const tile2 = tile.Clone()
+        discard tile.base().OnClicked(fn() void capture($owner, $tile2) {
+            owner.SetLastCategory(tile2.Entry().Category())
+            owner.EmitShapeChosen(tile2.Entry().Kind())
+        })
+        const owner2 = self.Clone()
+        discard tile.OnContextRequested(fn(t ShapeTile, x f64, y f64) void capture($owner2) {
+            owner2.TileMenu(t)
+        })
+    }
+
+    fn QuickKinds(self) cells.List<String> {
+        var kinds = cells.Texts()
+        for e in draw.ShapeLibraryAllEntries().Items() {
+            if e.Category() != self.LastCategory() continue
+            if e.Kind() == "text" || e.Kind() == "line-shape" continue
+            const s = draw.NewShape(e.Kind(), 0.0, 0.0, 120.0, 60.0)
+            if s.IsContainer() continue
+            kinds.Add(e.Kind())
+            if kinds.Size() >= 4 break
+        }
+        if kinds.Size() == 0 {
+            kinds = cells.TextsOf(["process", "decision", "terminator", "data"])
+        }
+        return kinds.Copy()
+    }
+
+    fn Filter(self, text String) void {
+        self.SetQuery(platform.CaseFold(cells.Strip(text)))
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Results().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Results().Remove(values.Must(child))
+        }
+        if self.Query() == "" {
+            self.ResultsBox().SetVisible(false)
+            self.Sections().SetVisible(true)
+            self.Empty().Root.SetVisible(false)
+            return
+        }
+        var shown = 0
+        for e in draw.ShapeLibraryAllEntries().Items() {
+            var matchValue = strings.Contains(platform.CaseFold(e.Name()), self.Query()) || strings.Contains(e.Kind(), self.Query()) || strings.Contains(platform.CaseFold(e.Keywords()), self.Query())
+            if !matchValue {
+                const cat = self.Category(e.Category())
+                matchValue = !cat.IsNull() && strings.Contains(platform.CaseFold(cat.Name()), self.Query())
+            }
+            if !matchValue continue
+            const tile = NewShapeTile(e)
+            const cname = self.Category(e.Category()).Name() if !self.Category(e.Category()).IsNull() else ""
+            tile.base().SetTooltipText(e.Name() + " (" + cname + ")" if cname != "" else e.Name())
+            self.HookTile(tile)
+            self.Results().Append(tile.base())
+            shown += 1
+            if shown >= 240 break
+        }
+        self.ResultsBox().SetVisible(shown > 0)
+        self.Sections().SetVisible(false)
+        self.Empty().Root.SetVisible(shown == 0)
+    }
+
+    fn MoreMenu(self, anchor sit.WidgetRef) void {
+        const menu = sinty.NewContextMenu(anchor)
+        for group in draw.Order().Items() {
+            const cats = cells.Handles<draw.LibCategory>()
+            for c in draw.ShapeLibraryCategories().Items() {
+                if c.Group() == group {
+                    cats.Add(c.Clone())
+                }
+            }
+            if cats.Size() == 0 && group != draw.Custom() continue
+            const sub = menu.AddSubmenu(draw.Label(group), "")
+            for c2 in cats.Items() {
+                const cat = c2.Clone()
+                const open = self.OpenIds().Contains(cat.IdValue())
+                const owner = self.Clone()
+                const cat2 = cat.Clone()
+                sub.AddItem(cat.Name(), cells.OrEmpty(.Some("object-select-symbolic") if open else .None), fn() void capture($owner, $cat2) {
+                    if owner.OpenIds().Contains(cat2.IdValue()) {
+                        owner.CloseStencil(cat2.IdValue())
+                    } else {
+                        owner.OpenStencil(cat2.IdValue(), true)
+                    }
+                })
+            }
+            if group == draw.Custom() {
+                if cats.Size() > 0 {
+                    sub.AddSeparator()
+                }
+                const owner = self.Clone()
+                sub.AddItem(i18n.TrIn("singularity-draw", "New Stencil"), "list-add-symbolic", fn() void capture($owner) {
+                    owner.NewStencil()
+                })
+                const owner2 = self.Clone()
+                sub.AddItem(i18n.TrIn("singularity-draw", "Import Stencil…"), "document-open-symbolic", fn() void capture($owner2) {
+                    owner2.ImportStencil()
+                })
+            }
+        }
+        menu.AddSeparator()
+        const owner = self.Clone()
+        menu.AddItem(i18n.TrIn("singularity-draw", "Open All Stencils"), "", fn() void capture($owner) {
+            for c in draw.ShapeLibraryCategories().Items() {
+                if !owner.OpenIds().Contains(c.IdValue()) {
+                    owner.OpenIds().Add(c.IdValue())
+                }
+            }
+            for c2 in draw.ShapeLibraryCategories().Items() {
+                discard owner.Collapsed().Add(c2.IdValue())
+            }
+            owner.SaveState()
+            owner.Rebuild()
+        })
+        const owner2 = self.Clone()
+        menu.AddItem(i18n.TrIn("singularity-draw", "Close All Stencils"), "", fn() void capture($owner2) {
+            owner2.OpenIds().Clear()
+            owner2.SaveState()
+            owner2.Rebuild()
+        })
+        DrawWindowPopupMenu(menu)
+    }
+
+    fn MyShapesMenu(self, anchor sit.WidgetRef) void {
+        const menu = sinty.NewContextMenu(anchor)
+        const hasSel = !self.Canvas().IsNull() && self.Canvas().Selection().Size() > 0
+        if hasSel {
+            const owner = self.Clone()
+            menu.AddItem(i18n.TrIn("singularity-draw", "Add Selection to Favorites"), "starred-symbolic", fn() void capture($owner) {
+                owner.AddSelection(draw.UserStencilsMyShapes())
+            })
+            const others = cells.Handles<draw.UserStencil>()
+            for s in draw.UserStencilsStencils().Items() {
+                if s.IdValue() != draw.UserStencilsMyShapesValue() {
+                    others.Add(s.Clone())
+                }
+            }
+            if others.Size() > 0 {
+                const sub = menu.AddSubmenu(i18n.TrIn("singularity-draw", "Add Selection to Stencil"), "list-add-symbolic")
+                for s2 in others.Items() {
+                    const st = s2.Clone()
+                    const owner2 = self.Clone()
+                    const st2 = st.Clone()
+                    sub.AddItem(st.Name(), "", fn() void capture($owner2, $st2) {
+                        owner2.AddSelection(st2)
+                    })
+                }
+            }
+            menu.AddSeparator()
+        }
+        const owner = self.Clone()
+        menu.AddItem(i18n.TrIn("singularity-draw", "New Stencil"), "list-add-symbolic", fn() void capture($owner) {
+            owner.NewStencil()
+        })
+        const owner2 = self.Clone()
+        menu.AddItem(i18n.TrIn("singularity-draw", "Import Stencil…"), "document-open-symbolic", fn() void capture($owner2) {
+            owner2.ImportStencil()
+        })
+        DrawWindowPopupMenu(menu)
+    }
+
+    fn UserStencilMenu(self, stencilId String, anchor sit.WidgetRef) void {
+        const st = draw.UserStencilsFind(stencilId)
+        if st.IsNull() || self.Win().IsNull() return
+        const menu = sinty.NewContextMenu(anchor)
+        if !self.Canvas().IsNull() && self.Canvas().Selection().Size() > 0 {
+            const owner = self.Clone()
+            const st2 = st.Clone()
+            menu.AddItem(i18n.TrIn("singularity-draw", "Add Selection"), "list-add-symbolic", fn() void capture($owner, $st2) {
+                owner.AddSelection(st2)
+            })
+        }
+        const owner2 = self.Clone()
+        const st3 = st.Clone()
+        menu.AddItem(i18n.TrIn("singularity-draw", "Rename"), "document-edit-symbolic", fn() void capture($owner2, $st3) {
+            const st2 = st3.Clone()
+            const owner = owner2.Clone()
+            DialogsRename(owner2.Win(), i18n.TrIn("singularity-draw", "Rename Stencil"), st3.Name(), NewRenameCallback(fn(n String) void capture($st2, $owner) {
+                st2.SetName(strings.Copy(n))
+                owner.Persist(st2)
+                owner.Rebuild()
+            }))
+        })
+        const st5 = st.Clone()
+        const owner4 = self.Clone()
+        menu.AddItem(i18n.TrIn("singularity-draw", "Export as Visio Stencil…"), "document-save-as-symbolic", fn() void capture($st5, $owner4) {
+            const owner3 = owner4.Clone()
+            const st4 = st5.Clone()
+            fibers.Start(fn() void capture($owner3, $st4) {
+                owner3.Win().ExportStencil(st4)
+            })
+        })
+        menu.AddSeparator()
+        const owner6 = self.Clone()
+        const st7 = st.Clone()
+        menu.AddStyledItem(i18n.TrIn("singularity-draw", "Delete Stencil"), "user-trash-symbolic", "destructive", fn() void capture($owner6, $st7) {
+            const dlg = sinty.NewConfirmDialog(values.Must(owner6.Win().base().Window.GetApplication()), i18n.TrIn("singularity-draw", "Delete Stencil?"), "user-trash-symbolic", i18n.Fill1(i18n.TrIn("singularity-draw", "Deletes \"%s\" and its shapes."), st7.Name()), i18n.TrIn("singularity-draw", "Delete"), sinty.ConfirmActionStyle.Destructive)
+            dlg.Dialog.Window.SetTransientFor(values.Must(owner6.Win()))
+            const st6 = st7.Clone()
+            const owner5 = owner6.Clone()
+            discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($st6, $owner5) {
+                if !r.Same(sinty.ConfirmResponse.Primary) return
+                draw.UserStencilsRemove(st6)
+                discard owner5.OpenIds().Remove("user:" + st6.IdValue())
+                owner5.SaveState()
+                owner5.Rebuild()
+            })
+            dlg.Present()
+        })
+        DrawWindowPopupMenu(menu)
+    }
+
+    fn TileMenu(self, tile ShapeTile) void {
+        if self.Win().IsNull() return
+        const menu = sinty.NewContextMenu(tile.base())
+        const kind = tile.Entry().Kind()
+        const owner = self.Clone()
+        const kind2 = strings.Copy(kind)
+        menu.AddItem(i18n.TrIn("singularity-draw", "Insert"), "list-add-symbolic", fn() void capture($owner, $kind2) {
+            owner.EmitShapeChosen(kind2)
+        })
+        var sid Option<String> = .None
+        var mid Option<String> = .None
+        var result String = ""
+        var result2 String = ""
+        const outcome = draw.UserStencilsSplitKind(kind, &result, &result2)
+        sid = .Some(strings.Copy(result))
+        mid = .Some(strings.Copy(result2))
+        if outcome {
+            const st = draw.UserStencilsFind(cells.OrEmpty(sid))
+            const m = draw.UserStencilsFindMaster(kind)
+            if !st.IsNull() && !m.IsNull() {
+                const owner3 = self.Clone()
+                const m3 = m.Clone()
+                const st3 = st.Clone()
+                menu.AddItem(i18n.TrIn("singularity-draw", "Rename"), "document-edit-symbolic", fn() void capture($owner3, $m3, $st3) {
+                    const m2 = m3.Clone()
+                    const owner2 = owner3.Clone()
+                    const st2 = st3.Clone()
+                    DialogsRename(owner3.Win(), i18n.TrIn("singularity-draw", "Rename Shape"), m3.Name(), NewRenameCallback(fn(n String) void capture($m2, $owner2, $st2) {
+                        m2.SetName(strings.Copy(n))
+                        owner2.Persist(st2)
+                        owner2.RefreshSection("user:" + st2.IdValue())
+                    }))
+                })
+                const st4 = st.Clone()
+                const m4 = m.Clone()
+                const owner4 = self.Clone()
+                menu.AddStyledItem(i18n.TrIn("singularity-draw", "Remove from Stencil"), "user-trash-symbolic", "destructive", fn() void capture($st4, $m4, $owner4) {
+                    discard st4.Masters().Remove(m4)
+                    owner4.Persist(st4)
+                    owner4.RefreshSection("user:" + st4.IdValue())
+                })
+            }
+        } else {
+            const kind3 = strings.Copy(kind)
+            const tile2 = tile.Clone()
+            const owner2 = self.Clone()
+            menu.AddItem(i18n.TrIn("singularity-draw", "Add to Favorites"), "starred-symbolic", fn() void capture($kind3, $tile2, $owner2) {
+                const fav = draw.UserStencilsMyShapes()
+                const s = draw.NewShape(kind3, 0.0, 0.0, 120.0, 60.0)
+                const e = draw.ShapeLibraryFind(kind3)
+                s.SetW(e.W() if !e.IsNull() else 120.0)
+                s.SetH(e.H() if !e.IsNull() else 60.0)
+                draw.ShapeLibraryApplyDefaults(s)
+                s.base.SetText(draw.ShapeLibraryDefaultText(kind3))
+                const list = cells.Handles<draw.Item>()
+                list.Add(s.base.Clone())
+                const m = draw.StencilMasterFromItems(tile2.Entry().Name(), list)
+                m.SetIdValue(fav.NewMasterId())
+                m.SetKeywords(tile2.Entry().Keywords())
+                fav.Masters().Add(m.Clone())
+                owner2.Persist(fav)
+                owner2.OpenStencil("user:" + fav.IdValue(), true)
+            })
+        }
+        DrawWindowPopupMenu(menu)
+    }
+
+    fn Persist(self, st draw.UserStencil) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const done = draw.UserStencilsSave(st) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            break
+        }
+        match failure {
+            Some(e): {
+                if !self.Win().IsNull() {
+                    self.Win().ShowError(i18n.TrIn("singularity-draw", "Can't Save Stencil"), e.Message)
+                }
+            }
+            None: {}
+        }
+    }
+
+    fn RefreshSection(self, id String) void {
+        if self.SectionMap().Has(id) {
+            values.ValueOr<StencilSection>(self.SectionMap().Get(id), NoStencilSection()).Refill()
+        }
+    }
+
+    fn AddSelection(self, st draw.UserStencil) void {
+        if self.Canvas().IsNull() || self.Canvas().Selection().Size() == 0 || self.Win().IsNull() return
+        const items = cells.Handles<draw.Item>()
+        for it in self.Canvas().Selection().Items() {
+            if !it.IsRasterItem() {
+                items.Add(it.Clone())
+            }
+        }
+        if items.Size() == 0 return
+        var name = i18n.TrIn("singularity-draw", "Group")
+        if items.Size() == 1 && items.At(0).Name() != "" {
+            name = items.At(0).Name()
+        } else {
+            if items.Size() == 1 && items.At(0).Text() != "" {
+                const lines = cells.Split(items.At(0).DisplayText(), "\n", 0)
+                name = lines.At(0)
+            } else {
+                if items.Size() == 1 {
+                    name = LibraryPanelDescribe(items.At(0))
+                }
+            }
+        }
+        const m = draw.StencilMasterFromItems(name, items)
+        m.SetIdValue(st.NewMasterId())
+        st.Masters().Add(m.Clone())
+        self.Persist(st)
+        self.OpenStencil("user:" + st.IdValue(), true)
+        self.RefreshSection("user:" + st.IdValue())
+        self.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-draw", "Added to %s"), st.Name())))
+    }
+
+    fn NewStencil(self) void {
+        if self.Win().IsNull() return
+        const owner = self.Clone()
+        DialogsRename(self.Win(), i18n.TrIn("singularity-draw", "New Stencil"), i18n.TrIn("singularity-draw", "My Stencil"), NewRenameCallback(fn(n String) void capture($owner) {
+            const st = draw.UserStencilsCreate(n)
+            owner.Persist(st)
+            owner.OpenStencil("user:" + st.IdValue(), true)
+        }))
+    }
+
+    fn ImportStencil(self) void {
+        if self.Win().IsNull() return
+        const dialog = sit.NewFileDialog()
+        dialog.SetTitle(i18n.TrIn("singularity-draw", "Import Stencil"))
+        const filters = sinty.NewFileFilters()
+        const f = sit.NewFileFilter()
+        f.SetName(i18n.TrIn("singularity-draw", "Stencils"))
+        for s in cells.TextsOf(["vssx", "vssm", "vss", "vsdx", "vsd", "sdstencil", "xml", "mxlibrary", "svg"]).Items() {
+            f.AddSuffix(s)
+        }
+        filters.Append(f)
+        dialog.SetFilters(filters)
+        const owner = self.Clone()
+        fibers.Start(fn() void capture(dialog, $owner) {
+            var failure Option<values.Fault> = .None
+            while true {
+                const files = appcore.ChooseSeveral(.Some(owner.Win().base().Window), dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                if files.Size() == 0 return
+                var svgs = cells.Texts()
+                var other Option<String> = .None
+                for gf in files.Items() {
+                    const p = cells.OrEmpty(gf.GetPath())
+                    if strings.EndsWith(values.Down(p), ".svg") {
+                        svgs.Add(p)
+                    } else {
+                        if other.IsNone() { other = .Some(p) }
+                    }
+                }
+                var chosen draw.UserStencil = draw.NoUserStencil()
+                if svgs.Size() > 0 {
+                    const got = draw.UserStencilsImportSvgFiles(svgs) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    chosen = got.Clone()
+                } else {
+                    const got2 = draw.UserStencilsImportFile(cells.OrEmpty(other)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    chosen = got2.Clone()
+                }
+                const st = chosen.Clone()
+                owner.OpenStencil("user:" + st.IdValue(), true)
+                owner.Win().base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrNIn("singularity-draw", "Imported %d shape", "Imported %d shapes", st.Masters().Size()), format.I32(st.Masters().Size()))))
+                break
+            }
+            match failure {
+                Some(e): {
+                    if !e.Matches("Sit.DialogError") {
+                        owner.Win().ShowError(i18n.TrIn("singularity-draw", "Can't Import Stencil"), e.Message)
+                    }
+                }
+                None: {}
+            }
+        })
+    }
+}
+
+fn NoLibraryPanel() LibraryPanel { LibraryPanel { native = .None cell = cells.NullCell<libraryPanelData>() } }
+
+fn libraryPanelFields() libraryPanelData {
+
+    libraryPanelData {
+        win = NoDrawWindow()
+        canvas = NoCanvas()
+        sections = .None
+        resultsBox = .None
+        results = .None
+        empty = .None
+        openIds = cells.Texts()
+        collapsed = cells.TextSet()
+        sectionMap = cells.TextMap<StencilSection>(fn(value StencilSection) StencilSection { value.Clone() })
+        query = ""
+        lastCategory = "flowchart"
+        shapeChosenEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshLibraryPanel() LibraryPanel {
+    const base = sinty.NewAppSidebar(240)
+    LibraryPanel { native = .Some(base) cell = cells.NewCell(libraryPanelFields()) }
+}
+
+fn NewLibraryPanel() LibraryPanel {
+    const made = freshLibraryPanel()
+    sinty.ApplyTitlebarInset(made.base().Content)
+    const owner = made.Clone()
+    const search = made.base().AddBubbleSearch(i18n.TrIn("singularity-draw", "Search Shapes"), fn(text String) void capture($owner) {
+        owner.Filter(text)
+    })
+    search.Entry().SetInputHints(sit.InputHintsNoSpellcheck() | sit.InputHintsNoEmoji())
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 6)
+    bar.SetMarginEnd(6)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(6)
+    const more = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "More Shapes"))
+    more.SetHexpand(true)
+    more.AddCssClass("draw-more-shapes")
+    const owner2 = made.Clone()
+    discard more.OnClicked(fn() void capture($owner2, more) {
+        owner2.MoreMenu(more.AsWidget())
+    })
+    bar.Append(more)
+    const mine = sit.NewButtonFromIconName("list-add-symbolic")
+    mine.SetTooltipText(i18n.TrIn("singularity-draw", "My Shapes"))
+    const owner3 = made.Clone()
+    discard mine.OnClicked(fn() void capture($owner3, mine) {
+        owner3.MyShapesMenu(mine.AsWidget())
+    })
+    bar.Append(mine)
+    made.base().Content.Append(bar)
+    made.SetResultsBox(sit.NewBox(sit.Orientation.Vertical, 4))
+    made.ResultsBox().SetVisible(false)
+    made.ResultsBox().Append(sinty.NewSidebarSectionLabel(i18n.TrIn("singularity-draw", "Search Results")))
+    made.SetResults(sit.NewFlowBox())
+    made.Results().SetSelectionMode(sit.SelectionMode.None)
+    made.Results().SetHomogeneous(true)
+    made.Results().SetMaxChildrenPerLine(8)
+    made.Results().SetMinChildrenPerLine(3)
+    made.Results().SetColumnSpacing(2)
+    made.Results().SetRowSpacing(2)
+    made.Results().AddCssClass("draw-tiles")
+    made.ResultsBox().Append(made.Results())
+    made.base().Content.Append(made.ResultsBox())
+    made.SetSections(sit.NewBox(sit.Orientation.Vertical, 2))
+    made.base().Content.Append(made.Sections())
+    made.SetEmpty(sinty.NewStatusPage("", "", ""))
+    made.Empty().SetIconName("edit-find")
+    made.Empty().SetTitle(i18n.TrIn("singularity-draw", "No Shapes Found"))
+    made.Empty().SetDescription(i18n.TrIn("singularity-draw", "No shapes. Search for terms like process, server or actor."))
+    made.Empty().Root.SetVisible(false)
+    made.base().Content.Append(made.Empty().Root)
+    const settings = DrawAppSettings()
+    if !settings.IsNull() {
+        for id in settings.GetStrv("open-stencils").Items() {
+            made.OpenIds().Add(strings.Copy(id))
+        }
+        for id2 in settings.GetStrv("collapsed-stencils").Items() {
+            discard made.Collapsed().Add(strings.Copy(id2))
+        }
+    } else {
+        for id in cells.TextsOf(["basic", "arrows", "flowchart", "containers"]).Items() {
+            made.OpenIds().Add(strings.Copy(id))
+        }
+    }
+    made.Rebuild()
+    made
+}
+
+fn LibraryPanelDescribe(it draw.Item) String {
+    const s = it.AsShape()
+    if !s.IsNull() return draw.ShapeLibraryDisplayName(s.Kind())
+    return i18n.TrIn("singularity-draw", "Shape")
+}

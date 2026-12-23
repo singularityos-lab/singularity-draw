@@ -1,0 +1,2047 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct bubbleActionData {
+    run fn() void
+}
+
+struct BubbleAction implements cells.Handle<BubbleAction> {
+    cell cells.Cell<bubbleActionData>
+
+    fn Clone(self) BubbleAction { BubbleAction { cell = self.cell.Clone() } }
+
+    fn Same(self, other BubbleAction) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data bubbleActionData) void { runBubbleAction(data.run) }) }
+}
+
+fn NoBubbleAction() BubbleAction { BubbleAction { cell = cells.NullCell<bubbleActionData>() } }
+
+fn NewBubbleAction($run fn() void) BubbleAction { BubbleAction { cell = cells.NewCell<bubbleActionData>(bubbleActionData { run = run }) } }
+
+fn runBubbleAction(call fn() void) void { call() }
+
+struct colorButtonData {
+    value String
+    swatch Option<sit.DrawingArea>
+    allowNone bool
+    pickedEvent cells.Signal<String>
+    noticeEvent cells.Signal<String>
+}
+
+struct ColorButton implements cells.Handle<ColorButton> {
+    native Option<sit.Button>
+    cell cells.Cell<colorButtonData>
+
+    fn Clone(self) ColorButton { ColorButton { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorButton) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Button { values.Must(self.native) }
+
+    fn ValueKept(self) String { cells.Read(self.cell, fn(data colorButtonData) String { strings.Copy(data.value) }) }
+
+    fn SetValueKept(self, value String) void { self.cell.Edit(fn(&data colorButtonData) void capture(value) { data.value = strings.Copy(value) }) }
+
+    fn Swatch(self) sit.DrawingArea { cells.Read(self.cell, fn(data colorButtonData) sit.DrawingArea { values.Must(data.swatch) }) }
+
+    fn SetSwatch(self, value sit.DrawingArea) void { self.cell.Edit(fn(&data colorButtonData) void capture(value) { data.swatch = .Some(value) }) }
+
+    fn AllowNone(self) bool { cells.Read(self.cell, fn(data colorButtonData) bool { data.allowNone }) }
+
+    fn SetAllowNone(self, value bool) void { self.cell.Edit(fn(&data colorButtonData) void capture(value) { data.allowNone = value }) }
+
+    fn OnPicked(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.pickedEvent.Clone() }).Connect($handler) }
+
+    fn EmitPicked(self, color String) void { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.pickedEvent.Clone() }).Emit(color) }
+
+    fn ForgetPicked(self, id u64) void { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.pickedEvent.Clone() }).Disconnect(id) }
+
+    fn OnNotice(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.noticeEvent.Clone() }).Connect($handler) }
+
+    fn EmitNotice(self, property String) void { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.noticeEvent.Clone() }).Emit(property) }
+
+    fn ForgetNotice(self, id u64) void { cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id) }
+
+    /// Calls the handler each time this property is set.
+    fn OnNotify(self, name String, $handler fn() void) u64 {
+        const wanted = strings.Copy(name)
+        self.OnNotice(fn(property String) void capture($handler, $wanted) { if property == wanted { handler() } })
+    }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.pickedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data colorButtonData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id)
+    }
+
+    fn Value(self) String {
+        return self.ValueKept()
+    }
+
+    fn putValue(self, valueValue String) void {
+        self.SetValueKept(strings.Copy(valueValue))
+        self.Swatch().QueueDraw()
+    }
+
+    fn SetValue(self, value String) void {
+        self.putValue(value)
+        self.EmitNotice("value")
+    }
+
+    fn OpenPalette(self) void {
+        const pop = sit.NewPopover()
+        pop.AddCssClass("draw-palette")
+        const box = sit.NewBox(sit.Orientation.Vertical, 8)
+        box.SetMarginTop(8)
+        box.SetMarginBottom(8)
+        box.SetMarginStart(8)
+        box.SetMarginEnd(8)
+        const grid = sit.NewGrid()
+        grid.SetRowSpacing(4)
+        grid.SetColumnSpacing(4)
+        for i in range(0, ColorButtonPalette().Size(), 1) {
+            const c = ColorButtonPalette().At(i)
+            const b = sit.NewButton()
+            b.AddCssClass("draw-swatch")
+            b.SetTooltipText(c)
+            const dot = sit.NewDrawingArea()
+            dot.SetSizeRequest(20, 20)
+            const c2 = strings.Copy(c)
+            dot.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($c2) {
+                var rc = draw.ZeroRgba()
+                discard draw.ColorsParse(.Some(strings.Copy(c2)), &rc)
+                rc.Apply(cr, 1.0)
+                cr.Arc(f64.From(w) / 2.0, f64.From(h) / 2.0, f64.From(w) / 2.0 - 1.0, 0.0, 2.0 * numeric.Pi())
+                cr.FillPreserve()
+                cr.SetSourceRgba(0.0, 0.0, 0.0, 0.25)
+                cr.SetLineWidth(1.0)
+                cr.Stroke()
+            })
+            b.SetChild(dot)
+            const owner = self.Clone()
+            const c3 = strings.Copy(c)
+            discard b.OnClicked(fn() void capture(pop, $owner, $c3) {
+                pop.Popdown()
+                owner.SetAndEmit(c3)
+            })
+            grid.Attach(b, i % 8, i / 8, 1, 1)
+        }
+        box.Append(grid)
+        const recent = sinty.NewRecentColorsRow(8)
+        const owner = self.Clone()
+        discard recent.OnPicked(fn(h String) void capture(pop, $owner) {
+            pop.Popdown()
+            owner.SetAndEmit(h)
+        })
+        box.Append(recent.Root)
+        const row = sit.NewBox(sit.Orientation.Horizontal, 6)
+        if self.AllowNone() {
+            const none = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "No Color"))
+            none.SetHexpand(true)
+            const owner2 = self.Clone()
+            discard none.OnClicked(fn() void capture(pop, $owner2) {
+                pop.Popdown()
+                owner2.SetAndEmit("none")
+            })
+            row.Append(none)
+        }
+        const custom = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Custom…"))
+        custom.SetHexpand(true)
+        const owner2 = self.Clone()
+        discard custom.OnClicked(fn() void capture(pop, $owner2) {
+            pop.Popdown()
+            owner2.OpenCustom()
+        })
+        row.Append(custom)
+        box.Append(row)
+        pop.SetChild(box)
+        pop.SetParent(self.base())
+        discard pop.OnClosed(fn() void capture(pop) {
+            discard sit.AddIdle(200, fn() bool capture(pop) {
+                pop.Unparent()
+                return false
+            })
+        })
+        pop.Popup()
+    }
+
+    fn OpenCustom(self) void {
+        const pop = sit.NewPopover()
+        const box = sit.NewBox(sit.Orientation.Vertical, 8)
+        box.SetMarginTop(8)
+        box.SetMarginBottom(8)
+        box.SetMarginStart(8)
+        box.SetMarginEnd(8)
+        const chooser = sit.NewColorChooserWidget()
+        chooser.SetUseAlpha(true)
+        chooser.SetShowEditor(true)
+        var c = draw.ZeroRgba()
+        const g = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+        if draw.ColorsParse(.Some(self.ValueKept()), &c) {
+            g.Red = values.Single(c.R)
+            g.Green = values.Single(c.G)
+            g.Blue = values.Single(c.B)
+            g.Alpha = values.Single(c.A)
+        } else {
+            const parsed = sit.ParseRgba("#3a6ea5")
+            match parsed {
+                Some(color): { g = color }
+                None: {}
+            }
+            discard parsed.IsSome()
+        }
+        chooser.SetRgba(g)
+        box.Append(chooser)
+        const apply = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Apply"))
+        apply.AddCssClass("suggested-action")
+        apply.SetHalign(sit.Align.End)
+        const owner = self.Clone()
+        discard apply.OnClicked(fn() void capture(chooser, pop, $owner) {
+            const v = chooser.GetRgba()
+            pop.Popdown()
+            owner.SetAndEmit(draw.ToHex(draw.NewRgba(v.Red, v.Green, v.Blue, v.Alpha), true))
+        })
+        box.Append(apply)
+        pop.SetChild(box)
+        pop.SetParent(self.base())
+        discard pop.OnClosed(fn() void capture(pop) {
+            discard sit.AddIdle(200, fn() bool capture(pop) {
+                pop.Unparent()
+                return false
+            })
+        })
+        pop.Popup()
+    }
+
+    fn SetAndEmit(self, c String) void {
+        self.SetValue(strings.Copy(c))
+        self.EmitPicked(c)
+    }
+}
+
+fn NoColorButton() ColorButton { ColorButton { native = .None cell = cells.NullCell<colorButtonData>() } }
+
+fn colorButtonFields() colorButtonData {
+
+    colorButtonData {
+        value = "#000000"
+        swatch = .None
+        allowNone = false
+        pickedEvent = cells.NewSignal<String>()
+        noticeEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshColorButton() ColorButton {
+    const base = sit.NewButton()
+    ColorButton { native = .Some(base) cell = cells.NewCell(colorButtonFields()) }
+}
+
+fn NewColorButton(valueValue String, allowNone bool) ColorButton {
+    const made = freshColorButton()
+    made.SetAllowNone(allowNone)
+    made.SetValueKept(strings.Copy(valueValue))
+    made.base().AddCssClass("draw-color-button")
+    made.base().SetValign(sit.Align.Center)
+    made.SetSwatch(sit.NewDrawingArea())
+    made.Swatch().SetSizeRequest(34, 18)
+    const owner = made.Clone()
+    made.Swatch().SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($owner) {
+        var c = draw.ZeroRgba()
+        if draw.ColorsParse(.Some(owner.ValueKept()), &c) && c.A > 0.0 {
+            cr.SetSourceRgb(1.0, 1.0, 1.0)
+            cr.Rectangle(1.0, 1.0, f64.From(w - 2), f64.From(h - 2))
+            cr.Fill()
+            c.Apply(cr, 1.0)
+            cr.Rectangle(1.0, 1.0, f64.From(w - 2), f64.From(h - 2))
+            cr.Fill()
+        } else {
+            cr.SetSourceRgb(1.0, 1.0, 1.0)
+            cr.Rectangle(1.0, 1.0, f64.From(w - 2), f64.From(h - 2))
+            cr.Fill()
+            cr.SetSourceRgb(0.85, 0.2, 0.2)
+            cr.SetLineWidth(1.5)
+            cr.MoveTo(2.0, f64.From(h - 2))
+            cr.LineTo(f64.From(w - 2), 2.0)
+            cr.Stroke()
+        }
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 0.3)
+        cr.SetLineWidth(1.0)
+        cr.Rectangle(1.5, 1.5, f64.From(w - 3), f64.From(h - 3))
+        cr.Stroke()
+    })
+    made.base().SetChild(made.Swatch())
+    const owner2 = made.Clone()
+    discard made.base().OnClicked(fn() void capture($owner2) { discard owner2.OpenPalette() })
+    made
+}
+
+@threadlocal
+var colorButtonPaletteKept cells.List<String> = cells.TextsOf(["#ffffff", "#f2f2f2", "#d9d9d9", "#a6a6a6", "#7f7f7f", "#595959", "#3a3a3a", "#1e1e1e", "#fdecea", "#fbd3d0", "#f4a19b", "#e5534b", "#c62828", "#8e1c1c", "#fde7d4", "#f9b98a", "#f08a3c", "#c75c12", "#fff6c9", "#ffe98a", "#f5c518", "#b8930b", "#e8f5e0", "#bfe3b0", "#6fbf5a", "#2e7d32", "#dff4f1", "#a3dfd6", "#35a797", "#1b6e63", "#e3eefb", "#b7d3f4", "#5b9bd5", "#3a6ea5", "#1f4e79", "#ece4f7", "#c9b3ec", "#8a63c9", "#5a3a8f", "#f7e1ef"])
+
+fn ColorButtonPalette() cells.List<String> { colorButtonPaletteKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+struct styleEditData {
+    run fn(draw.Style, draw.Item) void
+}
+
+struct StyleEdit implements cells.Handle<StyleEdit> {
+    cell cells.Cell<styleEditData>
+
+    fn Clone(self) StyleEdit { StyleEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other StyleEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, st draw.Style, it draw.Item) void { self.cell.With(fn(data styleEditData) void capture(st, it) { runStyleEdit(data.run, st, it) }) }
+}
+
+fn NoStyleEdit() StyleEdit { StyleEdit { cell = cells.NullCell<styleEditData>() } }
+
+fn NewStyleEdit($run fn(draw.Style, draw.Item) void) StyleEdit { StyleEdit { cell = cells.NewCell<styleEditData>(styleEditData { run = run }) } }
+
+fn runStyleEdit(call fn(draw.Style, draw.Item) void, st draw.Style, it draw.Item) void { call(st, it) }
+
+struct colorCallbackData {
+    run fn(String) void
+}
+
+struct ColorCallback implements cells.Handle<ColorCallback> {
+    cell cells.Cell<colorCallbackData>
+
+    fn Clone(self) ColorCallback { ColorCallback { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorCallback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, c String) void { self.cell.With(fn(data colorCallbackData) void capture(c) { runColorCallback(data.run, c) }) }
+}
+
+fn NoColorCallback() ColorCallback { ColorCallback { cell = cells.NullCell<colorCallbackData>() } }
+
+fn NewColorCallback($run fn(String) void) ColorCallback { ColorCallback { cell = cells.NewCell<colorCallbackData>(colorCallbackData { run = run }) } }
+
+fn runColorCallback(call fn(String) void, c String) void { call(c) }
+
+struct spinCallbackData {
+    run fn(f64) void
+}
+
+struct SpinCallback implements cells.Handle<SpinCallback> {
+    cell cells.Cell<spinCallbackData>
+
+    fn Clone(self) SpinCallback { SpinCallback { cell = self.cell.Clone() } }
+
+    fn Same(self, other SpinCallback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, v f64) void { self.cell.With(fn(data spinCallbackData) void capture(v) { runSpinCallback(data.run, v) }) }
+}
+
+fn NoSpinCallback() SpinCallback { SpinCallback { cell = cells.NullCell<spinCallbackData>() } }
+
+fn NewSpinCallback($run fn(f64) void) SpinCallback { SpinCallback { cell = cells.NewCell<spinCallbackData>(spinCallbackData { run = run }) } }
+
+fn runSpinCallback(call fn(f64) void, v f64) void { call(v) }
+
+struct choiceCallbackData {
+    run fn(i32) void
+}
+
+struct ChoiceCallback implements cells.Handle<ChoiceCallback> {
+    cell cells.Cell<choiceCallbackData>
+
+    fn Clone(self) ChoiceCallback { ChoiceCallback { cell = self.cell.Clone() } }
+
+    fn Same(self, other ChoiceCallback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, index i32) void { self.cell.With(fn(data choiceCallbackData) void capture(index) { runChoiceCallback(data.run, index) }) }
+}
+
+fn NoChoiceCallback() ChoiceCallback { ChoiceCallback { cell = cells.NullCell<choiceCallbackData>() } }
+
+fn NewChoiceCallback($run fn(i32) void) ChoiceCallback { ChoiceCallback { cell = cells.NewCell<choiceCallbackData>(choiceCallbackData { run = run }) } }
+
+fn runChoiceCallback(call fn(i32) void, index i32) void { call(index) }
+
+struct toggleCallbackData {
+    run fn(bool) void
+}
+
+struct ToggleCallback implements cells.Handle<ToggleCallback> {
+    cell cells.Cell<toggleCallbackData>
+
+    fn Clone(self) ToggleCallback { ToggleCallback { cell = self.cell.Clone() } }
+
+    fn Same(self, other ToggleCallback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, on bool) void { self.cell.With(fn(data toggleCallbackData) void capture(on) { runToggleCallback(data.run, on) }) }
+}
+
+fn NoToggleCallback() ToggleCallback { ToggleCallback { cell = cells.NullCell<toggleCallbackData>() } }
+
+fn NewToggleCallback($run fn(bool) void) ToggleCallback { ToggleCallback { cell = cells.NewCell<toggleCallbackData>(toggleCallbackData { run = run }) } }
+
+fn runToggleCallback(call fn(bool) void, on bool) void { call(on) }
+
+struct geometryEditData {
+    run fn(draw.Shape) void
+}
+
+struct GeometryEdit implements cells.Handle<GeometryEdit> {
+    cell cells.Cell<geometryEditData>
+
+    fn Clone(self) GeometryEdit { GeometryEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other GeometryEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, s draw.Shape) void { self.cell.With(fn(data geometryEditData) void capture(s) { runGeometryEdit(data.run, s) }) }
+}
+
+fn NoGeometryEdit() GeometryEdit { GeometryEdit { cell = cells.NullCell<geometryEditData>() } }
+
+fn NewGeometryEdit($run fn(draw.Shape) void) GeometryEdit { GeometryEdit { cell = cells.NewCell<geometryEditData>(geometryEditData { run = run }) } }
+
+fn runGeometryEdit(call fn(draw.Shape) void, s draw.Shape) void { call(s) }
+
+struct inspectorData {
+    win DrawWindow
+    content Option<sit.Box>
+    scroll Option<sit.ScrolledWindow>
+    updating bool
+    refreshId u32
+    lastEmpty bool
+}
+
+struct Inspector implements cells.Handle<Inspector> {
+    native Option<sit.Box>
+    cell cells.Cell<inspectorData>
+
+    fn Clone(self) Inspector { Inspector { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other Inspector) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data inspectorData) DrawWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Content(self) sit.Box { cells.Read(self.cell, fn(data inspectorData) sit.Box { values.Must(data.content) }) }
+
+    fn SetContent(self, value sit.Box) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.content = .Some(value) }) }
+
+    fn Scroll(self) sit.ScrolledWindow { cells.Read(self.cell, fn(data inspectorData) sit.ScrolledWindow { values.Must(data.scroll) }) }
+
+    fn SetScroll(self, value sit.ScrolledWindow) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.scroll = .Some(value) }) }
+
+    fn Updating(self) bool { cells.Read(self.cell, fn(data inspectorData) bool { data.updating }) }
+
+    fn SetUpdating(self, value bool) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.updating = value }) }
+
+    fn RefreshId(self) u32 { cells.Read(self.cell, fn(data inspectorData) u32 { data.refreshId }) }
+
+    fn SetRefreshId(self, value u32) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.refreshId = value }) }
+
+    fn LastEmpty(self) bool { cells.Read(self.cell, fn(data inspectorData) bool { data.lastEmpty }) }
+
+    fn SetLastEmpty(self, value bool) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.lastEmpty = value }) }
+
+    fn Doc(self) draw.Document {
+        return self.Win().Doc()
+    }
+
+    fn Canvas(self) Canvas {
+        return self.Win().Canvas()
+    }
+
+    fn ScrollToEnd(self) void {
+        self.Scroll().GetVadjustment().SetValue(self.Scroll().GetVadjustment().GetUpper())
+    }
+
+    fn Leaves(self) cells.List<draw.Item> {
+        const list = cells.Handles<draw.Item>()
+        for it in self.Canvas().Selection().Items() {
+            const g = it.AsGroup()
+            if !g.IsNull() {
+                const all = cells.Handles<draw.Item>()
+                g.Collect(all)
+                for a in all.Items() {
+                    if !a.IsGroup() {
+                        list.Add(a.Clone())
+                    }
+                }
+            } else {
+                list.Add(it.Clone())
+            }
+        }
+        return list
+    }
+
+    fn EditStyle(self, label String, fnValue StyleEdit) void {
+        if self.Updating() return
+        self.Doc().Begin(label)
+        self.Doc().MergePending()
+        for it in self.Leaves().Items() {
+            fnValue.Call(it.Style(), it)
+        }
+        self.Doc().Commit()
+        if label == i18n.TrIn("singularity-draw", "Fill") || label == i18n.TrIn("singularity-draw", "Shadow") {
+            self.RefreshLater()
+        }
+    }
+
+    fn RefreshLater(self) void {
+        if self.RefreshId() != 0 return
+        const owner = self.Clone()
+        self.SetRefreshId(sit.AddIdle(200, fn() bool capture($owner) {
+            owner.SetRefreshId(0)
+            owner.Refresh()
+            return false
+        }))
+    }
+
+    fn Refresh(self) void {
+        if self.Win().Doc().IsNull() return
+        const empty = self.Canvas().Selection().Size() == 0
+        const keep = self.Scroll().GetVadjustment().GetValue() if empty == self.LastEmpty() else 0.0
+        self.SetLastEmpty(empty)
+        const owner = self.Clone()
+        discard sit.AddIdle(200, fn() bool capture($owner, keep) {
+            owner.Scroll().GetVadjustment().SetValue(keep)
+            return false
+        })
+        self.SetUpdating(true)
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = self.Content().GetFirstChild()
+            if !(!child.IsNone()) break
+            self.Content().Remove(values.Must(child))
+        }
+        if !self.Win().Paint().IsNull() && self.Win().Paint().Active() {
+            PaintPanelBuild(self.Win(), self.Content())
+        } else {
+            if self.Canvas().Selection().Size() == 0 {
+                self.BuildPage()
+            } else {
+                self.BuildSelection()
+            }
+        }
+        self.SetUpdating(false)
+    }
+
+    fn ColorRow(self, title String, valueValue String, allowNone bool, cb ColorCallback) sinty.ActionRow {
+        const row = sinty.NewActionRow(title, "")
+        const btn = NewColorButton(valueValue, allowNone)
+        const cb2 = cb.Clone()
+        discard btn.OnPicked(fn(c String) void capture($cb2) {
+            cb2.Call(c)
+        })
+        row.AddSuffix(btn.base())
+        return row
+    }
+
+    fn SpinRow(self, title String, min f64, max f64, step f64, valueValue f64, digits i32, cb SpinCallback) sinty.SpinRow {
+        const row = sinty.NewSpinRow(title, "", min, max, step, valueValue)
+        row.Spin.SetDigits(values.UintOfI32(digits))
+        const owner = self.Clone()
+        const cb2 = cb.Clone()
+        discard row.Row.OnNotify("value", fn() void capture($owner, row, $cb2) {
+            if !owner.Updating() {
+                cb2.Call(row.Spin.GetValue())
+            }
+        })
+        return row
+    }
+
+    fn ChoiceRow(self, title String, labels cells.List<String>, current i32, cb ChoiceCallback) sinty.SelectionRow {
+        const row = sinty.NewSelectionRow(title, values.PlainTexts(labels), labels.At(numeric.ClampInt(current, 0, labels.Size() - 1)))
+        const owner = self.Clone()
+        const labels2 = labels.Clone()
+        const cb2 = cb.Clone()
+        discard row.OnSelected(fn(item String) void capture($owner, $labels2, $cb2) {
+            if owner.Updating() return
+            for i in range(0, labels2.Size(), 1) {
+                if strings.Equal(labels2.At(i), item) {
+                    cb2.Call(i)
+                }
+            }
+        })
+        return row
+    }
+
+    fn SwitchRow(self, title String, active bool, cb ToggleCallback) sinty.SwitchRow {
+        const row = sinty.NewSwitchRow(title, "", active)
+        const owner = self.Clone()
+        const cb2 = cb.Clone()
+        discard row.OnActiveChanged(fn() void capture($owner, row, $cb2) {
+            if !owner.Updating() {
+                cb2.Call(row.GetActive())
+            }
+        })
+        return row
+    }
+
+    fn BuildSelection(self) void {
+        const items = self.Leaves()
+        if items.Size() == 0 return
+        const first = items.At(0)
+        const st = first.Style()
+        var anyShape = false
+        var anyLine = false
+        var anyConn = false
+        var anyTable = false
+        for it in items.Items() {
+            if it.IsConnector() {
+                anyConn = true
+                anyLine = true
+            } else {
+                if it.IsPathShape() && !it.AsPathShape().IsClosed() {
+                    anyLine = true
+                } else {
+                    if it.IsShape() {
+                        anyShape = true
+                        if it.AsShape().Kind() == "line-shape" {
+                            anyLine = true
+                        }
+                    }
+                }
+            }
+            if it.IsTableShape() {
+                anyTable = true
+            }
+        }
+        const what = self.Describe(first) if items.Size() == 1 else i18n.Fill1(i18n.TrIn("singularity-draw", "%d Objects"), format.I32(items.Size()))
+        const head = sit.NewLabel(what)
+        head.AddCssClass("title-4")
+        head.SetHalign(sit.Align.Start)
+        self.Content().Append(head)
+        if anyShape {
+            const fill = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Fill"))
+            const owner = self.Clone()
+            fill.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Type"), InspectorFillLabels(), st.FillKind().Value(), NewChoiceCallback(fn(i i32) void capture($owner) {
+                owner.EditStyle(i18n.TrIn("singularity-draw", "Fill"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(i) {
+                    s.SetFillKind(draw.FillKindOf(i))
+                }))
+            })).AsWidget())
+            const owner2 = self.Clone()
+            fill.AddRow(self.ColorRow(i18n.TrIn("singularity-draw", "Color"), st.Fill(), true, NewColorCallback(fn(c String) void capture($owner2) {
+                const c2 = strings.Copy(c)
+                owner2.EditStyle(i18n.TrIn("singularity-draw", "Fill Color"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture($c2) {
+                    s.SetFill(strings.Copy(c2))
+                    if s.FillKind() == draw.FillKind.None && !draw.IsNone(.Some(strings.Copy(c2))) {
+                        s.SetFillKind(draw.FillKind.Solid)
+                    }
+                }))
+            })).AsWidget())
+            if st.FillKind() == draw.FillKind.Linear || st.FillKind() == draw.FillKind.Radial {
+                const owner3 = self.Clone()
+                fill.AddRow(self.ColorRow(i18n.TrIn("singularity-draw", "Second Color"), st.Fill2(), true, NewColorCallback(fn(c String) void capture($owner3) {
+                    const c2 = strings.Copy(c)
+                    owner3.EditStyle(i18n.TrIn("singularity-draw", "Gradient"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture($c2) {
+                        s.SetFill2(strings.Copy(c2))
+                    }))
+                })).AsWidget())
+                if st.FillKind() == draw.FillKind.Linear {
+                    const owner4 = self.Clone()
+                    fill.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Angle"), 0.0, 360.0, 15.0, st.GradientAngle(), 0, NewSpinCallback(fn(v f64) void capture($owner4) {
+                        owner4.EditStyle(i18n.TrIn("singularity-draw", "Gradient"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                            s.SetGradientAngle(v)
+                        }))
+                    })).AsWidget())
+                }
+            }
+            self.Content().Append(fill.AsWidget())
+        }
+        const line = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Connector") if anyConn else i18n.TrIn("singularity-draw", "Line"))
+        const owner = self.Clone()
+        line.AddRow(self.ColorRow(i18n.TrIn("singularity-draw", "Color"), st.Stroke(), true, NewColorCallback(fn(c String) void capture($owner) {
+            const c2 = strings.Copy(c)
+            owner.EditStyle(i18n.TrIn("singularity-draw", "Line Color"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture($c2) {
+                s.SetStroke(strings.Copy(c2))
+            }))
+        })).AsWidget())
+        const owner2 = self.Clone()
+        line.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Width"), 0.0, 40.0, 0.5, st.StrokeWidth(), 1, NewSpinCallback(fn(v f64) void capture($owner2) {
+            owner2.EditStyle(i18n.TrIn("singularity-draw", "Line Width"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                s.SetStrokeWidth(v)
+            }))
+        })).AsWidget())
+        const owner3 = self.Clone()
+        line.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Dash"), InspectorDashLabels(), st.Dash().Value(), NewChoiceCallback(fn(i i32) void capture($owner3) {
+            owner3.EditStyle(i18n.TrIn("singularity-draw", "Dash"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(i) {
+                s.SetDash(draw.DashKindOf(i))
+            }))
+        })).AsWidget())
+        if anyLine {
+            const all = draw.ArrowKindAll()
+            const owner4 = self.Clone()
+            const all3 = all.Clone()
+            line.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Start"), InspectorArrowLabels(), InspectorArrowIndex(st.ArrowStart()), NewChoiceCallback(fn(i i32) void capture($owner4, $all3) {
+                const all2 = all3.Clone()
+                owner4.EditStyle(i18n.TrIn("singularity-draw", "Arrowhead"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture($all2, i) {
+                    s.SetArrowStart(all2.At(i))
+                }))
+            })).AsWidget())
+            const owner5 = self.Clone()
+            const all5 = all.Clone()
+            line.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "End"), InspectorArrowLabels(), InspectorArrowIndex(st.ArrowEnd()), NewChoiceCallback(fn(i i32) void capture($owner5, $all5) {
+                const all4 = all5.Clone()
+                owner5.EditStyle(i18n.TrIn("singularity-draw", "Arrowhead"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture($all4, i) {
+                    s.SetArrowEnd(all4.At(i))
+                }))
+            })).AsWidget())
+            const owner6 = self.Clone()
+            line.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Arrow Size"), 0.5, 4.0, 0.25, st.ArrowSize(), 2, NewSpinCallback(fn(v f64) void capture($owner6) {
+                owner6.EditStyle(i18n.TrIn("singularity-draw", "Arrowhead"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                    s.SetArrowSize(v)
+                }))
+            })).AsWidget())
+        }
+        if anyConn {
+            const c = first.AsConnector()
+            if !c.IsNull() {
+                const routes = cells.TextsOf([i18n.TrIn("singularity-draw", "Straight"), i18n.TrIn("singularity-draw", "Orthogonal"), i18n.TrIn("singularity-draw", "Curved")])
+                const owner4 = self.Clone()
+                line.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Routing"), routes.Copy(), c.Route().Value(), NewChoiceCallback(fn(i i32) void capture($owner4) {
+                    owner4.EditStyle(i18n.TrIn("singularity-draw", "Routing"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(i) {
+                        const cc = it2.AsConnector()
+                        if !cc.IsNull() {
+                            cc.SetRoute(draw.RouteKindOf(i))
+                            if cc.Route() != draw.RouteKind.Straight {
+                                cc.SetWaypoints(cells.NewList<draw.Point>(fn(value draw.Point) draw.Point { value }, fn(left draw.Point, right draw.Point) bool { false }))
+                            }
+                        }
+                    }))
+                })).AsWidget())
+                const owner5 = self.Clone()
+                line.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Label Position"), 0.0, 100.0, 5.0, c.LabelPos() * 100.0, 0, NewSpinCallback(fn(v f64) void capture($owner5) {
+                    owner5.EditStyle(i18n.TrIn("singularity-draw", "Label Position"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                        const cc = it2.AsConnector()
+                        if !cc.IsNull() {
+                            cc.SetLabelPos(v / 100.0)
+                        }
+                    }))
+                })).AsWidget())
+            }
+        }
+        if anyShape {
+            const owner4 = self.Clone()
+            line.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Corner Radius"), 0.0, 200.0, 1.0, st.CornerRadius(), 0, NewSpinCallback(fn(v f64) void capture($owner4) {
+                owner4.EditStyle(i18n.TrIn("singularity-draw", "Corner Radius"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                    s.SetCornerRadius(v)
+                }))
+            })).AsWidget())
+        }
+        self.Content().Append(line.AsWidget())
+        self.Content().Append(self.TextGroup(st).AsWidget())
+        const fx = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Effects"))
+        const owner4 = self.Clone()
+        fx.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Shadow"), st.Shadow(), NewToggleCallback(fn(on bool) void capture($owner4) {
+            owner4.EditStyle(i18n.TrIn("singularity-draw", "Shadow"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(on) {
+                s.SetShadow(on)
+            }))
+        })).AsWidget())
+        if st.Shadow() {
+            const owner5 = self.Clone()
+            fx.AddRow(self.ColorRow(i18n.TrIn("singularity-draw", "Shadow Color"), st.ShadowColor(), false, NewColorCallback(fn(c String) void capture($owner5) {
+                const c2 = strings.Copy(c)
+                owner5.EditStyle(i18n.TrIn("singularity-draw", "Shadow"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture($c2) {
+                    s.SetShadowColor(strings.Copy(c2))
+                }))
+            })).AsWidget())
+            const owner6 = self.Clone()
+            fx.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Blur"), 0.0, 40.0, 1.0, st.ShadowBlur(), 0, NewSpinCallback(fn(v f64) void capture($owner6) {
+                owner6.EditStyle(i18n.TrIn("singularity-draw", "Shadow"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                    s.SetShadowBlur(v)
+                }))
+            })).AsWidget())
+            const owner7 = self.Clone()
+            fx.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Offset"), -40.0, 40.0, 1.0, st.ShadowDy(), 0, NewSpinCallback(fn(v f64) void capture($owner7) {
+                owner7.EditStyle(i18n.TrIn("singularity-draw", "Shadow"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                    s.SetShadowDx(v * 0.75)
+                    s.SetShadowDy(v)
+                }))
+            })).AsWidget())
+        }
+        const owner5 = self.Clone()
+        fx.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Opacity"), 0.0, 100.0, 5.0, st.Opacity() * 100.0, 0, NewSpinCallback(fn(v f64) void capture($owner5) {
+            owner5.EditStyle(i18n.TrIn("singularity-draw", "Opacity"), NewStyleEdit(fn(s draw.Style, it2 draw.Item) void capture(v) {
+                s.SetOpacity(v / 100.0)
+            }))
+        })).AsWidget())
+        self.Content().Append(fx.AsWidget())
+        if anyTable && items.Size() == 1 {
+            self.Content().Append(self.TableGroup(first.AsTableShape()).AsWidget())
+        }
+        if self.Canvas().Selection().Size() == 1 {
+            const sel = self.Canvas().Selection().At(0)
+            const sh = sel.AsShape()
+            const b = sel.Bounds()
+            const arrange = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Position and Size"), i18n.Fill1(i18n.TrIn("singularity-draw", "In %s, measured from the top left corner of the page."), self.UnitName()))
+            const u = self.UnitPx()
+            if !sh.IsNull() {
+                const owner6 = self.Clone()
+                arrange.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "X"), -100000.0, 100000.0, 1.0, sh.X() / u, 2, NewSpinCallback(fn(v f64) void capture($owner6, u) {
+                    owner6.GeometryEdit(NewGeometryEdit(fn(s draw.Shape) void capture(v, u) {
+                        s.SetX(v * u)
+                    }))
+                })).AsWidget())
+                const owner7 = self.Clone()
+                arrange.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Y"), -100000.0, 100000.0, 1.0, sh.Y() / u, 2, NewSpinCallback(fn(v f64) void capture($owner7, u) {
+                    owner7.GeometryEdit(NewGeometryEdit(fn(s draw.Shape) void capture(v, u) {
+                        s.SetY(v * u)
+                    }))
+                })).AsWidget())
+                const owner8 = self.Clone()
+                arrange.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Width"), 0.0, 100000.0, 1.0, sh.W() / u, 2, NewSpinCallback(fn(v f64) void capture($owner8, u) {
+                    owner8.GeometryEdit(NewGeometryEdit(fn(s draw.Shape) void capture(v, u) {
+                        s.SetW(v * u)
+                    }))
+                })).AsWidget())
+                const owner9 = self.Clone()
+                arrange.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Height"), 0.0, 100000.0, 1.0, sh.H() / u, 2, NewSpinCallback(fn(v f64) void capture($owner9, u) {
+                    owner9.GeometryEdit(NewGeometryEdit(fn(s draw.Shape) void capture(v, u) {
+                        s.SetH(v * u)
+                    }))
+                })).AsWidget())
+                const owner10 = self.Clone()
+                arrange.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Rotation"), 0.0, 359.0, 1.0, sh.Rotation(), 0, NewSpinCallback(fn(v f64) void capture($owner10) {
+                    owner10.GeometryEdit(NewGeometryEdit(fn(s draw.Shape) void capture(v) {
+                        s.SetRotation(v)
+                    }))
+                })).AsWidget())
+                const owner11 = self.Clone()
+                const sel2 = sel.Clone()
+                arrange.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Locked"), sh.base.Locked(), NewToggleCallback(fn(on bool) void capture($owner11, $sel2) {
+                    owner11.Doc().Begin(i18n.TrIn("singularity-draw", "Lock") if on else i18n.TrIn("singularity-draw", "Unlock"))
+                    sel2.SetLocked(on)
+                    owner11.Doc().Commit()
+                })).AsWidget())
+            } else {
+                const info = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Bounds"), draw.PathDataFmt(b.W / u, 1) + " × " + draw.PathDataFmt(b.H / u, 1) + " " + self.UnitName())
+                arrange.AddRow(info.AsWidget())
+            }
+            self.Content().Append(arrange.AsWidget())
+            self.Content().Append(self.DataGroup(sel).AsWidget())
+            self.Content().Append(self.LinkedDataGroup(sel).AsWidget())
+            self.Content().Append(self.AltTextGroup(sel).AsWidget())
+            self.Content().Append(ShapeSheetPanelBuild(self.Win(), sel))
+            if !sh.IsNull() {
+                const lanePool = draw.SwimlanesPoolFor(self.Doc().Page(), sh)
+                if !lanePool.IsNull() {
+                    self.Content().Append(self.SwimlaneGroup(sh, lanePool).AsWidget())
+                }
+                const gs = sh.base.AsGanttShape()
+                if !gs.IsNull() {
+                    self.Content().Append(self.GanttGroup(gs).AsWidget())
+                }
+                self.Content().Append(self.PointsGroup(sh).AsWidget())
+                if sh.CalloutTarget() != "" {
+                    self.Content().Append(self.CalloutGroup(sh).AsWidget())
+                }
+            }
+            if sel.Link() != "" || !sh.IsNull() {
+                const lg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Hyperlink"))
+                const entry = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Address"), "")
+                entry.Entry.SetText(sel.Link())
+                const owner6 = self.Clone()
+                const sel2 = sel.Clone()
+                discard entry.Entry.OnActivate(fn() void capture($owner6, $sel2, entry) {
+                    owner6.Doc().Begin(i18n.TrIn("singularity-draw", "Hyperlink"))
+                    sel2.SetLink(cells.Strip(entry.Entry.GetText()))
+                    owner6.Doc().Commit()
+                })
+                lg.AddRow(entry.AsWidget())
+                self.Content().Append(lg.AsWidget())
+            }
+        }
+    }
+
+    fn GeometryEdit(self, fnValue GeometryEdit) void {
+        if self.Updating() || self.Canvas().Selection().Size() != 1 return
+        const s = self.Canvas().Selection().At(0).AsShape()
+        if s.IsNull() return
+        self.Doc().Begin(i18n.TrIn("singularity-draw", "Position and Size"))
+        self.Doc().MergePending()
+        fnValue.Call(s)
+        self.Doc().Commit()
+    }
+
+    fn Describe(self, it draw.Item) String {
+        if it.IsConnector() return i18n.TrIn("singularity-draw", "Connector")
+        if it.IsGroup() return i18n.TrIn("singularity-draw", "Group")
+        const s = it.AsShape()
+        if !s.IsNull() return draw.ShapeLibraryDisplayName(s.Kind())
+        return i18n.TrIn("singularity-draw", "Object")
+    }
+
+    fn UnitPx(self) f64 {
+        const subject = self.Doc().Units()
+        if subject == "mm" return draw.PxPerMm()
+        if subject == "cm" return draw.PxPerCm()
+        if subject == "in" return draw.PxPerIn()
+        if subject == "pt" return draw.PxPerPt()
+        return 1.0
+    }
+
+    fn UnitName(self) String {
+        const subject = self.Doc().Units()
+        if subject == "mm" return i18n.TrIn("singularity-draw", "millimeters")
+        if subject == "cm" return i18n.TrIn("singularity-draw", "centimeters")
+        if subject == "in" return i18n.TrIn("singularity-draw", "inches")
+        if subject == "pt" return i18n.TrIn("singularity-draw", "points")
+        return i18n.TrIn("singularity-draw", "pixels")
+    }
+
+    fn TextGroup(self, st draw.Style) sinty.PreferencesGroup {
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Text"))
+        const families = cells.TextsOf(["Sans", "Serif", "Monospace", "Inter", "Cantarell", "DejaVu Sans", "Liberation Sans", "Liberation Serif", "Noto Sans", "Noto Serif"])
+        var fam = families.Copy()
+        var found = false
+        for f in families.Items() {
+            if f == st.FontFamily() {
+                found = true
+            }
+        }
+        if !found {
+            var extended = cells.TextsOf([st.FontFamily()])
+            for f2 in families.Items() {
+                extended.Add(strings.Copy(f2))
+            }
+            fam = extended.Copy()
+        }
+        var cur = 0
+        for i in range(0, fam.Size(), 1) {
+            if fam.At(i) == st.FontFamily() {
+                cur = i
+            }
+        }
+        const famCopy = fam.Copy()
+        const owner = self.Clone()
+        const famCopy3 = famCopy.Clone()
+        g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Font"), fam.Copy(), cur, NewChoiceCallback(fn(i i32) void capture($owner, $famCopy3) {
+            const famCopy2 = famCopy3.Clone()
+            owner.EditStyle(i18n.TrIn("singularity-draw", "Font"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture($famCopy2, i) {
+                s.SetFontFamily(famCopy2.At(i))
+            }))
+        })).AsWidget())
+        const owner2 = self.Clone()
+        g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Size"), 4.0, 144.0, 1.0, st.FontSize(), 1, NewSpinCallback(fn(v f64) void capture($owner2) {
+            owner2.EditStyle(i18n.TrIn("singularity-draw", "Font Size"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture(v) {
+                s.SetFontSize(v)
+            }))
+        })).AsWidget())
+        const fmt = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Style"), "")
+        const fbox = sit.NewBox(sit.Orientation.Horizontal, 4)
+        fbox.SetValign(sit.Align.Center)
+        const owner3 = self.Clone()
+        fbox.Append(self.Toggle("format-text-bold-symbolic", i18n.TrIn("singularity-draw", "Bold (Ctrl+B)"), st.Bold(), NewToggleCallback(fn(on bool) void capture($owner3) {
+            owner3.EditStyle(i18n.TrIn("singularity-draw", "Bold"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture(on) {
+                s.SetBold(on)
+            }))
+        }), false))
+        const owner4 = self.Clone()
+        fbox.Append(self.Toggle("format-text-italic-symbolic", i18n.TrIn("singularity-draw", "Italic (Ctrl+I)"), st.Italic(), NewToggleCallback(fn(on bool) void capture($owner4) {
+            owner4.EditStyle(i18n.TrIn("singularity-draw", "Italic"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture(on) {
+                s.SetItalic(on)
+            }))
+        }), false))
+        const owner5 = self.Clone()
+        fbox.Append(self.Toggle("format-text-underline-symbolic", i18n.TrIn("singularity-draw", "Underline (Ctrl+U)"), st.Underline(), NewToggleCallback(fn(on bool) void capture($owner5) {
+            owner5.EditStyle(i18n.TrIn("singularity-draw", "Underline"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture(on) {
+                s.SetUnderline(on)
+            }))
+        }), false))
+        const owner6 = self.Clone()
+        fbox.Append(self.Toggle("format-text-strikethrough-symbolic", i18n.TrIn("singularity-draw", "Strikethrough"), st.Strike(), NewToggleCallback(fn(on bool) void capture($owner6) {
+            owner6.EditStyle(i18n.TrIn("singularity-draw", "Strikethrough"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture(on) {
+                s.SetStrike(on)
+            }))
+        }), false))
+        fmt.AddSuffix(fbox)
+        g.AddRow(fmt.AsWidget())
+        const align = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Alignment"), "")
+        const abox = sit.NewBox(sit.Orientation.Horizontal, 4)
+        abox.SetValign(sit.Align.Center)
+        const owner7 = self.Clone()
+        abox.Append(self.Toggle("format-justify-left-symbolic", i18n.TrIn("singularity-draw", "Align Left"), st.Halign() == draw.TextHAlign.Left, NewToggleCallback(fn(on bool) void capture($owner7) {
+            owner7.EditStyle(i18n.TrIn("singularity-draw", "Align"), NewStyleEdit(fn(s draw.Style, it draw.Item) void {
+                s.SetHalign(draw.TextHAlign.Left)
+            }))
+        }), true))
+        const owner8 = self.Clone()
+        abox.Append(self.Toggle("format-justify-center-symbolic", i18n.TrIn("singularity-draw", "Center"), st.Halign() == draw.TextHAlign.Center, NewToggleCallback(fn(on bool) void capture($owner8) {
+            owner8.EditStyle(i18n.TrIn("singularity-draw", "Align"), NewStyleEdit(fn(s draw.Style, it draw.Item) void {
+                s.SetHalign(draw.TextHAlign.Center)
+            }))
+        }), true))
+        const owner9 = self.Clone()
+        abox.Append(self.Toggle("format-justify-right-symbolic", i18n.TrIn("singularity-draw", "Align Right"), st.Halign() == draw.TextHAlign.Right, NewToggleCallback(fn(on bool) void capture($owner9) {
+            owner9.EditStyle(i18n.TrIn("singularity-draw", "Align"), NewStyleEdit(fn(s draw.Style, it draw.Item) void {
+                s.SetHalign(draw.TextHAlign.Right)
+            }))
+        }), true))
+        align.AddSuffix(abox)
+        g.AddRow(align.AsWidget())
+        const valigns = cells.TextsOf([i18n.TrIn("singularity-draw", "Top"), i18n.TrIn("singularity-draw", "Middle"), i18n.TrIn("singularity-draw", "Bottom")])
+        const owner10 = self.Clone()
+        g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Vertical Position"), valigns.Copy(), st.Valign().Value(), NewChoiceCallback(fn(i i32) void capture($owner10) {
+            owner10.EditStyle(i18n.TrIn("singularity-draw", "Align"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture(i) {
+                s.SetValign(draw.TextVAlignOf(i))
+            }))
+        })).AsWidget())
+        const owner11 = self.Clone()
+        g.AddRow(self.ColorRow(i18n.TrIn("singularity-draw", "Color"), st.TextColor(), false, NewColorCallback(fn(c String) void capture($owner11) {
+            const c2 = strings.Copy(c)
+            owner11.EditStyle(i18n.TrIn("singularity-draw", "Text Color"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture($c2) {
+                s.SetTextColor(strings.Copy(c2))
+            }))
+        })).AsWidget())
+        const owner12 = self.Clone()
+        g.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Wrap Text"), st.Wrap(), NewToggleCallback(fn(on bool) void capture($owner12) {
+            owner12.EditStyle(i18n.TrIn("singularity-draw", "Wrap Text"), NewStyleEdit(fn(s draw.Style, it draw.Item) void capture(on) {
+                s.SetWrap(on)
+            }))
+        })).AsWidget())
+        return g
+    }
+
+    fn Toggle(self, icon String, tip String, active bool, cb ToggleCallback, radio bool) sit.ToggleButton {
+        const b = sit.NewToggleButton()
+        b.SetIconName(icon)
+        b.SetTooltipText(tip)
+        b.SetActive(active)
+        b.AddCssClass("flat")
+        b.AddCssClass("draw-toggle")
+        const owner = self.Clone()
+        const cb2 = cb.Clone()
+        discard b.OnToggled(fn() void capture($owner, radio, b, $cb2) {
+            if owner.Updating() return
+            if radio && !b.GetActive() {
+                owner.SetUpdating(true)
+                b.SetActive(true)
+                owner.SetUpdating(false)
+                return
+            }
+            cb2.Call(b.GetActive())
+        })
+        return b
+    }
+
+    fn TableGroup(self, t draw.TableShape) sinty.PreferencesGroup {
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Table"))
+        const owner = self.Clone()
+        const t2 = t.Clone()
+        g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Rows"), 1.0, 200.0, 1.0, f64.From(t.Rows()), 0, NewSpinCallback(fn(v f64) void capture($owner, $t2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Table Size"))
+            owner.Doc().MergePending()
+            t2.ResizeGrid(values.IntOfF64(v), t2.Cols())
+            owner.Doc().Commit()
+        })).AsWidget())
+        const owner2 = self.Clone()
+        const t3 = t.Clone()
+        g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Columns"), 1.0, 50.0, 1.0, f64.From(t.Cols()), 0, NewSpinCallback(fn(v f64) void capture($owner2, $t3) {
+            owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Table Size"))
+            owner2.Doc().MergePending()
+            t3.ResizeGrid(t3.Rows(), values.IntOfF64(v))
+            owner2.Doc().Commit()
+        })).AsWidget())
+        const owner3 = self.Clone()
+        const t4 = t.Clone()
+        g.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Header Row"), t.HeaderRow(), NewToggleCallback(fn(on bool) void capture($owner3, $t4) {
+            owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Header Row"))
+            t4.SetHeaderRow(on)
+            owner3.Doc().Commit()
+        })).AsWidget())
+        const owner4 = self.Clone()
+        const t5 = t.Clone()
+        g.AddRow(self.ColorRow(i18n.TrIn("singularity-draw", "Header Color"), t.HeaderFill(), true, NewColorCallback(fn(c String) void capture($owner4, $t5) {
+            owner4.Doc().Begin(i18n.TrIn("singularity-draw", "Header Color"))
+            t5.SetHeaderFill(strings.Copy(c))
+            owner4.Doc().Commit()
+        })).AsWidget())
+        return g
+    }
+
+    fn DataGroup(self, it draw.Item) sinty.PreferencesGroup {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Shape Data"), i18n.TrIn("singularity-draw", "Use {Name} in the text to show a field."))
+        const add = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add Field"))
+        add.SetValign(sit.Align.Center)
+        const owner = self.Clone()
+        const it2 = it.Clone()
+        discard add.OnClicked(fn() void capture($owner, $it2) {
+            owner.Win().AddFieldDialog(it2)
+        })
+        g.AddHeaderSuffix(add)
+        for f in it.Fields().Items() {
+            const field = f.Clone()
+            const row = sinty.NewEntryRow(f.Key(), "")
+            row.Entry.SetText(f.Value())
+            const owner2 = self.Clone()
+            const it3 = it.Clone()
+            const field2 = field.Clone()
+            discard row.Entry.OnActivate(fn() void capture($owner2, $it3, $field2, row) {
+                owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Shape Data"))
+                it3.SetField(field2.Key(), row.Entry.GetText())
+                owner2.Doc().Commit()
+            })
+            const rm = sit.NewButtonFromIconName("user-trash-symbolic")
+            rm.AddCssClass("flat")
+            rm.SetValign(sit.Align.Center)
+            rm.SetTooltipText(i18n.TrIn("singularity-draw", "Remove Field"))
+            const owner3 = self.Clone()
+            const it4 = it.Clone()
+            const field3 = field.Clone()
+            discard rm.OnClicked(fn() void capture($owner3, $it4, $field3) {
+                owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Remove Field"))
+                it4.RemoveField(field3.Key())
+                owner3.Doc().Commit()
+            })
+            row.AddSuffix(rm)
+            g.AddRow(row.AsWidget())
+        }
+        if it.Fields().Size() == 0 {
+            const none = sinty.NewActionRow(i18n.TrIn("singularity-draw", "No Fields"), i18n.TrIn("singularity-draw", "Add a field or link data from a CSV file."))
+            g.AddRow(none.AsWidget())
+        }
+        return g
+    }
+
+    fn LinkedDataGroup(self, it draw.Item) sinty.PreferencesGroup {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Linked Data"), i18n.TrIn("singularity-draw", "Rows linked from a spreadsheet, CSV file or database refresh with the source."))
+        const src = self.Doc().FindSource(it.DataSource())
+        if src.IsNull() {
+            if self.Doc().DataSources().Size() == 0 {
+                const row = sinty.NewActionRow(i18n.TrIn("singularity-draw", "No Data Source"), i18n.TrIn("singularity-draw", "Link a spreadsheet, CSV file or database from the Data menu."))
+                g.AddRow(row.AsWidget())
+                return g
+            }
+            var names = cells.Texts()
+            for d in self.Doc().DataSources().Items() {
+                names.Add(cells.Substring(d.Name(), cells.IndexOf(d.Name(), ":", 0) + 1, -1) if strings.StartsWith(d.Name(), "process:") || strings.StartsWith(d.Name(), "org:") else d.Name())
+            }
+            const pick = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Link to a Row"), i18n.TrIn("singularity-draw", "Choose a row of a data source for this shape."))
+            const btn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Choose"))
+            btn.SetValign(sit.Align.Center)
+            const owner = self.Clone()
+            const it2 = it.Clone()
+            discard btn.OnClicked(fn() void capture($owner, $it2) {
+                OfficeUiChooseRow(owner.Win(), it2)
+            })
+            pick.AddSuffix(btn)
+            g.AddRow(pick.AsWidget())
+            return g
+        }
+        const info = sinty.NewActionRow(cells.Substring(src.Name(), cells.IndexOf(src.Name(), ":", 0) + 1, -1) if strings.StartsWith(src.Name(), "process:") || strings.StartsWith(src.Name(), "org:") else src.Name(), (src.KeyColumn() if src.KeyColumn() != "" else i18n.TrIn("singularity-draw", "Row")) + ": " + it.DataKey())
+        const unlink = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Unlink"))
+        unlink.SetValign(sit.Align.Center)
+        const owner = self.Clone()
+        const it2 = it.Clone()
+        discard unlink.OnClicked(fn() void capture($owner, $it2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Unlink Data"))
+            draw.DataSourcesUnlink(it2)
+            owner.Doc().Commit()
+            owner.RefreshLater()
+        })
+        info.AddSuffix(unlink)
+        g.AddRow(info.AsWidget())
+        var names = cells.TextsOf([i18n.TrIn("singularity-draw", "None")])
+        const ids = values.NewVar<cells.List<String>>(cells.TextsOf([""]), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+        for dg in self.Doc().DataGraphics().Items() {
+            names.Add(dg.Name())
+            ids.Get().Add(dg.IdValue())
+        }
+        var cur = 0
+        for i in range(0, ids.Get().Size(), 1) {
+            if ids.Get().At(i) == it.DataGraphic() {
+                cur = i
+            }
+        }
+        if names.Size() > 1 {
+            const owner2 = self.Clone()
+            const ids2 = ids.Clone()
+            g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Data Graphic"), names.Copy(), cur, NewChoiceCallback(fn(i i32) void capture($owner2, $ids2) {
+                owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Data Graphic"))
+                for x in owner2.Leaves().Items() {
+                    x.SetDataGraphic(ids2.Get().At(i))
+                }
+                owner2.Doc().Commit()
+            })).AsWidget())
+        }
+        return g
+    }
+
+    fn AltTextGroup(self, it draw.Item) sinty.PreferencesGroup {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Alt Text"), i18n.TrIn("singularity-draw", "Describes the shape for screen readers and in exported web pages, PDF and SVG files."))
+        const title = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Title"), "")
+        title.Entry.SetText(it.AltTitle())
+        const owner = self.Clone()
+        const it2 = it.Clone()
+        discard title.Entry.OnActivate(fn() void capture($owner, $it2, title) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Alt Text"))
+            it2.SetAltTitle(cells.Strip(title.Entry.GetText()))
+            owner.Doc().Commit()
+        })
+        const desc = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Description"), "")
+        desc.Entry.SetText(it.AltText())
+        const owner2 = self.Clone()
+        const it3 = it.Clone()
+        discard desc.Entry.OnActivate(fn() void capture($owner2, $it3, desc) {
+            owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Alt Text"))
+            it3.SetAltText(cells.Strip(desc.Entry.GetText()))
+            owner2.Doc().Commit()
+        })
+        g.AddRow(title.AsWidget())
+        g.AddRow(desc.AsWidget())
+        return g
+    }
+
+    fn PointsGroup(self, s draw.Shape) sinty.PreferencesGroup {
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Connection Points"))
+        const row = sinty.NewActionRow(i18n.Fill1(i18n.TrNIn("singularity-draw", "%d point", "%d points", s.Ports().Size()), format.I32(s.Ports().Size())), i18n.TrIn("singularity-draw", "Custom points") if !s.CustomPorts().IsNull() else i18n.TrIn("singularity-draw", "Standard points of the shape"))
+        const editValue = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Edit"))
+        editValue.SetValign(sit.Align.Center)
+        editValue.SetTooltipText(i18n.TrIn("singularity-draw", "Click the outline to add a point, select a point and press Delete to remove it"))
+        const owner = self.Clone()
+        discard editValue.OnClicked(fn() void capture($owner) {
+            owner.Canvas().UseTool(Tool.ConnectionPoint)
+        })
+        row.AddSuffix(editValue)
+        if !s.CustomPorts().IsNull() {
+            const reset = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Reset"))
+            reset.SetValign(sit.Align.Center)
+            const owner2 = self.Clone()
+            const s2 = s.Clone()
+            discard reset.OnClicked(fn() void capture($owner2, $s2) {
+                owner2.Canvas().ResetPorts(s2)
+                owner2.RefreshLater()
+            })
+            row.AddSuffix(reset)
+        }
+        g.AddRow(row.AsWidget())
+        return g
+    }
+
+    fn CalloutGroup(self, s draw.Shape) sinty.PreferencesGroup {
+        const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Callout"))
+        const target = self.Doc().Page().Find(s.CalloutTarget())
+        var what = i18n.TrIn("singularity-draw", "Missing shape")
+        if !target.IsNull() && cells.Strip(target.DisplayText()) != "" {
+            const lines = cells.Split(target.DisplayText(), "\n", 0)
+            what = lines.At(0)
+        } else {
+            if !target.IsNull() {
+                what = self.Describe(target)
+            }
+        }
+        const row = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Attached To"), what)
+        const detach = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Detach"))
+        detach.SetValign(sit.Align.Center)
+        const owner = self.Clone()
+        const s2 = s.Clone()
+        discard detach.OnClicked(fn() void capture($owner, $s2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Detach Callout"))
+            s2.SetCalloutTarget("")
+            owner.Doc().Commit()
+            owner.RefreshLater()
+        })
+        row.AddSuffix(detach)
+        g.AddRow(row.AsWidget())
+        return g
+    }
+
+    fn SmallButton(self, label String, actionValue BubbleAction) sit.Button {
+        const b = sit.NewButtonWithLabel(label)
+        b.SetValign(sit.Align.Center)
+        const actionValue2 = actionValue.Clone()
+        discard b.OnClicked(fn() void capture($actionValue2) {
+            actionValue2.Call()
+        })
+        return b
+    }
+
+    fn SwimlaneGroup(self, sel draw.Shape, pool draw.Shape) sinty.PreferencesGroup {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Cross-Functional Flowchart"), i18n.TrIn("singularity-draw", "Lanes hold the steps of one function; phases split the process in stages."))
+        const lane = draw.SwimlanesIsLane(sel)
+        const lanesRow = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Lanes"), i18n.Fill1(i18n.TrNIn("singularity-draw", "%d lane", "%d lanes", draw.SwimlanesLanes(self.Doc().Page(), pool).Size()), format.I32(draw.SwimlanesLanes(self.Doc().Page(), pool).Size())))
+        const owner = self.Clone()
+        const pool2 = pool.Clone()
+        const sel2 = sel.Clone()
+        lanesRow.AddSuffix(self.SmallButton(i18n.TrIn("singularity-draw", "Add Lane"), NewBubbleAction(fn() void capture($owner, $pool2, lane, $sel2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Add Lane"))
+            const ls = draw.SwimlanesLanes(owner.Doc().Page(), pool2)
+            const idx = ls.IndexOf(sel2) + 1 if lane else ls.Size()
+            const nl = draw.SwimlanesAddLane(owner.Doc(), pool2, idx, i18n.Fill1(i18n.TrIn("singularity-draw", "Function %d"), format.I32(ls.Size() + 1)))
+            owner.Doc().Commit()
+            owner.Canvas().SelectOne(nl.base)
+        })))
+        g.AddRow(lanesRow.AsWidget())
+        if lane {
+            const lr = sinty.NewActionRow(i18n.TrIn("singularity-draw", "This Lane"), "")
+            const owner2 = self.Clone()
+            const sel3 = sel.Clone()
+            lr.AddSuffix(self.SmallButton(i18n.TrIn("singularity-draw", "Up"), NewBubbleAction(fn() void capture($owner2, $sel3) {
+                owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Move Lane"))
+                if draw.SwimlanesMoveLane(owner2.Doc(), sel3, -1) {
+                    owner2.Doc().Commit()
+                } else {
+                    owner2.Doc().Cancel()
+                }
+            })))
+            const owner3 = self.Clone()
+            const sel4 = sel.Clone()
+            lr.AddSuffix(self.SmallButton(i18n.TrIn("singularity-draw", "Down"), NewBubbleAction(fn() void capture($owner3, $sel4) {
+                owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Move Lane"))
+                if draw.SwimlanesMoveLane(owner3.Doc(), sel4, 1) {
+                    owner3.Doc().Commit()
+                } else {
+                    owner3.Doc().Cancel()
+                }
+            })))
+            const owner4 = self.Clone()
+            const sel5 = sel.Clone()
+            const pool3 = pool.Clone()
+            lr.AddSuffix(self.SmallButton(i18n.TrIn("singularity-draw", "Delete"), NewBubbleAction(fn() void capture($owner4, $sel5, $pool3) {
+                owner4.Doc().Begin(i18n.TrIn("singularity-draw", "Delete Lane"))
+                draw.SwimlanesRemoveLane(owner4.Doc(), sel5)
+                owner4.Doc().Commit()
+                owner4.Canvas().SelectOne(pool3.base)
+            })))
+            g.AddRow(lr.AsWidget())
+        }
+        const ph = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Phases"), i18n.Fill1(i18n.TrNIn("singularity-draw", "%d phase", "%d phases", draw.SwimlanesPhases(self.Doc().Page(), pool).Size()), format.I32(draw.SwimlanesPhases(self.Doc().Page(), pool).Size())))
+        const owner2 = self.Clone()
+        const pool3 = pool.Clone()
+        ph.AddSuffix(self.SmallButton(i18n.TrIn("singularity-draw", "Add Phase"), NewBubbleAction(fn() void capture($owner2, $pool3) {
+            owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Add Phase"))
+            discard draw.SwimlanesAddPhase(owner2.Doc(), pool3, i18n.Fill1(i18n.TrIn("singularity-draw", "Phase %d"), format.I32(draw.SwimlanesPhases(owner2.Doc().Page(), pool3).Size() + 1)))
+            owner2.Doc().Commit()
+            owner2.RefreshLater()
+        })))
+        g.AddRow(ph.AsWidget())
+        const orient = cells.TextsOf([i18n.TrIn("singularity-draw", "Horizontal"), i18n.TrIn("singularity-draw", "Vertical")])
+        const owner3 = self.Clone()
+        const pool4 = pool.Clone()
+        g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Orientation"), orient.Copy(), 1 if draw.SwimlanesVertical(pool) else 0, NewChoiceCallback(fn(i i32) void capture($owner3, $pool4) {
+            owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Orientation"))
+            draw.SwimlanesSetOrientation(owner3.Doc(), pool4, i == 1)
+            owner3.Doc().Commit()
+            owner3.RefreshLater()
+        })).AsWidget())
+        return g
+    }
+
+    fn GanttGroup(self, gs draw.GanttShape) sinty.PreferencesGroup {
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Gantt Chart"), i18n.TrIn("singularity-draw", "Dates as YYYY-MM-DD, duration in days (0 for a milestone), predecessors as task numbers."))
+        const scales = cells.TextsOf([i18n.TrIn("singularity-draw", "Days"), i18n.TrIn("singularity-draw", "Weeks"), i18n.TrIn("singularity-draw", "Months")])
+        const scaleIds = cells.TextsOf(["day", "week", "month"])
+        var sc = 1
+        for i in range(0, 3, 1) {
+            if scaleIds.At(i) == gs.Scale() {
+                sc = i
+            }
+        }
+        const owner = self.Clone()
+        const gs2 = gs.Clone()
+        const scaleIds2 = scaleIds.Clone()
+        g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Timescale"), scales.Copy(), sc, NewChoiceCallback(fn(i i32) void capture($owner, $gs2, $scaleIds2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Gantt Chart"))
+            gs2.SetScale(scaleIds2.At(i))
+            owner.Doc().Commit()
+        })).AsWidget())
+        var i = 0
+        while i < gs.Tasks().Size() {
+            const t = gs.Tasks().At(i)
+            const index = i
+            const exp = sinty.NewExpanderRow(format.I32(i + 1) + ". " + t.Name(), i18n.Fill1(i18n.TrIn("singularity-draw", "Milestone on %s"), t.Start()) if t.Milestone() else i18n.Fill3(i18n.TrIn("singularity-draw", "%s, %d days, %d%% done"), t.Start(), format.I32(t.Duration()), format.I32(values.IntOfF64(numeric.Round(t.Progress() * 100.0)))), "")
+            const name = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Task"), "")
+            name.Entry.SetText(t.Name())
+            const owner2 = self.Clone()
+            const gs3 = gs.Clone()
+            const t3 = t.Clone()
+            discard name.Entry.OnActivate(fn() void capture($owner2, $gs3, $t3, name) {
+                const t2 = t3.Clone()
+                owner2.GanttEdit(gs3, NewBubbleAction(fn() void capture($t2, name) {
+                    t2.SetName(name.Entry.GetText())
+                }), false)
+            })
+            const start = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Start"), "")
+            start.Entry.SetText(t.Start())
+            const owner3 = self.Clone()
+            const gs4 = gs.Clone()
+            const t5 = t.Clone()
+            discard start.Entry.OnActivate(fn() void capture($owner3, $gs4, start, $t5) {
+                const t4 = t5.Clone()
+                owner3.GanttEdit(gs4, NewBubbleAction(fn() void capture(start, $t4) {
+                    if !draw.GanttShapeParseDate(start.Entry.GetText()).IsNull() {
+                        t4.SetStart(cells.Strip(start.Entry.GetText()))
+                    }
+                }), false)
+            })
+            const dur = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Duration"), "", 0.0, 3650.0, 1.0, f64.From(t.Duration()))
+            const owner4 = self.Clone()
+            const gs5 = gs.Clone()
+            const t7 = t.Clone()
+            discard dur.Row.OnNotify("value", fn() void capture($owner4, $gs5, $t7, dur) {
+                const t6 = t7.Clone()
+                owner4.GanttEdit(gs5, NewBubbleAction(fn() void capture($t6, dur) {
+                    t6.SetDuration(values.IntOfF64(dur.Spin.GetValue()))
+                }), false)
+            })
+            const prog = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Complete"), "", 0.0, 100.0, 5.0, t.Progress() * 100.0)
+            const owner5 = self.Clone()
+            const gs6 = gs.Clone()
+            const t9 = t.Clone()
+            discard prog.Row.OnNotify("value", fn() void capture($owner5, $gs6, $t9, prog) {
+                const t8 = t9.Clone()
+                owner5.GanttEdit(gs6, NewBubbleAction(fn() void capture($t8, prog) {
+                    t8.SetProgress(prog.Spin.GetValue() / 100.0)
+                }), false)
+            })
+            const deps = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Predecessors"), "")
+            deps.Entry.SetText(t.Depends())
+            const owner6 = self.Clone()
+            const gs7 = gs.Clone()
+            const t11 = t.Clone()
+            discard deps.Entry.OnActivate(fn() void capture($owner6, $gs7, $t11, deps) {
+                const t10 = t11.Clone()
+                owner6.GanttEdit(gs7, NewBubbleAction(fn() void capture($t10, deps) {
+                    t10.SetDepends(deps.Entry.GetText())
+                }), false)
+            })
+            const lvl = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Outline Level"), "", 0.0, 5.0, 1.0, f64.From(t.Level()))
+            const owner7 = self.Clone()
+            const gs8 = gs.Clone()
+            const t13 = t.Clone()
+            discard lvl.Row.OnNotify("value", fn() void capture($owner7, $gs8, $t13, lvl) {
+                const t12 = t13.Clone()
+                owner7.GanttEdit(gs8, NewBubbleAction(fn() void capture($t12, lvl) {
+                    t12.SetLevel(values.IntOfF64(lvl.Spin.GetValue()))
+                }), false)
+            })
+            const rm = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Remove Task"), "")
+            const owner8 = self.Clone()
+            const gs10 = gs.Clone()
+            rm.AddSuffix(self.SmallButton(i18n.TrIn("singularity-draw", "Remove"), NewBubbleAction(fn() void capture($owner8, $gs10, index) {
+                const gs9 = gs10.Clone()
+                owner8.GanttEdit(gs10, NewBubbleAction(fn() void capture($gs9, index) {
+                    discard gs9.Tasks().RemoveAt(index)
+                }), true)
+            })))
+            exp.AddRow(name.AsWidget())
+            exp.AddRow(start.AsWidget())
+            exp.AddRow(dur.AsWidget())
+            exp.AddRow(prog.AsWidget())
+            exp.AddRow(deps.AsWidget())
+            exp.AddRow(lvl.AsWidget())
+            exp.AddRow(rm.AsWidget())
+            g.AddRow(exp.AsWidget())
+            i += 1
+        }
+        const owner2 = self.Clone()
+        const gs4 = gs.Clone()
+        g.AddHeaderSuffix(self.SmallButton(i18n.TrIn("singularity-draw", "Add Task"), NewBubbleAction(fn() void capture($owner2, $gs4) {
+            const gs3 = gs4.Clone()
+            owner2.GanttEdit(gs4, NewBubbleAction(fn() void capture($gs3) {
+                const t = draw.NewGanttTask()
+                t.SetName(i18n.TrIn("singularity-draw", "New Task"))
+                var first = platform.NoDate()
+                var last = platform.NoDate()
+                if gs3.Range(&first, &last) {
+                    t.SetStart(draw.GanttShapeFormatDate(last))
+                } else {
+                    const today = platform.DateTimeNowLocal()
+                    const d = platform.DateOf(today.GetDayOfMonth(), today.GetMonth(), today.GetYear())
+                    t.SetStart(draw.GanttShapeFormatDate(d))
+                }
+                t.SetDuration(5)
+                gs3.Tasks().Add(t.Clone())
+            }), true)
+        })))
+        return g
+    }
+
+    fn GanttEdit(self, gs draw.GanttShape, fnValue BubbleAction, structural bool) void {
+        if self.Updating() return
+        self.Doc().Begin(i18n.TrIn("singularity-draw", "Gantt Chart"))
+        self.Doc().MergePending()
+        fnValue.Call()
+        gs.Schedule()
+        gs.FitHeight()
+        self.Doc().Commit()
+        if structural {
+            self.RefreshLater()
+        }
+    }
+
+    fn BuildPage(self) void {
+        const page = self.Doc().Page()
+        const head = sit.NewLabel(page.Name())
+        head.AddCssClass("title-4")
+        head.SetHalign(sit.Align.Start)
+        self.Content().Append(head)
+        const pg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Page"))
+        const name = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Name"), "")
+        name.Entry.SetText(page.Name())
+        const page2 = page.Clone()
+        const owner = self.Clone()
+        discard name.Entry.OnActivate(fn() void capture(name, $page2, $owner) {
+            const n = cells.Strip(name.Entry.GetText())
+            if n == "" || strings.Equal(n, page2.Name()) return
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Rename Page"))
+            page2.SetName(strings.Copy(n))
+            owner.Doc().Commit()
+            owner.Doc().EmitPagesChanged()
+        })
+        pg.AddRow(name.AsWidget())
+        const sizes = cells.TextsOf([i18n.TrIn("singularity-draw", "A4"), i18n.TrIn("singularity-draw", "A3"), i18n.TrIn("singularity-draw", "A5"), i18n.TrIn("singularity-draw", "Letter"), i18n.TrIn("singularity-draw", "Legal"), i18n.TrIn("singularity-draw", "Tabloid"), i18n.TrIn("singularity-draw", "Screen 16:9"), i18n.TrIn("singularity-draw", "Custom")])
+        const ws = cells.RealsOf([793.7, 1122.52, 559.37, 816.0, 816.0, 1056.0, 1280.0])
+        const hs = cells.RealsOf([1122.52, 1587.4, 793.7, 1056.0, 1344.0, 1632.0, 720.0])
+        const shortside = numeric.Min(page.Width(), page.Height())
+        const longside = numeric.Max(page.Width(), page.Height())
+        var cur = sizes.Size() - 1
+        for i in range(0, ws.Size(), 1) {
+            if numeric.Abs(numeric.Min(ws.At(i), hs.At(i)) - shortside) < 1.0 && numeric.Abs(numeric.Max(ws.At(i), hs.At(i)) - longside) < 1.0 {
+                cur = i
+            }
+        }
+        const ws2 = ws.Clone()
+        const page3 = page.Clone()
+        const owner2 = self.Clone()
+        const hs2 = hs.Clone()
+        pg.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Size"), sizes.Copy(), cur, NewChoiceCallback(fn(i i32) void capture($ws2, $page3, $owner2, $hs2) {
+            if i >= ws2.Size() return
+            const land = page3.Width() > page3.Height()
+            owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Page Size"))
+            page3.SetWidth(numeric.Max(ws2.At(i), hs2.At(i)) if land else numeric.Min(ws2.At(i), hs2.At(i)))
+            page3.SetHeight(numeric.Min(ws2.At(i), hs2.At(i)) if land else numeric.Max(ws2.At(i), hs2.At(i)))
+            owner2.Doc().Commit()
+            owner2.Refresh()
+        })).AsWidget())
+        const orient = cells.TextsOf([i18n.TrIn("singularity-draw", "Portrait"), i18n.TrIn("singularity-draw", "Landscape")])
+        const page4 = page.Clone()
+        const owner3 = self.Clone()
+        pg.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Orientation"), orient.Copy(), 1 if page.Width() > page.Height() else 0, NewChoiceCallback(fn(i i32) void capture($page4, $owner3) {
+            const land = i == 1
+            if land == page4.Width() > page4.Height() return
+            owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Orientation"))
+            const w = page4.Width()
+            page4.SetWidth(page4.Height())
+            page4.SetHeight(w)
+            owner3.Doc().Commit()
+        })).AsWidget())
+        const u = self.UnitPx()
+        const owner4 = self.Clone()
+        const page5 = page.Clone()
+        pg.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Width"), 10.0, 100000.0, 1.0, page.Width() / u, 2, NewSpinCallback(fn(v f64) void capture($owner4, $page5, u) {
+            owner4.Doc().Begin(i18n.TrIn("singularity-draw", "Page Size"))
+            owner4.Doc().MergePending()
+            page5.SetWidth(v * u)
+            owner4.Doc().Commit()
+        })).AsWidget())
+        const owner5 = self.Clone()
+        const page6 = page.Clone()
+        pg.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Height"), 10.0, 100000.0, 1.0, page.Height() / u, 2, NewSpinCallback(fn(v f64) void capture($owner5, $page6, u) {
+            owner5.Doc().Begin(i18n.TrIn("singularity-draw", "Page Size"))
+            owner5.Doc().MergePending()
+            page6.SetHeight(v * u)
+            owner5.Doc().Commit()
+        })).AsWidget())
+        const owner6 = self.Clone()
+        const page7 = page.Clone()
+        pg.AddRow(self.ColorRow(i18n.TrIn("singularity-draw", "Background"), page.Background(), true, NewColorCallback(fn(c String) void capture($owner6, $page7) {
+            owner6.Doc().Begin(i18n.TrIn("singularity-draw", "Background"))
+            page7.SetBackground(strings.Copy(c))
+            owner6.Doc().Commit()
+        })).AsWidget())
+        const fit = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Fit Page to Drawing"), i18n.TrIn("singularity-draw", "Resize the page around everything on it."))
+        const fitBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Fit"))
+        fitBtn.SetValign(sit.Align.Center)
+        const owner7 = self.Clone()
+        discard fitBtn.OnClicked(fn() void capture($owner7) {
+            owner7.Win().Run("fit-page-to-drawing")
+        })
+        fit.AddSuffix(fitBtn)
+        pg.AddRow(fit.AsWidget())
+        self.Content().Append(pg.AsWidget())
+        const grid = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Grid and Guides"))
+        const owner8 = self.Clone()
+        grid.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Show Grid"), self.Canvas().ShowGrid(), NewToggleCallback(fn(on bool) void capture($owner8) {
+            owner8.Win().SetToggle("show-grid", on)
+        })).AsWidget())
+        const owner9 = self.Clone()
+        grid.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Snap to Grid"), self.Canvas().SnapGrid(), NewToggleCallback(fn(on bool) void capture($owner9) {
+            owner9.Win().SetToggle("snap-grid", on)
+        })).AsWidget())
+        const owner10 = self.Clone()
+        grid.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Smart Guides"), self.Canvas().SnapObjects(), NewToggleCallback(fn(on bool) void capture($owner10) {
+            owner10.Win().SetToggle("snap-objects", on)
+        })).AsWidget())
+        const owner11 = self.Clone()
+        grid.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Grid Size"), 2.0, 200.0, 1.0, self.Doc().GridSize(), 0, NewSpinCallback(fn(v f64) void capture($owner11) {
+            owner11.Doc().SetGridSize(v)
+            owner11.Doc().SetModified(true)
+            owner11.Canvas().base().QueueDraw()
+        })).AsWidget())
+        const unitLabels = cells.TextsOf([i18n.TrIn("singularity-draw", "Pixels"), i18n.TrIn("singularity-draw", "Millimeters"), i18n.TrIn("singularity-draw", "Centimeters"), i18n.TrIn("singularity-draw", "Inches"), i18n.TrIn("singularity-draw", "Points")])
+        const unitIds = cells.TextsOf(["px", "mm", "cm", "in", "pt"])
+        var ucur = 0
+        for i in range(0, unitIds.Size(), 1) {
+            if unitIds.At(i) == self.Doc().Units() {
+                ucur = i
+            }
+        }
+        const owner12 = self.Clone()
+        const unitIds2 = unitIds.Clone()
+        grid.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Units"), unitLabels.Copy(), ucur, NewChoiceCallback(fn(i i32) void capture($owner12, $unitIds2) {
+            owner12.Doc().SetUnits(unitIds2.At(i))
+            owner12.Doc().SetModified(true)
+            owner12.Win().UnitsChanged()
+            owner12.Refresh()
+        })).AsWidget())
+        self.Content().Append(grid.AsWidget())
+        self.Content().Append(self.BackgroundGroup().AsWidget())
+        self.Content().Append(self.ScaleGroup().AsWidget())
+        self.Content().Append(self.JumpsGroup().AsWidget())
+        self.Content().Append(self.PrintGroup().AsWidget())
+        self.Content().Append(self.LayersGroup().AsWidget())
+    }
+
+    fn BackgroundGroup(self) sinty.PreferencesGroup {
+        const page = self.Doc().Page()
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Background Page"), i18n.TrIn("singularity-draw", "A background page shows behind the pages that use it, like a letterhead or a title block."))
+        const owner = self.Clone()
+        const page2 = page.Clone()
+        g.AddRow(self.SwitchRow(i18n.TrIn("singularity-draw", "Use as Background Page"), page.IsBackground(), NewToggleCallback(fn(on bool) void capture($owner, $page2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Background Page"))
+            page2.SetIsBackground(on)
+            if on {
+                page2.SetBackPage("")
+                for p in owner.Doc().Pages().Items() {
+                    if strings.Equal(p.BackPage(), page2.IdValue()) && !on {
+                        p.SetBackPage("")
+                    }
+                }
+            } else {
+                for p in owner.Doc().Pages().Items() {
+                    if strings.Equal(p.BackPage(), page2.IdValue()) {
+                        p.SetBackPage("")
+                    }
+                }
+            }
+            owner.Doc().Commit()
+            owner.Doc().EmitPagesChanged()
+            owner.RefreshLater()
+        })).AsWidget())
+        if !page.IsBackground() {
+            var names = cells.TextsOf([i18n.TrIn("singularity-draw", "None")])
+            const ids = values.NewVar<cells.List<String>>(cells.TextsOf([""]), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+            for p in self.Doc().Pages().Items() {
+                if !p.IsBackground() || p.Same(page) continue
+                names.Add(p.Name())
+                ids.Get().Add(p.IdValue())
+            }
+            var cur = 0
+            for i in range(0, ids.Get().Size(), 1) {
+                if ids.Get().At(i) == page.BackPage() {
+                    cur = i
+                }
+            }
+            if names.Size() > 1 {
+                const owner2 = self.Clone()
+                const page3 = page.Clone()
+                const ids2 = ids.Clone()
+                g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Background"), names.Copy(), cur, NewChoiceCallback(fn(i i32) void capture($owner2, $page3, $ids2) {
+                    owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Background Page"))
+                    page3.SetBackPage(ids2.Get().At(i))
+                    owner2.Doc().Commit()
+                })).AsWidget())
+            }
+            const add = sinty.NewActionRow(i18n.TrIn("singularity-draw", "New Background Page"), i18n.TrIn("singularity-draw", "Create a background page and assign it here."))
+            const btn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Create"))
+            btn.SetValign(sit.Align.Center)
+            const owner2 = self.Clone()
+            discard btn.OnClicked(fn() void capture($owner2) {
+                owner2.Win().Run("new-background-page")
+            })
+            add.AddSuffix(btn)
+            g.AddRow(add.AsWidget())
+        }
+        return g
+    }
+
+    fn ScaleGroup(self) sinty.PreferencesGroup {
+        const page = self.Doc().Page()
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Drawing Scale"), i18n.TrIn("singularity-draw", "Measure the page in real-world units, for floor plans and technical drawings."))
+        const presets = cells.TextsOf([i18n.TrIn("singularity-draw", "No Scale"), "1:10", "1:20", "1:50", "1:100", "1:200", "1:500", i18n.TrIn("singularity-draw", "1 cm = 1 m"), i18n.TrIn("singularity-draw", "1/4 in = 1 ft"), i18n.TrIn("singularity-draw", "1/8 in = 1 ft"), i18n.TrIn("singularity-draw", "Custom")])
+        var cur = 0
+        if page.HasScale() {
+            cur = presets.Size() - 1
+            const r = page.ScaleRatio()
+            const ratios = cells.RealsOf([10.0, 20.0, 50.0, 100.0, 200.0, 500.0])
+            for i in range(0, ratios.Size(), 1) {
+                if numeric.Abs(r - ratios.At(i)) < 1e-6 && page.ScaleUnits() == "m" {
+                    cur = i + 1
+                }
+            }
+            if numeric.Abs(r - 100.0) < 1e-6 && page.ScaleUnits() == "m" && page.ScalePaperUnits() == "cm" && page.ScalePaper() == 1.0 && page.ScaleWorld() == 1.0 {
+                cur = 7
+            }
+            if numeric.Abs(r - 48.0) < 1e-6 && page.ScaleUnits() == "ft" {
+                cur = 8
+            }
+            if numeric.Abs(r - 96.0) < 1e-6 && page.ScaleUnits() == "ft" {
+                cur = 9
+            }
+        }
+        const owner = self.Clone()
+        const page2 = page.Clone()
+        g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Scale"), presets.Copy(), cur, NewChoiceCallback(fn(i i32) void capture($owner, $page2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Drawing Scale"))
+            if i == 0 {
+                page2.SetScaleUnits("")
+            }
+            if i == 7 {
+                page2.SetScalePaper(1.0)
+                page2.SetScalePaperUnits("cm")
+                page2.SetScaleWorld(1.0)
+                page2.SetScaleUnits("m")
+            }
+            if i == 8 || i == 9 {
+                page2.SetScalePaper(0.25 if i == 8 else 0.125)
+                page2.SetScalePaperUnits("in")
+                page2.SetScaleWorld(1.0)
+                page2.SetScaleUnits("ft")
+            }
+            if i == 10 {
+                if !page2.HasScale() {
+                    page2.SetScalePaper(1.0)
+                    page2.SetScalePaperUnits("cm")
+                    page2.SetScaleWorld(1.0)
+                    page2.SetScaleUnits("m")
+                }
+            }
+            if i != 0 && i != 7 && i != 8 && i != 9 && i != 10 {
+                const ratios = cells.RealsOf([10.0, 20.0, 50.0, 100.0, 200.0, 500.0])
+                page2.SetScalePaper(1.0)
+                page2.SetScalePaperUnits("mm")
+                page2.SetScaleWorld(ratios.At(i - 1) / 1000.0)
+                page2.SetScaleUnits("m")
+            }
+            owner.Doc().Commit()
+            owner.Win().UnitsChanged()
+            owner.RefreshLater()
+        })).AsWidget())
+        if page.HasScale() {
+            const units = cells.TextsOf(["mm", "cm", "m", "km", "in", "ft", "yd", "mi"])
+            const unitNames = cells.TextsOf([i18n.TrIn("singularity-draw", "Millimeters"), i18n.TrIn("singularity-draw", "Centimeters"), i18n.TrIn("singularity-draw", "Meters"), i18n.TrIn("singularity-draw", "Kilometers"), i18n.TrIn("singularity-draw", "Inches"), i18n.TrIn("singularity-draw", "Feet"), i18n.TrIn("singularity-draw", "Yards"), i18n.TrIn("singularity-draw", "Miles")])
+            var pu = 1
+            var wu = 2
+            for i in range(0, units.Size(), 1) {
+                if units.At(i) == page.ScalePaperUnits() {
+                    pu = i
+                }
+                if units.At(i) == page.ScaleUnits() {
+                    wu = i
+                }
+            }
+            const owner2 = self.Clone()
+            const page3 = page.Clone()
+            g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Page Length"), 0.001, 10000.0, 0.1, page.ScalePaper(), 3, NewSpinCallback(fn(v f64) void capture($owner2, $page3) {
+                owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Drawing Scale"))
+                owner2.Doc().MergePending()
+                page3.SetScalePaper(v)
+                owner2.Doc().Commit()
+                owner2.Win().UnitsChanged()
+            })).AsWidget())
+            const owner3 = self.Clone()
+            const page4 = page.Clone()
+            const units2 = units.Clone()
+            g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Page Units"), unitNames.Copy(), pu, NewChoiceCallback(fn(i i32) void capture($owner3, $page4, $units2) {
+                owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Drawing Scale"))
+                page4.SetScalePaperUnits(units2.At(i))
+                owner3.Doc().Commit()
+                owner3.Win().UnitsChanged()
+            })).AsWidget())
+            const owner4 = self.Clone()
+            const page5 = page.Clone()
+            g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Real Length"), 0.001, 1000000.0, 1.0, page.ScaleWorld(), 3, NewSpinCallback(fn(v f64) void capture($owner4, $page5) {
+                owner4.Doc().Begin(i18n.TrIn("singularity-draw", "Drawing Scale"))
+                owner4.Doc().MergePending()
+                page5.SetScaleWorld(v)
+                owner4.Doc().Commit()
+                owner4.Win().UnitsChanged()
+            })).AsWidget())
+            const owner5 = self.Clone()
+            const page6 = page.Clone()
+            const units3 = units.Clone()
+            g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Real Units"), unitNames.Copy(), wu, NewChoiceCallback(fn(i i32) void capture($owner5, $page6, $units3) {
+                owner5.Doc().Begin(i18n.TrIn("singularity-draw", "Drawing Scale"))
+                page6.SetScaleUnits(units3.At(i))
+                owner5.Doc().Commit()
+                owner5.Win().UnitsChanged()
+            })).AsWidget())
+        }
+        return g
+    }
+
+    fn JumpsGroup(self) sinty.PreferencesGroup {
+        const page = self.Doc().Page()
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Line Jumps"), i18n.TrIn("singularity-draw", "Where connectors cross, one of them hops over the other."))
+        const styles = cells.TextsOf([i18n.TrIn("singularity-draw", "None"), i18n.TrIn("singularity-draw", "Arc"), i18n.TrIn("singularity-draw", "Gap"), i18n.TrIn("singularity-draw", "Square")])
+        const owner = self.Clone()
+        const page2 = page.Clone()
+        g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Style"), styles.Copy(), page.JumpStyle().Value(), NewChoiceCallback(fn(i i32) void capture($owner, $page2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Line Jumps"))
+            page2.SetJumpStyle(draw.JumpStyleOf(i))
+            owner.Doc().Commit()
+            owner.RefreshLater()
+        })).AsWidget())
+        if page.JumpStyle() != draw.JumpStyle.None {
+            const dirs = cells.TextsOf([i18n.TrIn("singularity-draw", "Horizontal Lines"), i18n.TrIn("singularity-draw", "Vertical Lines")])
+            const owner2 = self.Clone()
+            const page3 = page.Clone()
+            g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Jumps On"), dirs.Copy(), 1 if page.JumpsVertical() else 0, NewChoiceCallback(fn(i i32) void capture($owner2, $page3) {
+                owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Line Jumps"))
+                page3.SetJumpsVertical(i == 1)
+                owner2.Doc().Commit()
+            })).AsWidget())
+            const owner3 = self.Clone()
+            const page4 = page.Clone()
+            g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Size"), 0.5, 4.0, 0.25, page.JumpSize(), 2, NewSpinCallback(fn(v f64) void capture($owner3, $page4) {
+                owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Line Jumps"))
+                owner3.Doc().MergePending()
+                page4.SetJumpSize(v)
+                owner3.Doc().Commit()
+            })).AsWidget())
+        }
+        return g
+    }
+
+    fn PrintGroup(self) sinty.PreferencesGroup {
+        const page = self.Doc().Page()
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Printing"), i18n.TrIn("singularity-draw", "Large pages can be printed at their real size across several sheets."))
+        const modes = cells.TextsOf([i18n.TrIn("singularity-draw", "Fit on One Sheet"), i18n.TrIn("singularity-draw", "Actual Size"), i18n.TrIn("singularity-draw", "Across Sheets")])
+        const cur = 2 if page.PrintTilesX() > 0 else (1 if page.PrintZoom() > 0.0 else 0)
+        const owner = self.Clone()
+        const page2 = page.Clone()
+        g.AddRow(self.ChoiceRow(i18n.TrIn("singularity-draw", "Print"), modes.Copy(), cur, NewChoiceCallback(fn(i i32) void capture($owner, $page2) {
+            owner.Doc().Begin(i18n.TrIn("singularity-draw", "Print Setup"))
+            page2.SetPrintTilesX(2 if i == 2 else 0)
+            page2.SetPrintTilesY(1 if i == 2 else 0)
+            page2.SetPrintZoom(1.0 if i == 1 else 0.0)
+            owner.Doc().Commit()
+            owner.RefreshLater()
+        })).AsWidget())
+        if page.PrintTilesX() > 0 {
+            const owner2 = self.Clone()
+            const page3 = page.Clone()
+            g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Sheets Across"), 1.0, 20.0, 1.0, f64.From(page.PrintTilesX()), 0, NewSpinCallback(fn(v f64) void capture($owner2, $page3) {
+                owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Print Setup"))
+                owner2.Doc().MergePending()
+                page3.SetPrintTilesX(values.IntOfF64(v))
+                owner2.Doc().Commit()
+            })).AsWidget())
+            const owner3 = self.Clone()
+            const page4 = page.Clone()
+            g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Sheets Down"), 1.0, 20.0, 1.0, f64.From(numeric.MaxInt(page.PrintTilesY(), 1)), 0, NewSpinCallback(fn(v f64) void capture($owner3, $page4) {
+                owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Print Setup"))
+                owner3.Doc().MergePending()
+                page4.SetPrintTilesY(values.IntOfF64(v))
+                owner3.Doc().Commit()
+            })).AsWidget())
+        } else {
+            if page.PrintZoom() > 0.0 {
+                const owner2 = self.Clone()
+                const page3 = page.Clone()
+                g.AddRow(self.SpinRow(i18n.TrIn("singularity-draw", "Zoom"), 10.0, 400.0, 5.0, page.PrintZoom() * 100.0, 0, NewSpinCallback(fn(v f64) void capture($owner2, $page3) {
+                    owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Print Setup"))
+                    owner2.Doc().MergePending()
+                    page3.SetPrintZoom(v / 100.0)
+                    owner2.Doc().Commit()
+                })).AsWidget())
+            }
+        }
+        return g
+    }
+
+    fn LayersGroup(self) sinty.PreferencesGroup {
+        const page = self.Doc().Page()
+        const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Layers"), i18n.TrIn("singularity-draw", "New shapes go on the active layer."))
+        const add = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add Layer"))
+        add.SetValign(sit.Align.Center)
+        const owner = self.Clone()
+        discard add.OnClicked(fn() void capture($owner) {
+            owner.Win().Run("add-layer")
+        })
+        g.AddHeaderSuffix(add)
+        for i in range(page.Layers().Size() - 1, 0 - 1, -1) {
+            const layer = page.Layers().At(i)
+            var count = 0
+            for it in page.Items().Items() {
+                if page.LayerOf(it).Same(layer) {
+                    count += 1
+                }
+            }
+            const row = sinty.NewActionRow(layer.Name(), i18n.Fill1(i18n.TrIn("singularity-draw", "Active, %d objects"), format.I32(count)) if layer.IdValue() == page.ActiveLayer() else i18n.Fill1(i18n.TrNIn("singularity-draw", "%d object", "%d objects", count), format.I32(count)))
+            const eye = sit.NewToggleButton()
+            eye.SetIconName("view-reveal-symbolic" if layer.Visible() else "view-conceal-symbolic")
+            eye.SetActive(layer.Visible())
+            eye.AddCssClass("flat")
+            eye.SetValign(sit.Align.Center)
+            eye.SetTooltipText(i18n.TrIn("singularity-draw", "Visible"))
+            const owner2 = self.Clone()
+            const layer2 = layer.Clone()
+            discard eye.OnToggled(fn() void capture($owner2, $layer2, eye) {
+                if owner2.Updating() return
+                owner2.Doc().Begin(i18n.TrIn("singularity-draw", "Layer Visibility"))
+                layer2.SetVisible(eye.GetActive())
+                owner2.Doc().Commit()
+                owner2.Refresh()
+            })
+            const lockBtn = sit.NewToggleButton()
+            lockBtn.SetIconName("changes-prevent-symbolic" if layer.Locked() else "changes-allow-symbolic")
+            lockBtn.SetActive(layer.Locked())
+            lockBtn.AddCssClass("flat")
+            lockBtn.SetValign(sit.Align.Center)
+            lockBtn.SetTooltipText(i18n.TrIn("singularity-draw", "Locked"))
+            const owner3 = self.Clone()
+            const layer3 = layer.Clone()
+            discard lockBtn.OnToggled(fn() void capture($owner3, $layer3, lockBtn) {
+                if owner3.Updating() return
+                owner3.Doc().Begin(i18n.TrIn("singularity-draw", "Lock Layer"))
+                layer3.SetLocked(lockBtn.GetActive())
+                owner3.Doc().Commit()
+                owner3.Refresh()
+            })
+            const more = sit.NewButtonFromIconName("view-more-symbolic")
+            more.AddCssClass("flat")
+            more.SetValign(sit.Align.Center)
+            more.SetTooltipText(i18n.TrIn("singularity-draw", "Layer Options"))
+            const owner4 = self.Clone()
+            const layer4 = layer.Clone()
+            discard more.OnClicked(fn() void capture($owner4, $layer4, more) {
+                owner4.Win().LayerMenu(layer4, more.AsWidget())
+            })
+            row.AddSuffix(eye)
+            row.AddSuffix(lockBtn)
+            row.AddSuffix(more)
+            const page2 = page.Clone()
+            const layer5 = layer.Clone()
+            const owner5 = self.Clone()
+            discard row.OnActivated(fn() void capture($page2, $layer5, $owner5) {
+                page2.SetActiveLayer(layer5.IdValue())
+                owner5.Refresh()
+            })
+            g.AddRow(row.AsWidget())
+        }
+        return g
+    }
+}
+
+fn NoInspector() Inspector { Inspector { native = .None cell = cells.NullCell<inspectorData>() } }
+
+fn inspectorFields() inspectorData {
+
+    inspectorData {
+        win = NoDrawWindow()
+        content = .None
+        scroll = .None
+        updating = false
+        refreshId = 0
+        lastEmpty = true
+    }
+}
+
+fn freshInspector() Inspector {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    Inspector { native = .Some(base) cell = cells.NewCell(inspectorFields()) }
+}
+
+fn NewInspector(win DrawWindow) Inspector {
+    const made = freshInspector()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetWin(win.Clone())
+    made.base().AddCssClass("draw-inspector")
+    made.base().SetSizeRequest(300, -1)
+    made.base().SetHexpand(false)
+    made.SetScroll(sit.NewScrolledWindow())
+    const policy = made.Scroll().GetPolicy()
+    made.Scroll().SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    made.Scroll().SetVexpand(true)
+    made.Scroll().SetHexpand(false)
+    made.Scroll().SetPropagateNaturalWidth(false)
+    made.SetContent(sit.NewBox(sit.Orientation.Vertical, 18))
+    made.Content().SetMarginStart(14)
+    made.Content().SetMarginEnd(14)
+    made.Content().SetMarginTop(12)
+    made.Content().SetMarginBottom(24)
+    made.Scroll().SetChild(made.Content())
+    made.base().Append(made.Scroll())
+    made
+}
+
+fn InspectorFillLabels() cells.List<String> {
+    return cells.TextsOf([i18n.TrIn("singularity-draw", "None"), i18n.TrIn("singularity-draw", "Solid"), i18n.TrIn("singularity-draw", "Linear Gradient"), i18n.TrIn("singularity-draw", "Radial Gradient")])
+}
+
+fn InspectorDashLabels() cells.List<String> {
+    return cells.TextsOf([i18n.TrIn("singularity-draw", "Solid"), i18n.TrIn("singularity-draw", "Dashed"), i18n.TrIn("singularity-draw", "Dotted"), i18n.TrIn("singularity-draw", "Dash Dot"), i18n.TrIn("singularity-draw", "Long Dash"), i18n.TrIn("singularity-draw", "Dash Dot Dot")])
+}
+
+fn InspectorArrowLabels() cells.List<String> {
+    return cells.TextsOf([i18n.TrIn("singularity-draw", "None"), i18n.TrIn("singularity-draw", "Filled Triangle"), i18n.TrIn("singularity-draw", "Open Arrow"), i18n.TrIn("singularity-draw", "Stealth"), i18n.TrIn("singularity-draw", "Hollow Triangle"), i18n.TrIn("singularity-draw", "Filled Diamond"), i18n.TrIn("singularity-draw", "Hollow Diamond"), i18n.TrIn("singularity-draw", "Filled Circle"), i18n.TrIn("singularity-draw", "Hollow Circle"), i18n.TrIn("singularity-draw", "Bar"), i18n.TrIn("singularity-draw", "Crow's Foot"), i18n.TrIn("singularity-draw", "One")])
+}
+
+fn InspectorArrowIndex(k draw.ArrowKind) i32 {
+    const all = draw.ArrowKindAll()
+    for i in range(0, all.Size(), 1) {
+        if all.At(i) == k return i
+    }
+    return 0
+}

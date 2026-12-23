@@ -1,0 +1,287 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.values
+import sit
+import std.text as strings
+
+struct richTextData {
+    made bool
+}
+
+struct RichText implements cells.Handle<RichText> {
+    cell cells.Cell<richTextData>
+
+    fn Clone(self) RichText { RichText { cell = self.cell.Clone() } }
+
+    fn Same(self, other RichText) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoRichText() RichText { RichText { cell = cells.NullCell<richTextData>() } }
+
+fn richTextFields() richTextData {
+
+    richTextData {
+        made = true
+    }
+}
+
+fn freshRichText() RichText {
+
+    RichText { cell = cells.NewCell(richTextFields()) }
+}
+
+fn NewRichText() RichText {
+    const made = freshRichText()
+    made
+}
+
+@threadlocal
+var richTextZoomKept f64 = 1.0
+
+fn RichTextZoom() f64 { richTextZoomKept.With(fn(value f64) f64 { value }) }
+
+fn SetRichTextZoom(fresh f64) void {
+    richTextZoomKept.Edit(fn(&value f64) void capture(fresh) { value = fresh })
+}
+
+fn RichTextSetup(buffer sit.TextBuffer) void {
+    const table = buffer.GetTagTable()
+    if !table.Lookup("bold").IsNone() return
+    const tag = buffer.CreateTag("bold")
+    tag.SetNumberProperty("weight", sit.FontWeight.Bold)
+    const tag2 = buffer.CreateTag("italic")
+    tag2.SetNumberProperty("style", sit.FontStyle.Italic)
+    const tag3 = buffer.CreateTag("underline")
+    tag3.SetNumberProperty("underline", "single")
+    const tag4 = buffer.CreateTag("strike")
+    tag4.SetBoolProperty("strikethrough", true)
+    const tag5 = buffer.CreateTag("big")
+    tag5.SetNumberProperty("scale", 1.3)
+}
+
+fn RichTextToggle(buffer sit.TextBuffer, name String) void {
+    RichTextSetup(buffer)
+    var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    const selection = sinty.TextSelection(buffer)
+    a = selection.Start
+    b = selection.End
+    if !selection.Any return
+    const tag = buffer.GetTagTable().Lookup(name)
+    if tag.IsNone() return
+    var all = true
+    const it = a
+    while sit.TextIterCompare(it, b) < 0 {
+        if !sinty.TextIterHasTag(it, tag) {
+            all = false
+            break
+        }
+        const step = sit.TextIterForwardChar(it)
+        it = step.At
+    }
+    if all {
+        sit.TextBufferRemoveTag(buffer, tag, a, b)
+    } else {
+        sit.TextBufferApplyTag(buffer, tag, a, b)
+    }
+}
+
+fn RichTextValueTag(buffer sit.TextBuffer, prefix String, valueValue String) sit.TextTag {
+    const name = prefix + valueValue
+    var tag = buffer.GetTagTable().Lookup(name)
+    if !tag.IsNone() return values.Must(tag)
+    if prefix == "fg:" {
+        const c = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.0 }
+        const parsed = sit.ParseRgba(valueValue)
+        match parsed {
+            Some(color): { c = color }
+            None: {}
+        }
+        discard parsed.IsSome()
+        const tag2 = buffer.CreateTag(name)
+        tag2.SetNumberProperty("foreground-rgba", c)
+        tag = .Some(tag2)
+    }
+    if prefix == "fam:" {
+        const tag2 = buffer.CreateTag(name)
+        tag2.SetStringProperty("family", valueValue)
+        tag = .Some(tag2)
+    }
+    if prefix != "fg:" && prefix != "fam:" {
+        const tag2 = buffer.CreateTag(name)
+        tag2.SetNumberProperty("size-points", values.ParseReal(valueValue) * RichTextZoom())
+        tag = .Some(tag2)
+    }
+    return values.Must(tag)
+}
+
+fn RichTextClearPrefix(buffer sit.TextBuffer, prefix String, a sit.TextIter, b sit.TextIter) void {
+    const doomed = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value }, fn(left sit.TextTag, right sit.TextTag) bool { false })
+    const prefix2 = strings.Copy(prefix)
+    const doomed2 = doomed.Clone()
+    buffer.GetTagTable().Foreach(fn(t sit.TextTag) void capture($prefix2, $doomed2) {
+        if !false && strings.StartsWith(t.GetName(), prefix2) {
+            doomed2.Add(t)
+        }
+    })
+    for t in doomed.Items() {
+        sit.TextBufferRemoveTag(buffer, t, a, b)
+    }
+}
+
+fn RichTextApplyValue(buffer sit.TextBuffer, prefix String, valueValue String) bool {
+    RichTextSetup(buffer)
+    var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    const selection = sinty.TextSelection(buffer)
+    a = selection.Start
+    b = selection.End
+    if !selection.Any return false
+    RichTextClearPrefix(buffer, prefix, a, b)
+    if valueValue != "" {
+        sit.TextBufferApplyTag(buffer, RichTextValueTag(buffer, prefix, valueValue), a, b)
+    }
+    return true
+}
+
+fn RichTextSetColor(buffer sit.TextBuffer, color String) bool {
+    return RichTextApplyValue(buffer, "fg:", "" if color == "" else draw.RgbHex(color))
+}
+
+fn RichTextSetFamily(buffer sit.TextBuffer, family String) bool {
+    return RichTextApplyValue(buffer, "fam:", family)
+}
+
+fn RichTextSetSize(buffer sit.TextBuffer, pt f64) bool {
+    return RichTextApplyValue(buffer, "sz:", draw.FmtSize(pt) if pt > 0.0 else "")
+}
+
+fn RichTextReadFormat(it sit.TextIter, r draw.TextRun) void {
+    const found = sit.TextIterTags(it)
+    const each = cells.NewList<sit.TextTag>(fn(value sit.TextTag) sit.TextTag { value })
+    for at in range(0, found.Len()) {
+        const taken = found.At(at, fn(value sit.TextTag) sit.TextTag { value }) else { break }
+        each.Add(taken)
+    }
+    for t in each.Items() {
+        const n = t.GetName()
+        if false continue
+        if n == "bold" {
+            r.SetBold(true)
+        }
+        if n == "italic" {
+            r.SetItalic(true)
+        }
+        if n == "underline" {
+            r.SetUnderline(true)
+        }
+        if n == "strike" {
+            r.SetStrike(true)
+        }
+        if n == "big" {
+            r.SetBig(true)
+        }
+        if n != "bold" && n != "italic" && n != "underline" && n != "strike" && n != "big" {
+            if strings.StartsWith(n, "fg:") {
+                r.SetColor(cells.Substring(n, 3, -1))
+            } else {
+                if strings.StartsWith(n, "fam:") {
+                    r.SetFamily(cells.Substring(n, 4, -1))
+                } else {
+                    if strings.StartsWith(n, "sz:") {
+                        r.SetSize(values.ParseReal(cells.Substring(n, 3, -1)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn RichTextRuns(buffer sit.TextBuffer) cells.List<draw.TextRun> {
+    RichTextSetup(buffer)
+    const list = cells.Handles<draw.TextRun>()
+    var it = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    it = sit.TextBufferIterAtOffset(buffer, 0)
+    while !sit.TextIterIsEnd(it) {
+        const r = draw.NewTextRun("")
+        RichTextReadFormat(it, r)
+        r.SetText(cells.CharText(sit.TextIterChar(it)))
+        if list.Size() > 0 && list.At(list.Size() - 1).SameFormat(r) {
+            const held = list.At(list.Size() - 1)
+            held.SetText(held.Text() + r.Text())
+        } else {
+            list.Add(r.Clone())
+        }
+        const step = sit.TextIterForwardChar(it)
+        it = step.At
+    }
+    return list
+}
+
+fn RichTextSelectionFormat(buffer sit.TextBuffer) draw.TextRun {
+    var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+    const selection = sinty.TextSelection(buffer)
+    a = selection.Start
+    b = selection.End
+    if !selection.Any {
+        a = sit.TextBufferIterAtMark(buffer, buffer.GetInsert())
+        if sit.TextIterOffset(a) != 0 {
+            const step = sit.TextIterBackwardChar(a)
+            a = step.At
+        }
+    }
+    const r = draw.NewTextRun("")
+    RichTextReadFormat(a, r)
+    return r
+}
+
+fn RichTextToMarkup(buffer sit.TextBuffer) String {
+    return draw.MarkupFrom(RichTextRuns(buffer), sit.TextBufferText(buffer))
+}
+
+fn RichTextLoad(buffer sit.TextBuffer, markupValue String) void {
+    RichTextSetup(buffer)
+    const list = draw.RichRunsParse(markupValue)
+    buffer.SetText(draw.PlainText(list), -1)
+    var pos = 0
+    for r in list.Items() {
+        const n = cells.CharCount(r.Text())
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        a = sit.TextBufferIterAtOffset(buffer, pos)
+        b = sit.TextBufferIterAtOffset(buffer, pos + n)
+        pos += n
+        if r.Bold() {
+            sit.TextBufferApplyTagByName(buffer, "bold", a, b)
+        }
+        if r.Italic() {
+            sit.TextBufferApplyTagByName(buffer, "italic", a, b)
+        }
+        if r.Underline() {
+            sit.TextBufferApplyTagByName(buffer, "underline", a, b)
+        }
+        if r.Strike() {
+            sit.TextBufferApplyTagByName(buffer, "strike", a, b)
+        }
+        if r.Big() {
+            sit.TextBufferApplyTagByName(buffer, "big", a, b)
+        }
+        if r.Color() != "" {
+            sit.TextBufferApplyTag(buffer, RichTextValueTag(buffer, "fg:", draw.RgbHex(r.Color())), a, b)
+        }
+        if r.Family() != "" {
+            sit.TextBufferApplyTag(buffer, RichTextValueTag(buffer, "fam:", r.Family()), a, b)
+        }
+        if r.Size() > 0.0 {
+            sit.TextBufferApplyTag(buffer, RichTextValueTag(buffer, "sz:", draw.FmtSize(r.Size())), a, b)
+        }
+    }
+}

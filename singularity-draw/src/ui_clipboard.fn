@@ -1,0 +1,292 @@
+package main
+
+import draw
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.streams
+import sinty.values
+import sit
+import std.text as strings
+
+struct pastedPixelsData {
+    surface drawing.Picture
+    hasOrigin bool
+    x f64
+    y f64
+}
+
+struct PastedPixels implements cells.Handle<PastedPixels> {
+    cell cells.Cell<pastedPixelsData>
+
+    fn Clone(self) PastedPixels { PastedPixels { cell = self.cell.Clone() } }
+
+    fn Same(self, other PastedPixels) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Surface(self) drawing.Picture { cells.Read(self.cell, fn(data pastedPixelsData) drawing.Picture { data.surface.Clone() }) }
+
+    fn SetSurface(self, value drawing.Picture) void { self.cell.Edit(fn(&data pastedPixelsData) void capture(value) { data.surface = value.Clone() }) }
+
+    fn HasOrigin(self) bool { cells.Read(self.cell, fn(data pastedPixelsData) bool { data.hasOrigin }) }
+
+    fn SetHasOrigin(self, value bool) void { self.cell.Edit(fn(&data pastedPixelsData) void capture(value) { data.hasOrigin = value }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data pastedPixelsData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data pastedPixelsData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data pastedPixelsData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data pastedPixelsData) void capture(value) { data.y = value }) }
+}
+
+fn NoPastedPixels() PastedPixels { PastedPixels { cell = cells.NullCell<pastedPixelsData>() } }
+
+fn pastedPixelsFields() pastedPixelsData {
+
+    pastedPixelsData {
+        surface = drawing.NoPicture()
+        hasOrigin = false
+        x = 0.0
+        y = 0.0
+    }
+}
+
+fn freshPastedPixels() PastedPixels {
+
+    PastedPixels { cell = cells.NewCell(pastedPixelsFields()) }
+}
+
+fn NewPastedPixels() PastedPixels {
+    const made = freshPastedPixels()
+    made
+}
+
+struct drawClipboardData {
+    made bool
+}
+
+struct DrawClipboard implements cells.Handle<DrawClipboard> {
+    cell cells.Cell<drawClipboardData>
+
+    fn Clone(self) DrawClipboard { DrawClipboard { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawClipboard) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDrawClipboard() DrawClipboard { DrawClipboard { cell = cells.NullCell<drawClipboardData>() } }
+
+fn drawClipboardFields() drawClipboardData {
+
+    drawClipboardData {
+        made = true
+    }
+}
+
+fn freshDrawClipboard() DrawClipboard {
+
+    DrawClipboard { cell = cells.NewCell(drawClipboardFields()) }
+}
+
+fn NewDrawClipboard() DrawClipboard {
+    const made = freshDrawClipboard()
+    made
+}
+
+fn DrawClipboardPixelsMime() String { "application/x-sinty-draw-pixels" }
+
+fn DrawClipboardCopy(clipboard sit.Clipboard, page draw.Page, items cells.List<draw.Item>) void {
+    if items.Size() == 0 return
+    const ordered = cells.Handles<draw.Item>()
+    for it in page.Items().Items() {
+        if items.Contains(it) {
+            ordered.Add(it.Clone())
+        }
+    }
+    const native = draw.NativeFormatSerializeItems(ordered)
+    const area = draw.SvgWriterContentArea(page, ordered, 4.0)
+    const svg = draw.SvgWriterWritePage(page, area, false, ordered, -1)
+    const surf = draw.ExportRenderArea(page, area, 2.0, true, ordered)
+    const png = draw.ExportPngBytes(surf)
+    const text = cells.NewWriter()
+    for it2 in ordered.Items() {
+        const t = it2.DisplayText()
+        if t == "" continue
+        if text.Len() > 0 {
+            text.AppendChar(10)
+        }
+        text.Append(t)
+    }
+    const items2 = cells.NewList<sit.ContentProvider>(fn(value sit.ContentProvider) sit.ContentProvider { value }, fn(left sit.ContentProvider, right sit.ContentProvider) bool { false })
+    items2.Add(sit.NewContentProviderForBytes(draw.NativeFormatMime(), values.OctetsOfText(native)))
+    items2.Add(sit.NewContentProviderForBytes("image/svg+xml", values.OctetsOfText(svg)))
+    items2.Add(sit.NewContentProviderForBytes("image/png", png.Copy()))
+    var providers = items2.Clone()
+    if text.Len() > 0 {
+        providers.Add(sit.NewContentProviderForBytes("text/plain;charset=utf-8", values.OctetsOfText(text.Text())))
+    }
+    discard clipboard.SetContent(sit.NewContentProviderUnion(values.Must(providers.Copy())))
+}
+
+fn DrawClipboardCopyPixels(clipboard sit.Clipboard, surf drawing.Picture, pageX f64, pageY f64) void {
+    const png = draw.ExportPngBytes(surf)
+    const origin = draw.PathDataFmt(pageX, 3) + " " + draw.PathDataFmt(pageY, 3)
+    const items = cells.NewList<sit.ContentProvider>(fn(value sit.ContentProvider) sit.ContentProvider { value }, fn(left sit.ContentProvider, right sit.ContentProvider) bool { false })
+    items.Add(sit.NewContentProviderForBytes(DrawClipboardPixelsMime(), values.OctetsOfText(origin)))
+    items.Add(sit.NewContentProviderForBytes("image/png", png.Copy()))
+    const providers = items.Clone()
+    discard clipboard.SetContent(sit.NewContentProviderUnion(values.Must(providers.Copy())))
+}
+
+fn DrawClipboardPastePixels(clipboard sit.Clipboard, page draw.Page) PastedPixels {
+    const formats = clipboard.GetFormats()
+    const result = NewPastedPixels()
+    if formats.ContainMimeType(draw.NativeFormatMime()) {
+        const data = DrawClipboardReadMime(clipboard, draw.NativeFormatMime())
+        if !data.IsNull() {
+            var items = cells.NullList<draw.Item>()
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = draw.NativeFormatParseItems(draw.FormatsAsText(data)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                items = got.Clone()
+                break
+            }
+            match failure {
+                Some(e): {
+                    items = cells.NullList<draw.Item>()
+                }
+                None: {}
+            }
+            if !items.IsNull() && items.Size() > 0 {
+                const area = draw.SvgWriterContentArea(page, items, 0.0)
+                const r = draw.RasterItemFor(page, page.ActiveLayer())
+                const scale = r.PixelScale() if !r.IsNull() else 1.0
+                result.SetSurface(draw.ExportRenderArea(page, area, scale, true, items))
+                result.SetHasOrigin(true)
+                result.SetX(area.X)
+                result.SetY(area.Y)
+                return result
+            }
+        }
+    }
+    for mime in cells.TextsOf(["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"]).Items() {
+        if !formats.ContainMimeType(mime) continue
+        const data = DrawClipboardReadMime(clipboard, mime)
+        if data.IsNull() continue
+        const surf = draw.PixelsDecode(data)
+        if surf.IsNull() continue
+        result.SetSurface(surf.Clone())
+        if formats.ContainMimeType(DrawClipboardPixelsMime()) {
+            const origin = DrawClipboardReadMime(clipboard, DrawClipboardPixelsMime())
+            const v = cells.Split(cells.Strip(draw.FormatsAsText(origin)), " ", 0) if !origin.IsNull() else cells.Texts()
+            if v.Size() == 2 {
+                result.SetHasOrigin(true)
+                result.SetX(values.ParseReal(v.At(0)))
+                result.SetY(values.ParseReal(v.At(1)))
+            }
+        }
+        return result.Clone()
+    }
+    if formats.ContainGtype(sit.ContentTypeTexture()) {
+        const tex = appcore.ClipboardTexture(clipboard) else { return NoPastedPixels() }
+        const png = tex.SaveToPngBytes() else { return NoPastedPixels() }
+        const surf = draw.PixelsDecode(values.OctetsOfBytes(png))
+        if !surf.IsNull() {
+            result.SetSurface(surf.Clone())
+            return result
+        }
+    }
+    return NoPastedPixels()
+}
+
+fn DrawClipboardReadMime(clipboard sit.Clipboard, mime String) values.Octets {
+    appcore.ClipboardBytes(clipboard, mime) else { values.NoOctets() }
+}
+
+fn DrawClipboardPaste(clipboard sit.Clipboard, doc draw.Document) cells.List<draw.Item> {
+    const formats = clipboard.GetFormats()
+    var failure Option<values.Fault> = .None
+    while true {
+        if formats.ContainMimeType(draw.NativeFormatMime()) {
+            const data = DrawClipboardReadMime(clipboard, draw.NativeFormatMime())
+            if !data.IsNull() {
+                const got = draw.NativeFormatParseItems(draw.FormatsAsText(data)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                return doc.CloneWithNewIds(got)
+            }
+        }
+        if formats.ContainMimeType("image/svg+xml") {
+            const data = DrawClipboardReadMime(clipboard, "image/svg+xml")
+            if !data.IsNull() {
+                const got = draw.SvgReaderImportItems(draw.FormatsAsText(data), doc) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                return got.Clone()
+            }
+        }
+        for mime in cells.TextsOf(["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"]).Items() {
+            if !formats.ContainMimeType(mime) continue
+            const data = DrawClipboardReadMime(clipboard, mime)
+            if data.IsNull() continue
+            const list = cells.Handles<draw.Item>()
+            list.Add(draw.FormatsImageItem(data, 0.0, 0.0).base.base.Clone())
+            return list.Clone()
+        }
+        if formats.ContainGtype(sit.ContentTypeTexture()) {
+            const tex = appcore.ClipboardTexture(clipboard) else { return cells.NullList<draw.Item>() }
+            const png = tex.SaveToPngBytes() else { return cells.NullList<draw.Item>() }
+            const list = cells.Handles<draw.Item>()
+            list.Add(draw.FormatsImageItem(values.OctetsOfBytes(png), 0.0, 0.0).base.base.Clone())
+            return list
+        }
+        const text = appcore.ClipboardText(clipboard) else { return cells.NullList<draw.Item>() }
+        if cells.Strip(text) == "" return cells.NullList<draw.Item>()
+        const t = cells.Strip(text)
+        if strings.StartsWith(t, "<svg") || strings.StartsWith(t, "<?xml") && strings.Contains(t, "<svg") {
+            const got = draw.SvgReaderImportItems(t, doc) else fault {
+                failure = .Some(fault)
+                break
+            }
+            return got.Clone()
+        }
+        if strings.StartsWith(t, "<mxfile") || strings.StartsWith(t, "<mxGraphModel") {
+            const got = draw.DrawioLoad(t) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const d = got.Clone()
+            return doc.CloneWithNewIds(d.Page().Items())
+        }
+        const s = draw.NewShape("text", 0.0, 0.0, 200.0, 30.0)
+        draw.ShapeLibraryApplyDefaults(s)
+        s.base.SetText(strings.Copy(t))
+        s.base.Style().SetHalign(draw.TextHAlign.Left)
+        const block = draw.SvgWriterMeasure(s.base.Style(), t, 400.0, true, cells.NullList<draw.TextRun>())
+        s.SetW(numeric.Max(block.Width() + 12.0, 40.0))
+        s.SetH(numeric.Max(block.Height() + 8.0, 24.0))
+        const list = cells.Handles<draw.Item>()
+        list.Add(s.base.Clone())
+        return list
+    }
+    match failure {
+        Some(e): {
+            return cells.NullList<draw.Item>()
+        }
+        None: {}
+    }
+    panic("not reached")
+}

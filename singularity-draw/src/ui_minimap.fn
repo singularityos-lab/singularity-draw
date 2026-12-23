@@ -1,0 +1,160 @@
+package main
+
+import draw
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+
+struct miniMapData {
+    canvas Canvas
+    scale f64
+    world draw.Rect
+    redrawId u32
+}
+
+struct MiniMap implements cells.Handle<MiniMap> {
+    native Option<sit.DrawingArea>
+    cell cells.Cell<miniMapData>
+
+    fn Clone(self) MiniMap { MiniMap { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other MiniMap) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.DrawingArea { values.Must(self.native) }
+
+    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data miniMapData) Canvas { data.canvas.Clone() }) }
+
+    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data miniMapData) void capture(value) { data.canvas = value.Clone() }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data miniMapData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data miniMapData) void capture(value) { data.scale = value }) }
+
+    fn World(self) draw.Rect { cells.Read(self.cell, fn(data miniMapData) draw.Rect { data.world }) }
+
+    fn SetWorld(self, value draw.Rect) void { self.cell.Edit(fn(&data miniMapData) void capture(value) { data.world = value }) }
+
+    fn RedrawId(self) u32 { cells.Read(self.cell, fn(data miniMapData) u32 { data.redrawId }) }
+
+    fn SetRedrawId(self, value u32) void { self.cell.Edit(fn(&data miniMapData) void capture(value) { data.redrawId = value }) }
+
+    fn Schedule(self) void {
+        if self.RedrawId() != 0 return
+        const owner = self.Clone()
+        self.SetRedrawId(sit.AddTimeout(0, 60, fn() bool capture($owner) {
+            owner.SetRedrawId(0)
+            owner.base().QueueDraw()
+            return false
+        }))
+    }
+
+    fn Compute(self, width i32, height i32) void {
+        const page = self.Canvas().Doc().Page()
+        self.SetWorld(draw.NewRect(0.0, 0.0, page.Width(), page.Height()).Union(page.ContentBounds()).Union(self.Canvas().VisibleRect()).Inflate(20.0))
+        self.SetScale(numeric.Min(f64.From(width - 8) / self.World().W, f64.From(height - 8) / self.World().H))
+    }
+
+    fn Navigate(self, x f64, y f64) void {
+        self.Compute(self.base().GetWidth(), self.base().GetHeight())
+        const ox = (f64.From(self.base().GetWidth()) - self.World().W * self.Scale()) / 2.0
+        const oy = (f64.From(self.base().GetHeight()) - self.World().H * self.Scale()) / 2.0
+        self.Canvas().CenterOn(self.World().X + (x - ox) / self.Scale(), self.World().Y + (y - oy) / self.Scale())
+    }
+
+    fn Draw(self, area sit.DrawingArea, cr sit.Canvas, width i32, height i32) void {
+        self.Compute(width, height)
+        const page = self.Canvas().Doc().Page()
+        const ox = (f64.From(width) - self.World().W * self.Scale()) / 2.0
+        const oy = (f64.From(height) - self.World().H * self.Scale()) / 2.0
+        cr.Save()
+        cr.Translate(ox, oy)
+        cr.Scale(self.Scale(), self.Scale())
+        cr.Translate(-self.World().X, -self.World().Y)
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Rectangle(0.0, 0.0, page.Width(), page.Height())
+        cr.Fill()
+        const opts = draw.NewRenderOptions()
+        opts.SetBackground(false)
+        draw.RendererDrawPage(cr, page, opts)
+        const paint = self.Canvas().Paint()
+        if !paint.IsNull() && !paint.Floating().IsNull() {
+            const l = paint.ActiveLayer()
+            if !l.IsNull() && l.Visible() {
+                paint.PaintFloating(cr, l, l.Opacity())
+            }
+        }
+        const v = self.Canvas().VisibleRect()
+        cr.SetSourceRgba(0.21, 0.52, 0.89, 0.15)
+        cr.Rectangle(v.X, v.Y, v.W, v.H)
+        cr.FillPreserve()
+        cr.SetSourceRgba(0.21, 0.52, 0.89, 0.9)
+        cr.SetLineWidth(1.5 / self.Scale())
+        cr.Stroke()
+        cr.Restore()
+    }
+}
+
+fn NoMiniMap() MiniMap { MiniMap { native = .None cell = cells.NullCell<miniMapData>() } }
+
+fn miniMapFields() miniMapData {
+
+    miniMapData {
+        canvas = NoCanvas()
+        scale = 1.0
+        world = draw.ZeroRect()
+        redrawId = 0
+    }
+}
+
+fn freshMiniMap() MiniMap {
+    const base = sit.NewDrawingArea()
+    MiniMap { native = .Some(base) cell = cells.NewCell(miniMapFields()) }
+}
+
+fn NewMiniMap(canvas Canvas) MiniMap {
+    const made = freshMiniMap()
+    made.SetCanvas(canvas.Clone())
+    made.base().AddCssClass("draw-minimap")
+    made.base().SetSizeRequest(180, 116)
+    made.base().SetHalign(sit.Align.End)
+    made.base().SetValign(sit.Align.End)
+    made.base().SetMarginEnd(12)
+    made.base().SetMarginBottom(12)
+    const owner = made.Clone()
+    made.base().SetDrawFunc(fn(value1 sit.DrawingArea, value2 sit.Canvas, value3 i32, value4 i32) void capture($owner) { discard owner.Draw(value1, value2, value3, value4) })
+    made.base().SetTooltipText(i18n.TrIn("singularity-draw", "Mini Map"))
+    const owner2 = made.Clone()
+    discard canvas.OnViewChanged(fn() void capture($owner2) { discard owner2.Schedule() })
+    if !canvas.Paint().IsNull() {
+        const owner3 = made.Clone()
+        discard canvas.Paint().OnChanged(fn() void capture($owner3) { discard owner3.Schedule() })
+    }
+    const drag = sit.NewGestureDrag()
+    const owner3 = made.Clone()
+    discard drag.OnDragBegin(fn(x f64, y f64) void capture($owner3) {
+        owner3.Navigate(x, y)
+    })
+    const owner4 = made.Clone()
+    discard drag.OnDragUpdate(fn(ox f64, oy f64) void capture(drag, $owner4) {
+        var sx = 0.0
+        var sy = 0.0
+        const found = drag.GetStartPoint()
+        match found {
+            Some(place): {
+                sx = place[0]
+                sy = place[1]
+            }
+            None: {}
+        }
+        discard (!found.IsNone())
+        owner4.Navigate(sx + ox, sy + oy)
+    })
+    made.base().AddController(drag)
+    made
+}

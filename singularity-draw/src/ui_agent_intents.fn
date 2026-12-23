@@ -1,0 +1,528 @@
+package main
+
+import draw
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.values
+import sit
+import sit.gio
+import std.format
+import std.text as strings
+
+struct drawIntentsData {
+    made bool
+}
+
+struct DrawIntents implements cells.Handle<DrawIntents> {
+    cell cells.Cell<drawIntentsData>
+
+    fn Clone(self) DrawIntents { DrawIntents { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawIntents) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDrawIntents() DrawIntents { DrawIntents { cell = cells.NullCell<drawIntentsData>() } }
+
+fn drawIntentsFields() drawIntentsData {
+
+    drawIntentsData {
+        made = true
+    }
+}
+
+fn freshDrawIntents() DrawIntents {
+
+    DrawIntents { cell = cells.NewCell(drawIntentsFields()) }
+}
+
+fn NewDrawIntents() DrawIntents {
+    const made = freshDrawIntents()
+    made
+}
+
+fn DrawIntentsNone() String { "{\"type\":\"object\",\"properties\":{}}" }
+
+fn DrawIntentsKinds() String { "process, decision, terminator, data, document, database, predefined-process, manual-operation, delay, preparation, off-page, rectangle, ellipse" }
+
+fn DrawIntentsText(args jsondoc.Object, key String) String {
+    return args.GetStringMember(key) if args.HasMember(key) && args.GetMember(key).GetValueKind() == jsondoc.ValueKind.Text else ""
+}
+
+fn DrawIntentsWindow(app DrawApp) Result<DrawWindow, values.Fault> {
+    var w = DrawWindowOf(app.base().Native.GetActiveWindow())
+    if w.IsNull() || w.Doc().IsNull() {
+        const found = app.base().Native.GetWindows()
+        const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
+            each.Add(taken)
+        }
+        for x in each.Items() {
+            if !DrawWindowOf(.Some(x)).IsNull() && !DrawWindowOf(.Some(x)).Doc().IsNull() {
+                w = DrawWindowOf(.Some(x))
+                break
+            }
+        }
+    }
+    if w.IsNull() {
+        const found = app.base().Native.GetWindows()
+        const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
+        for at in range(0, found.Len()) {
+            const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
+            each.Add(taken)
+        }
+        for x in each.Items() {
+            if !DrawWindowOf(.Some(x)).IsNull() {
+                w = DrawWindowOf(.Some(x))
+                break
+            }
+        }
+    }
+    if w.IsNull() {
+        discard app.ShowWindow()
+        w = DrawWindowOf(app.base().Native.GetActiveWindow())
+        if w.IsNull() {
+            const found = app.base().Native.GetWindows()
+            const each = cells.NewList<sit.Window>(fn(value sit.Window) sit.Window { value })
+            for at in range(0, found.Len()) {
+                const taken = found.At(at, fn(value sit.Window) sit.Window { value }) else { break }
+                each.Add(taken)
+            }
+            for x in each.Items() {
+                if !DrawWindowOf(.Some(x)).IsNull() {
+                    w = DrawWindowOf(.Some(x))
+                }
+            }
+        }
+        if w.IsNull() {
+            return .Err(values.NewFault("GLib.IOError.FAILED", "the window did not open"))
+        }
+    }
+    if w.Doc().IsNull() {
+        w.NewDocument()
+    }
+    if w.Doc().IsNull() {
+        return .Err(values.NewFault("GLib.IOError.FAILED", "Draw has no open drawing"))
+    }
+    return .Ok(w)
+}
+
+fn DrawIntentsFind(page draw.Page, id String) draw.Item {
+    for it in page.AllItems().Items() {
+        if it.IdValue() == id return it.Clone()
+    }
+    return draw.NoItem()
+}
+
+fn DrawIntentsItemNode(it draw.Item) jsondoc.Node {
+    const b = jsondoc.NewBuilder()
+    b.BeginObject()
+    b.SetMemberName("id")
+    b.AddStringValue(it.IdValue())
+    b.SetMemberName("text")
+    b.AddStringValue(it.DisplayText())
+    if it.IsShape() {
+        const s = it.AsShape()
+        b.SetMemberName("type")
+        b.AddStringValue(s.Kind())
+        b.SetMemberName("x")
+        b.AddDoubleValue(numeric.Round(s.X()))
+        b.SetMemberName("y")
+        b.AddDoubleValue(numeric.Round(s.Y()))
+        b.SetMemberName("w")
+        b.AddDoubleValue(numeric.Round(s.W()))
+        b.SetMemberName("h")
+        b.AddDoubleValue(numeric.Round(s.H()))
+        b.SetMemberName("fill")
+        b.AddStringValue(s.base.Style().Fill())
+    } else {
+        if it.IsConnector() {
+            const c = it.AsConnector()
+            b.SetMemberName("type")
+            b.AddStringValue("connector")
+            b.SetMemberName("from")
+            b.AddStringValue(c.Src().ItemId())
+            b.SetMemberName("to")
+            b.AddStringValue(c.Dst().ItemId())
+        }
+    }
+    b.EndObject()
+    return b.GetRoot()
+}
+
+fn DrawIntentsScene(doc draw.Document) jsondoc.Node {
+    const b = jsondoc.NewBuilder()
+    b.BeginObject()
+    b.SetMemberName("page")
+    b.AddStringValue(doc.Page().Name())
+    b.SetMemberName("pages")
+    b.AddIntValue(i64.From(doc.Pages().Size()))
+    b.SetMemberName("items")
+    b.BeginArray()
+    for it in doc.Page().AllItems().Items() {
+        b.AddValue(DrawIntentsItemNode(it))
+    }
+    b.EndArray()
+    b.EndObject()
+    return b.GetRoot()
+}
+
+fn DrawIntentsMakeNode(doc draw.Document, label String, typeValue String, x f64, y f64) draw.Shape {
+    const kind = draw.DataSourcesKindForType(typeValue)
+    const e = draw.ShapeLibraryFind(kind)
+    const s = draw.NewShape(kind, x, y, e.W() if !e.IsNull() else 120.0, e.H() if !e.IsNull() else 60.0)
+    draw.ShapeLibraryApplyDefaults(s)
+    draw.ThemeStyleNewItem(doc, s.base)
+    s.base.SetText(strings.Copy(label))
+    doc.AddItem(s.base, -1)
+    return s
+}
+
+fn DrawIntentsMakeEdge(doc draw.Document, from draw.Shape, to draw.Shape, label String) draw.Connector {
+    const c = draw.NewConnector()
+    c.Src().SetItemId(from.base.IdValue())
+    c.Dst().SetItemId(to.base.IdValue())
+    c.base.SetText(strings.Copy(label))
+    doc.AddItem(c.base, -1)
+    draw.ThemeStyleNewItem(doc, c.base)
+    return c
+}
+
+fn DrawIntentsRightEdge(page draw.Page) f64 {
+    var right = 0.0
+    for it in page.Items().Items() {
+        const r = it.Bounds()
+        right = numeric.Max(right, r.X + r.W)
+    }
+    return right
+}
+
+fn DrawIntentsLayoutKind(name String) draw.LayoutKind {
+    if name == "right" return draw.LayoutKind.HierarchicalRight
+    if name == "tree" return draw.LayoutKind.TreeDown
+    if name == "tree-right" return draw.LayoutKind.TreeRight
+    if name == "circle" return draw.LayoutKind.Circle
+    if name == "grid" return draw.LayoutKind.Grid
+    if name == "force" return draw.LayoutKind.Force
+    return draw.LayoutKind.Hierarchical
+}
+
+fn DrawIntentsShow(w DrawWindow, items cells.List<draw.Item>) void {
+    if w.Canvas().IsNull() return
+    w.Canvas().Selection().Clear()
+    w.Canvas().Selection().AddAll(items)
+    w.Canvas().EmitSelectionChanged()
+    w.Canvas().base().QueueDraw()
+    DrawLiveAgentTouch(w, items)
+}
+
+fn DrawIntentsVerified(n jsondoc.Node, ok bool) jsondoc.Node {
+    n.GetObject().SetBooleanMember("verified", ok)
+    return n.Clone()
+}
+
+fn DrawIntentsInstall(app DrawApp) void {
+    const agent = app.Host()
+    const app2 = app.Clone()
+    appcore.AddIntent(agent, "draw_scene", "Read the open drawing: every shape with id, type, text, position, size and fill, and every connector with the ids it joins.", DrawIntentsNone(), sinty.IntentRisk.Read, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app2) {
+        const got = DrawIntentsWindow(app2) else fault { return .Err(fault) }
+        .Ok(DrawIntentsScene(got.Doc()))
+    })
+    const app3 = app.Clone()
+    appcore.AddIntent(agent, "draw_flow_create", "Draw a whole flowchart in one step from nodes and edges. Node types: " + DrawIntentsKinds() + ". Edges join node ids and may carry a label such as yes or no. layout is down (default), right, tree, tree-right, circle or grid. Answers with the id of each shape created.", "{\"type\":\"object\",\"properties\":{\"nodes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"]}},\"edges\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}},\"layout\":{\"type\":\"string\"}},\"required\":[\"nodes\"]}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app3) {
+        const got = DrawIntentsWindow(app3) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const doc = w.Doc()
+        if !args.HasMember("nodes") {
+            return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "nodes is required"))
+        }
+        const nodes = args.GetArrayMember("nodes")
+        const edges = args.GetArrayMember("edges") if args.HasMember("edges") else jsondoc.NewArray()
+        const byId = cells.TextMap<draw.Shape>(fn(value draw.Shape) draw.Shape { value.Clone() })
+        const made = cells.Handles<draw.Item>()
+        const x0 = DrawIntentsRightEdge(doc.Page()) + 80.0
+        const missing = values.NewTextVar("")
+        const nodes2 = nodes.Clone()
+        const doc2 = doc.Clone()
+        const byId2 = byId.Clone()
+        const made2 = made.Clone()
+        const edges2 = edges.Clone()
+        const missing2 = missing.Clone()
+        const args2 = args.Clone()
+        doc.Edit(i18n.TrIn("singularity-draw", "Draw Flowchart"), draw.NewCallback(fn() void capture($nodes2, $doc2, x0, $byId2, $made2, $edges2, $missing2, $args2) {
+            var i u32 = 0
+            while i < nodes2.GetLength() {
+                const n = nodes2.GetObjectElement(i)
+                const key = DrawIntentsText(n, "id")
+                const s = DrawIntentsMakeNode(doc2, DrawIntentsText(n, "text"), DrawIntentsText(n, "type"), x0 + f64.From(values.MulU32(i, 40)), f64.From(values.AddU32(u32.From(40), values.MulU32(i, 40))))
+                byId2.Set(strings.Copy(key), s.Clone())
+                made2.Add(s.base.Clone())
+                i = values.AddU32(i, 1)
+            }
+            var i2 u32 = 0
+            while i2 < edges2.GetLength() {
+                const e = edges2.GetObjectElement(i2)
+                const from = values.ValueOr<draw.Shape>(byId2.Get(DrawIntentsText(e, "from")), draw.NoShape())
+                const to = values.ValueOr<draw.Shape>(byId2.Get(DrawIntentsText(e, "to")), draw.NoShape())
+                if from.IsNull() || to.IsNull() {
+                    missing2.Set(missing2.Get() + (" " + DrawIntentsText(e, "from") + ">" + DrawIntentsText(e, "to")))
+                    i2 = values.AddU32(i2, 1)
+                    continue
+                }
+                made2.Add(DrawIntentsMakeEdge(doc2, from, to, DrawIntentsText(e, "label")).base.Clone())
+                i2 = values.AddU32(i2, 1)
+            }
+            discard draw.AutoLayoutApply(doc2.Page(), made2, DrawIntentsLayoutKind(DrawIntentsText(args2, "layout")), 50.0, 60.0)
+        }))
+        DrawIntentsShow(w, made)
+        const b = jsondoc.NewBuilder()
+        b.BeginObject()
+        b.SetMemberName("shapes")
+        b.BeginObject()
+        var found = 0
+        for key in byId.Keys().Items() {
+            b.SetMemberName(key)
+            b.AddStringValue(values.ValueOr<draw.Shape>(byId.Get(key), draw.NoShape()).base.IdValue())
+            if !DrawIntentsFind(doc.Page(), values.ValueOr<draw.Shape>(byId.Get(key), draw.NoShape()).base.IdValue()).IsNull() {
+                found += 1
+            }
+        }
+        b.EndObject()
+        b.SetMemberName("items")
+        b.AddIntValue(i64.From(made.Size()))
+        if missing.Get() != "" {
+            b.SetMemberName("edges_skipped")
+            b.AddStringValue(cells.Strip(missing.Get()))
+        }
+        b.EndObject()
+        return .Ok(DrawIntentsVerified(b.GetRoot(), found == byId.Size() && found == values.IntOfU32(nodes.GetLength())))
+    })
+    const app4 = app.Clone()
+    appcore.AddIntent(agent, "draw_node_add", "Add one shape with text. Types: " + DrawIntentsKinds() + ". Give x and y, or after (a shape id) to place it below that shape and connect it.", "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"after\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"}},\"required\":[\"text\"]}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app4) {
+        const got = DrawIntentsWindow(app4) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const doc = w.Doc()
+        const prev = values.NewVar<draw.Shape>(draw.NoShape(), fn(value draw.Shape) draw.Shape { value.Clone() })
+        if DrawIntentsText(args, "after") != "" {
+            prev.Set(DrawIntentsFind(doc.Page(), DrawIntentsText(args, "after")).AsShape())
+            if prev.Get().IsNull() {
+                return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "no shape " + DrawIntentsText(args, "after")))
+            }
+        }
+        const x = args.GetDoubleMember("x") if args.HasMember("x") else (prev.Get().X() if !prev.Get().IsNull() else DrawIntentsRightEdge(doc.Page()) + 80.0)
+        const y = args.GetDoubleMember("y") if args.HasMember("y") else (prev.Get().Y() + prev.Get().H() + 60.0 if !prev.Get().IsNull() else 40.0)
+        const s = values.NewVar<draw.Shape>(draw.NoShape(), fn(value draw.Shape) draw.Shape { value.Clone() })
+        const made = cells.Handles<draw.Item>()
+        const s2 = s.Clone()
+        const doc2 = doc.Clone()
+        const args2 = args.Clone()
+        const made2 = made.Clone()
+        const prev2 = prev.Clone()
+        doc.Edit(i18n.TrIn("singularity-draw", "Add Shape"), draw.NewCallback(fn() void capture($s2, $doc2, $args2, x, y, $made2, $prev2) {
+            s2.Set(DrawIntentsMakeNode(doc2, DrawIntentsText(args2, "text"), DrawIntentsText(args2, "type"), x, y))
+            made2.Add(s2.Get().base.Clone())
+            if !prev2.Get().IsNull() {
+                made2.Add(DrawIntentsMakeEdge(doc2, prev2.Get(), s2.Get(), DrawIntentsText(args2, "label")).base.Clone())
+            }
+        }))
+        DrawIntentsShow(w, made)
+        return .Ok(DrawIntentsVerified(DrawIntentsItemNode(s.Get().base), !DrawIntentsFind(doc.Page(), s.Get().base.IdValue()).IsNull()))
+    })
+    const app5 = app.Clone()
+    appcore.AddIntent(agent, "draw_connect", "Connect two shapes by id with an arrow, with an optional label.", "{\"type\":\"object\",\"properties\":{\"from\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"}},\"required\":[\"from\",\"to\"]}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app5) {
+        const got = DrawIntentsWindow(app5) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const doc = w.Doc()
+        const from = DrawIntentsFind(doc.Page(), DrawIntentsText(args, "from")).AsShape()
+        const to = DrawIntentsFind(doc.Page(), DrawIntentsText(args, "to")).AsShape()
+        if from.IsNull() || to.IsNull() {
+            return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "both from and to must be shape ids from draw_scene"))
+        }
+        const c = values.NewVar<draw.Connector>(draw.NoConnector(), fn(value draw.Connector) draw.Connector { value.Clone() })
+        const c2 = c.Clone()
+        const doc2 = doc.Clone()
+        const from2 = from.Clone()
+        const to2 = to.Clone()
+        const args2 = args.Clone()
+        doc.Edit(i18n.TrIn("singularity-draw", "Connect"), draw.NewCallback(fn() void capture($c2, $doc2, $from2, $to2, $args2) {
+            c2.Set(DrawIntentsMakeEdge(doc2, from2, to2, DrawIntentsText(args2, "label")))
+        }))
+        const made = cells.Handles<draw.Item>()
+        made.Add(c.Get().base.Clone())
+        DrawIntentsShow(w, made)
+        return .Ok(DrawIntentsVerified(DrawIntentsItemNode(c.Get().base), !DrawIntentsFind(doc.Page(), c.Get().base.IdValue()).IsNull()))
+    })
+    const app6 = app.Clone()
+    appcore.AddIntent(agent, "draw_update", "Change a shape by id: text, type, x, y, w, h, fill (#rrggbb) or text_color.", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"w\":{\"type\":\"number\"},\"h\":{\"type\":\"number\"},\"fill\":{\"type\":\"string\"},\"text_color\":{\"type\":\"string\"}},\"required\":[\"id\"]}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app6) {
+        const got = DrawIntentsWindow(app6) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const doc = w.Doc()
+        const it = DrawIntentsFind(doc.Page(), DrawIntentsText(args, "id"))
+        if it.IsNull() {
+            return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "no item " + DrawIntentsText(args, "id")))
+        }
+        const args2 = args.Clone()
+        const it2 = it.Clone()
+        doc.Edit(i18n.TrIn("singularity-draw", "Change Shape"), draw.NewCallback(fn() void capture($args2, $it2) {
+            if args2.HasMember("text") {
+                it2.SetText(DrawIntentsText(args2, "text"))
+            }
+            if DrawIntentsText(args2, "fill") != "" {
+                it2.Style().SetFill(DrawIntentsText(args2, "fill"))
+            }
+            if DrawIntentsText(args2, "text_color") != "" {
+                it2.Style().SetTextColor(DrawIntentsText(args2, "text_color"))
+            }
+            const s = it2.AsShape()
+            if !s.IsNull() {
+                if DrawIntentsText(args2, "type") != "" {
+                    s.SetKind(draw.DataSourcesKindForType(DrawIntentsText(args2, "type")))
+                }
+                if args2.HasMember("x") {
+                    s.SetX(args2.GetDoubleMember("x"))
+                }
+                if args2.HasMember("y") {
+                    s.SetY(args2.GetDoubleMember("y"))
+                }
+                if args2.HasMember("w") {
+                    s.SetW(args2.GetDoubleMember("w"))
+                }
+                if args2.HasMember("h") {
+                    s.SetH(args2.GetDoubleMember("h"))
+                }
+            }
+        }))
+        const shown = cells.Handles<draw.Item>()
+        shown.Add(it.Clone())
+        DrawIntentsShow(w, shown)
+        const ok = !args.HasMember("text") || strings.Equal(it.Text(), DrawIntentsText(args, "text"))
+        return .Ok(DrawIntentsVerified(DrawIntentsItemNode(it), ok))
+    })
+    const app7 = app.Clone()
+    appcore.AddIntent(agent, "draw_delete", "Delete shapes or connectors by id. Undoable with Ctrl+Z.", "{\"type\":\"object\",\"properties\":{\"ids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"ids\"]}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app7) {
+        const got = DrawIntentsWindow(app7) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const doc = w.Doc()
+        const doomed = cells.Handles<draw.Item>()
+        const ids = args.GetArrayMember("ids")
+        var i u32 = 0
+        while i < ids.GetLength() {
+            const it = DrawIntentsFind(doc.Page(), ids.GetStringElement(i))
+            if !it.IsNull() {
+                doomed.Add(it.Clone())
+            }
+            i = values.AddU32(i, 1)
+        }
+        if doomed.Size() == 0 {
+            return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "none of these ids is on the page"))
+        }
+        const doc2 = doc.Clone()
+        const doomed2 = doomed.Clone()
+        doc.Edit(i18n.TrIn("singularity-draw", "Delete"), draw.NewCallback(fn() void capture($doc2, $doomed2) {
+            doc2.DeleteItems(doomed2)
+        }))
+        if !w.Canvas().IsNull() {
+            w.Canvas().Selection().Clear()
+            w.Canvas().base().QueueDraw()
+        }
+        var left = 0
+        for it in doomed.Items() {
+            if !DrawIntentsFind(doc.Page(), it.IdValue()).IsNull() {
+                left += 1
+            }
+        }
+        const n = DrawIntentsScene(doc)
+        n.GetObject().SetIntMember("deleted", i64.From(doomed.Size() - left))
+        return .Ok(DrawIntentsVerified(n, left == 0))
+    })
+    const app8 = app.Clone()
+    appcore.AddIntent(agent, "draw_save", "Save the open drawing without asking. path is optional: absolute, or a file name placed in Documents; its extension picks the format (odg, svg, vsdx, drawio, fodg, ora). Without path it saves to its own file, or to Documents when it has none. Answers with the saved path.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}", sinty.IntentRisk.Irreversible, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app8) {
+        const got = DrawIntentsWindow(app8) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const got2 = w.SaveQuietly(DrawIntentsText(args, "path")) else fault { return .Err(fault) }
+        const saved = strings.Copy(got2)
+        const n = DrawIntentsScene(w.Doc())
+        n.GetObject().SetStringMember("path", saved)
+        return .Ok(DrawIntentsVerified(n, values.FileExists(saved)))
+    })
+    const app9 = app.Clone()
+    appcore.AddIntent(agent, "draw_export", "Export the open drawing to PNG, PDF, SVG or PowerPoint; the extension of path picks the format. PNG and SVG export the current page, PDF every page.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"scale\":{\"type\":\"number\"},\"transparent\":{\"type\":\"boolean\"},\"fit_content\":{\"type\":\"boolean\"}},\"required\":[\"path\"]}", sinty.IntentRisk.Irreversible, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app9) {
+        const got = DrawIntentsWindow(app9) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const doc = w.Doc()
+        var path = DrawIntentsText(args, "path")
+        if !strings.StartsWith(path, "/") {
+            path = values.JoinPath([cells.Or(gio.GetUserSpecialDir(gio.UserDirectory.Documents), values.HomeDirectory()), strings.Copy(path)])
+        }
+        const low = values.Down(path)
+        const fit = args.HasMember("fit_content") && args.GetBooleanMember("fit_content")
+        if strings.EndsWith(low, ".pdf") {
+            const done = draw.ExportPdf(doc, path, true, fit) else fault { return .Err(fault) }
+            discard done
+        } else {
+            if strings.EndsWith(low, ".svg") {
+                const area = draw.SvgWriterContentArea(doc.Page(), cells.NullList<draw.Item>(), 10.0) if fit else draw.SvgWriterPageArea(doc.Page())
+                const done = draw.FormatsWriteAtomic(path, values.OctetsOfText(draw.SvgWriterWritePage(doc.Page(), area, true, cells.NullList<draw.Item>(), -1))) else fault { return .Err(fault) }
+                discard done
+            } else {
+                if strings.EndsWith(low, ".png") {
+                    const area = draw.SvgWriterContentArea(doc.Page(), cells.NullList<draw.Item>(), 10.0) if fit else draw.SvgWriterPageArea(doc.Page())
+                    const scale = numeric.Clamp(args.GetDoubleMember("scale"), 0.1, 8.0) if args.HasMember("scale") else 1.0
+                    const done = draw.ExportPng(doc.Page(), path, area, scale, args.HasMember("transparent") && args.GetBooleanMember("transparent"), cells.NullList<draw.Item>()) else fault { return .Err(fault) }
+                    discard done
+                } else {
+                    if strings.EndsWith(low, ".pptx") {
+                        const got2 = draw.PptxSave(doc, cells.NullList<draw.PptxSlide>()) else fault { return .Err(fault) }
+                        const done = draw.FormatsWriteAtomic(path, got2) else fault { return .Err(fault) }
+                        discard done
+                    } else {
+                        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "use a .png, .pdf, .svg or .pptx path"))
+                    }
+                }
+            }
+        }
+        const n = jsondoc.NewObject()
+        n.SetStringMember("path", path)
+        const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+        node.SetObject(n)
+        return .Ok(DrawIntentsVerified(node, values.FileExists(path)))
+    })
+    const app10 = app.Clone()
+    appcore.AddIntent(agent, "draw_layout", "Arrange shapes and their connectors without overlaps: down, right, tree, tree-right, circle, grid or force. Without ids it arranges the whole page.", "{\"type\":\"object\",\"properties\":{\"layout\":{\"type\":\"string\"},\"ids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}", sinty.IntentRisk.Undoable, fn(args jsondoc.Object) Result<jsondoc.Node, values.Fault> capture($app10) {
+        const got = DrawIntentsWindow(app10) else fault { return .Err(fault) }
+        const w = got.Clone()
+        const doc = w.Doc()
+        const items = cells.Handles<draw.Item>()
+        if args.HasMember("ids") {
+            const ids = args.GetArrayMember("ids")
+            var i u32 = 0
+            while i < ids.GetLength() {
+                const it = DrawIntentsFind(doc.Page(), ids.GetStringElement(i))
+                if !it.IsNull() {
+                    items.Add(it.Clone())
+                }
+                i = values.AddU32(i, 1)
+            }
+        } else {
+            items.AddAll(doc.Page().Items())
+        }
+        const moved = values.NewFlagVar(false)
+        const moved2 = moved.Clone()
+        const doc2 = doc.Clone()
+        const items2 = items.Clone()
+        const args2 = args.Clone()
+        doc.Edit(i18n.TrIn("singularity-draw", "Arrange"), draw.NewCallback(fn() void capture($moved2, $doc2, $items2, $args2) {
+            moved2.Set(draw.AutoLayoutApply(doc2.Page(), items2, DrawIntentsLayoutKind(DrawIntentsText(args2, "layout")), 50.0, 60.0))
+        }))
+        DrawIntentsShow(w, items)
+        return .Ok(DrawIntentsVerified(DrawIntentsScene(doc), moved.Get()))
+    })
+}

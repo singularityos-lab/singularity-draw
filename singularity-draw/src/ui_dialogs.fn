@@ -1,0 +1,468 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct applyData {
+    run fn() void
+}
+
+struct Apply implements cells.Handle<Apply> {
+    cell cells.Cell<applyData>
+
+    fn Clone(self) Apply { Apply { cell = self.cell.Clone() } }
+
+    fn Same(self, other Apply) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data applyData) void { runApply(data.run) }) }
+}
+
+fn NoApply() Apply { Apply { cell = cells.NullCell<applyData>() } }
+
+fn NewApply($run fn() void) Apply { Apply { cell = cells.NewCell<applyData>(applyData { run = run }) } }
+
+fn runApply(call fn() void) void { call() }
+
+struct renameCallbackData {
+    run fn(String) void
+}
+
+struct RenameCallback implements cells.Handle<RenameCallback> {
+    cell cells.Cell<renameCallbackData>
+
+    fn Clone(self) RenameCallback { RenameCallback { cell = self.cell.Clone() } }
+
+    fn Same(self, other RenameCallback) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, name String) void { self.cell.With(fn(data renameCallbackData) void capture(name) { runRenameCallback(data.run, name) }) }
+}
+
+fn NoRenameCallback() RenameCallback { RenameCallback { cell = cells.NullCell<renameCallbackData>() } }
+
+fn NewRenameCallback($run fn(String) void) RenameCallback { RenameCallback { cell = cells.NewCell<renameCallbackData>(renameCallbackData { run = run }) } }
+
+fn runRenameCallback(call fn(String) void, name String) void { call(name) }
+
+struct dialogsData {
+    made bool
+}
+
+struct Dialogs implements cells.Handle<Dialogs> {
+    cell cells.Cell<dialogsData>
+
+    fn Clone(self) Dialogs { Dialogs { cell = self.cell.Clone() } }
+
+    fn Same(self, other Dialogs) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDialogs() Dialogs { Dialogs { cell = cells.NullCell<dialogsData>() } }
+
+fn dialogsFields() dialogsData {
+
+    dialogsData {
+        made = true
+    }
+}
+
+fn freshDialogs() Dialogs {
+
+    Dialogs { cell = cells.NewCell(dialogsFields()) }
+}
+
+fn NewDialogs() Dialogs {
+    const made = freshDialogs()
+    made
+}
+
+fn DialogsMake(win DrawWindow, title String, width i32, height i32) sinty.AppDialog {
+    const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
+    dlg.Window.SetTitle(title)
+    dlg.Window.SetTransientFor(win.Clone())
+    dlg.Window.SetDefaultSize(width, height)
+    dlg.Window.AddCssClass("draw-dialog")
+    return dlg
+}
+
+fn DialogsBody(dlg sinty.AppDialog) sit.Box {
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    const box = sit.NewBox(sit.Orientation.Vertical, 14)
+    box.SetMarginEnd(18)
+    box.SetMarginStart(box.GetMarginEnd())
+    box.SetMarginTop(6)
+    box.SetMarginBottom(12)
+    scroll.SetChild(box)
+    dlg.Content.Append(scroll)
+    return box
+}
+
+fn DialogsFooter(dlg sinty.AppDialog, label String, apply Apply) sit.Button {
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    bar.SetMarginTop(4)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Cancel"))
+    discard cancel.OnClicked(fn() void capture(dlg) {
+        dlg.CloseDialog()
+    })
+    dlg.SetCancelButton(cancel)
+    const ok = sit.NewButtonWithLabel(label)
+    ok.AddCssClass("suggested-action")
+    const apply2 = apply.Clone()
+    discard ok.OnClicked(fn() void capture($apply2, dlg) {
+        apply2.Call()
+        dlg.CloseDialog()
+    })
+    bar.Append(cancel)
+    bar.Append(ok)
+    dlg.Content.Append(bar)
+    dlg.Window.SetDefaultWidget(ok)
+    return ok
+}
+
+fn DialogsExportImage(win DrawWindow, formatValue i32) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-draw", "Export as Image"), 420, 560)
+    const box = DialogsBody(dlg)
+    const formats = cells.TextsOf([i18n.TrIn("singularity-draw", "PNG"), i18n.TrIn("singularity-draw", "JPEG"), i18n.TrIn("singularity-draw", "OpenRaster")])
+    const fg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Format"), i18n.TrIn("singularity-draw", "PNG keeps every detail and transparency. JPEG makes smaller files for photos. OpenRaster keeps paint layers for other painting apps."))
+    const fmt = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "File Type"), values.PlainTexts(formats), formats.At(numeric.ClampInt(formatValue, 0, 2)))
+    fg.AddRow(fmt.AsWidget())
+    const quality = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "JPEG Quality"), i18n.TrIn("singularity-draw", "Higher keeps more detail"), 10.0, 100.0, 5.0, 90.0)
+    quality.Spin.SetDigits(0)
+    fg.AddRow(quality.AsWidget())
+    box.Append(fg.AsWidget())
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Image"))
+    const areas = cells.TextsOf([i18n.TrIn("singularity-draw", "Whole Page"), i18n.TrIn("singularity-draw", "Drawing Only"), i18n.TrIn("singularity-draw", "Selection")])
+    const area = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Area"), values.PlainTexts(areas.Clone() if win.Canvas().Selection().Size() > 0 else areas.Slice(0, 2)), areas.At(2) if win.Canvas().Selection().Size() > 0 else areas.At(0))
+    g.AddRow(area.AsWidget())
+    const scale = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Scale"), i18n.TrIn("singularity-draw", "2 doubles the resolution"), 0.25, 8.0, 0.25, 2.0)
+    scale.Spin.SetDigits(2)
+    g.AddRow(scale.AsWidget())
+    const transparent = sinty.NewSwitchRow(i18n.TrIn("singularity-draw", "Transparent Background"), "", false)
+    g.AddRow(transparent.AsWidget())
+    box.Append(g.AsWidget())
+    const current = values.NewIntVar(numeric.ClampInt(formatValue, 0, 2))
+    const current2 = current.Clone()
+    const sync = NewActionHandler(fn() void capture(quality, $current2, transparent, g) {
+        quality.Row.SetVisible(current2.Get() == 1)
+        transparent.Action.Row.SetVisible(current2.Get() == 0)
+        g.Root.SetVisible(current2.Get() != 2)
+    })
+    sync.Call()
+    const formats2 = formats.Clone()
+    const current3 = current.Clone()
+    const sync2 = sync.Clone()
+    discard fmt.OnSelected(fn(item String) void capture($formats2, $current3, $sync2) {
+        for i in range(0, formats2.Size(), 1) {
+            if strings.Equal(formats2.At(i), item) {
+                current3.Set(i)
+            }
+        }
+        sync2.Call()
+    })
+    const areas2 = areas.Clone()
+    const win3 = win.Clone()
+    const current5 = current.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-draw", "Export"), NewApply(fn() void capture($areas2, area, $win3, $current5, scale, transparent, quality) {
+        const mode = values.NewIntVar(0)
+        for i in range(0, areas2.Size(), 1) {
+            if strings.Equal(areas2.At(i), area.CurrentValue()) {
+                mode.Set(i)
+            }
+        }
+        const win2 = win3.Clone()
+        const current4 = current5.Clone()
+        const mode2 = mode.Clone()
+        fibers.Start(fn() void capture($win2, $current4, $mode2, scale, transparent, quality) {
+            win2.ExportImage(current4.Get(), mode2.Get(), scale.Spin.GetValue(), transparent.GetActive(), values.IntOfF64(quality.Spin.GetValue()))
+        })
+    }))
+    dlg.OpenDialog()
+}
+
+fn DialogsInsertTable(win DrawWindow) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-draw", "Insert Table"), 380, 320)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Table Size"))
+    const rows = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Rows"), "", 1.0, 200.0, 1.0, 4.0)
+    const cols = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Columns"), "", 1.0, 50.0, 1.0, 3.0)
+    const header = sinty.NewSwitchRow(i18n.TrIn("singularity-draw", "Header Row"), "", true)
+    g.AddRow(rows.AsWidget())
+    g.AddRow(cols.AsWidget())
+    g.AddRow(header.AsWidget())
+    box.Append(g.AsWidget())
+    const win2 = win.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-draw", "Insert"), NewApply(fn() void capture($win2, rows, cols, header) {
+        win2.InsertTable(values.IntOfF64(rows.Spin.GetValue()), values.IntOfF64(cols.Spin.GetValue()), header.GetActive())
+    }))
+    dlg.OpenDialog()
+}
+
+fn DialogsAddField(win DrawWindow, it draw.Item) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-draw", "Add Field"), 380, 300)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Field"), i18n.TrIn("singularity-draw", "Fields are kept with the shape and exported to Visio and draw.io."))
+    const key = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Name"), "")
+    const valueValue = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Value"), "")
+    g.AddRow(key.AsWidget())
+    g.AddRow(valueValue.AsWidget())
+    box.Append(g.AsWidget())
+    const win2 = win.Clone()
+    const it2 = it.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-draw", "Add"), NewApply(fn() void capture(key, $win2, $it2, valueValue) {
+        const k = cells.Strip(key.Entry.GetText())
+        if k == "" return
+        win2.Doc().Begin(i18n.TrIn("singularity-draw", "Shape Data"))
+        it2.SetField(k, valueValue.Entry.GetText())
+        win2.Doc().Commit()
+        win2.Inspector().Refresh()
+    }))
+    dlg.OpenDialog()
+    discard key.Row.GrabFocus()
+}
+
+fn DialogsRename(win DrawWindow, title String, current String, cb RenameCallback) void {
+    const dlg = DialogsMake(win, title, 380, 240)
+    const box = DialogsBody(dlg)
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Name"))
+    const entry = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Name"), "")
+    entry.Entry.SetText(strings.Copy(current))
+    g.AddRow(entry.AsWidget())
+    box.Append(g.AsWidget())
+    const cb2 = cb.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-draw", "Rename"), NewApply(fn() void capture(entry, $cb2) {
+        const n = cells.Strip(entry.Entry.GetText())
+        if n != "" {
+            cb2.Call(n)
+        }
+    }))
+    const cb3 = cb.Clone()
+    discard entry.Entry.OnActivate(fn() void capture(entry, $cb3, dlg) {
+        const n = cells.Strip(entry.Entry.GetText())
+        if n != "" {
+            cb3.Call(n)
+        }
+        dlg.CloseDialog()
+    })
+    dlg.OpenDialog()
+    discard entry.Row.GrabFocus()
+}
+
+fn DialogsDataImport(win DrawWindow, table draw.CsvTable, fileName String) void {
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-draw", "Import Data"), 460, 620)
+    const box = DialogsBody(dlg)
+    const modes = cells.TextsOf([i18n.TrIn("singularity-draw", "Org Chart"), i18n.TrIn("singularity-draw", "One Shape per Row"), i18n.TrIn("singularity-draw", "Link to Existing Shapes")])
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Data"), i18n.Fill2(i18n.TrIn("singularity-draw", "%d rows from %s"), format.I32(table.Rows().Size()), fileName))
+    const mode = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Create"), values.PlainTexts(modes), modes.At(0))
+    g.AddRow(mode.AsWidget())
+    box.Append(g.AsWidget())
+    var cols = cells.Texts()
+    for h in table.Header().Items() {
+        cols.Add(strings.Copy(h))
+    }
+    var noneCols = cells.TextsOf([i18n.TrIn("singularity-draw", "None")])
+    for h2 in table.Header().Items() {
+        noneCols.Add(strings.Copy(h2))
+    }
+    const gc = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Columns"), i18n.TrIn("singularity-draw", "Pick which columns identify each row."))
+    const idRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Identifier"), values.PlainTexts(cols), DialogsGuess(table, cells.TextsOf(["id", "name", "employee"]), 0))
+    const parentRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Reports To"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["parent", "manager", "reports to", "reports_to", "boss"])))
+    const nameRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Name"), values.PlainTexts(cols), DialogsGuess(table, cells.TextsOf(["name", "full name", "title"]), 0))
+    const titleRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Subtitle"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["title", "role", "position", "job"])))
+    gc.AddRow(idRow.AsWidget())
+    gc.AddRow(parentRow.AsWidget())
+    gc.AddRow(nameRow.AsWidget())
+    gc.AddRow(titleRow.AsWidget())
+    box.Append(gc.AsWidget())
+    const gs = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Shapes"))
+    const kinds = cells.TextsOf(["process", "rounded-rectangle", "ellipse", "org-person", "note", "net-server", "net-desktop"])
+    const kindNames = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    for k in kinds.Items() {
+        kindNames.Get().Add(draw.ShapeLibraryDisplayName(k))
+    }
+    const kindRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Shape"), values.PlainTexts(kindNames.Get()), kindNames.Get().At(0))
+    const template = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Text"), "")
+    template.Entry.SetText("{" + table.Header().At(0) + "}" if table.Header().Size() > 0 else "")
+    gs.AddRow(kindRow.AsWidget())
+    gs.AddRow(template.AsWidget())
+    box.Append(gs.AsWidget())
+    const modes2 = modes.Clone()
+    discard mode.OnSelected(fn(m String) void capture($modes2, parentRow, titleRow, nameRow, gs, idRow) {
+        const org = strings.Equal(m, modes2.At(0))
+        parentRow.AsWidget().SetVisible(org)
+        titleRow.AsWidget().SetVisible(org)
+        nameRow.AsWidget().SetVisible(org)
+        gs.Root.SetVisible(strings.Equal(m, modes2.At(1)))
+        idRow.Expander.Action.SetTitle(i18n.TrIn("singularity-draw", "Match Shape Text With") if strings.Equal(m, modes2.At(2)) else i18n.TrIn("singularity-draw", "Identifier"))
+    })
+    gs.Root.SetVisible(false)
+    const modes3 = modes.Clone()
+    const table2 = table.Clone()
+    const kinds2 = kinds.Clone()
+    const kindNames2 = kindNames.Clone()
+    const win2 = win.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-draw", "Import"), NewApply(fn() void capture($modes3, mode, $table2, idRow, parentRow, nameRow, titleRow, $kinds2, $kindNames2, kindRow, $win2, template) {
+        var m = 0
+        for i in range(0, modes3.Size(), 1) {
+            if strings.Equal(modes3.At(i), mode.CurrentValue()) {
+                m = i
+            }
+        }
+        const idCol = table2.Column(idRow.CurrentValue())
+        const parentCol = table2.Column(parentRow.CurrentValue())
+        const nameCol = table2.Column(nameRow.CurrentValue())
+        const titleCol = table2.Column(titleRow.CurrentValue())
+        var kind = kinds2.At(0)
+        for i in range(0, kinds2.Size(), 1) {
+            if strings.Equal(kindNames2.Get().At(i), kindRow.CurrentValue()) {
+                kind = kinds2.At(i)
+            }
+        }
+        win2.ImportData(table2, m, idCol, parentCol, nameCol, titleCol, kind, template.Entry.GetText())
+    }))
+    dlg.OpenDialog()
+}
+
+fn DialogsDataImportSource(win DrawWindow, src draw.DataSource, linkOnly bool) void {
+    const table = src.Table()
+    const dlg = DialogsMake(win, i18n.TrIn("singularity-draw", "Link Data to Shapes") if linkOnly else i18n.TrIn("singularity-draw", "Diagram from Data"), 460, 660)
+    const box = DialogsBody(dlg)
+    const modes = cells.TextsOf([i18n.TrIn("singularity-draw", "Process Diagram"), i18n.TrIn("singularity-draw", "Org Chart"), i18n.TrIn("singularity-draw", "One Shape per Row"), i18n.TrIn("singularity-draw", "Link to Existing Shapes")])
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Data"), i18n.Fill2(i18n.TrIn("singularity-draw", "%d rows from %s. The drawing keeps a link to the source so you can refresh it."), format.I32(table.Rows().Size()), src.Name()))
+    const mode = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Create"), values.PlainTexts(modes), modes.At(3 if linkOnly else 0))
+    g.AddRow(mode.AsWidget())
+    box.Append(g.AsWidget())
+    var cols = cells.Texts()
+    for h in table.Header().Items() {
+        cols.Add(strings.Copy(h))
+    }
+    var noneCols = cells.TextsOf([i18n.TrIn("singularity-draw", "None")])
+    for h2 in table.Header().Items() {
+        noneCols.Add(strings.Copy(h2))
+    }
+    const gc = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Columns"), i18n.TrIn("singularity-draw", "Pick which columns identify each row."))
+    const idRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Identifier"), values.PlainTexts(cols), DialogsGuess(table, cells.TextsOf(["id", "step id", "process step id", "name", "employee"]), 0))
+    const parentRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Reports To"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["parent", "manager", "reports to", "reports_to", "boss"])))
+    const nameRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Name"), values.PlainTexts(cols), DialogsGuess(table, cells.TextsOf(["name", "full name", "description", "process step description", "title"]), 1 if table.Header().Size() > 1 else 0))
+    const titleRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Subtitle"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["title", "role", "position", "job"])))
+    const nextRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Next Step"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["next step id", "next", "next step", "next id"])))
+    const labelRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Connector Label"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["connector label", "label"])))
+    const typeRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Shape Type"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["shape type", "type", "shape"])))
+    const laneRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Function or Lane"), values.PlainTexts(noneCols), DialogsGuessNone(table, cells.TextsOf(["function", "swimlane", "lane", "owner", "department"])))
+    const items = cells.NewList<sinty.ActionRow>(fn(value sinty.ActionRow) sinty.ActionRow { value }, fn(left sinty.ActionRow, right sinty.ActionRow) bool { false })
+    items.Add(idRow)
+    items.Add(parentRow)
+    items.Add(nameRow)
+    items.Add(titleRow)
+    items.Add(nextRow)
+    items.Add(labelRow)
+    items.Add(typeRow)
+    items.Add(laneRow)
+    for r in items.Items() {
+        gc.AddRow(r.AsWidget())
+    }
+    box.Append(gc.AsWidget())
+    const gs = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Shapes"))
+    const kinds = cells.TextsOf(["process", "rounded-rectangle", "ellipse", "org-person", "note", "net-server", "net-desktop"])
+    const kindNames = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    for k in kinds.Items() {
+        kindNames.Get().Add(draw.ShapeLibraryDisplayName(k))
+    }
+    const kindRow = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Shape"), values.PlainTexts(kindNames.Get()), kindNames.Get().At(0))
+    const template = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Text"), "")
+    template.Entry.SetText("{" + table.Header().At(0) + "}" if table.Header().Size() > 0 else "")
+    gs.AddRow(kindRow.AsWidget())
+    gs.AddRow(template.AsWidget())
+    box.Append(gs.AsWidget())
+    const modes2 = modes.Clone()
+    const sync = NewActionHandler(fn() void capture(mode, $modes2, parentRow, titleRow, nameRow, nextRow, labelRow, typeRow, laneRow, gs, idRow) {
+        const m = mode.CurrentValue()
+        const org = strings.Equal(m, modes2.At(1))
+        const proc = strings.Equal(m, modes2.At(0))
+        parentRow.AsWidget().SetVisible(org)
+        titleRow.AsWidget().SetVisible(org)
+        nameRow.AsWidget().SetVisible(org || proc)
+        nextRow.AsWidget().SetVisible(proc)
+        labelRow.AsWidget().SetVisible(proc)
+        typeRow.AsWidget().SetVisible(proc)
+        laneRow.AsWidget().SetVisible(proc)
+        gs.Root.SetVisible(strings.Equal(m, modes2.At(2)))
+        idRow.Expander.Action.SetTitle(i18n.TrIn("singularity-draw", "Match Shape Text With") if strings.Equal(m, modes2.At(3)) else i18n.TrIn("singularity-draw", "Identifier"))
+    })
+    sync.Call()
+    const sync2 = sync.Clone()
+    discard mode.OnSelected(fn(m String) void capture($sync2) {
+        sync2.Call()
+    })
+    const modes3 = modes.Clone()
+    const table2 = table.Clone()
+    const kinds2 = kinds.Clone()
+    const kindNames2 = kindNames.Clone()
+    const win2 = win.Clone()
+    const src2 = src.Clone()
+    discard DialogsFooter(dlg, i18n.TrIn("singularity-draw", "Link") if linkOnly else i18n.TrIn("singularity-draw", "Create"), NewApply(fn() void capture($modes3, mode, $table2, idRow, nameRow, nextRow, labelRow, typeRow, laneRow, $kinds2, $kindNames2, kindRow, $win2, $src2, parentRow, titleRow, template) {
+        var m = 0
+        for i in range(0, modes3.Size(), 1) {
+            if strings.Equal(modes3.At(i), mode.CurrentValue()) {
+                m = i
+            }
+        }
+        const pm = draw.NewProcessMap()
+        pm.SetIdCol(table2.Column(idRow.CurrentValue()))
+        pm.SetTextCol(table2.Column(nameRow.CurrentValue()))
+        pm.SetNextCol(table2.Column(nextRow.CurrentValue()))
+        pm.SetLabelCol(table2.Column(labelRow.CurrentValue()))
+        pm.SetTypeCol(table2.Column(typeRow.CurrentValue()))
+        pm.SetLaneCol(table2.Column(laneRow.CurrentValue()))
+        var kind = kinds2.At(0)
+        for i in range(0, kinds2.Size(), 1) {
+            if strings.Equal(kindNames2.Get().At(i), kindRow.CurrentValue()) {
+                kind = kinds2.At(i)
+            }
+        }
+        win2.ImportSource(src2, m, pm, table2.Column(parentRow.CurrentValue()), table2.Column(titleRow.CurrentValue()), kind, template.Entry.GetText())
+    }))
+    dlg.OpenDialog()
+}
+
+fn DialogsGuess(t draw.CsvTable, names cells.List<String>, fallback i32) String {
+    for n in names.Items() {
+        const c = t.Column(n)
+        if c >= 0 return t.Header().At(c)
+    }
+    return t.Header().At(fallback) if t.Header().Size() > fallback else ""
+}
+
+fn DialogsGuessNone(t draw.CsvTable, names cells.List<String>) String {
+    for n in names.Items() {
+        const c = t.Column(n)
+        if c >= 0 return t.Header().At(c)
+    }
+    return i18n.TrIn("singularity-draw", "None")
+}

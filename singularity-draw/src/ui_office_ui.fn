@@ -1,0 +1,1850 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct misspellingData {
+    item draw.Item
+    page draw.Page
+    word String
+    tableCell i32
+}
+
+struct Misspelling implements cells.Handle<Misspelling> {
+    cell cells.Cell<misspellingData>
+
+    fn Clone(self) Misspelling { Misspelling { cell = self.cell.Clone() } }
+
+    fn Same(self, other Misspelling) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Item(self) draw.Item { cells.Read(self.cell, fn(data misspellingData) draw.Item { data.item.Clone() }) }
+
+    fn SetItem(self, value draw.Item) void { self.cell.Edit(fn(&data misspellingData) void capture(value) { data.item = value.Clone() }) }
+
+    fn Page(self) draw.Page { cells.Read(self.cell, fn(data misspellingData) draw.Page { data.page.Clone() }) }
+
+    fn SetPage(self, value draw.Page) void { self.cell.Edit(fn(&data misspellingData) void capture(value) { data.page = value.Clone() }) }
+
+    fn Word(self) String { cells.Read(self.cell, fn(data misspellingData) String { strings.Copy(data.word) }) }
+
+    fn SetWord(self, value String) void { self.cell.Edit(fn(&data misspellingData) void capture(value) { data.word = strings.Copy(value) }) }
+
+    fn TableCell(self) i32 { cells.Read(self.cell, fn(data misspellingData) i32 { data.tableCell }) }
+
+    fn SetTableCell(self, value i32) void { self.cell.Edit(fn(&data misspellingData) void capture(value) { data.tableCell = value }) }
+}
+
+fn NoMisspelling() Misspelling { Misspelling { cell = cells.NullCell<misspellingData>() } }
+
+fn misspellingFields() misspellingData {
+
+    misspellingData {
+        item = draw.NoItem()
+        page = draw.NoPage()
+        word = ""
+        tableCell = -1
+    }
+}
+
+fn freshMisspelling() Misspelling {
+
+    Misspelling { cell = cells.NewCell(misspellingFields()) }
+}
+
+fn NewMisspelling() Misspelling {
+    const made = freshMisspelling()
+    made
+}
+
+struct officeUiData {
+    made bool
+}
+
+struct OfficeUi implements cells.Handle<OfficeUi> {
+    cell cells.Cell<officeUiData>
+
+    fn Clone(self) OfficeUi { OfficeUi { cell = self.cell.Clone() } }
+
+    fn Same(self, other OfficeUi) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoOfficeUi() OfficeUi { OfficeUi { cell = cells.NullCell<officeUiData>() } }
+
+fn officeUiFields() officeUiData {
+
+    officeUiData {
+        made = true
+    }
+}
+
+fn freshOfficeUi() OfficeUi {
+
+    OfficeUi { cell = cells.NewCell(officeUiFields()) }
+}
+
+fn NewOfficeUi() OfficeUi {
+    const made = freshOfficeUi()
+    made
+}
+
+fn OfficeUiMake(win DrawWindow, title String, width i32, height i32) sinty.AppDialog {
+    const dlg = sinty.NewApplicationDialog(sinty.DefaultApplication(), "", -1, true)
+    dlg.Window.SetTitle(title)
+    dlg.Window.SetTransientFor(win.Clone())
+    dlg.Window.SetDefaultSize(width, height)
+    dlg.Window.AddCssClass("draw-dialog")
+    return dlg
+}
+
+fn OfficeUiBody(dlg sinty.AppDialog) sit.Box {
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetVexpand(true)
+    const box = sit.NewBox(sit.Orientation.Vertical, 14)
+    box.SetMarginEnd(18)
+    box.SetMarginStart(box.GetMarginEnd())
+    box.SetMarginTop(6)
+    box.SetMarginBottom(12)
+    scroll.SetChild(box)
+    dlg.Content.Append(scroll)
+    return box
+}
+
+fn OfficeUiFooterBar(dlg sinty.AppDialog) sit.Box {
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.SetMarginEnd(18)
+    bar.SetMarginStart(bar.GetMarginEnd())
+    bar.SetMarginBottom(16)
+    bar.SetMarginTop(4)
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    dlg.Content.Append(bar)
+    return bar
+}
+
+fn OfficeUiFooter(dlg sinty.AppDialog, label String, apply Apply) sit.Button {
+    const bar = OfficeUiFooterBar(dlg)
+    const cancel = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Cancel"))
+    discard cancel.OnClicked(fn() void capture(dlg) {
+        dlg.CloseDialog()
+    })
+    dlg.SetCancelButton(cancel)
+    const ok = sit.NewButtonWithLabel(label)
+    ok.AddCssClass("suggested-action")
+    const apply2 = apply.Clone()
+    discard ok.OnClicked(fn() void capture($apply2, dlg) {
+        apply2.Call()
+        dlg.CloseDialog()
+    })
+    bar.Append(cancel)
+    bar.Append(ok)
+    dlg.Window.SetDefaultWidget(ok)
+    return ok
+}
+
+fn OfficeUiCloseFooter(dlg sinty.AppDialog) sit.Button {
+    const bar = OfficeUiFooterBar(dlg)
+    const done = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Done"))
+    done.AddCssClass("suggested-action")
+    discard done.OnClicked(fn() void capture(dlg) {
+        dlg.CloseDialog()
+    })
+    bar.Append(done)
+    dlg.Window.SetDefaultWidget(done)
+    return done
+}
+
+fn OfficeUiPopoverAt(parent sit.WidgetRef, x f64, y f64) sit.Popover {
+    const pop = sit.NewPopover()
+    pop.SetParent(parent)
+    const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+    rect.X = values.IntOfF64(x)
+    rect.Y = values.IntOfF64(y)
+    rect.Width = 1
+    rect.Height = 1
+    pop.SetPointingTo(.Some(rect))
+    discard pop.OnClosed(fn() void capture(pop) {
+        discard sit.AddIdle(200, fn() bool capture(pop) {
+            pop.Unparent()
+            return false
+        })
+    })
+    return pop
+}
+
+fn OfficeUiPadBox(spacing i32) sit.Box {
+    const box = sit.NewBox(sit.Orientation.Vertical, spacing)
+    box.SetMarginBottom(10)
+    box.SetMarginTop(box.GetMarginBottom())
+    box.SetMarginEnd(10)
+    box.SetMarginStart(box.GetMarginEnd())
+    return box
+}
+
+fn OfficeUiHeading(text String) sit.Label {
+    const l = sit.NewLabel(text)
+    l.AddCssClass("heading")
+    l.SetHalign(sit.Align.Start)
+    return l
+}
+
+fn OfficeUiQuickShapes(win DrawWindow, src draw.Shape, dir i32, sx f64, sy f64) void {
+    const canvas = win.Canvas()
+    if canvas.IsNull() return
+    const pop = OfficeUiPopoverAt(canvas.base().AsWidget(), sx, sy)
+    pop.SetPosition(sit.PositionType.Top if dir == 0 else (sit.PositionType.Right if dir == 1 else (sit.PositionType.Bottom if dir == 2 else sit.PositionType.Left)))
+    const box = sit.NewBox(sit.Orientation.Horizontal, 2)
+    box.SetMarginEnd(4)
+    box.SetMarginStart(box.GetMarginEnd())
+    box.SetMarginBottom(box.GetMarginStart())
+    box.SetMarginTop(box.GetMarginBottom())
+    const kinds = win.QuickKinds()
+    for k in kinds.Items() {
+        const e = draw.ShapeLibraryFind(k)
+        if e.IsNull() continue
+        const tile = NewShapeTile(e)
+        const kind = strings.Copy(k)
+        const canvas2 = canvas.Clone()
+        const src2 = src.Clone()
+        const kind2 = strings.Copy(kind)
+        discard tile.base().OnClicked(fn() void capture(pop, $canvas2, $src2, dir, $kind2) {
+            pop.Popdown()
+            discard canvas2.AutoconnectAdd(src2, dir, .Some(strings.Copy(kind2)))
+        })
+        box.Append(tile.base())
+    }
+    pop.SetChild(box)
+    pop.Popup()
+}
+
+fn OfficeUiThemeSwatch(t draw.Theme, variant i32, w i32, h i32) sit.DrawingArea {
+    const area = sit.NewDrawingArea()
+    area.SetSizeRequest(w, h)
+    const t2 = t.Clone()
+    area.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, ww i32, hh i32) void capture($t2, variant) {
+        const th = t2.Variant(variant) if !t2.IsNull() else draw.NoTheme()
+        const bg = (th.Background() if variant == 3 else "#ffffff") if !th.IsNull() else "#ffffff"
+        var c = draw.ZeroRgba()
+        discard draw.ColorsParse(.Some(strings.Copy(bg)), &c)
+        c.Apply(cr, 1.0)
+        cr.Rectangle(0.0, 0.0, f64.From(ww), f64.From(hh))
+        cr.Fill()
+        if th.IsNull() {
+            cr.SetSourceRgb(0.3, 0.3, 0.3)
+            cr.SetLineWidth(1.2)
+            cr.Rectangle(f64.From(ww) * 0.15, f64.From(hh) * 0.3, f64.From(ww) * 0.3, f64.From(hh) * 0.4)
+            cr.Stroke()
+            cr.Arc(f64.From(ww) * 0.7, f64.From(hh) * 0.5, f64.From(hh) * 0.2, 0.0, 2.0 * numeric.Pi())
+            cr.Stroke()
+        } else {
+            const bw = f64.From(ww) / 6.0
+            for i in range(0, 6, 1) {
+                discard draw.ColorsParse(.Some(th.Accents().At(i)), &c)
+                c.Apply(cr, 1.0)
+                cr.Rectangle(f64.From(i) * bw, f64.From(hh) * 0.62, bw, f64.From(hh) * 0.38)
+                cr.Fill()
+            }
+            discard draw.ColorsParse(.Some(th.Accents().At(0)), &c)
+            c.Apply(cr, 1.0)
+            cr.Rectangle(f64.From(ww) * 0.12, f64.From(hh) * 0.14, f64.From(ww) * 0.34, f64.From(hh) * 0.34)
+            cr.Fill()
+            discard draw.ColorsParse(.Some(th.Line()), &c)
+            c.Apply(cr, 1.0)
+            cr.SetLineWidth(1.5)
+            cr.MoveTo(f64.From(ww) * 0.46, f64.From(hh) * 0.31)
+            cr.LineTo(f64.From(ww) * 0.6, f64.From(hh) * 0.31)
+            cr.Stroke()
+            discard draw.ColorsParse(.Some(th.Accents().At(1)), &c)
+            c.Apply(cr, 1.0)
+            cr.Arc(f64.From(ww) * 0.74, f64.From(hh) * 0.31, f64.From(hh) * 0.18, 0.0, 2.0 * numeric.Pi())
+            cr.Fill()
+        }
+        cr.SetSourceRgba(0.0, 0.0, 0.0, 0.25)
+        cr.SetLineWidth(1.0)
+        cr.Rectangle(0.5, 0.5, f64.From(ww - 1), f64.From(hh - 1))
+        cr.Stroke()
+    })
+    return area
+}
+
+fn OfficeUiApplyTheme(win DrawWindow, id String, variant i32) void {
+    const doc = win.Doc()
+    doc.Begin(i18n.TrIn("singularity-draw", "Theme"))
+    const first = doc.ThemeId() == ""
+    doc.SetThemeId(strings.Copy(id))
+    doc.SetThemeVariant(variant)
+    const t = doc.Theme()
+    if !t.IsNull() {
+        for p in doc.Pages().Items() {
+            const saved = doc.PageIndex()
+            for it in p.AllItems().Items() {
+                if it.IsGroup() || it.IsRasterItem() || it.IsImageShape() continue
+                if it.Style().QuickColor() < 0 && (first || it.Style().ThemeFont()) {
+                    const s = it.AsShape()
+                    if !s.IsNull() && (s.Kind() == "text" || s.Kind() == "line-shape") {
+                        it.Style().SetThemeFont(true)
+                        continue
+                    }
+                    it.Style().SetQuickColor(0 if it.IsConnector() else 1)
+                    it.Style().SetQuickStyle(0 if it.IsConnector() else (draw.QuickStyle.Subtle if !s.IsNull() && s.IsContainer() else draw.QuickStyle.Balanced).Value())
+                    it.Style().SetThemeFont(true)
+                }
+            }
+            doc.SetPageIndex(saved)
+            if variant == 3 {
+                p.SetBackground(t.Background())
+            } else {
+                if draw.Luminance(p.Background()) < 0.5 {
+                    p.SetBackground("#ffffff")
+                }
+            }
+        }
+        draw.ThemeApplyDocument(doc)
+    }
+    doc.Commit()
+    win.Inspector().Refresh()
+}
+
+fn OfficeUiDesignPopover(win DrawWindow, anchor sit.WidgetRef) void {
+    const doc = win.Doc()
+    if doc.IsNull() return
+    const pop = sit.NewPopover()
+    pop.SetParent(anchor)
+    discard pop.OnClosed(fn() void capture(pop) {
+        discard sit.AddIdle(200, fn() bool capture(pop) {
+            pop.Unparent()
+            return false
+        })
+    })
+    const box = OfficeUiPadBox(10)
+    box.Append(OfficeUiHeading(i18n.TrIn("singularity-draw", "Themes")))
+    const flow = sit.NewFlowBox()
+    flow.SetSelectionMode(sit.SelectionMode.None)
+    flow.SetMaxChildrenPerLine(5)
+    flow.SetMinChildrenPerLine(5)
+    flow.SetColumnSpacing(6)
+    flow.SetRowSpacing(6)
+    const themes = cells.Handles<draw.Theme>()
+    themes.Add(draw.NoTheme())
+    themes.AddAll(draw.ThemeBuiltin())
+    if !doc.CustomTheme().IsNull() {
+        themes.Add(doc.CustomTheme())
+    }
+    for t in themes.Items() {
+        const b = sit.NewButton()
+        b.AddCssClass("flat")
+        b.AddCssClass("draw-theme-button")
+        b.SetChild(OfficeUiThemeSwatch(t, 0, 64, 42))
+        b.SetTooltipText(t.Name() if !t.IsNull() else i18n.TrIn("singularity-draw", "No Theme"))
+        const tid = t.IdValue() if !t.IsNull() else ""
+        if tid == doc.ThemeId() {
+            b.AddCssClass("draw-theme-active")
+        }
+        const win2 = win.Clone()
+        const tid2 = strings.Copy(tid)
+        discard b.OnClicked(fn() void capture(pop, $win2, $tid2) {
+            pop.Popdown()
+            OfficeUiApplyTheme(win2, tid2, 0)
+        })
+        flow.Append(b)
+    }
+    box.Append(flow)
+    const cur = doc.Theme()
+    if !cur.IsNull() {
+        box.Append(OfficeUiHeading(i18n.TrIn("singularity-draw", "Variants")))
+        const vbox = sit.NewBox(sit.Orientation.Horizontal, 6)
+        const labels = draw.ThemeVariantLabels()
+        for v in range(0, 4, 1) {
+            const variant = v
+            const b = sit.NewButton()
+            b.AddCssClass("flat")
+            b.AddCssClass("draw-theme-button")
+            b.SetChild(OfficeUiThemeSwatch(doc.CustomTheme() if doc.ThemeId() == "file" else draw.ThemeFind(doc.ThemeId(), 0), v, 64, 42))
+            b.SetTooltipText(labels.At(v))
+            if v == doc.ThemeVariant() {
+                b.AddCssClass("draw-theme-active")
+            }
+            const win2 = win.Clone()
+            const doc2 = doc.Clone()
+            discard b.OnClicked(fn() void capture(pop, $win2, $doc2, variant) {
+                pop.Popdown()
+                OfficeUiApplyTheme(win2, doc2.ThemeId(), variant)
+            })
+            vbox.Append(b)
+        }
+        box.Append(vbox)
+    }
+    box.Append(OfficeUiHeading(i18n.TrIn("singularity-draw", "Quick Styles")))
+    const qsHint = sit.NewLabel(i18n.TrIn("singularity-draw", "Applies to the selected shapes") if win.Canvas().Selection().Size() > 0 else i18n.TrIn("singularity-draw", "Select shapes to style them"))
+    qsHint.AddCssClass("dim-label")
+    qsHint.SetHalign(sit.Align.Start)
+    box.Append(qsHint)
+    const grid = sit.NewGrid()
+    grid.SetRowSpacing(4)
+    grid.SetColumnSpacing(4)
+    const found = cur.Clone()
+    const th = found.Clone() if !found.IsNull() else draw.ThemeBuiltin().At(0)
+    const styles = draw.QuickStyleAll()
+    for r in range(0, styles.Size(), 1) {
+        for c in range(0, 7, 1) {
+            const qs = styles.At(r).Value()
+            const qc = c
+            const st = draw.NewStyle()
+            st.SetQuickColor(qc)
+            st.SetQuickStyle(qs)
+            th.Apply(st, false)
+            const b = sit.NewButton()
+            b.AddCssClass("flat")
+            b.AddCssClass("draw-quick-style")
+            b.SetTooltipText(styles.At(r).Label() + " " + format.I32(c))
+            const area = sit.NewDrawingArea()
+            area.SetSizeRequest(30, 22)
+            const st2 = st.Clone()
+            area.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($st2) {
+                const s = draw.NewShape("rounded-rectangle", 2.0, 2.0, f64.From(w - 4), f64.From(h - 4))
+                s.base.SetStyle(st2.Clone())
+                s.base.Style().SetCornerRadius(4.0)
+                s.base.Style().SetShadow(false)
+                s.base.SetText("Ab")
+                s.base.Style().SetFontSize(7.0)
+                draw.RendererDrawShape(cr, s, draw.NewRenderOptions())
+            })
+            b.SetChild(area)
+            b.SetSensitive(win.Canvas().Selection().Size() > 0)
+            const win2 = win.Clone()
+            discard b.OnClicked(fn() void capture(pop, $win2, qc, qs) {
+                pop.Popdown()
+                OfficeUiApplyQuickStyle(win2, qc, qs)
+            })
+            grid.Attach(b, c, r, 1, 1)
+        }
+    }
+    box.Append(grid)
+    const pageBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Page Setup"))
+    const win2 = win.Clone()
+    discard pageBtn.OnClicked(fn() void capture(pop, $win2) {
+        pop.Popdown()
+        win2.Run("page-setup")
+    })
+    box.Append(pageBtn)
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetPropagateNaturalHeight(true)
+    scroll.SetMaxContentHeight(640)
+    scroll.SetChild(box)
+    pop.SetChild(scroll)
+    pop.Popup()
+}
+
+fn OfficeUiApplyQuickStyle(win DrawWindow, color i32, style i32) void {
+    const doc = win.Doc()
+    const found = doc.Theme()
+    const th = found.Clone() if !found.IsNull() else draw.ThemeBuiltin().At(0)
+    doc.Begin(i18n.TrIn("singularity-draw", "Quick Style"))
+    for it in win.Canvas().Selection().Items() {
+        const list = cells.Handles<draw.Item>()
+        const g = it.AsGroup()
+        if !g.IsNull() {
+            g.Collect(list)
+        } else {
+            list.Add(it.Clone())
+        }
+        for x in list.Items() {
+            if x.IsGroup() continue
+            x.Style().SetQuickColor(color)
+            x.Style().SetQuickStyle(style)
+            th.Apply(x.Style(), x.IsConnector())
+        }
+    }
+    doc.Commit()
+    win.Inspector().Refresh()
+}
+
+fn OfficeUiValidate(win DrawWindow) void {
+    const doc = win.Doc()
+    const dlg = OfficeUiMake(win, i18n.TrIn("singularity-draw", "Check Diagram"), 520, 600)
+    const box = OfficeUiBody(dlg)
+    const sets = draw.ValidatorActiveSets(doc)
+    const rulesGroup = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "Rules"), i18n.TrIn("singularity-draw", "Rules are chosen from the shapes on the drawing. Turn sets on or off to check against other notations."))
+    const issuesGroup = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Issues"))
+    const fill = values.NewVar<Apply>(NoApply(), fn(value Apply) Apply { value.Clone() })
+    const doc4 = doc.Clone()
+    const sets2 = sets.Clone()
+    const win3 = win.Clone()
+    const fill3 = fill.Clone()
+    fill.Set(NewApply(fn() void capture(issuesGroup, $doc4, $sets2, $win3, $fill3) {
+        issuesGroup.Clear()
+        const issues = draw.ValidatorRun(doc4, sets2)
+        issuesGroup.SetDescription(i18n.TrIn("singularity-draw", "No issues found.") if issues.Size() == 0 else i18n.Fill1(i18n.TrNIn("singularity-draw", "%d issue", "%d issues", issues.Size()), format.I32(issues.Size())))
+        var shown = 0
+        for issue in issues.Items() {
+            const before = shown
+            shown += 1
+            if before > 300 break
+            const page = doc4.FindPage(issue.PageId())
+            const where = page.Name() if !page.IsNull() else ""
+            const row = sinty.NewActionRow(issue.Message(), issue.Severity().Label() + ", " + draw.ValidatorRuleSetLabel(issue.RuleSet()) + ", " + where)
+            row.SetIconName("dialog-error-symbolic" if issue.Severity() == draw.IssueSeverity.Error else "dialog-warning-symbolic")
+            const row2 = row
+            const show = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Show"))
+            show.SetValign(sit.Align.Center)
+            const page2 = page.Clone()
+            const doc2 = doc4.Clone()
+            const win2 = win3.Clone()
+            const issue2 = issue.Clone()
+            discard show.OnClicked(fn() void capture($page2, $doc2, $win2, $issue2) {
+                if !page2.IsNull() && !page2.Same(doc2.Page()) {
+                    win2.SwitchPage(page2)
+                }
+                const it = doc2.Page().Find(issue2.ItemId())
+                if !it.IsNull() {
+                    win2.Canvas().SelectOne(it)
+                    const b = it.Bounds()
+                    win2.Canvas().CenterOn(b.Cx(), b.Cy())
+                }
+            })
+            const ignore = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Ignore"))
+            ignore.SetValign(sit.Align.Center)
+            const doc3 = doc4.Clone()
+            const issue3 = issue.Clone()
+            const fill2 = fill3.Clone()
+            discard ignore.OnClicked(fn() void capture($doc3, $issue3, $fill2) {
+                discard doc3.IgnoredIssues().Add(issue3.Key())
+                doc3.SetModified(true)
+                fill2.Get().Call()
+            })
+            row2.AddSuffix(show)
+            row2.AddSuffix(ignore)
+            issuesGroup.AddRow(row2.AsWidget())
+        }
+    }))
+    for set in draw.ValidatorRuleSets().Items() {
+        const sid = strings.Copy(set)
+        const sw = sinty.NewSwitchRow(draw.ValidatorRuleSetLabel(set), "", sets.Contains(set))
+        const sets3 = sets.Clone()
+        const sid2 = strings.Copy(sid)
+        const doc5 = doc.Clone()
+        const fill4 = fill.Clone()
+        discard sw.OnActiveChanged(fn() void capture(sw, $sets3, $sid2, $doc5, $fill4) {
+            if sw.GetActive() && !sets3.Contains(sid2) {
+                sets3.Add(strings.Copy(sid2))
+            }
+            if !sw.GetActive() {
+                discard sets3.Remove(sid2)
+            }
+            doc5.SetValidationRules(draw.DataImportJoin(",", sets3))
+            if doc5.ValidationRules() == "" {
+                doc5.SetValidationRules("none")
+            }
+            doc5.SetModified(true)
+            fill4.Get().Call()
+        })
+        rulesGroup.AddRow(sw.AsWidget())
+    }
+    const clear = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Show Ignored Issues"))
+    clear.SetValign(sit.Align.Center)
+    const doc5 = doc.Clone()
+    const fill4 = fill.Clone()
+    discard clear.OnClicked(fn() void capture($doc5, $fill4) {
+        doc5.IgnoredIssues().Clear()
+        fill4.Get().Call()
+    })
+    rulesGroup.AddHeaderSuffix(clear)
+    box.Append(rulesGroup.AsWidget())
+    box.Append(issuesGroup.AsWidget())
+    fill.Get().Call()
+    discard OfficeUiCloseFooter(dlg)
+    dlg.OpenDialog()
+}
+
+fn OfficeUiWordChar(c u32) bool {
+    return cells.IsLetter(c) || c == 39 || c == 45
+}
+
+fn OfficeUiWordsOf(text String) cells.List<String> {
+    const list = cells.Texts()
+    const cur = cells.NewWriter()
+    var i = 0
+    var c u32 = 0
+    while true {
+        const more = cells.NextChar(text, &i, &c)
+        if more && OfficeUiWordChar(c) {
+            cur.AppendChar(c)
+            continue
+        }
+        var w = cur.Text()
+        while strings.StartsWith(w, "'") || strings.StartsWith(w, "-") {
+            w = cells.Substring(w, 1, -1)
+        }
+        while strings.EndsWith(w, "'") || strings.EndsWith(w, "-") {
+            w = cells.Substring(w, 0, cells.Length(w) - 1)
+        }
+        if cells.CharCount(w) > 1 {
+            list.Add(strings.Copy(w))
+        }
+        cur.Truncate(0)
+        if !more break
+    }
+    return list
+}
+
+fn OfficeUiSpelling(win DrawWindow) void {
+    const doc = win.Doc()
+    const sc = sinty.DefaultSpellChecker()
+    if !sc.Available() {
+        win.ShowError(i18n.TrIn("singularity-draw", "No Dictionary"), i18n.TrIn("singularity-draw", "Install a spelling dictionary for your language to check spelling."))
+        return
+    }
+    const found = cells.Handles<Misspelling>()
+    const ignored = cells.TextSet()
+    for p in doc.Pages().Items() {
+        for it in p.AllItems().Items() {
+            const textsValue = cells.Texts()
+            textsValue.Add(it.Text())
+            const tb = it.AsTableShape()
+            if !tb.IsNull() {
+                textsValue.AddAll(tb.Cells())
+            }
+            for t in textsValue.Items() {
+                for w in OfficeUiWordsOf(t).Items() {
+                    if sc.Check(w) continue
+                    const m = NewMisspelling()
+                    m.SetItem(it.Clone())
+                    m.SetPage(p.Clone())
+                    m.SetWord(strings.Copy(w))
+                    found.Add(m.Clone())
+                }
+            }
+        }
+    }
+    if found.Size() == 0 {
+        win.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-draw", "No spelling mistakes found")))
+        return
+    }
+    const dlg = OfficeUiMake(win, i18n.TrIn("singularity-draw", "Check Spelling"), 440, 520)
+    const box = OfficeUiBody(dlg)
+    const group = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Not in Dictionary"))
+    const wordRow = sinty.NewActionRow("", "")
+    group.AddRow(wordRow.AsWidget())
+    const change = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Change To"), "")
+    group.AddRow(change.AsWidget())
+    box.Append(group.AsWidget())
+    const sugg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Suggestions"))
+    box.Append(sugg.AsWidget())
+    const index = values.NewIntVar(-1)
+    const next = values.NewVar<Apply>(NoApply(), fn(value Apply) Apply { value.Clone() })
+    const bar = OfficeUiFooterBar(dlg)
+    const ignore = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Ignore"))
+    const ignoreAll = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Ignore All"))
+    const add = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add to Dictionary"))
+    const apply = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Change"))
+    apply.AddCssClass("suggested-action")
+    bar.Append(ignore)
+    bar.Append(ignoreAll)
+    bar.Append(add)
+    bar.Append(apply)
+    const index2 = index.Clone()
+    const found2 = found.Clone()
+    const ignored2 = ignored.Clone()
+    const win2 = win.Clone()
+    const doc2 = doc.Clone()
+    next.Set(NewApply(fn() void capture($index2, $found2, $ignored2, sc, dlg, $win2, $doc2, wordRow, sugg, change) {
+        index2.Set(index2.Get() + 1)
+        while index2.Get() < found2.Size() && (ignored2.Has(found2.At(index2.Get()).Word()) || sc.Check(found2.At(index2.Get()).Word())) {
+            index2.Set(index2.Get() + 1)
+        }
+        if index2.Get() >= found2.Size() {
+            dlg.CloseDialog()
+            win2.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-draw", "Spelling check complete")))
+            return
+        }
+        const m = found2.At(index2.Get())
+        if !m.Page().Same(doc2.Page()) {
+            win2.SwitchPage(m.Page())
+        }
+        win2.Canvas().SelectOne(m.Item())
+        const b = m.Item().Bounds()
+        win2.Canvas().CenterOn(b.Cx(), b.Cy())
+        wordRow.SetTitle(m.Word())
+        wordRow.SetSubtitle(values.Replaced(m.Item().DisplayText(), "\n", " "))
+        sugg.Clear()
+        const list = sc.Suggest(m.Word(), 6)
+        change.Entry.SetText(list.At(0) if list.Size() > 0 else m.Word())
+        for s in list.Items() {
+            const cand = strings.Copy(s)
+            const r = sinty.NewActionRow(s, "")
+            const useValue = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Use"))
+            useValue.SetValign(sit.Align.Center)
+            const cand2 = strings.Copy(cand)
+            discard useValue.OnClicked(fn() void capture(change, $cand2) {
+                change.Entry.SetText(strings.Copy(cand2))
+            })
+            r.AddSuffix(useValue)
+            sugg.AddRow(r.AsWidget())
+        }
+    }))
+    const next2 = next.Clone()
+    discard ignore.OnClicked(fn() void capture($next2) {
+        next2.Get().Call()
+    })
+    const ignored3 = ignored.Clone()
+    const found3 = found.Clone()
+    const index3 = index.Clone()
+    const next3 = next.Clone()
+    discard ignoreAll.OnClicked(fn() void capture($ignored3, $found3, $index3, $next3) {
+        discard ignored3.Add(found3.At(index3.Get()).Word())
+        next3.Get().Call()
+    })
+    const found4 = found.Clone()
+    const index4 = index.Clone()
+    const next4 = next.Clone()
+    discard add.OnClicked(fn() void capture(sc, $found4, $index4, $next4) {
+        sc.AddToDictionary(found4.At(index4.Get()).Word())
+        next4.Get().Call()
+    })
+    const found5 = found.Clone()
+    const index5 = index.Clone()
+    const doc3 = doc.Clone()
+    const next5 = next.Clone()
+    discard apply.OnClicked(fn() void capture($found5, $index5, change, $doc3, $next5) {
+        const m = found5.At(index5.Get())
+        const repl = change.Entry.GetText()
+        doc3.Begin(i18n.TrIn("singularity-draw", "Correct Spelling"))
+        var n = 0
+        m.Item().SetText(draw.DocumentReplaceIn(m.Item().Text(), m.Word(), repl, true, &n))
+        const tb = m.Item().AsTableShape()
+        if !tb.IsNull() {
+            var i = 0
+            while i < tb.Cells().Size() {
+                tb.Cells().Set(i, draw.DocumentReplaceIn(tb.Cells().At(i), m.Word(), repl, true, &n))
+                i += 1
+            }
+        }
+        doc3.Commit()
+        next5.Get().Call()
+    })
+    dlg.OpenDialog()
+    next.Get().Call()
+}
+
+fn OfficeUiAddComment(win DrawWindow) void {
+    const doc = win.Doc()
+    const canvas = win.Canvas()
+    const target = canvas.Selection().At(0) if canvas.Selection().Size() > 0 else draw.NoItem()
+    const v = canvas.VisibleRect()
+    const target2 = target.Clone()
+    const doc2 = doc.Clone()
+    DialogsRename(win, i18n.TrIn("singularity-draw", "New Comment"), "", NewRenameCallback(fn(text String) void capture($target2, v, $doc2) {
+        const c = draw.CommentCreate(text)
+        c.SetIdValue("c" + format.I32(values.IntOfI64(values.RealMicros() % 1000000000)))
+        if !target2.IsNull() {
+            c.SetItemId(target2.IdValue())
+        } else {
+            c.SetX(v.Cx())
+            c.SetY(v.Cy())
+        }
+        doc2.Begin(i18n.TrIn("singularity-draw", "Add Comment"))
+        doc2.Page().Comments().Add(c.Clone())
+        doc2.Commit()
+    }))
+}
+
+fn OfficeUiWhen(t i64) String {
+    const d = platform.DateTimeFromUnixLocal(t)
+    return d.Format("%x %H:%M")
+}
+
+fn OfficeUiCommentCard(win DrawWindow, root draw.Comment, c draw.Comment, pop Option<sit.Popover>, reply bool) sit.WidgetRef {
+    const card = sit.NewBox(sit.Orientation.Vertical, 2)
+    card.AddCssClass("draw-comment")
+    if reply {
+        card.SetMarginStart(18)
+    }
+    const head = sit.NewBox(sit.Orientation.Horizontal, 6)
+    const who = sit.NewLabel(c.Author())
+    who.AddCssClass("heading")
+    who.SetHalign(sit.Align.Start)
+    head.Append(who)
+    const time = sit.NewLabel(OfficeUiWhen(c.Time()))
+    time.AddCssClass("dim-label")
+    time.AddCssClass("caption")
+    time.SetHexpand(true)
+    time.SetHalign(sit.Align.Start)
+    head.Append(time)
+    card.Append(head)
+    const text = sit.NewLabel(c.Text())
+    text.SetWrap(true)
+    text.SetWrapMode(sit.WrapMode.WordChar)
+    text.SetXalign(0)
+    text.SetMaxWidthChars(40)
+    card.Append(text)
+    return card.AsWidget()
+}
+
+fn OfficeUiThread(win DrawWindow, c draw.Comment, pop Option<sit.Popover>) sit.WidgetRef {
+    const doc = win.Doc()
+    const box = sit.NewBox(sit.Orientation.Vertical, 8)
+    box.Append(OfficeUiCommentCard(win, c, c, pop, false))
+    for r in c.Replies().Items() {
+        box.Append(OfficeUiCommentCard(win, c, r, pop, true))
+    }
+    const entry = sit.NewEntry()
+    entry.SetPlaceholderText(i18n.TrIn("singularity-draw", "Reply"))
+    const c2 = c.Clone()
+    const doc2 = doc.Clone()
+    discard entry.OnActivate(fn() void capture(entry, $c2, $doc2, pop) {
+        const t = cells.Strip(entry.GetText())
+        if t == "" return
+        const r2 = draw.CommentCreate(t)
+        r2.SetIdValue(c2.IdValue() + ("r" + format.I32(c2.Replies().Size() + 1)))
+        doc2.Begin(i18n.TrIn("singularity-draw", "Reply"))
+        c2.Replies().Add(r2.Clone())
+        doc2.Commit()
+        if !pop.IsNone() {
+            values.Must(pop).Popdown()
+        }
+    })
+    box.Append(entry)
+    const actions = sit.NewBox(sit.Orientation.Horizontal, 6)
+    const resolve = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Reopen") if c.Resolved() else i18n.TrIn("singularity-draw", "Resolve"))
+    const doc3 = doc.Clone()
+    const c3 = c.Clone()
+    discard resolve.OnClicked(fn() void capture($doc3, $c3, pop) {
+        doc3.Begin(i18n.TrIn("singularity-draw", "Reopen Comment") if c3.Resolved() else i18n.TrIn("singularity-draw", "Resolve Comment"))
+        c3.SetResolved(!c3.Resolved())
+        doc3.Commit()
+        if !pop.IsNone() {
+            values.Must(pop).Popdown()
+        }
+    })
+    const del = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Delete"))
+    del.AddCssClass("destructive-action")
+    const doc4 = doc.Clone()
+    const c4 = c.Clone()
+    discard del.OnClicked(fn() void capture($doc4, $c4, pop) {
+        doc4.Begin(i18n.TrIn("singularity-draw", "Delete Comment"))
+        for p in doc4.Pages().Items() {
+            discard p.Comments().Remove(c4)
+        }
+        doc4.Commit()
+        if !pop.IsNone() {
+            values.Must(pop).Popdown()
+        }
+    })
+    actions.Append(resolve)
+    actions.Append(del)
+    box.Append(actions)
+    return box.AsWidget()
+}
+
+fn OfficeUiCommentPopover(win DrawWindow, c draw.Comment, sx f64, sy f64) void {
+    const pop = OfficeUiPopoverAt(win.Canvas().base().AsWidget(), sx, sy)
+    const box = OfficeUiPadBox(10)
+    box.SetSizeRequest(300, -1)
+    box.Append(OfficeUiThread(win, c, .Some(pop)))
+    pop.SetChild(box)
+    pop.Popup()
+}
+
+fn OfficeUiCommentsPopover(win DrawWindow, anchor sit.WidgetRef) void {
+    const doc = win.Doc()
+    const pop = sit.NewPopover()
+    pop.SetParent(anchor)
+    discard pop.OnClosed(fn() void capture(pop) {
+        discard sit.AddIdle(200, fn() bool capture(pop) {
+            pop.Unparent()
+            return false
+        })
+    })
+    const box = OfficeUiPadBox(10)
+    box.SetSizeRequest(320, -1)
+    const top = sit.NewBox(sit.Orientation.Horizontal, 6)
+    const title = OfficeUiHeading(i18n.TrIn("singularity-draw", "Comments"))
+    title.SetHexpand(true)
+    top.Append(title)
+    const add = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "New Comment"))
+    const win2 = win.Clone()
+    discard add.OnClicked(fn() void capture(pop, $win2) {
+        pop.Popdown()
+        OfficeUiAddComment(win2)
+    })
+    top.Append(add)
+    box.Append(top)
+    var count = 0
+    for p in doc.Pages().Items() {
+        for c in p.Comments().Items() {
+            count += 1
+            const page = p.Clone()
+            const head = sit.NewButtonWithLabel((i18n.TrIn("singularity-draw", "Resolved") if c.Resolved() else i18n.TrIn("singularity-draw", "Open")) if p.Same(doc.Page()) else i18n.Fill1(i18n.TrIn("singularity-draw", "On page %s"), p.Name()))
+            head.AddCssClass("flat")
+            head.SetHalign(sit.Align.Start)
+            const page2 = page.Clone()
+            const doc2 = doc.Clone()
+            const win3 = win.Clone()
+            const c2 = c.Clone()
+            discard head.OnClicked(fn() void capture($page2, $doc2, $win3, $c2) {
+                if !page2.Same(doc2.Page()) {
+                    win3.SwitchPage(page2)
+                }
+                const it = doc2.Page().Find(c2.ItemId())
+                if !it.IsNull() {
+                    win3.Canvas().SelectOne(it)
+                }
+            })
+            box.Append(head)
+            box.Append(OfficeUiThread(win, c, .Some(pop)))
+            box.Append(sit.NewSeparator(sit.Orientation.Horizontal))
+        }
+    }
+    if count == 0 {
+        const empty = sit.NewLabel(i18n.TrIn("singularity-draw", "No comments."))
+        empty.AddCssClass("dim-label")
+        empty.SetWrap(true)
+        box.Append(empty)
+    }
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetPropagateNaturalHeight(true)
+    scroll.SetMaxContentHeight(560)
+    scroll.SetChild(box)
+    pop.SetChild(scroll)
+    pop.Popup()
+}
+
+fn OfficeUiOpenLink(win DrawWindow, link String) void {
+    if strings.StartsWith(link, "page:") {
+        const name = cells.Substring(link, 5, -1)
+        for p in win.Doc().Pages().Items() {
+            if p.Name() == name || p.IdValue() == name {
+                win.SwitchPage(p)
+                return
+            }
+        }
+        win.base().AddLiveToast(sinty.NewLiveToast(i18n.Fill1(i18n.TrIn("singularity-draw", "There is no page named %s"), name)))
+        return
+    }
+    var uri = strings.Copy(link)
+    if !strings.Contains(uri, "://") && !strings.StartsWith(uri, "mailto:") {
+        if strings.StartsWith(uri, "/") {
+            uri = platform.FileForPath(uri).GetUri()
+        } else {
+            uri = "https://" + uri
+        }
+    }
+    const launcher = sit.NewUriLauncher(uri)
+    const win2 = win.Clone()
+    fibers.Start(fn() void capture(launcher, $win2) {
+        const outcome = launcher.Launch(.Some(win2.Clone()), .None)
+        var failure Option<values.Fault> = .None
+        while true {
+            discard outcome
+            break
+        }
+        match failure {
+            Some(e): {
+                win2.ShowError(i18n.TrIn("singularity-draw", "Can't Open Link"), e.Message)
+            }
+            None: {}
+        }
+    })
+}
+
+fn OfficeUiChooseDataFile(win DrawWindow, linkOnly bool) void {
+    const dialog = sit.NewFileDialog()
+    dialog.SetTitle(i18n.TrIn("singularity-draw", "Choose Data Source"))
+    const filters = sinty.NewFileFilters()
+    const f = sit.NewFileFilter()
+    f.SetName(i18n.TrIn("singularity-draw", "Spreadsheets, CSV Files and Databases"))
+    for s in cells.TextsOf(["csv", "tsv", "txt", "xlsx", "xlsm", "ods", "db", "sqlite", "sqlite3"]).Items() {
+        f.AddSuffix(s)
+    }
+    filters.Append(f)
+    dialog.SetFilters(filters)
+    const win2 = win.Clone()
+    fibers.Start(fn() void capture(dialog, $win2, linkOnly) {
+        const outcome = dialog.Open(.Some(win2.Clone()), .None)
+        var failure Option<values.Fault> = .None
+        while true {
+            const file = outcome
+            if file.IsNull() return
+            const done = OfficeUiSourceOptions(win2, cells.OrEmpty(file.GetPath()), linkOnly) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            break
+        }
+        match failure {
+            Some(e): {
+                if !e.Matches("Sit.DialogError") {
+                    win2.ShowError(i18n.TrIn("singularity-draw", "Can't Import"), e.Message)
+                }
+            }
+            None: {}
+        }
+    })
+}
+
+fn OfficeUiSourceOptions(win DrawWindow, path String, linkOnly bool) Result<bool, values.Fault> {
+    const d = draw.NewDataSource()
+    d.SetIdValue(draw.DataSourcesNewId(win.Doc()))
+    d.SetKind(draw.DataSourcesKindForPath(path))
+    d.SetPath(strings.Copy(path))
+    d.SetName(values.BaseName(path))
+    var chosen cells.List<String> = cells.NullList<String>()
+    if d.Kind() == "csv" {
+        chosen = cells.Texts()
+    } else {
+        const got = draw.DataSourcesSheets(path) else fault { return .Err(fault) }
+        chosen = got.Clone()
+    }
+    const sheets = chosen.Clone()
+    if sheets.Size() <= 1 && d.Kind() != "sqlite" {
+        if sheets.Size() == 1 {
+            d.SetSheet(sheets.At(0))
+        }
+        const got2 = draw.DataSourcesLoad(d) else fault { return .Err(fault) }
+        d.SetTable(got2.Clone())
+        OfficeUiFinishSource(win, d, linkOnly)
+        return .Ok(true)
+    }
+    const dlg = OfficeUiMake(win, i18n.TrIn("singularity-draw", "Choose Data"), 440, 380)
+    const box = OfficeUiBody(dlg)
+    const g = sinty.NewDescribedPreferencesGroup(draw.DataSourcesKindLabel(d.Kind()), d.Name())
+    const sheetRow = values.NewVar<Option<sinty.SelectionRow>>(.None, fn(value Option<sinty.SelectionRow>) Option<sinty.SelectionRow> { value })
+    if sheets.Size() > 0 {
+        sheetRow.Set(.Some(sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Table") if d.Kind() == "sqlite" else i18n.TrIn("singularity-draw", "Sheet"), values.PlainTexts(sheets), sheets.At(0))))
+        g.AddRow(values.Must(sheetRow.Get()).AsWidget())
+    }
+    const query = values.NewVar<Option<sinty.EntryRow>>(.None, fn(value Option<sinty.EntryRow>) Option<sinty.EntryRow> { value })
+    if d.Kind() == "sqlite" {
+        query.Set(.Some(sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Query (optional)"), "")))
+        g.AddRow(values.Must(query.Get()).AsWidget())
+    }
+    box.Append(g.AsWidget())
+    const sheetRow2 = sheetRow.Clone()
+    const d2 = d.Clone()
+    const query2 = query.Clone()
+    const win2 = win.Clone()
+    discard OfficeUiFooter(dlg, i18n.TrIn("singularity-draw", "Continue"), NewApply(fn() void capture($sheetRow2, $d2, $query2, $win2, linkOnly) {
+        if !sheetRow2.Get().IsNone() {
+            d2.SetSheet(values.Must(sheetRow2.Get()).CurrentValue())
+        }
+        if !query2.Get().IsNone() {
+            d2.SetQuery(cells.Strip(values.Must(query2.Get()).Entry.GetText()))
+        }
+        var failure Option<values.Fault> = .None
+        while true {
+            const got2 = draw.DataSourcesLoad(d2) else fault {
+                failure = .Some(fault)
+                break
+            }
+            d2.SetTable(got2.Clone())
+            OfficeUiFinishSource(win2, d2, linkOnly)
+            break
+        }
+        match failure {
+            Some(e): {
+                win2.ShowError(i18n.TrIn("singularity-draw", "Can't Import"), e.Message)
+            }
+            None: {}
+        }
+    }))
+    dlg.OpenDialog()
+    .Ok(true)
+}
+
+fn OfficeUiFinishSource(win DrawWindow, d draw.DataSource, linkOnly bool) void {
+    if d.Table().IsNull() || d.Table().Rows().Size() == 0 {
+        win.ShowError(i18n.TrIn("singularity-draw", "No Data Found"), i18n.TrIn("singularity-draw", "The source has no rows to import."))
+        return
+    }
+    DialogsDataImportSource(win, d, linkOnly)
+}
+
+fn OfficeUiChooseRow(win DrawWindow, it draw.Item) void {
+    const doc = win.Doc()
+    const dlg = OfficeUiMake(win, i18n.TrIn("singularity-draw", "Link to a Row"), 460, 560)
+    const box = OfficeUiBody(dlg)
+    for src in doc.DataSources().Items() {
+        if src.Table().IsNull() continue
+        const s = src.Clone()
+        const g = sinty.NewDescribedPreferencesGroup(s.Name(), i18n.Fill1(i18n.TrNIn("singularity-draw", "%d row", "%d rows", s.Table().Rows().Size()), format.I32(s.Table().Rows().Size())))
+        var shown = 0
+        const key = s.Table().Column(s.KeyColumn())
+        for row in s.Table().Rows().Items() {
+            const before = shown
+            shown += 1
+            if before >= 200 break
+            const r = row.Clone()
+            const title = s.Table().Cell(row, key if key >= 0 else 0)
+            const parts = cells.Texts()
+            var c = 0
+            while c < s.Table().Header().Size() && parts.Size() < 3 {
+                if c != key {
+                    parts.Add(s.Table().Cell(row, c))
+                }
+                c += 1
+            }
+            const ar = sinty.NewActionRow(title, draw.DataImportJoin(", ", parts))
+            const useValue = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Link"))
+            useValue.SetValign(sit.Align.Center)
+            const doc2 = doc.Clone()
+            const it2 = it.Clone()
+            const s2 = s.Clone()
+            const r2 = r.Clone()
+            const win2 = win.Clone()
+            discard useValue.OnClicked(fn() void capture($doc2, $it2, $s2, $r2, dlg, $win2) {
+                doc2.Begin(i18n.TrIn("singularity-draw", "Link Data"))
+                draw.DataSourcesLinkItem(it2, s2, r2)
+                doc2.Commit()
+                dlg.CloseDialog()
+                win2.Inspector().Refresh()
+            })
+            ar.AddSuffix(useValue)
+            g.AddRow(ar.AsWidget())
+        }
+        box.Append(g.AsWidget())
+    }
+    discard OfficeUiCloseFooter(dlg)
+    dlg.OpenDialog()
+}
+
+fn OfficeUiRefreshData(win DrawWindow) void {
+    const doc = win.Doc()
+    if doc.DataSources().Size() == 0 {
+        win.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-draw", "This drawing has no linked data")))
+        return
+    }
+    doc.Begin(i18n.TrIn("singularity-draw", "Refresh Data"))
+    var updated = 0
+    var missing = 0
+    var added = 0
+    var removed = 0
+    const errors = cells.Texts()
+    for d in doc.DataSources().Items() {
+        var failure Option<values.Fault> = .None
+        while true {
+            const got = draw.DataSourcesRefresh(doc, d) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const r = got.Clone()
+            updated = updated + r.Updated()
+            missing = missing + r.Missing()
+            added = added + r.Added()
+            removed = removed + r.Removed()
+            break
+        }
+        match failure {
+            Some(e): {
+                errors.Add(d.Name() + ": " + e.Message)
+            }
+            None: {}
+        }
+    }
+    doc.Commit()
+    win.Inspector().Refresh()
+    if errors.Size() > 0 {
+        win.ShowError(i18n.TrIn("singularity-draw", "Can't Refresh All Data"), draw.DataImportJoin("\n", errors))
+    }
+    var msg = i18n.Fill1(i18n.TrIn("singularity-draw", "%d shapes updated"), format.I32(updated))
+    if added > 0 || removed > 0 {
+        msg += ", " + i18n.Fill2(i18n.TrIn("singularity-draw", "%d added, %d removed"), format.I32(added), format.I32(removed))
+    }
+    if missing > 0 {
+        msg += ", " + i18n.Fill1(i18n.TrIn("singularity-draw", "%d rows no longer found"), format.I32(missing))
+    }
+    win.base().AddLiveToast(sinty.NewLiveToast(msg))
+}
+
+fn OfficeUiDataGraphics(win DrawWindow) void {
+    const doc = win.Doc()
+    const dlg = OfficeUiMake(win, i18n.TrIn("singularity-draw", "Data Graphics"), 520, 660)
+    const box = OfficeUiBody(dlg)
+    const fields = cells.Texts()
+    for p in doc.Pages().Items() {
+        for it in p.AllItems().Items() {
+            for f in it.Fields().Items() {
+                if !fields.Contains(f.Key()) {
+                    fields.Add(f.Key())
+                }
+            }
+        }
+    }
+    if fields.Size() == 0 {
+        const st = sinty.NewStatusPage("", "", "")
+        st.SetIconName("x-office-spreadsheet")
+        st.SetTitle(i18n.TrIn("singularity-draw", "No Shape Data"))
+        st.SetDescription(i18n.TrIn("singularity-draw", "Link data to shapes or add shape data fields first."))
+        box.Append(st.Root)
+        discard OfficeUiCloseFooter(dlg)
+        dlg.OpenDialog()
+        return
+    }
+    const g = values.NewVar<draw.DataGraphic>(draw.NoDataGraphic(), fn(value draw.DataGraphic) draw.DataGraphic { value.Clone() })
+    if doc.DataGraphics().Size() > 0 {
+        g.Set(doc.DataGraphics().At(0).Copy())
+    } else {
+        g.Set(draw.NewDataGraphic())
+        g.Get().SetIdValue("dg1")
+        g.Get().SetName(i18n.TrIn("singularity-draw", "Data Graphic 1"))
+    }
+    const fieldArr = fields.Copy()
+    const nameGroup = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Graphic"))
+    const name = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Name"), "")
+    name.Entry.SetText(g.Get().Name())
+    nameGroup.AddRow(name.AsWidget())
+    box.Append(nameGroup.AsWidget())
+    const itemsBox = sit.NewBox(sit.Orientation.Vertical, 12)
+    box.Append(itemsBox)
+    const rebuild = values.NewVar<Apply>(NoApply(), fn(value Apply) Apply { value.Clone() })
+    const g3 = g.Clone()
+    const rebuild5 = rebuild.Clone()
+    const fieldArr2 = fieldArr.Clone()
+    rebuild.Set(NewApply(fn() void capture(itemsBox, $g3, $rebuild5, $fieldArr2) {
+        var child Option<sit.WidgetRef> = .None
+        while true {
+            child = itemsBox.GetFirstChild()
+            if !(!child.IsNone()) break
+            itemsBox.Remove(values.Must(child))
+        }
+        var i = 0
+        while i < g3.Get().Items().Size() {
+            const gi = g3.Get().Items().At(i)
+            const ig = sinty.NewPreferencesGroup(i18n.Fill1(i18n.TrIn("singularity-draw", "Item %d"), format.I32(i + 1)))
+            const rm = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Remove"))
+            rm.SetValign(sit.Align.Center)
+            const g2 = g3.Clone()
+            const gi2 = gi.Clone()
+            const rebuild2 = rebuild5.Clone()
+            discard rm.OnClicked(fn() void capture($g2, $gi2, $rebuild2) {
+                discard g2.Get().Items().Remove(gi2)
+                rebuild2.Get().Call()
+            })
+            ig.AddHeaderSuffix(rm)
+            var fcur = 0
+            for k in range(0, fieldArr2.Size(), 1) {
+                if strings.Equal(fieldArr2.At(k), gi.Field()) {
+                    fcur = k
+                }
+            }
+            if gi.Field() == "" {
+                gi.SetField(fieldArr2.At(0))
+            }
+            const fr = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Field"), values.PlainTexts(fieldArr2), fieldArr2.At(fcur))
+            const gi3 = gi.Clone()
+            discard fr.OnSelected(fn(v String) void capture($gi3) {
+                gi3.SetField(strings.Copy(v))
+            })
+            ig.AddRow(fr.AsWidget())
+            const kinds = draw.DataGraphicsKinds()
+            const kindLabels = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+            for k in kinds.Items() {
+                kindLabels.Get().Add(draw.DataGraphicsKindLabel(k))
+            }
+            var kcur = 0
+            for k2 in range(0, kinds.Size(), 1) {
+                if strings.Equal(kinds.At(k2), gi.Kind()) {
+                    kcur = k2
+                }
+            }
+            const kr = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Show As"), values.PlainTexts(kindLabels.Get()), kindLabels.Get().At(kcur))
+            const kinds2 = kinds.Clone()
+            const kindLabels2 = kindLabels.Clone()
+            const gi4 = gi.Clone()
+            const rebuild3 = rebuild5.Clone()
+            discard kr.OnSelected(fn(v String) void capture($kinds2, $kindLabels2, $gi4, $rebuild3) {
+                for k2 in range(0, kinds2.Size(), 1) {
+                    if strings.Equal(kindLabels2.Get().At(k2), v) {
+                        gi4.SetKind(kinds2.At(k2))
+                    }
+                }
+                rebuild3.Get().Call()
+            })
+            ig.AddRow(kr.AsWidget())
+            if gi.Kind() != "color" {
+                const pos = draw.DataGraphicsPositions()
+                const posLabels = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+                for p2 in pos.Items() {
+                    posLabels.Get().Add(draw.DataGraphicsPositionLabel(p2))
+                }
+                var pc = 0
+                for k2 in range(0, pos.Size(), 1) {
+                    if strings.Equal(pos.At(k2), gi.Position()) {
+                        pc = k2
+                    }
+                }
+                const pr = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Position"), values.PlainTexts(posLabels.Get()), posLabels.Get().At(pc))
+                const pos2 = pos.Clone()
+                const posLabels2 = posLabels.Clone()
+                const gi5 = gi.Clone()
+                discard pr.OnSelected(fn(v String) void capture($pos2, $posLabels2, $gi5) {
+                    for k2 in range(0, pos2.Size(), 1) {
+                        if strings.Equal(posLabels2.Get().At(k2), v) {
+                            gi5.SetPosition(pos2.At(k2))
+                        }
+                    }
+                })
+                ig.AddRow(pr.AsWidget())
+            }
+            if gi.Kind() == "bar" || gi.Kind() == "icon" || gi.Kind() == "color" {
+                const mn = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Minimum"), "", -1000000.0, 1000000.0, 1.0, gi.Min())
+                const gi5 = gi.Clone()
+                discard mn.Row.OnNotify("value", fn() void capture($gi5, mn) {
+                    gi5.SetMin(mn.Spin.GetValue())
+                })
+                const mx = sinty.NewSpinRow(i18n.TrIn("singularity-draw", "Maximum"), "", -1000000.0, 1000000.0, 1.0, gi.Max())
+                const gi6 = gi.Clone()
+                discard mx.Row.OnNotify("value", fn() void capture($gi6, mx) {
+                    gi6.SetMax(mx.Spin.GetValue())
+                })
+                ig.AddRow(mn.AsWidget())
+                ig.AddRow(mx.AsWidget())
+            }
+            if gi.Kind() == "icon" {
+                const sets = draw.DataGraphicsIconSets()
+                const setLabels = values.NewVar<cells.List<String>>(cells.Texts(), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+                for s in sets.Items() {
+                    setLabels.Get().Add(draw.DataGraphicsIconSetLabel(s))
+                }
+                var sc = 0
+                for k2 in range(0, sets.Size(), 1) {
+                    if strings.Equal(sets.At(k2), gi.IconSet()) {
+                        sc = k2
+                    }
+                }
+                const sr = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Icons"), values.PlainTexts(setLabels.Get()), setLabels.Get().At(sc))
+                const sets2 = sets.Clone()
+                const setLabels2 = setLabels.Clone()
+                const gi5 = gi.Clone()
+                discard sr.OnSelected(fn(v String) void capture($sets2, $setLabels2, $gi5) {
+                    for k2 in range(0, sets2.Size(), 1) {
+                        if strings.Equal(setLabels2.Get().At(k2), v) {
+                            gi5.SetIconSet(sets2.At(k2))
+                        }
+                    }
+                })
+                ig.AddRow(sr.AsWidget())
+            }
+            if gi.Kind() != "icon" {
+                const cr = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Highest Value Color") if gi.Kind() == "color" else i18n.TrIn("singularity-draw", "Color"), "")
+                const cb = NewColorButton(gi.Color(), false)
+                const gi5 = gi.Clone()
+                discard cb.OnPicked(fn(c String) void capture($gi5) {
+                    gi5.SetColor(strings.Copy(c))
+                })
+                cr.AddSuffix(cb.base())
+                ig.AddRow(cr.AsWidget())
+            }
+            if gi.Kind() == "color" {
+                var r = 0
+                while r < gi.Rules().Size() {
+                    const rule = gi.Rules().At(r)
+                    const rr = sinty.NewActionRow(i18n.Fill2(i18n.TrIn("singularity-draw", "When value %s %s"), rule.Op(), rule.Value()), "")
+                    const rc = NewColorButton(rule.Color(), false)
+                    const rule2 = rule.Clone()
+                    discard rc.OnPicked(fn(c String) void capture($rule2) {
+                        rule2.SetColor(strings.Copy(c))
+                    })
+                    rr.AddSuffix(rc.base())
+                    const rdel = sit.NewButtonFromIconName("user-trash-symbolic")
+                    rdel.AddCssClass("flat")
+                    rdel.SetValign(sit.Align.Center)
+                    const gi5 = gi.Clone()
+                    const rule3 = rule.Clone()
+                    const rebuild4 = rebuild5.Clone()
+                    discard rdel.OnClicked(fn() void capture($gi5, $rule3, $rebuild4) {
+                        discard gi5.Rules().Remove(rule3)
+                        rebuild4.Get().Call()
+                    })
+                    rr.AddSuffix(rdel)
+                    ig.AddRow(rr.AsWidget())
+                    r += 1
+                }
+                const addRule = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Add Rule, for example >= 50 or = Done"), "")
+                const gi5 = gi.Clone()
+                const rebuild4 = rebuild5.Clone()
+                discard addRule.Entry.OnActivate(fn() void capture(addRule, $gi5, $rebuild4) {
+                    const t = cells.Strip(addRule.Entry.GetText())
+                    const rule = draw.NewDataGraphicRule()
+                    for op in cells.TextsOf([">=", "<=", "!=", ">", "<", "="]).Items() {
+                        if strings.StartsWith(t, op) {
+                            rule.SetOp(strings.Copy(op))
+                            rule.SetValue(cells.Strip(cells.Substring(t, cells.Length(op), -1)))
+                            break
+                        }
+                    }
+                    if rule.Value() == "" {
+                        rule.SetOp("=")
+                        rule.SetValue(strings.Copy(t))
+                    }
+                    rule.SetColor("#e5534b")
+                    gi5.Rules().Add(rule.Clone())
+                    rebuild4.Get().Call()
+                })
+                ig.AddRow(addRule.AsWidget())
+            }
+            itemsBox.Append(ig.AsWidget())
+            i += 1
+        }
+    }))
+    rebuild.Get().Call()
+    const addItem = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add Item"))
+    addItem.SetHalign(sit.Align.Start)
+    const fieldArr3 = fieldArr.Clone()
+    const g4 = g.Clone()
+    const rebuild6 = rebuild.Clone()
+    discard addItem.OnClicked(fn() void capture($fieldArr3, $g4, $rebuild6) {
+        const gi = draw.NewDataGraphicItem()
+        gi.SetField(fieldArr3.At(0))
+        g4.Get().Items().Add(gi.Clone())
+        rebuild6.Get().Call()
+    })
+    box.Append(addItem)
+    const g5 = g.Clone()
+    const doc2 = doc.Clone()
+    const win2 = win.Clone()
+    discard OfficeUiFooter(dlg, i18n.TrIn("singularity-draw", "Apply"), NewApply(fn() void capture($g5, name, $doc2, $win2) {
+        g5.Get().SetName(cells.Strip(name.Entry.GetText()) if cells.Strip(name.Entry.GetText()) != "" else g5.Get().Name())
+        doc2.Begin(i18n.TrIn("singularity-draw", "Data Graphics"))
+        var found = false
+        for i in range(0, doc2.DataGraphics().Size(), 1) {
+            if strings.Equal(doc2.DataGraphics().At(i).IdValue(), g5.Get().IdValue()) {
+                doc2.DataGraphics().Set(i, g5.Get())
+                found = true
+            }
+        }
+        if !found {
+            doc2.DataGraphics().Add(g5.Get())
+        }
+        const targets = win2.Canvas().Selection() if win2.Canvas().Selection().Size() > 0 else doc2.Page().AllItems()
+        for it in targets.Items() {
+            const list = cells.Handles<draw.Item>()
+            const grp = it.AsGroup()
+            if !grp.IsNull() {
+                grp.Collect(list)
+            } else {
+                list.Add(it.Clone())
+            }
+            for x in list.Items() {
+                if x.Fields().Size() > 0 {
+                    x.SetDataGraphic(g5.Get().IdValue())
+                }
+            }
+        }
+        doc2.LinkBackgrounds()
+        doc2.Commit()
+    }))
+    dlg.OpenDialog()
+}
+
+fn OfficeUiReport(win DrawWindow) void {
+    const doc = win.Doc()
+    const dlg = OfficeUiMake(win, i18n.TrIn("singularity-draw", "Shape Report"), 480, 600)
+    const box = OfficeUiBody(dlg)
+    const fields = cells.Texts()
+    for p in doc.Pages().Items() {
+        for it in p.AllItems().Items() {
+            for f in it.Fields().Items() {
+                if !fields.Contains(f.Key()) {
+                    fields.Add(f.Key())
+                }
+            }
+        }
+    }
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Contents"))
+    const scopes = cells.TextsOf([i18n.TrIn("singularity-draw", "Current Page"), i18n.TrIn("singularity-draw", "All Pages"), i18n.TrIn("singularity-draw", "Selection")])
+    const scope = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Shapes"), values.PlainTexts(scopes.Clone() if win.Canvas().Selection().Size() > 0 else scopes.Slice(0, 2)), scopes.At(2 if win.Canvas().Selection().Size() > 0 else 0))
+    g.AddRow(scope.AsWidget())
+    const groupOpts = values.NewVar<cells.List<String>>(cells.TextsOf([i18n.TrIn("singularity-draw", "None"), i18n.TrIn("singularity-draw", "Shape Type")]), fn(value cells.List<String>) cells.List<String> { value.Clone() })
+    for f in fields.Items() {
+        groupOpts.Get().Add(strings.Copy(f))
+    }
+    const groupBy = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Group By"), values.PlainTexts(groupOpts.Get()), groupOpts.Get().At(0))
+    g.AddRow(groupBy.AsWidget())
+    const totals = sinty.NewSwitchRow(i18n.TrIn("singularity-draw", "Totals for Numbers"), i18n.TrIn("singularity-draw", "Sum and average of number fields"), true)
+    g.AddRow(totals.AsWidget())
+    box.Append(g.AsWidget())
+    const fg = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Columns"))
+    const picks = cells.NewList<sinty.SwitchRow>(fn(value sinty.SwitchRow) sinty.SwitchRow { value }, fn(left sinty.SwitchRow, right sinty.SwitchRow) bool { false })
+    const textCol = sinty.NewSwitchRow(i18n.TrIn("singularity-draw", "Text"), "", true)
+    fg.AddRow(textCol.AsWidget())
+    const typeCol = sinty.NewSwitchRow(i18n.TrIn("singularity-draw", "Shape Type"), "", true)
+    fg.AddRow(typeCol.AsWidget())
+    for f2 in fields.Items() {
+        const sw = sinty.NewSwitchRow(f2, "", true)
+        picks.Add(sw)
+        fg.AddRow(sw.AsWidget())
+    }
+    box.Append(fg.AsWidget())
+    const outG = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Output"))
+    const outs = cells.TextsOf([i18n.TrIn("singularity-draw", "Table on the Page"), i18n.TrIn("singularity-draw", "CSV File"), i18n.TrIn("singularity-draw", "Web Page")])
+    const output = sinty.NewSelectionRow(i18n.TrIn("singularity-draw", "Create"), values.PlainTexts(outs), outs.At(0))
+    outG.AddRow(output.AsWidget())
+    box.Append(outG.AsWidget())
+    const scopes2 = scopes.Clone()
+    const win3 = win.Clone()
+    const doc2 = doc.Clone()
+    const picks2 = picks.Clone()
+    const groupOpts2 = groupOpts.Clone()
+    const outs3 = outs.Clone()
+    discard OfficeUiFooter(dlg, i18n.TrIn("singularity-draw", "Create Report"), NewApply(fn() void capture(scope, $scopes2, $win3, $doc2, $picks2, textCol, typeCol, groupBy, $groupOpts2, totals, output, $outs3) {
+        const items = cells.Handles<draw.Item>()
+        if strings.Equal(scope.CurrentValue(), scopes2.At(2)) {
+            for it in win3.Canvas().Selection().Items() {
+                const grp = it.AsGroup()
+                if !grp.IsNull() {
+                    grp.Collect(items)
+                } else {
+                    items.Add(it.Clone())
+                }
+            }
+        } else {
+            if strings.Equal(scope.CurrentValue(), scopes2.At(1)) {
+                for p2 in doc2.Pages().Items() {
+                    items.AddAll(p2.AllItems())
+                }
+            } else {
+                items.AddAll(doc2.Page().AllItems())
+            }
+        }
+        const cols = cells.Texts()
+        for sw in picks2.Items() {
+            if sw.GetActive() {
+                cols.Add(sw.Action.Title())
+            }
+        }
+        const rep = draw.ShapeReportBuild(items, textCol.GetActive(), typeCol.GetActive(), cols, "" if strings.Equal(groupBy.CurrentValue(), groupOpts2.Get().At(0)) else ("@type" if strings.Equal(groupBy.CurrentValue(), groupOpts2.Get().At(1)) else groupBy.CurrentValue()), totals.GetActive())
+        if strings.Equal(output.CurrentValue(), outs3.At(0)) {
+            win3.InsertReport(rep)
+        } else {
+            const win2 = win3.Clone()
+            const rep2 = rep.Clone()
+            const outs2 = outs3.Clone()
+            fibers.Start(fn() void capture($win2, $rep2, output, $outs2) {
+                win2.SaveReport(rep2, strings.Equal(output.CurrentValue(), outs2.At(2)))
+            })
+        }
+    }))
+    dlg.OpenDialog()
+}
+
+fn OfficeUiSnippets(win DrawWindow) void {
+    const doc = win.Doc()
+    const dlg = OfficeUiMake(win, i18n.TrIn("singularity-draw", "Slide Snippets"), 480, 560)
+    const box = OfficeUiBody(dlg)
+    const intro = sit.NewLabel(i18n.TrIn("singularity-draw", "Each snippet is an area of a page that becomes one slide when you export to PowerPoint. Without snippets every page becomes a slide."))
+    intro.SetWrap(true)
+    intro.SetXalign(0)
+    intro.AddCssClass("dim-label")
+    box.Append(intro)
+    const g = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Snippets"))
+    box.Append(g.AsWidget())
+    const rows = cells.NewList<sit.WidgetRef>(fn(value sit.WidgetRef) sit.WidgetRef { value }, fn(left sit.WidgetRef, right sit.WidgetRef) bool { false })
+    const rebuild = values.NewVar<Apply>(NoApply(), fn(value Apply) Apply { value.Clone() })
+    const rows2 = rows.Clone()
+    const doc4 = doc.Clone()
+    const rebuild4 = rebuild.Clone()
+    rebuild.Set(NewApply(fn() void capture($rows2, g, $doc4, $rebuild4) {
+        for r in rows2.Items() {
+            g.RemoveRow(r)
+        }
+        rows2.Clear()
+        var n = 0
+        for p in doc4.Pages().Items() {
+            var i = 0
+            while i < p.Snippets().Size() {
+                const sn = p.Snippets().At(i)
+                const row = sinty.NewActionRow(sn.Name() if sn.Name() != "" else i18n.Fill1(i18n.TrIn("singularity-draw", "Snippet %d"), format.I32(n + 1)), i18n.Fill3(i18n.TrIn("singularity-draw", "%s, %d by %d"), p.Name(), format.I32(values.IntOfF64(sn.Area().W)), format.I32(values.IntOfF64(sn.Area().H))))
+                const pageRef = p.Clone()
+                const idx = i
+                const up = sit.NewButtonFromIconName("go-up-symbolic")
+                up.SetTooltipText(i18n.TrIn("singularity-draw", "Move Up"))
+                up.AddCssClass("flat")
+                up.SetValign(sit.Align.Center)
+                up.SetSensitive(idx > 0)
+                const doc2 = doc4.Clone()
+                const pageRef2 = pageRef.Clone()
+                const rebuild2 = rebuild4.Clone()
+                discard up.OnClicked(fn() void capture($doc2, $pageRef2, idx, $rebuild2) {
+                    doc2.Begin(i18n.TrIn("singularity-draw", "Move Snippet"))
+                    const a = pageRef2.Snippets().At(idx)
+                    pageRef2.Snippets().Set(idx, pageRef2.Snippets().At(idx - 1))
+                    pageRef2.Snippets().Set(idx - 1, a.Clone())
+                    doc2.Commit()
+                    rebuild2.Get().Call()
+                })
+                const del = sit.NewButtonFromIconName("user-trash-symbolic")
+                del.SetTooltipText(i18n.TrIn("singularity-draw", "Remove Snippet"))
+                del.AddCssClass("flat")
+                del.SetValign(sit.Align.Center)
+                const doc3 = doc4.Clone()
+                const pageRef3 = pageRef.Clone()
+                const rebuild3 = rebuild4.Clone()
+                discard del.OnClicked(fn() void capture($doc3, $pageRef3, idx, $rebuild3) {
+                    doc3.Begin(i18n.TrIn("singularity-draw", "Remove Snippet"))
+                    discard pageRef3.Snippets().RemoveAt(idx)
+                    doc3.Commit()
+                    rebuild3.Get().Call()
+                })
+                row.AddSuffix(up)
+                row.AddSuffix(del)
+                g.AddRow(row.AsWidget())
+                rows2.Add(row.AsWidget())
+                n += 1
+                i += 1
+            }
+        }
+        if n == 0 {
+            const empty = sinty.NewActionRow(i18n.TrIn("singularity-draw", "No snippets yet"), i18n.TrIn("singularity-draw", "Every page will become one slide"))
+            g.AddRow(empty.AsWidget())
+            rows2.Add(empty.AsWidget())
+        }
+    }))
+    rebuild.Get().Call()
+    const addG = sinty.NewPreferencesGroup(i18n.TrIn("singularity-draw", "Add"))
+    const name = sinty.NewEntryRow(i18n.TrIn("singularity-draw", "Name"), "")
+    addG.AddRow(name.AsWidget())
+    const fromSel = sinty.NewActionRow(i18n.TrIn("singularity-draw", "From Selection"), i18n.TrIn("singularity-draw", "The area around the selected shapes"))
+    const selBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add"))
+    selBtn.SetValign(sit.Align.Center)
+    selBtn.SetSensitive(win.Canvas().Selection().Size() > 0)
+    const win2 = win.Clone()
+    const doc5 = doc.Clone()
+    const rebuild5 = rebuild.Clone()
+    discard selBtn.OnClicked(fn() void capture($win2, $doc5, name, $rebuild5) {
+        const r = draw.DocumentSelectionBounds(win2.Canvas().Selection()).Inflate(16.0)
+        OfficeUiAddSnippet(doc5, cells.Strip(name.Entry.GetText()), r)
+        name.Entry.SetText("")
+        rebuild5.Get().Call()
+    })
+    fromSel.AddSuffix(selBtn)
+    addG.AddRow(fromSel.AsWidget())
+    const fromView = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Current View"), i18n.TrIn("singularity-draw", "What is visible in the window now"))
+    const viewBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add"))
+    viewBtn.SetValign(sit.Align.Center)
+    const doc6 = doc.Clone()
+    const win3 = win.Clone()
+    const rebuild6 = rebuild.Clone()
+    discard viewBtn.OnClicked(fn() void capture($doc6, name, $win3, $rebuild6) {
+        OfficeUiAddSnippet(doc6, cells.Strip(name.Entry.GetText()), win3.Canvas().VisibleRect())
+        name.Entry.SetText("")
+        rebuild6.Get().Call()
+    })
+    fromView.AddSuffix(viewBtn)
+    addG.AddRow(fromView.AsWidget())
+    const fromPage = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Whole Page"), doc.Page().Name())
+    const pageBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add"))
+    pageBtn.SetValign(sit.Align.Center)
+    const doc7 = doc.Clone()
+    const rebuild7 = rebuild.Clone()
+    discard pageBtn.OnClicked(fn() void capture($doc7, name, $rebuild7) {
+        OfficeUiAddSnippet(doc7, cells.Strip(name.Entry.GetText()), draw.NewRect(0.0, 0.0, doc7.Page().Width(), doc7.Page().Height()))
+        name.Entry.SetText("")
+        rebuild7.Get().Call()
+    })
+    fromPage.AddSuffix(pageBtn)
+    addG.AddRow(fromPage.AsWidget())
+    box.Append(addG.AsWidget())
+    const win5 = win.Clone()
+    discard OfficeUiFooter(dlg, i18n.TrIn("singularity-draw", "Export to PowerPoint"), NewApply(fn() void capture($win5) {
+        const win4 = win5.Clone()
+        fibers.Start(fn() void capture($win4) {
+            win4.ExportPptx()
+        })
+    }))
+    dlg.OpenDialog()
+}
+
+fn OfficeUiAddSnippet(doc draw.Document, name String, r draw.Rect) void {
+    const page = doc.Page()
+    var clip = draw.RectFromPoints(numeric.Max(r.X, 0.0), numeric.Max(r.Y, 0.0), numeric.Min(r.X2(), page.Width()), numeric.Min(r.Y2(), page.Height()))
+    if clip.W < 4.0 || clip.H < 4.0 {
+        clip = r
+    }
+    doc.Begin(i18n.TrIn("singularity-draw", "Add Snippet"))
+    var n = 0
+    for p in doc.Pages().Items() {
+        n += p.Snippets().Size()
+    }
+    page.Snippets().Add(draw.NewSnippet(strings.Copy(name) if name != "" else i18n.Fill1(i18n.TrIn("singularity-draw", "Snippet %d"), format.I32(n + 1)), clip))
+    doc.Commit()
+}
+
+fn OfficeUiPresentation(win DrawWindow) void {
+    const doc = win.Doc()
+    const pages = doc.ForegroundPages()
+    if pages.Size() == 0 return
+    doc.LinkBackgrounds()
+    const w = sit.NewWindow()
+    w.SetTransientFor(win.Clone())
+    w.SetTitle(i18n.TrIn("singularity-draw", "Presentation"))
+    w.AddCssClass("draw-presentation")
+    const index = values.NewIntVar(numeric.ClampInt(pages.IndexOf(doc.Page()), 0, pages.Size() - 1))
+    const area = sit.NewDrawingArea()
+    area.SetHexpand(true)
+    area.SetVexpand(true)
+    const pages2 = pages.Clone()
+    const index2 = index.Clone()
+    area.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, ww i32, hh i32) void capture($pages2, $index2) {
+        cr.SetSourceRgb(0.06, 0.06, 0.07)
+        cr.Paint()
+        const p = pages2.At(index2.Get())
+        const sc = numeric.Min(f64.From(ww) / p.Width(), f64.From(hh) / p.Height()) * 0.96
+        cr.Translate((f64.From(ww) - p.Width() * sc) / 2.0, (f64.From(hh) - p.Height() * sc) / 2.0)
+        cr.Scale(sc, sc)
+        const opts = draw.NewRenderOptions()
+        opts.SetPrint(true)
+        draw.RendererDrawPage(cr, p, opts)
+    })
+    const keys = sit.NewEventControllerKey()
+    const index3 = index.Clone()
+    const pages3 = pages.Clone()
+    discard keys.OnKeyPressed(fn(kv u32, code u32, stateValue u32) bool capture(w, $index3, $pages3, area) {
+        if kv == sit.KeyEscape() {
+            w.Close()
+            return true
+        }
+        if kv == sit.KeyRight() || kv == sit.KeyDown() || kv == sit.KeyPage_Down() || kv == sit.Keyspace() {
+            if index3.Get() < pages3.Size() - 1 {
+                index3.Set(index3.Get() + 1)
+            }
+            area.QueueDraw()
+            return true
+        }
+        if kv == sit.KeyLeft() || kv == sit.KeyUp() || kv == sit.KeyPage_Up() || kv == sit.KeyBackSpace() {
+            if index3.Get() > 0 {
+                index3.Set(index3.Get() - 1)
+            }
+            area.QueueDraw()
+            return true
+        }
+        if kv == sit.KeyHome() {
+            index3.Set(0)
+            area.QueueDraw()
+            return true
+        }
+        if kv == sit.KeyEnd() {
+            index3.Set(pages3.Size() - 1)
+            area.QueueDraw()
+            return true
+        }
+        return false
+    })
+    w.AsWidget().AddController(keys)
+    const click = sit.NewGestureClick()
+    const pages4 = pages.Clone()
+    const index4 = index.Clone()
+    const win2 = win.Clone()
+    discard click.OnPressed(fn(n i32, x f64, y f64) void capture($pages4, $index4, area, $win2) {
+        const p = pages4.At(index4.Get())
+        const ww = f64.From(area.GetWidth())
+        const hh = f64.From(area.GetHeight())
+        const sc = numeric.Min(ww / p.Width(), hh / p.Height()) * 0.96
+        const px = (x - (ww - p.Width() * sc) / 2.0) / sc
+        const py = (y - (hh - p.Height() * sc) / 2.0) / sc
+        const it = p.Hit(px, py, 4.0 / sc)
+        if !it.IsNull() && it.Link() != "" {
+            if strings.StartsWith(it.Link(), "page:") {
+                const name = cells.Substring(it.Link(), 5, -1)
+                for i in range(0, pages4.Size(), 1) {
+                    if strings.Equal(pages4.At(i).Name(), name) {
+                        index4.Set(i)
+                    }
+                }
+                area.QueueDraw()
+            } else {
+                OfficeUiOpenLink(win2, it.Link())
+            }
+            return
+        }
+        if index4.Get() < pages4.Size() - 1 {
+            index4.Set(index4.Get() + 1)
+        }
+        area.QueueDraw()
+    })
+    area.AddController(click)
+    const overlay = sit.NewOverlay()
+    overlay.SetChild(area)
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 8)
+    bar.AddCssClass("draw-present-bar")
+    bar.SetHalign(sit.Align.End)
+    bar.SetValign(sit.Align.End)
+    bar.SetMarginEnd(18)
+    bar.SetMarginBottom(18)
+    const exportBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Export to PowerPoint"))
+    exportBtn.SetFocusOnClick(false)
+    const win4 = win.Clone()
+    discard exportBtn.OnClicked(fn() void capture(w, $win4) {
+        w.Close()
+        const win3 = win4.Clone()
+        fibers.Start(fn() void capture($win3) {
+            win3.ExportPptx()
+        })
+    })
+    const closeBtn = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "End Show"))
+    closeBtn.SetFocusOnClick(false)
+    discard closeBtn.OnClicked(fn() void capture(w) {
+        w.Close()
+    })
+    bar.Append(exportBtn)
+    bar.Append(closeBtn)
+    overlay.AddOverlay(bar)
+    const motion = sit.NewEventControllerMotion()
+    const hideId = values.NewVar<u32>(0, fn(value u32) u32 { value })
+    const hideId2 = hideId.Clone()
+    hideId.Set(sit.AddTimeout(0, 3000, fn() bool capture(bar, $hideId2) {
+        bar.SetOpacity(0.0)
+        hideId2.Set(0)
+        return false
+    }))
+    const hideId4 = hideId.Clone()
+    discard motion.OnMotion(fn(mx f64, my f64) void capture(bar, $hideId4) {
+        bar.SetOpacity(1.0)
+        if hideId4.Get() != 0 {
+            discard sit.RemoveSource(hideId4.Get())
+        }
+        hideId4.Set(0)
+        const hideId3 = hideId4.Clone()
+        hideId4.Set(sit.AddTimeout(0, 2500, fn() bool capture(bar, $hideId3) {
+            bar.SetOpacity(0.0)
+            hideId3.Set(0)
+            return false
+        }))
+    })
+    overlay.AddController(motion)
+    const hideId5 = hideId.Clone()
+    discard w.OnCloseRequest(fn() bool capture($hideId5) {
+        if hideId5.Get() != 0 {
+            discard sit.RemoveSource(hideId5.Get())
+        }
+        hideId5.Set(0)
+        return false
+    })
+    w.SetChild(overlay)
+    w.Fullscreen()
+    w.Present()
+}

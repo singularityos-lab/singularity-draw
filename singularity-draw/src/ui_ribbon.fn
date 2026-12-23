@@ -1,0 +1,451 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+
+struct ribbonMenuBuilderData {
+    run fn(sinty.ContextMenu) void
+}
+
+struct RibbonMenuBuilder implements cells.Handle<RibbonMenuBuilder> {
+    cell cells.Cell<ribbonMenuBuilderData>
+
+    fn Clone(self) RibbonMenuBuilder { RibbonMenuBuilder { cell = self.cell.Clone() } }
+
+    fn Same(self, other RibbonMenuBuilder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, menu sinty.ContextMenu) void { self.cell.With(fn(data ribbonMenuBuilderData) void capture(menu) { runRibbonMenuBuilder(data.run, menu) }) }
+}
+
+fn NoRibbonMenuBuilder() RibbonMenuBuilder { RibbonMenuBuilder { cell = cells.NullCell<ribbonMenuBuilderData>() } }
+
+fn NewRibbonMenuBuilder($run fn(sinty.ContextMenu) void) RibbonMenuBuilder { RibbonMenuBuilder { cell = cells.NewCell<ribbonMenuBuilderData>(ribbonMenuBuilderData { run = run }) } }
+
+fn runRibbonMenuBuilder(call fn(sinty.ContextMenu) void, menu sinty.ContextMenu) void { call(menu) }
+
+struct actData {
+    run fn() void
+}
+
+struct Act implements cells.Handle<Act> {
+    cell cells.Cell<actData>
+
+    fn Clone(self) Act { Act { cell = self.cell.Clone() } }
+
+    fn Same(self, other Act) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data actData) void { runAct(data.run) }) }
+}
+
+fn NoAct() Act { Act { cell = cells.NullCell<actData>() } }
+
+fn NewAct($run fn() void) Act { Act { cell = cells.NewCell<actData>(actData { run = run }) } }
+
+fn runAct(call fn() void) void { call() }
+
+struct drawRibbonData {
+    win weakDrawWindow
+    undo Option<sinty.RibbonButton>
+    redo Option<sinty.RibbonButton>
+    zoomSelector Option<sinty.RibbonSelector>
+}
+
+struct DrawRibbon implements cells.Handle<DrawRibbon> {
+    native Option<sinty.ContextRibbon>
+    cell cells.Cell<drawRibbonData>
+
+    fn Clone(self) DrawRibbon { DrawRibbon { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawRibbon) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.ContextRibbon { values.Must(self.native) }
+
+    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data drawRibbonData) DrawWindow { data.win.Get() }) }
+
+    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data drawRibbonData) void capture(value) { data.win = value.Weak() }) }
+
+    fn Undo(self) sinty.RibbonButton { cells.Read(self.cell, fn(data drawRibbonData) sinty.RibbonButton { values.Must(data.undo) }) }
+
+    fn SetUndo(self, value sinty.RibbonButton) void { self.cell.Edit(fn(&data drawRibbonData) void capture(value) { data.undo = .Some(value) }) }
+
+    fn Redo(self) sinty.RibbonButton { cells.Read(self.cell, fn(data drawRibbonData) sinty.RibbonButton { values.Must(data.redo) }) }
+
+    fn SetRedo(self, value sinty.RibbonButton) void { self.cell.Edit(fn(&data drawRibbonData) void capture(value) { data.redo = .Some(value) }) }
+
+    fn ZoomSelector(self) sinty.RibbonSelector { cells.Read(self.cell, fn(data drawRibbonData) sinty.RibbonSelector { values.Must(data.zoomSelector) }) }
+
+    fn SetZoomSelector(self, value sinty.RibbonSelector) void { self.cell.Edit(fn(&data drawRibbonData) void capture(value) { data.zoomSelector = .Some(value) }) }
+
+    fn Call(self, c sinty.RibbonContext, icon String, label String, tip Option<String>, cb Act) sinty.RibbonButton {
+        const b = c.AddButton(icon, label, cells.OrEmpty(tip), "", .None)
+        const cb2 = cb.Clone()
+        discard b.Item.OnActivated(fn() void capture($cb2) {
+            cb2.Call()
+        })
+        return b
+    }
+
+    fn Menu(self, c sinty.RibbonContext, icon String, label String, tip Option<String>, build RibbonMenuBuilder) sinty.RibbonMenu {
+        const m = c.AddMenu(icon, label, cells.OrEmpty(tip))
+        const hook = build.Clone()
+        m.SetBuilder(fn(value1 sinty.ContextMenu) void capture($hook) { hook.Call(value1) })
+        return m
+    }
+
+    fn AnchorFor(self, item sinty.RibbonItem) sit.WidgetRef {
+        return item.Widget if item.Widget.GetMapped() else self.base().Root
+    }
+
+    fn BuildHome(self, c sinty.RibbonContext) void {
+        self.SetUndo(c.AddButton("edit-undo-symbolic", i18n.TrIn("singularity-draw", "Undo"), "", "win.undo", .None))
+        self.SetRedo(c.AddButton("edit-redo-symbolic", i18n.TrIn("singularity-draw", "Redo"), "", "win.redo", .None))
+        discard c.AddSeparator()
+        discard c.AddButton("edit-paste-symbolic", i18n.TrIn("singularity-draw", "Paste"), "", "win.paste", .None)
+        discard c.AddButton("edit-cut-symbolic", i18n.TrIn("singularity-draw", "Cut"), "", "win.cut", .None)
+        discard c.AddButton("edit-copy-symbolic", i18n.TrIn("singularity-draw", "Copy"), "", "win.copy", .None)
+        discard c.AddButton("draw-format-painter-symbolic", i18n.TrIn("singularity-draw", "Format Painter"), "", "win.format-painter", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("format-text-bold-symbolic", i18n.TrIn("singularity-draw", "Bold"), "", "win.bold", .None)
+        discard c.AddButton("format-text-italic-symbolic", i18n.TrIn("singularity-draw", "Italic"), "", "win.italic", .None)
+        discard c.AddButton("format-text-underline-symbolic", i18n.TrIn("singularity-draw", "Underline"), "", "win.underline", .None)
+        const owner3 = self.Clone()
+        discard self.Menu(c, "font-x-generic-symbolic", i18n.TrIn("singularity-draw", "Font Size"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner3) {
+            const owner = owner3.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Larger"), "", fn() void capture($owner) {
+                owner.Win().Run("font-grow")
+            })
+            const owner2 = owner3.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Smaller"), "", fn() void capture($owner2) {
+                owner2.Win().Run("font-shrink")
+            })
+        }))
+        discard c.AddButton("format-justify-left-symbolic", i18n.TrIn("singularity-draw", "Align Text Left"), "", "win.text-left", .None)
+        discard c.AddButton("format-justify-center-symbolic", i18n.TrIn("singularity-draw", "Center Text"), "", "win.text-center", .None)
+        discard c.AddButton("format-justify-right-symbolic", i18n.TrIn("singularity-draw", "Align Text Right"), "", "win.text-right", .None)
+        discard c.AddSeparator()
+        const owner8 = self.Clone()
+        discard self.Menu(c, "draw-design-symbolic", i18n.TrIn("singularity-draw", "Shape Style"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner8) {
+            const owner4 = owner8.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Copy Style"), "edit-copy-symbolic", fn() void capture($owner4) {
+                owner4.Win().Run("copy-style")
+            })
+            const owner5 = owner8.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Paste Style"), "edit-paste-symbolic", fn() void capture($owner5) {
+                owner5.Win().Run("paste-style")
+            })
+            m.AddSeparator()
+            const owner6 = owner8.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Shadow"), "", fn() void capture($owner6) {
+                owner6.Win().Run("shadow")
+            })
+            const owner7 = owner8.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Reset Style"), "edit-clear-all-symbolic", fn() void capture($owner7) {
+                owner7.Win().Run("reset-style")
+            })
+        }))
+        const owner13 = self.Clone()
+        discard self.Menu(c, "draw-connector-symbolic", i18n.TrIn("singularity-draw", "Connector"), .Some(i18n.TrIn("singularity-draw", "Connector Style")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner13) {
+            const owner9 = owner13.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Straight"), "", fn() void capture($owner9) {
+                owner9.Win().Run("route-straight")
+            })
+            const owner10 = owner13.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Orthogonal"), "", fn() void capture($owner10) {
+                owner10.Win().Run("route-orthogonal")
+            })
+            const owner11 = owner13.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Curved"), "", fn() void capture($owner11) {
+                owner11.Win().Run("route-curved")
+            })
+            m.AddSeparator()
+            const owner12 = owner13.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Reset Bends"), "", fn() void capture($owner12) {
+                owner12.Win().Run("reset-bends")
+            })
+        }))
+        discard c.AddSeparator()
+        const owner14 = self.Clone()
+        const arrange = self.Menu(c, "draw-arrange-symbolic", i18n.TrIn("singularity-draw", "Arrange"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner14) {
+            owner14.Win().FillArrangeMenu(m)
+        }))
+        arrange.Item.SetLabelInCompact(true)
+        discard c.AddButton("draw-group-symbolic", i18n.TrIn("singularity-draw", "Group"), "", "win.group", .None)
+        discard c.AddButton("draw-ungroup-symbolic", i18n.TrIn("singularity-draw", "Ungroup"), "", "win.ungroup", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("edit-select-all-symbolic", i18n.TrIn("singularity-draw", "Select All"), "", "win.select-all", .None)
+        discard c.AddButton("edit-find-replace-symbolic", i18n.TrIn("singularity-draw", "Replace"), "", "win.replace", .None)
+    }
+
+    fn BuildInsert(self, c sinty.RibbonContext, illustration bool) void {
+        const page = c.AddButton("document-new-symbolic", i18n.TrIn("singularity-draw", "New Page"), "", "win.insert-page", .None)
+        page.Item.SetLabelInCompact(true)
+        discard c.AddButton("view-paged-symbolic", i18n.TrIn("singularity-draw", "Background Page"), "", "win.new-background-page", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("insert-image-symbolic", i18n.TrIn("singularity-draw", "Picture"), "", "win.insert-image", .None)
+        discard c.AddButton("draw-text-symbolic", i18n.TrIn("singularity-draw", "Text Box"), "", "win.tool-text", .None)
+        if !illustration {
+            discard c.AddButton("draw-table-symbolic", i18n.TrIn("singularity-draw", "Table"), "", "win.insert-table", .None)
+            discard c.AddButton("draw-swimlane-symbolic", i18n.TrIn("singularity-draw", "Container"), "", "win.insert-container", .None)
+            discard c.AddButton("x-office-calendar-symbolic", i18n.TrIn("singularity-draw", "Gantt Chart"), "", "win.insert-gantt", .None)
+        }
+        discard c.AddButton("draw-review-symbolic", i18n.TrIn("singularity-draw", "Callout"), "", "win.add-callout", .None)
+        discard c.AddButton("draw-comment-symbolic", i18n.TrIn("singularity-draw", "Comment"), i18n.TrIn("singularity-draw", "New Comment"), "win.add-comment", .None)
+        discard c.AddButton("insert-text-symbolic", i18n.TrIn("singularity-draw", "Field"), i18n.TrIn("singularity-draw", "Insert Field"), "win.add-field", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("draw-layers-symbolic", i18n.TrIn("singularity-draw", "Layer"), i18n.TrIn("singularity-draw", "New Layer"), "win.add-layer", .None)
+        discard c.AddButton("draw-brush-symbolic", i18n.TrIn("singularity-draw", "Paint Layer"), i18n.TrIn("singularity-draw", "New Paint Layer"), "win.add-paint-layer", .None)
+        discard c.AddButton("image-x-generic-symbolic", i18n.TrIn("singularity-draw", "Image as Paint Layer"), "", "win.import-layer", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("document-open-symbolic", i18n.TrIn("singularity-draw", "Import Drawing"), "", "win.import", .None)
+        if !illustration {
+            discard c.AddButton("x-office-spreadsheet-symbolic", i18n.TrIn("singularity-draw", "Diagram from Data"), "", "win.import-data", .None)
+        }
+    }
+
+    fn BuildDesign(self, c sinty.RibbonContext, illustration bool) void {
+        const themes = values.NewVar<Option<sinty.RibbonButton>>(.None, fn(value Option<sinty.RibbonButton>) Option<sinty.RibbonButton> { value })
+        const owner = self.Clone()
+        const themes2 = themes.Clone()
+        themes.Set(.Some(self.Call(c, "draw-design-symbolic", i18n.TrIn("singularity-draw", "Themes"), .Some(i18n.TrIn("singularity-draw", "Themes and Quick Styles")), NewAct(fn() void capture($owner, $themes2) {
+            owner.Win().ShowDesign(owner.AnchorFor(values.Must(themes2.Get())))
+        }))))
+        values.Must(themes.Get()).Item.SetLabelInCompact(true)
+        discard c.AddSeparator()
+        discard c.AddButton("document-page-setup-symbolic", i18n.TrIn("singularity-draw", "Page Setup"), "", "win.page-setup", .None)
+        discard c.AddButton("zoom-fit-best-symbolic", i18n.TrIn("singularity-draw", "Fit to Drawing"), i18n.TrIn("singularity-draw", "Fit Page to Drawing"), "win.fit-page-to-drawing", .None)
+        const owner7 = self.Clone()
+        discard self.Menu(c, "view-paged-symbolic", i18n.TrIn("singularity-draw", "Page"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner7) {
+            const owner2 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Duplicate Page"), "edit-copy-symbolic", fn() void capture($owner2) {
+                owner2.Win().Run("duplicate-page")
+            })
+            const owner3 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Rename Page"), "", fn() void capture($owner3) {
+                owner3.Win().Run("rename-page")
+            })
+            m.AddSeparator()
+            const owner4 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Previous Page"), "go-previous-symbolic", fn() void capture($owner4) {
+                owner4.Win().Run("prev-page")
+            })
+            const owner5 = owner7.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Next Page"), "go-next-symbolic", fn() void capture($owner5) {
+                owner5.Win().Run("next-page")
+            })
+            m.AddSeparator()
+            const owner6 = owner7.Clone()
+            m.AddStyledItem(i18n.TrIn("singularity-draw", "Delete Page"), "user-trash-symbolic", "destructive", fn() void capture($owner6) {
+                owner6.Win().Run("delete-page")
+            })
+        }))
+        if illustration return
+        discard c.AddSeparator()
+        const owner8 = self.Clone()
+        const layout = self.Menu(c, "draw-layout-symbolic", i18n.TrIn("singularity-draw", "Re-Layout"), .Some(i18n.TrIn("singularity-draw", "Auto Layout")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner8) {
+            owner8.FillLayout(m)
+        }))
+        layout.Item.SetLabelInCompact(true)
+        const owner12 = self.Clone()
+        discard self.Menu(c, "draw-connector-symbolic", i18n.TrIn("singularity-draw", "Connectors"), .Some(i18n.TrIn("singularity-draw", "Connector Style")), NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner12) {
+            const owner9 = owner12.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Straight"), "", fn() void capture($owner9) {
+                owner9.Win().Run("route-straight")
+            })
+            const owner10 = owner12.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Orthogonal"), "", fn() void capture($owner10) {
+                owner10.Win().Run("route-orthogonal")
+            })
+            const owner11 = owner12.Clone()
+            m.AddItem(i18n.TrIn("singularity-draw", "Curved"), "", fn() void capture($owner11) {
+                owner11.Win().Run("route-curved")
+            })
+        }))
+    }
+
+    fn FillLayout(self, m sinty.ContextMenu) void {
+        const owner = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-draw", "Tree, Top Down"), "", fn() void capture($owner) {
+            owner.Win().Run("layout-tree")
+        })
+        const owner2 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-draw", "Tree, Left to Right"), "", fn() void capture($owner2) {
+            owner2.Win().Run("layout-tree-right")
+        })
+        const owner3 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-draw", "Hierarchical"), "", fn() void capture($owner3) {
+            owner3.Win().Run("layout-hierarchical")
+        })
+        const owner4 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-draw", "Hierarchical, Left to Right"), "", fn() void capture($owner4) {
+            owner4.Win().Run("layout-hierarchical-right")
+        })
+        const owner5 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-draw", "Force-Directed"), "", fn() void capture($owner5) {
+            owner5.Win().Run("layout-force")
+        })
+        const owner6 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-draw", "Circle"), "", fn() void capture($owner6) {
+            owner6.Win().Run("layout-circle")
+        })
+        const owner7 = self.Clone()
+        m.AddItem(i18n.TrIn("singularity-draw", "Grid"), "", fn() void capture($owner7) {
+            owner7.Win().Run("layout-grid")
+        })
+    }
+
+    fn BuildData(self, c sinty.RibbonContext) void {
+        const link = c.AddButton("x-office-spreadsheet-symbolic", i18n.TrIn("singularity-draw", "Link Data"), i18n.TrIn("singularity-draw", "Link Data to Shapes"), "win.link-data", .None)
+        link.Item.SetLabelInCompact(true)
+        discard c.AddButton("draw-data-symbolic", i18n.TrIn("singularity-draw", "Diagram from Data"), "", "win.import-data", .None)
+        discard c.AddButton("view-refresh-symbolic", i18n.TrIn("singularity-draw", "Refresh All"), i18n.TrIn("singularity-draw", "Refresh All Data"), "win.refresh-data", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("draw-data-graphics-symbolic", i18n.TrIn("singularity-draw", "Data Graphics"), "", "win.data-graphics", .None)
+        discard c.AddButton("insert-text-symbolic", i18n.TrIn("singularity-draw", "Add Field"), i18n.TrIn("singularity-draw", "Add a Shape Data Field"), "win.add-field", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("x-office-document-symbolic", i18n.TrIn("singularity-draw", "Shape Report"), "", "win.shape-report", .None)
+        discard c.AddButton("document-save-as-symbolic", i18n.TrIn("singularity-draw", "Export Shape Data"), "", "win.export-data", .None)
+    }
+
+    fn BuildProcess(self, c sinty.RibbonContext) void {
+        const check = c.AddButton("emblem-ok-symbolic", i18n.TrIn("singularity-draw", "Check Diagram"), "", "win.check-diagram", .None)
+        check.Item.SetLabelInCompact(true)
+        discard c.AddSeparator()
+        discard c.AddButton("draw-swimlane-symbolic", i18n.TrIn("singularity-draw", "Cross-Functional Flowchart"), "", "win.insert-cff", .None)
+        discard c.AddButton("draw-swimlane-symbolic", i18n.TrIn("singularity-draw", "Swimlane"), i18n.TrIn("singularity-draw", "Swimlane Pool"), "win.insert-swimlane", .None)
+        discard c.AddButton("draw-container-symbolic", i18n.TrIn("singularity-draw", "Container"), "", "win.insert-container", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("draw-review-symbolic", i18n.TrIn("singularity-draw", "Callout"), "", "win.add-callout", .None)
+        discard c.AddButton("insert-link-symbolic", i18n.TrIn("singularity-draw", "Attach Callout"), i18n.TrIn("singularity-draw", "Attach Callout to Shape"), "win.attach-callout", .None)
+        discard c.AddSeparator()
+        const owner = self.Clone()
+        discard self.Menu(c, "draw-layout-symbolic", i18n.TrIn("singularity-draw", "Auto Layout"), .None, NewRibbonMenuBuilder(fn(m sinty.ContextMenu) void capture($owner) {
+            owner.FillLayout(m)
+        }))
+    }
+
+    fn BuildReview(self, c sinty.RibbonContext) void {
+        discard c.AddButton("tools-check-spelling-symbolic", i18n.TrIn("singularity-draw", "Spelling"), i18n.TrIn("singularity-draw", "Check Spelling"), "win.check-spelling", .None)
+        discard c.AddSeparator()
+        const add = c.AddButton("draw-comment-symbolic", i18n.TrIn("singularity-draw", "New Comment"), "", "win.add-comment", .None)
+        add.Item.SetLabelInCompact(true)
+        const show = values.NewVar<Option<sinty.RibbonButton>>(.None, fn(value Option<sinty.RibbonButton>) Option<sinty.RibbonButton> { value })
+        const owner = self.Clone()
+        const show2 = show.Clone()
+        show.Set(.Some(self.Call(c, "view-reveal-symbolic", i18n.TrIn("singularity-draw", "Show Comments"), .None, NewAct(fn() void capture($owner, $show2) {
+            owner.Win().ShowComments(owner.AnchorFor(values.Must(show2.Get())))
+        }))))
+        discard c.AddSeparator()
+        discard c.AddButton("document-open-symbolic", i18n.TrIn("singularity-draw", "Merge Changes"), i18n.TrIn("singularity-draw", "Merge Changes from a Copy"), "win.merge-drawing", .None)
+        discard c.AddButton("system-users-symbolic", i18n.TrIn("singularity-draw", "Edit Together"), "", "win.edit-together", .None)
+    }
+
+    fn BuildView(self, c sinty.RibbonContext) void {
+        discard c.AddToggle("sidebar-show-symbolic", i18n.TrIn("singularity-draw", "Shapes"), i18n.TrIn("singularity-draw", "Shapes Panel"), "win.show-shapes", .None)
+        discard c.AddToggle("sidebar-show-right-symbolic", i18n.TrIn("singularity-draw", "Format Panel"), "", "win.show-inspector", .None)
+        discard c.AddToggle("draw-minimap-symbolic", i18n.TrIn("singularity-draw", "Mini Map"), "", "win.show-minimap", .None)
+        discard c.AddSeparator()
+        discard c.AddToggle("draw-ruler-symbolic", i18n.TrIn("singularity-draw", "Rulers"), "", "win.show-rulers", .None)
+        discard c.AddToggle("view-grid-symbolic", i18n.TrIn("singularity-draw", "Grid"), "", "win.show-grid", .None)
+        discard c.AddToggle("draw-snap-symbolic", i18n.TrIn("singularity-draw", "Snap to Grid"), "", "win.snap-grid", .None)
+        discard c.AddToggle("draw-guides-symbolic", i18n.TrIn("singularity-draw", "Smart Guides"), "", "win.snap-objects", .None)
+        discard c.AddSeparator()
+        discard c.AddButton("zoom-out-symbolic", i18n.TrIn("singularity-draw", "Zoom Out"), "", "win.zoom-out", .None)
+        self.SetZoomSelector(c.AddSelector(i18n.TrIn("singularity-draw", "Zoom"), 5, ""))
+        self.ZoomSelector().AddOption("page", i18n.TrIn("singularity-draw", "Fit Page"))
+        self.ZoomSelector().AddOption("selection", i18n.TrIn("singularity-draw", "Fit Selection"))
+        self.ZoomSelector().AddSeparator()
+        for z in DrawRibbonZooms().Items() {
+            self.ZoomSelector().AddOption(format.I32(z), format.I32(z) + "%")
+        }
+        self.ZoomSelector().SetText("100%")
+        const owner = self.Clone()
+        discard self.ZoomSelector().OnChanged(fn(id String) void capture($owner) {
+            if id == "page" {
+                owner.Win().Run("zoom-page")
+            } else {
+                if id == "selection" {
+                    owner.Win().Run("zoom-selection")
+                } else {
+                    owner.Win().ZoomPercent(numeric.ParseInt(id))
+                }
+            }
+        })
+        discard c.AddButton("zoom-in-symbolic", i18n.TrIn("singularity-draw", "Zoom In"), "", "win.zoom-in", .None)
+        discard c.AddButton("zoom-fit-best-symbolic", i18n.TrIn("singularity-draw", "Fit Page"), "", "win.zoom-page", .None)
+        discard c.AddSeparator()
+        const present = c.AddButton("x-office-presentation-symbolic", i18n.TrIn("singularity-draw", "Present"), "", "win.presentation", .None)
+        present.Item.SetLabelInCompact(true)
+        discard c.AddButton("view-fullscreen-symbolic", i18n.TrIn("singularity-draw", "Full Screen"), "", "win.fullscreen", .None)
+    }
+
+    fn SyncHistory(self, d draw.Document) void {
+        self.Undo().Item.SetTooltip(i18n.Fill1(i18n.TrIn("singularity-draw", "Undo %s"), d.UndoLabel()) if !d.IsNull() && d.CanUndo() else i18n.TrIn("singularity-draw", "Undo"))
+        self.Redo().Item.SetTooltip(i18n.Fill1(i18n.TrIn("singularity-draw", "Redo %s"), d.RedoLabel()) if !d.IsNull() && d.CanRedo() else i18n.TrIn("singularity-draw", "Redo"))
+    }
+
+    fn SyncZoom(self, zoom f64) void {
+        self.ZoomSelector().SetText(format.I32(values.IntOfF64(numeric.Round(zoom * 100.0))) + "%")
+    }
+}
+
+fn NoDrawRibbon() DrawRibbon { DrawRibbon { native = .None cell = cells.NullCell<drawRibbonData>() } }
+
+fn drawRibbonFields() drawRibbonData {
+
+    drawRibbonData {
+        win = NoDrawWindow().Weak()
+        undo = .None
+        redo = .None
+        zoomSelector = .None
+    }
+}
+
+fn freshDrawRibbon() DrawRibbon {
+    const base = sinty.NewContextRibbon("")
+    DrawRibbon { native = .Some(base) cell = cells.NewCell(drawRibbonFields()) }
+}
+
+fn NewDrawRibbon(win DrawWindow, illustration bool) DrawRibbon {
+    const made = freshDrawRibbon()
+    made.base().Root.SetOrientation(sit.Orientation.Vertical)
+    made.base().Root.SetSpacing(0)
+    made.SetWin(win.Clone())
+    made.base().Root.AddCssClass("draw-ribbon")
+    made.BuildHome(made.base().AddContext("home", i18n.TrIn("singularity-draw", "Home"), "go-home-symbolic"))
+    made.BuildInsert(made.base().AddContext("insert", i18n.TrIn("singularity-draw", "Insert"), "list-add-symbolic"), illustration)
+    made.BuildDesign(made.base().AddContext("design", i18n.TrIn("singularity-draw", "Design"), "draw-design-symbolic"), illustration)
+    if !illustration {
+        made.BuildData(made.base().AddContext("data", i18n.TrIn("singularity-draw", "Data"), "draw-data-symbolic"))
+        made.BuildProcess(made.base().AddContext("process", i18n.TrIn("singularity-draw", "Process"), "draw-swimlane-symbolic"))
+    }
+    made.BuildReview(made.base().AddContext("review", i18n.TrIn("singularity-draw", "Review"), "draw-review-symbolic"))
+    made.BuildView(made.base().AddContext("view", i18n.TrIn("singularity-draw", "View"), "view-reveal-symbolic"))
+    made
+}
+
+@threadlocal
+var drawRibbonZoomsKept cells.List<i32> = cells.IntsOf([25, 50, 75, 100, 150, 200, 400])
+
+fn DrawRibbonZooms() cells.List<i32> { drawRibbonZoomsKept.With(fn(value cells.List<i32>) cells.List<i32> { value.Clone() }) }
+
+fn SetDrawRibbonZooms(fresh cells.List<i32>) void {
+    drawRibbonZoomsKept.Edit(fn(&value cells.List<i32>) void capture(fresh) { value = fresh.Clone() })
+}

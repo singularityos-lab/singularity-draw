@@ -1,0 +1,240 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct cellFactoryData {
+    run fn() draw.SheetCell
+}
+
+struct CellFactory implements cells.Handle<CellFactory> {
+    cell cells.Cell<cellFactoryData>
+
+    fn Clone(self) CellFactory { CellFactory { cell = self.cell.Clone() } }
+
+    fn Same(self, other CellFactory) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) draw.SheetCell { cells.Read(self.cell, fn(data cellFactoryData) draw.SheetCell { runCellFactory(data.run) }) }
+}
+
+fn NoCellFactory() CellFactory { CellFactory { cell = cells.NullCell<cellFactoryData>() } }
+
+fn NewCellFactory($run fn() draw.SheetCell) CellFactory { CellFactory { cell = cells.NewCell<cellFactoryData>(cellFactoryData { run = run }) } }
+
+fn runCellFactory(call fn() draw.SheetCell) draw.SheetCell { call() }
+
+struct shapeSheetPanelData {
+    made bool
+}
+
+struct ShapeSheetPanel implements cells.Handle<ShapeSheetPanel> {
+    cell cells.Cell<shapeSheetPanelData>
+
+    fn Clone(self) ShapeSheetPanel { ShapeSheetPanel { cell = self.cell.Clone() } }
+
+    fn Same(self, other ShapeSheetPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoShapeSheetPanel() ShapeSheetPanel { ShapeSheetPanel { cell = cells.NullCell<shapeSheetPanelData>() } }
+
+fn shapeSheetPanelFields() shapeSheetPanelData {
+
+    shapeSheetPanelData {
+        made = true
+    }
+}
+
+fn freshShapeSheetPanel() ShapeSheetPanel {
+
+    ShapeSheetPanel { cell = cells.NewCell(shapeSheetPanelFields()) }
+}
+
+fn NewShapeSheetPanel() ShapeSheetPanel {
+    const made = freshShapeSheetPanel()
+    made
+}
+
+fn ShapeSheetPanelShowNumber(v String) String {
+    var d = 0.0
+    if values.TryReal(cells.Strip(v), &d) return draw.PathDataFmt(d, 4)
+    return strings.Copy(v)
+}
+
+fn ShapeSheetPanelEnsureSheet(it draw.Item) draw.ShapeSheet {
+    if it.Sheet().IsNull() {
+        it.SetSheet(draw.NewShapeSheet())
+    }
+    return it.Sheet()
+}
+
+fn ShapeSheetPanelCoreValue(it draw.Item, name String, doc draw.Document) f64 {
+    const s = it.AsShape()
+    const ppi = it.Sheet().Ppi() if !it.Sheet().IsNull() && it.Sheet().Ppi() > 0.0 else draw.PxPerIn()
+    if !it.Sheet().IsNull() {
+        const c = it.Sheet().GetCell(name)
+        if !c.IsNull() return c.Number(0.0)
+    }
+    if s.IsNull() return 0.0
+    if name == "PinX" return s.Cx() / ppi
+    if name == "PinY" return (doc.Page().Height() - s.Cy()) / ppi
+    if name == "Width" return s.W() / ppi
+    if name == "Height" return s.H() / ppi
+    if name == "Angle" return -s.Rotation() * numeric.Pi() / 180.0
+    return 0.0
+}
+
+fn ShapeSheetPanelApply(win DrawWindow, cell draw.SheetCell, text String) bool {
+    var t = cells.Strip(text)
+    if strings.StartsWith(t, "=") {
+        t = cells.Strip(cells.Substring(t, 1, -1))
+    }
+    var d = 0.0
+    if t == "" {
+        cell.SetFormula(.None)
+    } else {
+        if values.TryReal(t, &d) {
+            cell.SetFormula(.None)
+            cell.SetValue(draw.VsdxNum(d))
+        } else {
+            if !draw.SheetEvalParses(t) {
+                win.base().AddLiveToast(sinty.NewLiveToast(i18n.TrIn("singularity-draw", "This formula is not valid")))
+                return false
+            }
+            cell.SetFormula(.Some(strings.Copy(t)))
+        }
+    }
+    cell.SetInherited(false)
+    return true
+}
+
+fn ShapeSheetPanelFormulaRow(win DrawWindow, it draw.Item, title String, existing draw.SheetCell, valueValue String, factory CellFactory) sinty.EntryRow {
+    const row = sinty.NewEntryRow(title, "")
+    row.Entry.SetText(cells.OrEmpty(existing.Formula() if !existing.IsNull() && existing.HasFormula() else .Some("")))
+    const val = sit.NewLabel(valueValue)
+    val.AddCssClass("dim-label")
+    val.AddCssClass("numeric")
+    val.SetValign(sit.Align.Center)
+    row.AddSuffix(val)
+    const win2 = win.Clone()
+    const factory2 = factory.Clone()
+    discard row.Entry.OnActivate(fn() void capture($win2, $factory2, row, val) {
+        const doc = win2.Doc()
+        if doc.IsNull() return
+        doc.Begin(i18n.TrIn("singularity-draw", "Edit Formula"))
+        const cell = factory2.Call()
+        if !ShapeSheetPanelApply(win2, cell, row.Entry.GetText()) {
+            doc.Cancel()
+            return
+        }
+        doc.Commit()
+        val.SetLabel(ShapeSheetPanelShowNumber(cell.Value()))
+    })
+    return row
+}
+
+fn ShapeSheetPanelBuild(win DrawWindow, it draw.Item) sit.WidgetRef {
+    const doc = win.Doc()
+    const g = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "ShapeSheet"), i18n.TrIn("singularity-draw", "Type a formula such as Height*2 or User.Size, or a number to fix a value."))
+    const add = sit.NewButtonWithLabel(i18n.TrIn("singularity-draw", "Add Cell"))
+    add.SetValign(sit.Align.Center)
+    const win2 = win.Clone()
+    const it2 = it.Clone()
+    discard add.OnClicked(fn() void capture($win2, $it2) {
+        if win2.Doc().IsNull() return
+        win2.Doc().Begin(i18n.TrIn("singularity-draw", "Add Cell"))
+        const sec = ShapeSheetPanelEnsureSheet(it2).EnsureSection("User", -1)
+        var n = sec.Rows().Size() + 1
+        while !sec.RowNamed("Cell" + format.I32(n)).IsNull() {
+            n += 1
+        }
+        const r = draw.NewSheetRow()
+        r.SetName(.Some("Cell" + format.I32(n)))
+        r.SetIx(sec.Rows().Size())
+        discard r.SetCell("Value", "0", .None, .None)
+        discard r.SetCell("Prompt", "", .None, .Some("STR"))
+        sec.Rows().Add(r.Clone())
+        win2.Doc().Commit()
+        win2.Inspector().Refresh()
+    })
+    g.AddHeaderSuffix(add)
+    if it.IsShape() {
+        const names = cells.TextsOf(["PinX", "PinY", "Width", "Height", "Angle"])
+        for n in names.Items() {
+            const name = strings.Copy(n)
+            const existing = it.Sheet().GetCell(name) if !it.Sheet().IsNull() else draw.NoSheetCell()
+            const v = ShapeSheetPanelCoreValue(it, name, doc)
+            const shown = draw.PathDataFmt(-v * 180.0 / numeric.Pi(), 2) + " deg" if name == "Angle" else draw.PathDataFmt(v, 4) + " in"
+            const it3 = it.Clone()
+            const name2 = strings.Copy(name)
+            const doc2 = doc.Clone()
+            g.AddRow(ShapeSheetPanelFormulaRow(win, it, name, existing, shown, NewCellFactory(fn() draw.SheetCell capture($it3, $name2, $doc2) {
+                const sh = ShapeSheetPanelEnsureSheet(it3)
+                var c = sh.GetCell(name2)
+                if c.IsNull() {
+                    c = sh.SetCell(name2, draw.VsdxNum(ShapeSheetPanelCoreValue(it3, name2, doc2)), .None, .None)
+                }
+                return c
+            })).AsWidget())
+        }
+    }
+    if !it.Sheet().IsNull() {
+        for sec in it.Sheet().Sections().Items() {
+            var prefix Option<String> = .None
+            var cellName Option<String> = .None
+            const subject = sec.Name()
+            if subject == "User" {
+                prefix = .Some("User")
+                cellName = .Some("Value")
+            }
+            if subject == "Property" {
+                prefix = .Some("Prop")
+                cellName = .Some("Value")
+            }
+            if subject == "Scratch" {
+                prefix = .Some("Scratch")
+                cellName = .Some("X")
+            }
+            if subject == "Controls" {
+                prefix = .Some("Controls")
+                cellName = .Some("X")
+            }
+            if subject != "User" && subject != "Property" && subject != "Scratch" && subject != "Controls" continue
+            for r in sec.Rows().Items() {
+                if r.Deleted() || !r.Name().IsNone() && strings.StartsWith(cells.OrEmpty(r.Name()), "SDraw") continue
+                const rn = cells.Or(r.Name(), format.I32(r.Ix() + 1))
+                const cellsValue = cells.TextsOf(["X", "Y"]) if sec.Name() == "Controls" else cells.TextsOf([cells.OrEmpty(cellName)])
+                for cn in cellsValue.Items() {
+                    const row = r.Clone()
+                    const cname = strings.Copy(cn)
+                    const c = row.GetCell(cname)
+                    const title = cells.OrEmpty(prefix) + "." + rn + "." + cname if sec.Name() == "Controls" else cells.OrEmpty(prefix) + "." + rn
+                    const row2 = row.Clone()
+                    const cname2 = strings.Copy(cname)
+                    g.AddRow(ShapeSheetPanelFormulaRow(win, it, title, c, ShapeSheetPanelShowNumber(c.Value()) if !c.IsNull() else "", NewCellFactory(fn() draw.SheetCell capture($row2, $cname2) {
+                        var cc = row2.GetCell(cname2)
+                        if cc.IsNull() {
+                            cc = row2.SetCell(cname2, "0", .None, .None)
+                        }
+                        return cc
+                    })).AsWidget())
+                }
+            }
+        }
+    }
+    return g.AsWidget()
+}

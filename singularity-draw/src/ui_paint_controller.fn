@@ -1,0 +1,1494 @@
+package main
+
+import draw
+import sinty
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+enum PaintTool {
+    Pencil
+    Brush
+    Airbrush
+    Marker
+    Eraser
+    Fill
+    Picker
+    SelectRect
+    SelectEllipse
+    Lasso
+    Transform
+    Pan
+}
+
+methods PaintTool {
+    fn Value(self) i32 {
+        match self {
+            Pencil: 0
+            Brush: 1
+            Airbrush: 2
+            Marker: 3
+            Eraser: 4
+            Fill: 5
+            Picker: 6
+            SelectRect: 7
+            SelectEllipse: 8
+            Lasso: 9
+            Transform: 10
+            Pan: 11
+        }
+    }
+
+    fn IsBrush(self) bool {
+        return self.Value() == PaintTool.Pencil.Value() || self.Value() == PaintTool.Brush.Value() || self.Value() == PaintTool.Airbrush.Value() || self.Value() == PaintTool.Marker.Value() || self.Value() == PaintTool.Eraser.Value()
+    }
+
+    fn IsSelect(self) bool {
+        return self.Value() == PaintTool.SelectRect.Value() || self.Value() == PaintTool.SelectEllipse.Value() || self.Value() == PaintTool.Lasso.Value()
+    }
+
+    fn BrushKind(self) draw.BrushKind {
+        match self {
+            Pencil: {
+                return draw.BrushKind.Pencil
+            }
+            Airbrush: {
+                return draw.BrushKind.Airbrush
+            }
+            Marker: {
+                return draw.BrushKind.Marker
+            }
+            Eraser: {
+                return draw.BrushKind.Eraser
+            }
+            _: {
+                return draw.BrushKind.Brush
+            }
+        }
+    }
+
+    fn Label(self) String {
+        match self {
+            Pencil: {
+                return i18n.TrIn("singularity-draw", "Pencil")
+            }
+            Brush: {
+                return i18n.TrIn("singularity-draw", "Brush")
+            }
+            Airbrush: {
+                return i18n.TrIn("singularity-draw", "Airbrush")
+            }
+            Marker: {
+                return i18n.TrIn("singularity-draw", "Marker")
+            }
+            Eraser: {
+                return i18n.TrIn("singularity-draw", "Eraser")
+            }
+            Fill: {
+                return i18n.TrIn("singularity-draw", "Fill")
+            }
+            Picker: {
+                return i18n.TrIn("singularity-draw", "Color Picker")
+            }
+            SelectRect: {
+                return i18n.TrIn("singularity-draw", "Rectangle Selection")
+            }
+            SelectEllipse: {
+                return i18n.TrIn("singularity-draw", "Ellipse Selection")
+            }
+            Lasso: {
+                return i18n.TrIn("singularity-draw", "Lasso Selection")
+            }
+            Transform: {
+                return i18n.TrIn("singularity-draw", "Move and Transform")
+            }
+            _: {
+                return i18n.TrIn("singularity-draw", "Pan")
+            }
+        }
+    }
+
+    fn Icon(self) String {
+        match self {
+            Pencil: {
+                return "draw-pencil-symbolic"
+            }
+            Brush: {
+                return "draw-brush-symbolic"
+            }
+            Airbrush: {
+                return "draw-airbrush-symbolic"
+            }
+            Marker: {
+                return "draw-marker-symbolic"
+            }
+            Eraser: {
+                return "draw-eraser-symbolic"
+            }
+            Fill: {
+                return "draw-bucket-symbolic"
+            }
+            Picker: {
+                return "draw-picker-symbolic"
+            }
+            SelectRect: {
+                return "draw-select-rect-symbolic"
+            }
+            SelectEllipse: {
+                return "draw-select-ellipse-symbolic"
+            }
+            Lasso: {
+                return "draw-lasso-symbolic"
+            }
+            Transform: {
+                return "draw-transform-symbolic"
+            }
+            _: {
+                return "draw-hand-symbolic"
+            }
+        }
+    }
+
+    fn Shortcut(self) String {
+        match self {
+            Pencil: {
+                return "N"
+            }
+            Brush: {
+                return "B"
+            }
+            Airbrush: {
+                return "A"
+            }
+            Marker: {
+                return "K"
+            }
+            Eraser: {
+                return "E"
+            }
+            Fill: {
+                return "G"
+            }
+            Picker: {
+                return "I"
+            }
+            SelectRect: {
+                return "M"
+            }
+            SelectEllipse: {
+                return "O"
+            }
+            Lasso: {
+                return "L"
+            }
+            Transform: {
+                return "V"
+            }
+            _: {
+                return "H"
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PaintToolOf(value i32) PaintTool {
+    if value == 1 return PaintTool.Brush
+    if value == 2 return PaintTool.Airbrush
+    if value == 3 return PaintTool.Marker
+    if value == 4 return PaintTool.Eraser
+    if value == 5 return PaintTool.Fill
+    if value == 6 return PaintTool.Picker
+    if value == 7 return PaintTool.SelectRect
+    if value == 8 return PaintTool.SelectEllipse
+    if value == 9 return PaintTool.Lasso
+    if value == 10 return PaintTool.Transform
+    if value == 11 return PaintTool.Pan
+    PaintTool.Pencil
+}
+
+fn PaintToolAll() cells.List<PaintTool> {
+    const items = cells.NewList<PaintTool>(fn(value PaintTool) PaintTool { value }, fn(left PaintTool, right PaintTool) bool { left == right })
+    items.Add(PaintTool.Pencil)
+    items.Add(PaintTool.Brush)
+    items.Add(PaintTool.Airbrush)
+    items.Add(PaintTool.Marker)
+    items.Add(PaintTool.Eraser)
+    items.Add(PaintTool.Fill)
+    items.Add(PaintTool.Picker)
+    items.Add(PaintTool.SelectRect)
+    items.Add(PaintTool.SelectEllipse)
+    items.Add(PaintTool.Lasso)
+    items.Add(PaintTool.Transform)
+    items.Add(PaintTool.Pan)
+    return items.Clone()
+}
+
+struct paintControllerData {
+    color String
+    tolerance f64
+    sampleMerged bool
+    selection draw.RasterSelection
+    floating draw.FloatingSelection
+    lastPressure f64
+    lastFromTablet bool
+    brushes cells.Map<i32, draw.BrushSettings>
+    engine draw.StrokeEngine
+    stab draw.Stabilizer
+    strokeItem draw.RasterItem
+    airId u32
+    airLast i64
+    hovering bool
+    hoverX f64
+    hoverY f64
+    selecting bool
+    selX0 f64
+    selY0 f64
+    selX1 f64
+    selY1 f64
+    selOp draw.SelectOp
+    lasso cells.List<draw.Point>
+    grab i32
+    grabX f64
+    grabY f64
+    grabTx f64
+    grabTy f64
+    grabSx f64
+    grabSy f64
+    grabAngle f64
+    picking bool
+    canvas Canvas
+    doc draw.Document
+    active bool
+    tool PaintTool
+    changedEvent cells.Signal<bool>
+    messageEvent cells.Signal<String>
+    noticeEvent cells.Signal<String>
+}
+
+struct PaintController implements cells.Handle<PaintController> {
+    cell cells.Cell<paintControllerData>
+
+    fn Clone(self) PaintController { PaintController { cell = self.cell.Clone() } }
+
+    fn Same(self, other PaintController) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data paintControllerData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Tolerance(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.tolerance }) }
+
+    fn SetTolerance(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.tolerance = value }) }
+
+    fn SampleMerged(self) bool { cells.Read(self.cell, fn(data paintControllerData) bool { data.sampleMerged }) }
+
+    fn SetSampleMerged(self, value bool) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.sampleMerged = value }) }
+
+    fn Selection(self) draw.RasterSelection { cells.Read(self.cell, fn(data paintControllerData) draw.RasterSelection { data.selection.Clone() }) }
+
+    fn SetSelection(self, value draw.RasterSelection) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.selection = value.Clone() }) }
+
+    fn Floating(self) draw.FloatingSelection { cells.Read(self.cell, fn(data paintControllerData) draw.FloatingSelection { data.floating.Clone() }) }
+
+    fn SetFloating(self, value draw.FloatingSelection) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.floating = value.Clone() }) }
+
+    fn LastPressure(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.lastPressure }) }
+
+    fn SetLastPressure(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.lastPressure = value }) }
+
+    fn LastFromTablet(self) bool { cells.Read(self.cell, fn(data paintControllerData) bool { data.lastFromTablet }) }
+
+    fn SetLastFromTablet(self, value bool) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.lastFromTablet = value }) }
+
+    fn Brushes(self) cells.Map<i32, draw.BrushSettings> { cells.Read(self.cell, fn(data paintControllerData) cells.Map<i32, draw.BrushSettings> { data.brushes.Clone() }) }
+
+    fn SetBrushes(self, value cells.Map<i32, draw.BrushSettings>) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.brushes = value.Clone() }) }
+
+    fn Engine(self) draw.StrokeEngine { cells.Read(self.cell, fn(data paintControllerData) draw.StrokeEngine { data.engine.Clone() }) }
+
+    fn SetEngine(self, value draw.StrokeEngine) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.engine = value.Clone() }) }
+
+    fn Stab(self) draw.Stabilizer { cells.Read(self.cell, fn(data paintControllerData) draw.Stabilizer { data.stab.Clone() }) }
+
+    fn SetStab(self, value draw.Stabilizer) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.stab = value.Clone() }) }
+
+    fn StrokeItem(self) draw.RasterItem { cells.Read(self.cell, fn(data paintControllerData) draw.RasterItem { data.strokeItem.Clone() }) }
+
+    fn SetStrokeItem(self, value draw.RasterItem) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.strokeItem = value.Clone() }) }
+
+    fn AirId(self) u32 { cells.Read(self.cell, fn(data paintControllerData) u32 { data.airId }) }
+
+    fn SetAirId(self, value u32) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.airId = value }) }
+
+    fn AirLast(self) i64 { cells.Read(self.cell, fn(data paintControllerData) i64 { data.airLast }) }
+
+    fn SetAirLast(self, value i64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.airLast = value }) }
+
+    fn Hovering(self) bool { cells.Read(self.cell, fn(data paintControllerData) bool { data.hovering }) }
+
+    fn SetHovering(self, value bool) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.hovering = value }) }
+
+    fn HoverX(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.hoverX }) }
+
+    fn SetHoverX(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.hoverX = value }) }
+
+    fn HoverY(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.hoverY }) }
+
+    fn SetHoverY(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.hoverY = value }) }
+
+    fn Selecting(self) bool { cells.Read(self.cell, fn(data paintControllerData) bool { data.selecting }) }
+
+    fn SetSelecting(self, value bool) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.selecting = value }) }
+
+    fn SelX0(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.selX0 }) }
+
+    fn SetSelX0(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.selX0 = value }) }
+
+    fn SelY0(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.selY0 }) }
+
+    fn SetSelY0(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.selY0 = value }) }
+
+    fn SelX1(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.selX1 }) }
+
+    fn SetSelX1(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.selX1 = value }) }
+
+    fn SelY1(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.selY1 }) }
+
+    fn SetSelY1(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.selY1 = value }) }
+
+    fn SelOp(self) draw.SelectOp { cells.Read(self.cell, fn(data paintControllerData) draw.SelectOp { data.selOp }) }
+
+    fn SetSelOp(self, value draw.SelectOp) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.selOp = value }) }
+
+    fn Lasso(self) cells.List<draw.Point> { cells.Read(self.cell, fn(data paintControllerData) cells.List<draw.Point> { data.lasso.Clone() }) }
+
+    fn SetLasso(self, value cells.List<draw.Point>) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.lasso = value.Clone() }) }
+
+    fn Grab(self) i32 { cells.Read(self.cell, fn(data paintControllerData) i32 { data.grab }) }
+
+    fn SetGrab(self, value i32) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grab = value }) }
+
+    fn GrabX(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.grabX }) }
+
+    fn SetGrabX(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grabX = value }) }
+
+    fn GrabY(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.grabY }) }
+
+    fn SetGrabY(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grabY = value }) }
+
+    fn GrabTx(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.grabTx }) }
+
+    fn SetGrabTx(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grabTx = value }) }
+
+    fn GrabTy(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.grabTy }) }
+
+    fn SetGrabTy(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grabTy = value }) }
+
+    fn GrabSx(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.grabSx }) }
+
+    fn SetGrabSx(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grabSx = value }) }
+
+    fn GrabSy(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.grabSy }) }
+
+    fn SetGrabSy(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grabSy = value }) }
+
+    fn GrabAngle(self) f64 { cells.Read(self.cell, fn(data paintControllerData) f64 { data.grabAngle }) }
+
+    fn SetGrabAngle(self, value f64) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.grabAngle = value }) }
+
+    fn Picking(self) bool { cells.Read(self.cell, fn(data paintControllerData) bool { data.picking }) }
+
+    fn SetPicking(self, value bool) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.picking = value }) }
+
+    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data paintControllerData) Canvas { data.canvas.Clone() }) }
+
+    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.canvas = value.Clone() }) }
+
+    fn Doc(self) draw.Document { cells.Read(self.cell, fn(data paintControllerData) draw.Document { data.doc.Clone() }) }
+
+    fn SetDoc(self, value draw.Document) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Active(self) bool { cells.Read(self.cell, fn(data paintControllerData) bool { data.active }) }
+
+    fn SetActive(self, value bool) void {
+        if self.Active() == value return
+        self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.active = value })
+        self.EmitNotice("active")
+    }
+
+    fn Tool(self) PaintTool { cells.Read(self.cell, fn(data paintControllerData) PaintTool { data.tool }) }
+
+    fn SetTool(self, value PaintTool) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.tool = value }) }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn OnMessage(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.messageEvent.Clone() }).Connect($handler) }
+
+    fn EmitMessage(self, text String) void { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.messageEvent.Clone() }).Emit(text) }
+
+    fn ForgetMessage(self, id u64) void { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id) }
+
+    fn OnNotice(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.noticeEvent.Clone() }).Connect($handler) }
+
+    fn EmitNotice(self, property String) void { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.noticeEvent.Clone() }).Emit(property) }
+
+    fn ForgetNotice(self, id u64) void { cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id) }
+
+    /// Calls the handler each time this property is set.
+    fn OnNotify(self, name String, $handler fn() void) u64 {
+        const wanted = strings.Copy(name)
+        self.OnNotice(fn(property String) void capture($handler, $wanted) { if property == wanted { handler() } })
+    }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data paintControllerData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.messageEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data paintControllerData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id)
+    }
+
+    fn BrushFor(self, t PaintTool) draw.BrushSettings {
+        if !self.Brushes().Has(t.Value()) {
+            self.Brushes().Set(t.Value(), draw.NewBrushSettings(t.BrushKind()))
+        }
+        return values.ValueOr<draw.BrushSettings>(self.Brushes().Get(t.Value()), draw.NoBrushSettings())
+    }
+
+    fn CurrentBrush(self) draw.BrushSettings {
+        return self.BrushFor(self.Tool() if self.Tool().IsBrush() else PaintTool.Brush)
+    }
+
+    fn ColorRgba(self) draw.Rgba {
+        var c = draw.ZeroRgba()
+        if !draw.ColorsParse(.Some(self.Color()), &c) {
+            c = draw.NewRgba(0.0, 0.0, 0.0, 1.0)
+        }
+        return c
+    }
+
+    fn Activate(self) void {
+        if self.Active() return
+        self.SetActive(true)
+        const page = self.Doc().Page()
+        const l = page.FindLayer(page.ActiveLayer())
+        if l.IsNull() || !l.Raster() {
+            var top = draw.NoLayer()
+            for pl in page.Layers().Items() {
+                if pl.Raster() {
+                    top = pl.Clone()
+                }
+            }
+            if !top.IsNull() {
+                page.SetActiveLayer(top.IdValue())
+            } else {
+                self.Doc().Begin(i18n.TrIn("singularity-draw", "Add Paint Layer"))
+                discard draw.RasterAddLayer(self.Doc(), page, .None, draw.NoRasterItem(), -1)
+                self.Doc().Commit()
+            }
+        }
+        self.Canvas().Select(cells.Handles<draw.Item>())
+        self.UseTool(self.Tool())
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn Deactivate(self) void {
+        if !self.Active() return
+        self.CommitFloating()
+        self.FinishStroke()
+        self.SetSelection(draw.NoRasterSelection())
+        self.SetActive(false)
+        self.Canvas().UseTool(Tool.Select)
+        self.Canvas().base().SetCursorFromName("")
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn UseTool(self, t PaintTool) void {
+        if t != PaintTool.Transform {
+            self.CommitFloating()
+        }
+        self.SetTool(t)
+        if !self.Active() return
+        self.Canvas().UseTool(Tool.Pan if t == PaintTool.Pan else Tool.Select)
+        match t {
+            Pan: {
+                self.Canvas().base().SetCursorFromName("grab")
+            }
+            Transform: {
+                self.Canvas().base().SetCursorFromName("move")
+            }
+            Picker: {
+                self.Canvas().base().SetCursorFromName("crosshair")
+            }
+            Fill: {
+                self.Canvas().base().SetCursorFromName("cell")
+            }
+            _: {
+                self.Canvas().base().SetCursorFromName("none" if t.IsBrush() else "crosshair")
+            }
+        }
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn ActiveLayer(self) draw.Layer {
+        return self.Doc().Page().FindLayer(self.Doc().Page().ActiveLayer())
+    }
+
+    fn Target(self) draw.RasterItem {
+        const l = self.ActiveLayer()
+        if l.IsNull() || !l.Raster() return draw.NoRasterItem()
+        return draw.RasterItemFor(self.Doc().Page(), l.IdValue())
+    }
+
+    fn EnsureTarget(self) draw.RasterItem {
+        const r = self.Target()
+        if !r.IsNull() return r
+        const page = self.Doc().Page()
+        const cur = self.ActiveLayer()
+        const idx = page.Layers().IndexOf(cur) + 1 if !cur.IsNull() else -1
+        discard draw.RasterAddLayer(self.Doc(), page, .None, draw.NoRasterItem(), idx)
+        self.EmitChanged()
+        return self.Target()
+    }
+
+    fn Editable(self, l draw.Layer) bool {
+        if l.IsNull() return false
+        if !l.Visible() {
+            self.EmitMessage(i18n.TrIn("singularity-draw", "Show the layer to paint on it."))
+            return false
+        }
+        if l.Locked() {
+            self.EmitMessage(i18n.TrIn("singularity-draw", "The layer is locked."))
+            return false
+        }
+        return true
+    }
+
+    fn SelectionBytes(self, r draw.RasterItem) values.Octets {
+        if self.Selection().IsNull() || self.Selection().W() != r.PixelW() || self.Selection().H() != r.PixelH() return values.NoOctets()
+        return self.Selection().Bytes()
+    }
+
+    fn Press(self, g sit.EventController, x f64, y f64) bool {
+        var eraser = false
+        var tablet = false
+        const p = PaintControllerPressureOf(g, &eraser, &tablet)
+        const stateValue = g.GetCurrentEventState()
+        return self.PressAt(x, y, p, eraser, tablet, stateValue)
+    }
+
+    fn Drag(self, g sit.EventController, x f64, y f64) void {
+        var eraser = false
+        var tablet = false
+        const p = PaintControllerPressureOf(g, &eraser, &tablet)
+        self.DragTo(x, y, p, g.GetCurrentEventState())
+    }
+
+    fn Release(self, g sit.EventController, x f64, y f64) void {
+        self.ReleaseAt(x, y)
+    }
+
+    fn PressAt(self, x f64, y f64, pressure f64, eraserTip bool, tablet bool, stateValue u32) bool {
+        self.SetLastPressure(pressure)
+        self.SetLastFromTablet(tablet)
+        if self.Tool().IsBrush() return self.BeginStroke(x, y, pressure, eraserTip)
+        const subject = self.Tool()
+        if subject == PaintTool.Fill {
+            self.FillAt(x, y)
+            return false
+        }
+        if subject == PaintTool.Picker {
+            self.PickAt(x, y)
+            self.SetPicking(true)
+            return true
+        }
+        if subject == PaintTool.SelectRect || subject == PaintTool.SelectEllipse || subject == PaintTool.Lasso {
+            self.CommitFloating()
+            self.SetSelecting(true)
+            self.SetSelOp(draw.SelectOp.Replace)
+            if (stateValue & sit.ModifierTypeShiftMask()) != 0 {
+                self.SetSelOp(draw.SelectOp.Add)
+            }
+            if (stateValue & (sit.ModifierTypeAltMask() | sit.ModifierTypeControlMask())) != 0 {
+                self.SetSelOp(draw.SelectOp.Subtract)
+            }
+            self.SetSelX1(x)
+            self.SetSelX0(self.SelX1())
+            self.SetSelY1(y)
+            self.SetSelY0(self.SelY1())
+            self.Lasso().Clear()
+            self.Lasso().Add(draw.NewPoint(x, y))
+            self.Canvas().base().QueueDraw()
+            return true
+        }
+        if subject == PaintTool.Transform return self.TransformPress(x, y)
+        return false
+    }
+
+    fn DragTo(self, x f64, y f64, pressure f64, stateValue u32) void {
+        self.SetLastPressure(pressure)
+        self.SetHoverX(x)
+        self.SetHoverY(y)
+        self.SetHovering(true)
+        if !self.Engine().IsNull() {
+            self.StrokePoint(x, y, pressure)
+            return
+        }
+        if self.Picking() {
+            self.PickAt(x, y)
+            return
+        }
+        if self.Selecting() {
+            self.SetSelX1(x)
+            self.SetSelY1(y)
+            if (stateValue & sit.ModifierTypeShiftMask()) != 0 && self.Tool() != PaintTool.Lasso && self.SelOp() == draw.SelectOp.Replace {
+                const d = numeric.Max(numeric.Abs(self.SelX1() - self.SelX0()), numeric.Abs(self.SelY1() - self.SelY0()))
+                self.SetSelX1(self.SelX0() + (d if self.SelX1() >= self.SelX0() else -d))
+                self.SetSelY1(self.SelY0() + (d if self.SelY1() >= self.SelY0() else -d))
+            }
+            const last Option<draw.Point> = .Some(self.Lasso().At(self.Lasso().Size() - 1))
+            if numeric.Hypot(draw.ValuePoint(last).X - x, draw.ValuePoint(last).Y - y) * self.Canvas().Zoom() >= 2.0 {
+                self.Lasso().Add(draw.NewPoint(x, y))
+            }
+            self.Canvas().base().QueueDraw()
+            return
+        }
+        if self.Grab() >= 0 {
+            self.TransformDrag(x, y, stateValue)
+        }
+    }
+
+    fn ReleaseAt(self, x f64, y f64) void {
+        if !self.Engine().IsNull() {
+            self.FinishStroke()
+            return
+        }
+        if self.Picking() {
+            self.SetPicking(false)
+            return
+        }
+        if self.Selecting() {
+            self.SetSelecting(false)
+            self.FinishSelection()
+            return
+        }
+        if self.Grab() >= 0 {
+            self.SetGrab(-1)
+            self.EmitChanged()
+            self.Canvas().base().QueueDraw()
+        }
+    }
+
+    fn BeginStroke(self, x f64, y f64, pressure f64, eraserTip bool) bool {
+        self.CommitFloating()
+        self.Doc().Begin(self.Tool().Label())
+        const r = self.EnsureTarget()
+        if r.IsNull() || !self.Editable(self.ActiveLayer()) {
+            self.Doc().Cancel()
+            return false
+        }
+        r.Detach()
+        const settings = self.BrushFor(PaintTool.Eraser) if eraserTip else self.CurrentBrush()
+        const scaled = settings.Copy()
+        const ps = r.PixelScale()
+        if numeric.Abs(ps - 1.0) > 1e-6 {
+            scaled.SetSize(settings.Size() * ps)
+        }
+        self.SetEngine(draw.NewStrokeEngine(r.Pixels(), scaled, self.ColorRgba(), self.SelectionBytes(r)))
+        self.SetStab(draw.NewStabilizer(settings.Smoothing()))
+        self.SetStrokeItem(r.Clone())
+        const q = r.ToPixel(x, y)
+        var ox = 0.0
+        var oy = 0.0
+        var op = 0.0
+        self.Stab().Push(q.X, q.Y, pressure, &ox, &oy, &op)
+        self.Engine().Begin(ox, oy, op)
+        self.Engine().Compose()
+        if settings.Kind() == draw.BrushKind.Airbrush && !eraserTip {
+            self.SetAirLast(values.MonotonicMicros())
+            const owner = self.Clone()
+            self.SetAirId(sit.AddTimeout(0, 30, fn() bool capture($owner) {
+                if owner.Engine().IsNull() {
+                    owner.SetAirId(0)
+                    return false
+                }
+                const now = values.MonotonicMicros()
+                owner.Engine().Tick(values.RealOfI64(now - owner.AirLast()) / 1000000.0)
+                owner.SetAirLast(now)
+                owner.Engine().Compose()
+                owner.Canvas().base().QueueDraw()
+                return true
+            }))
+        }
+        self.Canvas().base().QueueDraw()
+        return true
+    }
+
+    fn StrokePoint(self, x f64, y f64, pressure f64) void {
+        const q = self.StrokeItem().ToPixel(x, y)
+        var ox = 0.0
+        var oy = 0.0
+        var op = 0.0
+        self.Stab().Push(q.X, q.Y, pressure, &ox, &oy, &op)
+        self.Engine().LineTo(ox, oy, op)
+        self.Engine().Compose()
+        self.SetAirLast(values.MonotonicMicros())
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn StopAir(self) void {
+        if self.AirId() != 0 {
+            discard sit.RemoveSource(self.AirId())
+            self.SetAirId(0)
+        }
+    }
+
+    fn FinishStroke(self) void {
+        self.StopAir()
+        if self.Engine().IsNull() return
+        for q in self.Stab().Finish().Items() {
+            self.Engine().LineTo(q.X, q.Y, self.Stab().Pressure())
+        }
+        self.Engine().Finish()
+        self.SetEngine(draw.NoStrokeEngine())
+        self.SetStab(draw.NoStabilizer())
+        self.StrokeItem().Sync()
+        self.SetStrokeItem(draw.NoRasterItem())
+        self.Doc().Commit()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn Stroke(self, pts cells.List<draw.Point>, pressures cells.List<f64>) void {
+        if pts.Size() == 0 return
+        if !self.PressAt(pts.At(0).X, pts.At(0).Y, pressures.At(0), false, true, 0) return
+        for i in range(1, pts.Size(), 1) {
+            self.DragTo(pts.At(i).X, pts.At(i).Y, pressures.At(numeric.MinInt(i, pressures.Size() - 1)), 0)
+        }
+        self.ReleaseAt(pts.At(pts.Size() - 1).X, pts.At(pts.Size() - 1).Y)
+    }
+
+    fn FillAt(self, x f64, y f64) void {
+        self.CommitFloating()
+        self.Doc().Begin(i18n.TrIn("singularity-draw", "Fill"))
+        const r = self.EnsureTarget()
+        if r.IsNull() || !self.Editable(self.ActiveLayer()) {
+            self.Doc().Cancel()
+            return
+        }
+        const q = r.ToPixel(x, y)
+        const px = values.IntOfF64(numeric.Floor(q.X))
+        const py = values.IntOfF64(numeric.Floor(q.Y))
+        if px < 0 || py < 0 || px >= r.PixelW() || py >= r.PixelH() {
+            self.Doc().Cancel()
+            return
+        }
+        r.Detach()
+        var source = r.Pixels()
+        if self.SampleMerged() {
+            source = draw.ExportRenderArea(self.Doc().Page(), draw.NewRect(r.base.base.X(), r.base.base.Y(), r.base.base.W(), r.base.base.H()), r.PixelScale(), false, cells.NullList<draw.Item>())
+        }
+        const tol = values.IntOfF64(numeric.Round(numeric.Clamp(self.Tolerance(), 0.0, 100.0) * 2.55))
+        const n = draw.FloodFillFill(source, r.Pixels(), px, py, self.ColorRgba(), tol, self.SelectionBytes(r))
+        if n == 0 {
+            self.Doc().Cancel()
+            return
+        }
+        r.Sync()
+        self.Doc().Commit()
+    }
+
+    fn PickAt(self, x f64, y f64) void {
+        var c = draw.ColorSamplerSample(self.Doc().Page(), x, y)
+        if !self.SampleMerged() {
+            const r = self.Target()
+            if !r.IsNull() {
+                const q = r.ToPixel(x, y)
+                c = draw.ColorSamplerSampleSurface(r.Pixels(), values.IntOfF64(q.X), values.IntOfF64(q.Y))
+            }
+        }
+        if c.A <= 0.0 return
+        self.SetColor(draw.ToHex(draw.NewRgba(c.R, c.G, c.B, 1.0), false))
+        self.EmitChanged()
+    }
+
+    fn FinishSelection(self) void {
+        const r = self.Target()
+        if r.IsNull() {
+            self.Canvas().base().QueueDraw()
+            return
+        }
+        const a = r.ToPixel(self.SelX0(), self.SelY0())
+        const b = r.ToPixel(self.SelX1(), self.SelY1())
+        var path = draw.NoPathData()
+        if self.Tool() == PaintTool.Lasso {
+            const pts = cells.NewList<draw.Point>(fn(value draw.Point) draw.Point { value }, fn(left draw.Point, right draw.Point) bool { false })
+            for q in self.Lasso().Items() {
+                pts.Add(r.ToPixel(q.X, q.Y))
+            }
+            path = draw.RasterSelectionLassoPath(pts)
+        } else {
+            if self.Tool() == PaintTool.SelectEllipse {
+                path = draw.RasterSelectionEllipsePath(a.X, a.Y, b.X, b.Y)
+            } else {
+                path = draw.RasterSelectionRectPath(numeric.Round(a.X), numeric.Round(a.Y), numeric.Round(b.X), numeric.Round(b.Y))
+            }
+        }
+        const pb = path.Bounds()
+        if path.IsEmpty() || pb.W < 1.0 || pb.H < 1.0 {
+            if self.SelOp() == draw.SelectOp.Replace {
+                self.SetSelection(draw.NoRasterSelection())
+            }
+            self.EmitChanged()
+            self.Canvas().base().QueueDraw()
+            return
+        }
+        if self.Selection().IsNull() || self.Selection().W() != r.PixelW() || self.Selection().H() != r.PixelH() {
+            self.SetSelection(draw.NewRasterSelection(r.PixelW(), r.PixelH()))
+        }
+        self.Selection().Combine(path, self.SelOp())
+        if self.Selection().IsEmpty() {
+            self.SetSelection(draw.NoRasterSelection())
+        }
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn SelectAll(self) void {
+        const r = self.Target()
+        if r.IsNull() return
+        self.CommitFloating()
+        self.SetSelection(draw.NewRasterSelection(r.PixelW(), r.PixelH()))
+        self.Selection().SelectAll()
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn Deselect(self) void {
+        self.CommitFloating()
+        self.SetSelection(draw.NoRasterSelection())
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn InvertSelection(self) void {
+        const r = self.Target()
+        if r.IsNull() return
+        if self.Selection().IsNull() {
+            self.SelectAll()
+            return
+        }
+        self.Selection().Invert()
+        if self.Selection().IsEmpty() {
+            self.SetSelection(draw.NoRasterSelection())
+        }
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn ClearSelectionPixels(self) void {
+        const r = self.Target()
+        if r.IsNull() || !self.Editable(self.ActiveLayer()) return
+        self.CommitFloating()
+        self.Doc().Begin(i18n.TrIn("singularity-draw", "Clear"))
+        r.Detach()
+        if !self.Selection().IsNull() && self.Selection().W() == r.PixelW() && self.Selection().H() == r.PixelH() {
+            self.Selection().ClearPixels(r.Pixels())
+        } else {
+            const cr = r.Pixels().Canvas()
+            cr.SetOperator(sit.CanvasOperator.Clear)
+            cr.Paint()
+        }
+        r.Sync()
+        self.Doc().Commit()
+    }
+
+    fn FillSelection(self) void {
+        const r = self.Target()
+        if r.IsNull() || !self.Editable(self.ActiveLayer()) return
+        self.CommitFloating()
+        self.Doc().Begin(i18n.TrIn("singularity-draw", "Fill"))
+        r.Detach()
+        const cr = r.Pixels().Canvas()
+        self.ColorRgba().Apply(cr, 1.0)
+        if !self.Selection().IsNull() && self.Selection().W() == r.PixelW() {
+            cr.MaskSurface(self.Selection().Mask().Surface(), 0.0, 0.0)
+        } else {
+            cr.Paint()
+        }
+        r.Sync()
+        self.Doc().Commit()
+    }
+
+    fn PixToPage(self, r draw.RasterItem, qx f64, qy f64) draw.Point {
+        return r.FromPixel(qx, qy)
+    }
+
+    fn TransformHit(self, x f64, y f64) i32 {
+        const r = self.Target()
+        if r.IsNull() || self.Floating().IsNull() return -1
+        const tolp = (PaintControllerHandle() + 3.0) / self.Canvas().Zoom()
+        const c = self.Floating().Corners()
+        for i in range(0, 4, 1) {
+            const p = self.PixToPage(r, c.At(i).X, c.At(i).Y)
+            if numeric.Hypot(p.X - x, p.Y - y) <= tolp return i
+        }
+        const knob = self.RotateKnob(r)
+        if numeric.Hypot(knob.X - x, knob.Y - y) <= tolp return 4
+        const q = r.ToPixel(x, y)
+        if self.Floating().Contains(q.X, q.Y) return 5
+        return -1
+    }
+
+    fn RotateKnob(self, r draw.RasterItem) draw.Point {
+        const top = self.Floating().Map(f64.From(self.Floating().Bw()) / 2.0, 0.0)
+        const ctr = self.Floating().Center()
+        const dx = top.X - ctr.X
+        const dy = top.Y - ctr.Y
+        const len = numeric.Hypot(dx, dy)
+        const off = 24.0 / self.Canvas().Zoom() * r.PixelScale()
+        if len < 1e-6 return self.PixToPage(r, top.X, top.Y - off)
+        return self.PixToPage(r, top.X + dx / len * off, top.Y + dy / len * off)
+    }
+
+    fn Lift(self) bool {
+        if !self.Floating().IsNull() return true
+        const r = self.Target()
+        if r.IsNull() || !self.Editable(self.ActiveLayer()) return false
+        if self.Selection().IsNull() || self.Selection().W() != r.PixelW() || self.Selection().H() != r.PixelH() {
+            self.SetSelection(draw.NewRasterSelection(r.PixelW(), r.PixelH()))
+            self.Selection().SelectAll()
+        }
+        self.Doc().Begin(i18n.TrIn("singularity-draw", "Transform"))
+        r.Detach()
+        self.SetFloating(draw.FloatingSelectionLift(r.Pixels(), self.Selection()))
+        if self.Floating().IsNull() {
+            self.Doc().RevertPending()
+            return false
+        }
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+        return true
+    }
+
+    fn TransformPress(self, x f64, y f64) bool {
+        if self.Floating().IsNull() {
+            const r = self.Target()
+            if r.IsNull() return false
+            const q = r.ToPixel(x, y)
+            if !self.Selection().IsNull() && i32.From(self.Selection().At(values.IntOfF64(q.X), values.IntOfF64(q.Y))) == 0 {
+                var bx = 0
+                var by = 0
+                var bw = 0
+                var bh = 0
+                if !self.Selection().Bounds(&bx, &by, &bw, &bh) || q.X < f64.From(bx) || q.Y < f64.From(by) || q.X > f64.From(bx + bw) || q.Y > f64.From(by + bh) return false
+            }
+            if !self.Lift() return false
+        }
+        self.SetGrab(self.TransformHit(x, y))
+        if self.Grab() < 0 {
+            self.CommitFloating()
+            return false
+        }
+        const r = self.Target()
+        const q = r.ToPixel(x, y)
+        self.SetGrabX(q.X)
+        self.SetGrabY(q.Y)
+        self.SetGrabTx(self.Floating().Tx())
+        self.SetGrabTy(self.Floating().Ty())
+        self.SetGrabSx(self.Floating().Sx())
+        self.SetGrabSy(self.Floating().Sy())
+        self.SetGrabAngle(self.Floating().Angle())
+        return true
+    }
+
+    fn TransformDrag(self, x f64, y f64, stateValue u32) void {
+        const r = self.Target()
+        if r.IsNull() || self.Floating().IsNull() return
+        const q = r.ToPixel(x, y)
+        const shift = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        const ctr = self.Floating().Center()
+        if self.Grab() == 5 {
+            self.Floating().SetTx(self.GrabTx() + q.X - self.GrabX())
+            self.Floating().SetTy(self.GrabTy() + q.Y - self.GrabY())
+        } else {
+            if self.Grab() == 4 {
+                const a0 = numeric.Atan2(self.GrabY() - ctr.Y, self.GrabX() - ctr.X)
+                const a1 = numeric.Atan2(q.Y - ctr.Y, q.X - ctr.X)
+                var ang = self.GrabAngle() + a1 - a0
+                if shift {
+                    ang = numeric.Round(ang / (numeric.Pi() / 12.0)) * (numeric.Pi() / 12.0)
+                }
+                self.Floating().SetAngle(ang)
+            } else {
+                if self.Grab() >= 0 && self.Grab() < 4 {
+                    const ca = numeric.Cos(-self.Floating().Angle())
+                    const sa = numeric.Sin(-self.Floating().Angle())
+                    const lx = (q.X - ctr.X) * ca - (q.Y - ctr.Y) * sa
+                    const ly = (q.X - ctr.X) * sa + (q.Y - ctr.Y) * ca
+                    var nsx = numeric.Max(2.0 * numeric.Abs(lx) / numeric.Max(f64.From(self.Floating().Bw()), 1.0), 0.02)
+                    var nsy = numeric.Max(2.0 * numeric.Abs(ly) / numeric.Max(f64.From(self.Floating().Bh()), 1.0), 0.02)
+                    if shift {
+                        const k = numeric.Max(nsx / numeric.Max(self.GrabSx(), 1e-6), nsy / numeric.Max(self.GrabSy(), 1e-6))
+                        nsx = self.GrabSx() * k
+                        nsy = self.GrabSy() * k
+                    }
+                    self.Floating().SetSx(nsx)
+                    self.Floating().SetSy(nsy)
+                }
+            }
+        }
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn SetTransform(self, scalePercent f64, degrees f64) void {
+        if self.Floating().IsNull() && !self.Lift() return
+        self.Floating().SetSy(numeric.Max(scalePercent, 1.0) / 100.0)
+        self.Floating().SetSx(self.Floating().Sy())
+        self.Floating().SetAngle(degrees * numeric.Pi() / 180.0)
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn CommitFloating(self) void {
+        if self.Floating().IsNull() return
+        const r = self.Target()
+        const f = self.Floating()
+        self.SetFloating(draw.NoFloatingSelection())
+        if r.IsNull() {
+            self.Doc().Cancel()
+            return
+        }
+        f.Stamp(r.Pixels())
+        self.SetSelection(f.Selection(r.PixelW(), r.PixelH()))
+        if self.Selection().IsEmpty() {
+            self.SetSelection(draw.NoRasterSelection())
+        }
+        r.Sync()
+        self.Doc().Commit()
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn CancelFloating(self) void {
+        if self.Floating().IsNull() return
+        self.SetFloating(draw.NoFloatingSelection())
+        self.Doc().RevertPending()
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn Nudge(self, dx f64, dy f64) void {
+        if self.Floating().IsNull() && !self.Lift() return
+        self.Floating().SetTx(self.Floating().Tx() + dx)
+        self.Floating().SetTy(self.Floating().Ty() + dy)
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn DeleteFloating(self) void {
+        if self.Floating().IsNull() return
+        self.SetFloating(draw.NoFloatingSelection())
+        const r = self.Target()
+        if !r.IsNull() {
+            r.Sync()
+            self.Doc().Commit()
+        }
+        self.SetSelection(draw.NoRasterSelection())
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn CopyPixels(self, &pageX f64, &pageY f64) drawing.Picture {
+        pageX = 0.0
+        pageY = 0.0
+        const r = self.Target()
+        if r.IsNull() return drawing.NoPicture()
+        var ox = 0
+        var oy = 0
+        var outSurf = drawing.NoPicture()
+        if !self.Floating().IsNull() {
+            outSurf = self.Floating().Rendered(&ox, &oy)
+        } else {
+            if !self.Selection().IsNull() && self.Selection().W() == r.PixelW() && self.Selection().H() == r.PixelH() {
+                outSurf = self.Selection().Extract(r.Pixels(), &ox, &oy)
+            } else {
+                outSurf = draw.PixelsCopy(r.Pixels())
+            }
+        }
+        const p = r.FromPixel(f64.From(ox), f64.From(oy))
+        pageX = p.X
+        pageY = p.Y
+        return outSurf
+    }
+
+    fn CutPixels(self) void {
+        if !self.Floating().IsNull() {
+            self.DeleteFloating()
+        } else {
+            self.ClearSelectionPixels()
+        }
+    }
+
+    fn PastePixels(self, src drawing.Picture, hasOrigin bool, pageX f64, pageY f64) bool {
+        self.CommitFloating()
+        self.Doc().Begin(i18n.TrIn("singularity-draw", "Paste"))
+        const r = self.EnsureTarget()
+        if r.IsNull() || !self.Editable(self.ActiveLayer()) {
+            self.Doc().Cancel()
+            return false
+        }
+        r.Detach()
+        const w = src.Width()
+        const h = src.Height()
+        const v = self.Canvas().VisibleRect()
+        var ox = 0
+        var oy = 0
+        const a = r.ToPixel(pageX, pageY) if hasOrigin else draw.NewPoint(0.0, 0.0)
+        const b = r.FromPixel(a.X + f64.From(w), a.Y + f64.From(h))
+        if hasOrigin && v.Intersects(draw.RectFromPoints(pageX, pageY, b.X, b.Y)) {
+            ox = values.IntOfF64(numeric.Round(a.X))
+            oy = values.IntOfF64(numeric.Round(a.Y))
+        } else {
+            const c = r.ToPixel(v.Cx(), v.Cy())
+            ox = values.IntOfF64(numeric.Round(c.X - f64.From(w) / 2.0))
+            oy = values.IntOfF64(numeric.Round(c.Y - f64.From(h) / 2.0))
+        }
+        self.SetSelection(draw.NoRasterSelection())
+        self.SetFloating(draw.FloatingSelectionFromPixels(src, ox, oy))
+        self.UseTool(PaintTool.Transform)
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+        return true
+    }
+
+    fn PaintFloating(self, cr sit.Canvas, layer draw.Layer, opacity f64) void {
+        if self.Floating().IsNull() || !self.Active() || !self.ActiveLayer().Same(layer) return
+        const r = self.Target()
+        if r.IsNull() return
+        cr.Save()
+        cr.Transform(r.base.base.Transform())
+        cr.Scale(r.base.base.W() / numeric.Max(f64.From(r.PixelW()), 1.0), r.base.base.H() / numeric.Max(f64.From(r.PixelH()), 1.0))
+        self.Floating().Paint(cr, opacity)
+        cr.Restore()
+    }
+
+    fn Hover(self, x f64, y f64) void {
+        self.SetHoverX(x)
+        self.SetHoverY(y)
+        self.SetHovering(true)
+        if self.Tool() == PaintTool.Transform && !self.Floating().IsNull() && self.Grab() < 0 {
+            const h = self.TransformHit(x, y)
+            self.Canvas().base().SetCursorFromName("move" if h == 5 else ("grab" if h == 4 else ("nwse-resize" if h >= 0 else "default")))
+        }
+        if self.Tool().IsBrush() {
+            self.Canvas().base().QueueDraw()
+        }
+    }
+
+    fn Leave(self) void {
+        self.SetHovering(false)
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn SetSizeDelta(self, factor f64) void {
+        if !self.Tool().IsBrush() return
+        const b = self.CurrentBrush()
+        b.SetSize(numeric.Clamp(b.Size() * factor, 1.0, 500.0))
+        self.EmitChanged()
+        self.Canvas().base().QueueDraw()
+    }
+
+    fn Key(self, keyval u32, stateValue u32) bool {
+        const ctrl = (stateValue & sit.ModifierTypeControlMask()) != 0
+        const shift = (stateValue & sit.ModifierTypeShiftMask()) != 0
+        const step = 10.0 if shift else 1.0
+        if keyval == sit.KeyEscape() {
+            if !self.Floating().IsNull() {
+                self.CancelFloating()
+            } else {
+                if !self.Selection().IsNull() {
+                    self.Deselect()
+                }
+            }
+            return true
+        }
+        if keyval == sit.KeyReturn() || keyval == sit.KeyKP_Enter() {
+            self.CommitFloating()
+            return true
+        }
+        if keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace() {
+            if !self.Floating().IsNull() {
+                self.DeleteFloating()
+            } else {
+                self.ClearSelectionPixels()
+            }
+            return true
+        }
+        if keyval == sit.KeyLeft() {
+            if !ctrl {
+                self.Nudge(-step, 0.0)
+            }
+            return !ctrl
+        }
+        if keyval == sit.KeyRight() {
+            if !ctrl {
+                self.Nudge(step, 0.0)
+            }
+            return !ctrl
+        }
+        if keyval == sit.KeyUp() {
+            if !ctrl {
+                self.Nudge(0.0, -step)
+            }
+            return !ctrl
+        }
+        if keyval == sit.KeyDown() {
+            if !ctrl {
+                self.Nudge(0.0, step)
+            }
+            return !ctrl
+        }
+        if keyval == sit.KeyTab() || keyval == sit.KeyISO_Left_Tab() return true
+        if keyval == sit.Keybracketleft() {
+            if ctrl return false
+            self.SetSizeDelta(1.0 / 1.2)
+            return true
+        }
+        if keyval == sit.Keybracketright() {
+            if ctrl return false
+            self.SetSizeDelta(1.2)
+            return true
+        }
+        if ctrl || (stateValue & sit.ModifierTypeAltMask()) != 0 return false
+        const ch = sit.KeyvalToUnicode(keyval)
+        if ch == 0 return false
+        const up = values.Up(cells.CharText(ch))
+        for t in PaintToolAll().Items() {
+            if t.Shortcut() == up {
+                self.UseTool(t)
+                return true
+            }
+        }
+        return false
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas, zoom f64) void {
+        const r = self.Target()
+        if !r.IsNull() && (!self.Selection().IsNull() || !self.Floating().IsNull()) {
+            cr.Save()
+            cr.Transform(r.base.base.Transform())
+            const s = r.base.base.W() / numeric.Max(f64.From(r.PixelW()), 1.0)
+            cr.Scale(s, r.base.base.H() / numeric.Max(f64.From(r.PixelH()), 1.0))
+            const lw = 1.0 / (zoom * s)
+            if !self.Floating().IsNull() {
+                const l = self.ActiveLayer()
+                self.Floating().Paint(cr, l.Opacity() if !l.IsNull() else 1.0)
+                const m = self.Floating().Matrix()
+                for p in self.Floating().Outlines().Items() {
+                    PaintControllerAnts(cr, p.Transformed(m), lw)
+                }
+                const c = self.Floating().Corners()
+                const box = draw.NewPathData()
+                box.AddPolygon(c, true)
+                PaintControllerAnts(cr, box, lw)
+            } else {
+                for p in self.Selection().Outlines().Items() {
+                    PaintControllerAnts(cr, p, lw)
+                }
+            }
+            cr.Restore()
+            if !self.Floating().IsNull() {
+                self.DrawHandles(cr, r, zoom)
+            }
+        }
+        if self.Selecting() {
+            var path = draw.NoPathData()
+            if self.Tool() == PaintTool.Lasso {
+                path = draw.RasterSelectionLassoPath(self.Lasso())
+            } else {
+                if self.Tool() == PaintTool.SelectEllipse {
+                    path = draw.RasterSelectionEllipsePath(self.SelX0(), self.SelY0(), self.SelX1(), self.SelY1())
+                } else {
+                    path = draw.RasterSelectionRectPath(self.SelX0(), self.SelY0(), self.SelX1(), self.SelY1())
+                }
+            }
+            if self.Tool() == PaintTool.Lasso && self.Lasso().Size() >= 2 && path.IsEmpty() {
+                path = draw.NewPathData()
+                path.MoveTo(self.Lasso().At(0).X, self.Lasso().At(0).Y)
+                var i = 1
+                while i < self.Lasso().Size() {
+                    path.LineTo(self.Lasso().At(i).X, self.Lasso().At(i).Y)
+                    i += 1
+                }
+            }
+            PaintControllerAnts(cr, path, 1.0 / zoom)
+        }
+        if self.Hovering() && self.Tool().IsBrush() && self.Engine().IsNull() {
+            const b = self.CurrentBrush()
+            var rad = numeric.Max(b.SizeAt(1.0) / 2.0, 0.5)
+            if !r.IsNull() {
+                rad /= r.PixelScale()
+            }
+            cr.Save()
+            cr.NewPath()
+            cr.Arc(self.HoverX(), self.HoverY(), rad, 0.0, 2.0 * numeric.Pi())
+            cr.SetLineWidth(2.5 / zoom)
+            cr.SetSourceRgba(1.0, 1.0, 1.0, 0.85)
+            cr.StrokePreserve()
+            cr.SetLineWidth(1.0 / zoom)
+            cr.SetSourceRgba(0.0, 0.0, 0.0, 0.85)
+            cr.Stroke()
+            cr.Restore()
+        }
+    }
+
+    fn DrawHandles(self, cr sit.Canvas, r draw.RasterItem, zoom f64) void {
+        const found = sinty.CurrentAccentHex()
+        const accent = strings.Copy(found) if !false else "#3584e4"
+        var a = draw.ZeroRgba()
+        if !draw.ColorsParse(.Some(strings.Copy(accent)), &a) {
+            a = draw.NewRgba(0.21, 0.52, 0.89, 1.0)
+        }
+        const c = self.Floating().Corners()
+        const s = PaintControllerHandle() / zoom
+        const top = self.Floating().Map(f64.From(self.Floating().Bw()) / 2.0, 0.0)
+        const tp = self.PixToPage(r, top.X, top.Y)
+        const knob = self.RotateKnob(r)
+        cr.Save()
+        cr.SetSolid()
+        cr.SetLineWidth(1.2 / zoom)
+        a.Apply(cr, 1.0)
+        cr.MoveTo(tp.X, tp.Y)
+        cr.LineTo(knob.X, knob.Y)
+        cr.Stroke()
+        for i in range(0, 5, 1) {
+            const p = self.PixToPage(r, c.At(i).X, c.At(i).Y) if i < 4 else knob
+            cr.NewPath()
+            if i == 4 {
+                cr.Arc(p.X, p.Y, s, 0.0, 2.0 * numeric.Pi())
+            } else {
+                cr.Rectangle(p.X - s, p.Y - s, 2.0 * s, 2.0 * s)
+            }
+            cr.SetSourceRgb(1.0, 1.0, 1.0)
+            cr.FillPreserve()
+            a.Apply(cr, 1.0)
+            cr.Stroke()
+        }
+        cr.Restore()
+    }
+}
+
+fn NoPaintController() PaintController { PaintController { cell = cells.NullCell<paintControllerData>() } }
+
+fn paintControllerFields() paintControllerData {
+
+    paintControllerData {
+        color = "#1f4e79"
+        tolerance = 12.0
+        sampleMerged = true
+        selection = draw.NoRasterSelection()
+        floating = draw.NoFloatingSelection()
+        lastPressure = 1.0
+        lastFromTablet = false
+        brushes = cells.IntMap<draw.BrushSettings>(fn(value draw.BrushSettings) draw.BrushSettings { value.Clone() })
+        engine = draw.NoStrokeEngine()
+        stab = draw.NoStabilizer()
+        strokeItem = draw.NoRasterItem()
+        airId = 0
+        airLast = 0
+        hovering = false
+        hoverX = 0.0
+        hoverY = 0.0
+        selecting = false
+        selX0 = 0.0
+        selY0 = 0.0
+        selX1 = 0.0
+        selY1 = 0.0
+        selOp = draw.SelectOp.Replace
+        lasso = cells.NewList<draw.Point>(fn(value draw.Point) draw.Point { value }, fn(left draw.Point, right draw.Point) bool { false })
+        grab = -1
+        grabX = 0.0
+        grabY = 0.0
+        grabTx = 0.0
+        grabTy = 0.0
+        grabSx = 0.0
+        grabSy = 0.0
+        grabAngle = 0.0
+        picking = false
+        canvas = NoCanvas()
+        doc = draw.NoDocument()
+        active = false
+        tool = PaintTool.Brush
+        changedEvent = cells.NewSignal<bool>()
+        messageEvent = cells.NewSignal<String>()
+        noticeEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshPaintController() PaintController {
+
+    PaintController { cell = cells.NewCell(paintControllerFields()) }
+}
+
+fn NewPaintController(canvas Canvas) PaintController {
+    const made = freshPaintController()
+    made.SetCanvas(canvas.Clone())
+    made.SetDoc(canvas.Doc())
+    for t in PaintToolAll().Items() {
+        if t.IsBrush() {
+            made.Brushes().Set(t.Value(), draw.NewBrushSettings(t.BrushKind()))
+        }
+    }
+    const owner = made.Clone()
+    discard made.Doc().OnRestored(fn(selection cells.List<String>) void capture($owner) {
+        owner.SetFloating(draw.NoFloatingSelection())
+        owner.StopAir()
+        owner.SetEngine(draw.NoStrokeEngine())
+    })
+    made
+}
+
+fn PaintControllerHandle() f64 { 5.0 }
+
+fn PaintControllerPressureOf(g sit.EventController, &eraser bool, &tablet bool) f64 {
+    eraser = false
+    tablet = false
+    const ev = g.GetCurrentEvent() else { return 1.0 }
+    match ev.GetDeviceTool() {
+        Some(tool): { if tool.GetToolType() == sit.DeviceToolType.Eraser { eraser = true } }
+        None: {}
+    }
+    const p = ev.GetAxis(.Pressure) else { return 1.0 }
+    tablet = true
+    numeric.Clamp(p, 0.0, 1.0)
+}
+
+fn PaintControllerAnts(cr sit.Canvas, p draw.PathData, lw f64) void {
+    cr.Save()
+    cr.NewPath()
+    p.ToCairo(cr)
+    cr.SetLineWidth(lw * 1.2)
+    cr.SetSolid()
+    cr.SetSourceRgba(1.0, 1.0, 1.0, 0.95)
+    cr.StrokePreserve()
+    const dash = cells.RealsOf([4.0 * lw, 4.0 * lw])
+    drawing.SetDash(cr, dash, 0.0)
+    cr.SetSourceRgba(0.05, 0.05, 0.05, 0.95)
+    cr.Stroke()
+    cr.Restore()
+}

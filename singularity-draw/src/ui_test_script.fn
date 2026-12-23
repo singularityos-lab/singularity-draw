@@ -1,0 +1,550 @@
+package main
+
+import draw
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct testScriptData {
+    win DrawWindow
+    lines cells.List<String>
+    index i32
+}
+
+struct TestScript implements cells.Handle<TestScript> {
+    cell cells.Cell<testScriptData>
+
+    fn Clone(self) TestScript { TestScript { cell = self.cell.Clone() } }
+
+    fn Same(self, other TestScript) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data testScriptData) DrawWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Lines(self) cells.List<String> { cells.Read(self.cell, fn(data testScriptData) cells.List<String> { data.lines.Clone() }) }
+
+    fn SetLines(self, value cells.List<String>) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.lines = value.Clone() }) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data testScriptData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.index = value }) }
+
+    fn Step(self) void {
+        while self.Index() < self.Lines().Size() {
+            const before = self.Index()
+            self.SetIndex(self.Index() + 1)
+            const line = cells.Strip(self.Lines().At(before))
+            if line == "" || strings.StartsWith(line, "#") continue
+            var wait u32 = 350
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = self.Run(line) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                wait = got
+                break
+            }
+            match failure {
+                Some(e): {
+                    values.PrintError("script: " + line + " failed: " + e.Message + "\n")
+                }
+                None: {}
+            }
+            values.PrintError("script: ok " + line + "\n")
+            const owner = self.Clone()
+            discard sit.AddTimeout(0, wait, fn() bool capture($owner) {
+                owner.Step()
+                return false
+            })
+            return
+        }
+        values.PrintError("script: finished\n")
+    }
+
+    fn Run(self, line String) Result<u32, values.Fault> {
+        const a = cells.Split(line, " ", 0)
+        const paint = self.Win().Paint()
+        const subject = a.At(0)
+        if subject == "sleep" return .Ok(values.UintOfI32(numeric.ParseInt(a.At(1))))
+        if subject == "maximize" {
+            self.Win().base().Window.Maximize()
+            return .Ok(900)
+        }
+        if subject == "new-painting" {
+            self.Win().NewPainting()
+            return .Ok(700)
+        }
+        if subject == "new-drawing" {
+            self.Win().NewDocument()
+            return .Ok(700)
+        }
+        if subject == "open" {
+            const got = draw.FormatsLoad(a.At(1)) else fault { return .Err(fault) }
+            self.Win().LoadDocument(got)
+            return .Ok(900)
+        }
+        if subject == "mode" {
+            self.Win().SetPaintMode(a.At(1) == "paint")
+            return .Ok(600)
+        }
+        if subject == "action" {
+            self.Win().Run(a.At(1))
+            return .Ok(900)
+        }
+        if subject == "fit" {
+            self.Win().Canvas().FitPage()
+            return .Ok(400)
+        }
+        if subject == "zoom" {
+            self.Win().Canvas().ZoomTo(values.ParseReal(a.At(1)))
+            return .Ok(400)
+        }
+        if subject == "tool" {
+            for t in PaintToolAll().Items() {
+                if t.Icon() == "draw-" + a.At(1) + "-symbolic" {
+                    paint.UseTool(t)
+                }
+            }
+            return .Ok(300)
+        }
+        if subject == "color" {
+            paint.SetColor(a.At(1))
+            paint.EmitChanged()
+            return .Ok(200)
+        }
+        if subject == "size" {
+            paint.CurrentBrush().SetSize(values.ParseReal(a.At(1)))
+            paint.EmitChanged()
+            return .Ok(200)
+        }
+        if subject == "hardness" {
+            paint.CurrentBrush().SetHardness(values.ParseReal(a.At(1)))
+            return .Ok(100)
+        }
+        if subject == "stroke" {
+            var pts = cells.NewList<draw.Point>(fn(value draw.Point) draw.Point { value }, fn(left draw.Point, right draw.Point) bool { false })
+            var ps = cells.Reals()
+            for i in range(1, a.Size(), 1) {
+                const v = cells.Split(a.At(i), ",", 0)
+                if v.Size() < 2 continue
+                pts.Add(draw.NewPoint(values.ParseReal(v.At(0)), values.ParseReal(v.At(1))))
+                ps.Add(values.ParseReal(v.At(2)) if v.Size() > 2 else 1.0)
+            }
+            var dense = cells.NewList<draw.Point>(fn(value draw.Point) draw.Point { value }, fn(left draw.Point, right draw.Point) bool { false })
+            var dp = cells.Reals()
+            var i = 0
+            while i + 1 < pts.Size() {
+                for k in range(0, 24, 1) {
+                    const t = f64.From(k) / 24.0
+                    dense.Add(draw.NewPoint(pts.At(i).X + (pts.At(i + 1).X - pts.At(i).X) * t, pts.At(i).Y + (pts.At(i + 1).Y - pts.At(i).Y) * t))
+                    dp.Add(ps.At(i) + (ps.At(i + 1) - ps.At(i)) * t)
+                }
+                i += 1
+            }
+            dense.Add(pts.At(pts.Size() - 1))
+            dp.Add(ps.At(ps.Size() - 1))
+            paint.Stroke(dense, dp)
+            return .Ok(400)
+        }
+        if subject == "select" {
+            const p0 = TestScriptPoint(a.At(1))
+            const p1 = TestScriptPoint(a.At(2))
+            discard paint.PressAt(p0.X, p0.Y, 1.0, false, false, 0)
+            for i in range(1, 10 + 1, 1) {
+                paint.DragTo(p0.X + (p1.X - p0.X) * f64.From(i) / 10.0, p0.Y + (p1.Y - p0.Y) * f64.From(i) / 10.0, 1.0, 0)
+            }
+            paint.ReleaseAt(p1.X, p1.Y)
+            return .Ok(400)
+        }
+        if subject == "lasso" {
+            for i in range(1, a.Size(), 1) {
+                const p = TestScriptPoint(a.At(i))
+                if i == 1 {
+                    discard paint.PressAt(p.X, p.Y, 1.0, false, false, 0)
+                } else {
+                    paint.DragTo(p.X, p.Y, 1.0, 0)
+                }
+            }
+            const last = TestScriptPoint(a.At(a.Size() - 1))
+            paint.ReleaseAt(last.X, last.Y)
+            return .Ok(400)
+        }
+        if subject == "transform" {
+            paint.UseTool(PaintTool.Transform)
+            if !paint.Lift() {
+                return .Err(values.NewFault("GLib.IOError.FAILED", "nothing to transform"))
+            }
+            paint.Floating().SetSy(values.ParseReal(a.At(1)) / 100.0)
+            paint.Floating().SetSx(paint.Floating().Sy())
+            paint.Floating().SetAngle(values.ParseReal(a.At(2)) * numeric.Pi() / 180.0)
+            if a.Size() > 4 {
+                paint.Floating().SetTx(values.ParseReal(a.At(3)))
+                paint.Floating().SetTy(values.ParseReal(a.At(4)))
+            }
+            paint.EmitChanged()
+            self.Win().Canvas().base().QueueDraw()
+            return .Ok(500)
+        }
+        if subject == "commit" {
+            paint.CommitFloating()
+            return .Ok(300)
+        }
+        if subject == "floating" {
+            const fl = paint.Floating()
+            if fl.IsNull() {
+                values.PrintError("floating none\n")
+            } else {
+                values.PrintError("floating origin=" + format.I32(fl.Ox()) + "," + format.I32(fl.Oy()) + " size=" + format.I32(fl.Bw()) + "x" + format.I32(fl.Bh()) + " offset=" + values.Fixed(fl.Tx(), 1) + "," + values.Fixed(fl.Ty(), 1) + "\n")
+            }
+            return .Ok(50)
+        }
+        if subject == "deselect" {
+            paint.Deselect()
+            return .Ok(300)
+        }
+        if subject == "fill" {
+            const fp = TestScriptPoint(a.At(1))
+            paint.FillAt(fp.X, fp.Y)
+            return .Ok(400)
+        }
+        if subject == "pick" {
+            const pp = TestScriptPoint(a.At(1))
+            paint.PickAt(pp.X, pp.Y)
+            return .Ok(300)
+        }
+        if subject == "add-layer" {
+            self.Win().Run("add-paint-layer")
+            return .Ok(400)
+        }
+        if subject == "layer" {
+            const page = self.Win().Doc().Page()
+            for l in page.Layers().Items() {
+                if l.Name() == cells.Substring(line, 6, -1) {
+                    page.SetActiveLayer(l.IdValue())
+                }
+            }
+            self.Win().Inspector().Refresh()
+            return .Ok(300)
+        }
+        if subject == "rename" {
+            const al = paint.ActiveLayer()
+            if !al.IsNull() {
+                al.SetName(cells.Substring(line, 7, -1))
+            }
+            self.Win().Inspector().Refresh()
+            return .Ok(200)
+        }
+        if subject == "blend" {
+            const bl = paint.ActiveLayer()
+            self.Win().Doc().Begin(i18n.TrIn("singularity-draw", "Blend Mode"))
+            bl.SetBlend(draw.BlendModeFromId(.Some(a.At(1))))
+            self.Win().Doc().Commit()
+            self.Win().Inspector().Refresh()
+            return .Ok(400)
+        }
+        if subject == "opacity" {
+            const ol = paint.ActiveLayer()
+            self.Win().Doc().Begin(i18n.TrIn("singularity-draw", "Layer Opacity"))
+            ol.SetOpacity(values.ParseReal(a.At(1)))
+            self.Win().Doc().Commit()
+            self.Win().Inspector().Refresh()
+            return .Ok(400)
+        }
+        if subject == "export-ora" {
+            const got = draw.OraSave(self.Win().Doc(), draw.NoPage()) else fault { return .Err(fault) }
+            const done = draw.FormatsWriteAtomic(a.At(1), got) else fault { return .Err(fault) }
+            discard done
+            return .Ok(300)
+        }
+        if subject == "save" {
+            const done = draw.FormatsSave(self.Win().Doc(), a.At(1)) else fault { return .Err(fault) }
+            discard done
+            return .Ok(300)
+        }
+        if subject == "export-svg" {
+            const done = draw.FormatsWriteAtomic(a.At(1), values.OctetsOfText(draw.SvgWriterWritePage(self.Win().Doc().Page(), draw.SvgWriterPageArea(self.Win().Doc().Page()), true, cells.NullList<draw.Item>(), -1))) else fault { return .Err(fault) }
+            discard done
+            return .Ok(300)
+        }
+        if subject == "probe" {
+            const q = TestScriptPoint(a.At(1))
+            const c = draw.ColorSamplerSample(self.Win().Doc().Page(), q.X, q.Y)
+            const r = paint.Target()
+            var alpha = -1
+            if !r.IsNull() {
+                const px = r.ToPixel(q.X, q.Y)
+                alpha = values.IntOfU32((draw.PixelsGet(r.Pixels(), values.IntOfF64(px.X), values.IntOfF64(px.Y)) >> 24) & 0xff)
+            }
+            values.PrintError("probe " + a.At(1) + " composite=" + draw.ToHex(c, true) + " layer-alpha=" + format.I32(alpha) + "\n")
+            return .Ok(50)
+        }
+        if subject == "column" {
+            const cr = paint.Target()
+            const x = numeric.ParseInt(a.At(1))
+            var count = 0
+            var maxa = 0
+            var y = 0
+            while y < cr.PixelH() {
+                const av = values.IntOfU32((draw.PixelsGet(cr.Pixels(), x, y) >> 24) & 0xff)
+                if av > 0 {
+                    count += 1
+                }
+                if av > maxa {
+                    maxa = av
+                }
+                y += 1
+            }
+            values.PrintError("column x=" + format.I32(x) + " painted=" + format.I32(count) + " max-alpha=" + format.I32(maxa) + "\n")
+            return .Ok(50)
+        }
+        if subject == "shot" {
+            var status = 0
+            const command = values.PlainTexts(cells.TextsOf(["grim", a.At(1)]))
+            const ended = sinty.RunCommand(command, sinty.CommandFlagsCapture()) else fault { return .Err(values.NewFault("GLib.SpawnError.FAILED", fault)) }
+            status = ended.ExitCode * 256
+            values.PrintError("shot " + a.At(1) + " status=" + format.I32(status) + "\n")
+            return .Ok(100)
+        }
+        if subject == "where" {
+            const wp = TestScriptPoint(a.At(1))
+            const sp = self.Win().Canvas().ToScreen(wp.X, wp.Y)
+            var rp = sit.WidgetPoint { X = 0.0 Y = 0.0 }
+            match self.Win().Canvas().base().ComputePoint(self.Win().base().Window, sp.X, sp.Y) {
+                Some(place): { rp = sit.WidgetPoint { X = place[0] Y = place[1] } }
+                None: {}
+            }
+            values.PrintError("where " + a.At(1) + " screen=" + format.I32(values.IntOfF64(rp.X)) + "," + format.I32(values.IntOfF64(rp.Y)) + "\n")
+            return .Ok(50)
+        }
+        if subject == "layers" {
+            for l in self.Win().Doc().Page().Layers().Items() {
+                values.PrintError("layer " + l.Name() + " raster=" + format.Bool(l.Raster()) + " blend=" + l.Blend().ToId() + " opacity=" + values.Fixed(l.Opacity(), 2) + " visible=" + format.Bool(l.Visible()) + "\n")
+            }
+            return .Ok(50)
+        }
+        if subject == "template" {
+            self.Win().LoadDocument(draw.TemplatesBuild(a.At(1)))
+            return .Ok(900)
+        }
+        if subject == "select-kind" {
+            for it in self.Win().Doc().Page().AllItems().Items() {
+                const sk = it.AsShape()
+                if !sk.IsNull() && sk.Kind() == a.At(1) {
+                    self.Win().Canvas().SelectOne(it)
+                    break
+                }
+            }
+            return .Ok(400)
+        }
+        if subject == "select-text" {
+            const needle = cells.Substring(line, 12, -1)
+            for it in self.Win().Doc().Page().AllItems().Items() {
+                if it.DisplayText() == needle {
+                    self.Win().Canvas().SelectOne(it)
+                    break
+                }
+            }
+            return .Ok(400)
+        }
+        if subject == "open-stencil" {
+            self.Win().OpenStencil(a.At(1))
+            return .Ok(500)
+        }
+        if subject == "draw-tool" {
+            self.Win().Canvas().UseTool(Tool.ConnectionPoint if a.At(1) == "points" else Tool.Select)
+            return .Ok(300)
+        }
+        if subject == "design" {
+            self.Win().OpenDesign()
+            return .Ok(700)
+        }
+        if subject == "hover" {
+            const hp = TestScriptPoint(a.At(1))
+            self.Win().Canvas().SimulateHover(hp.X, hp.Y)
+            return .Ok(700)
+        }
+        if subject == "inspector-end" {
+            self.Win().Inspector().ScrollToEnd()
+            return .Ok(400)
+        }
+        if subject == "rich-bold" {
+            self.Win().RichDemo(numeric.ParseInt(a.At(1)))
+            return .Ok(500)
+        }
+        if subject == "print-tiles" {
+            self.Win().Doc().Page().SetPrintTilesX(numeric.ParseInt(a.At(1)))
+            self.Win().Doc().Page().SetPrintTilesY(numeric.ParseInt(a.At(2)))
+            return .Ok(100)
+        }
+        if subject == "comment" {
+            const cm = draw.CommentCreate(cells.Substring(line, 8, -1))
+            cm.SetIdValue("c" + format.I32(self.Win().Doc().Page().Comments().Size() + 1))
+            if self.Win().Canvas().Selection().Size() > 0 {
+                cm.SetItemId(self.Win().Canvas().Selection().At(0).IdValue())
+            }
+            self.Win().Doc().Begin("Comment")
+            self.Win().Doc().Page().Comments().Add(cm.Clone())
+            self.Win().Doc().Commit()
+            return .Ok(300)
+        }
+        if subject == "demo-data" {
+            const ds = draw.NewDataSource()
+            ds.SetIdValue(draw.DataSourcesNewId(self.Win().Doc()))
+            ds.SetPath(a.At(1))
+            ds.SetKind(draw.DataSourcesKindForPath(a.At(1)))
+            ds.SetName(values.BaseName(a.At(1)))
+            ds.SetKeyColumn(a.At(2))
+            const got = draw.DataSourcesLoad(ds) else fault { return .Err(fault) }
+            ds.SetTable(got.Clone())
+            self.Win().Doc().Begin("Link Data")
+            self.Win().Doc().DataSources().Add(ds.Clone())
+            discard draw.DataSourcesAutoLink(self.Win().Doc().Page(), ds)
+            const dg = draw.NewDataGraphic()
+            dg.SetIdValue("dg1")
+            dg.SetName("Status")
+            const bar = draw.NewDataGraphicItem()
+            bar.SetField(a.At(3))
+            bar.SetKind("bar")
+            dg.Items().Add(bar.Clone())
+            const ic = draw.NewDataGraphicItem()
+            ic.SetField(a.At(3))
+            ic.SetKind("icon")
+            dg.Items().Add(ic.Clone())
+            const tx = draw.NewDataGraphicItem()
+            tx.SetField(a.At(4))
+            tx.SetKind("text")
+            tx.SetPosition("top-left")
+            dg.Items().Add(tx.Clone())
+            self.Win().Doc().DataGraphics().Add(dg.Clone())
+            for it in self.Win().Doc().Page().AllItems().Items() {
+                if it.DataSource() == ds.IdValue() {
+                    it.SetDataGraphic("dg1")
+                }
+            }
+            self.Win().Doc().Commit()
+            return .Ok(400)
+        }
+        if subject == "rich-select" {
+            self.Win().RichSelect(numeric.ParseInt(a.At(1)), numeric.ParseInt(a.At(2)))
+            return .Ok(600)
+        }
+        if subject == "rich-apply" {
+            self.Win().RichApply(a.At(1), cells.Substring(line, cells.Length(a.At(0)) + cells.Length(a.At(1)) + 2, -1) if a.Size() > 2 else "")
+            return .Ok(300)
+        }
+        if subject == "end-edit" {
+            self.Win().EndTextEdit(true)
+            return .Ok(300)
+        }
+        if subject == "add-shape" {
+            const box = TestScriptPoint(a.At(2))
+            const size = TestScriptPoint(a.At(3))
+            const ns = draw.NewShape(a.At(1), box.X, box.Y, size.X, size.Y)
+            draw.ShapeLibraryApplyDefaults(ns)
+            ns.base.SetText(cells.Substring(line, cells.IndexOf(line, a.At(3), 0) + cells.Length(a.At(3)) + 1, -1) if a.Size() > 4 else "")
+            self.Win().Doc().Begin("Add")
+            self.Win().Doc().AddItem(ns.base, -1)
+            self.Win().Doc().Commit()
+            self.Win().Canvas().SelectOne(ns.base)
+            return .Ok(300)
+        }
+        if subject == "snippet" {
+            const sp0 = TestScriptPoint(a.At(1))
+            const sp1 = TestScriptPoint(a.At(2))
+            self.Win().Doc().Page().Snippets().Add(draw.NewSnippet(cells.Substring(line, cells.IndexOf(line, a.At(2), 0) + cells.Length(a.At(2)) + 1, -1), draw.NewRect(sp0.X, sp0.Y, sp1.X, sp1.Y)))
+            return .Ok(100)
+        }
+        if subject == "export-pptx" {
+            const got = draw.PptxSave(self.Win().Doc(), cells.NullList<draw.PptxSlide>()) else fault { return .Err(fault) }
+            const done = draw.FormatsWriteAtomic(a.At(1), got) else fault { return .Err(fault) }
+            discard done
+            return .Ok(300)
+        }
+        if subject == "run" {
+            self.Win().Run(a.At(1))
+            return .Ok(900)
+        }
+        if subject == "center" {
+            const cp = TestScriptPoint(a.At(1))
+            self.Win().Canvas().CenterOn(cp.X, cp.Y)
+            return .Ok(300)
+        }
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "unknown command"))
+    }
+}
+
+fn NoTestScript() TestScript { TestScript { cell = cells.NullCell<testScriptData>() } }
+
+fn testScriptFields() testScriptData {
+
+    testScriptData {
+        win = NoDrawWindow()
+        lines = cells.NullList<String>()
+        index = 0
+    }
+}
+
+fn freshTestScript() TestScript {
+
+    TestScript { cell = cells.NewCell(testScriptFields()) }
+}
+
+fn NewTestScript() TestScript {
+    const made = freshTestScript()
+    made
+}
+
+@threadlocal
+var testScriptStartedKept bool = false
+
+fn TestScriptStarted() bool { testScriptStartedKept.With(fn(value bool) bool { value }) }
+
+fn SetTestScriptStarted(fresh bool) void {
+    testScriptStartedKept.Edit(fn(&value bool) void capture(fresh) { value = fresh })
+}
+
+fn TestScriptMaybeRun(win DrawWindow) void {
+    const path = values.EnvironmentText("SINGULARITY_DRAW_TEST_SCRIPT")
+    if path.IsNone() || TestScriptStarted() return
+    SetTestScriptStarted(true)
+    var text Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(cells.OrEmpty(path)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        text = .Some(got.Text())
+        break
+    }
+    match failure {
+        Some(e): {
+            values.PrintError("script: " + e.Message + "\n")
+            return
+        }
+        None: {}
+    }
+    const s = NewTestScript()
+    s.SetWin(win.Clone())
+    s.SetLines(cells.Split(cells.OrEmpty(text), "\n", 0))
+    const s2 = s.Clone()
+    discard sit.AddTimeout(0, 800, fn() bool capture($s2) {
+        s2.Step()
+        return false
+    })
+}
+
+fn TestScriptPoint(s String) draw.Point {
+    const v = cells.Split(s, ",", 0)
+    return draw.NewPoint(values.ParseReal(v.At(0)), values.ParseReal(v.At(1) if v.Size() > 1 else "0"))
+}

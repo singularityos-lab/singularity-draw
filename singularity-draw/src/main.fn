@@ -1,0 +1,92 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.i18n
+import sinty.values
+import sit
+import texts
+
+/// The state the desktop drives: every call goes to the application.
+struct drawState implements sinty.AppState<drawState> {
+    app DrawApp
+
+    fn Startup(&self, host sinty.AppHost) void {
+        discard host
+        self.app.DbusRegister()
+        self.app.Startup()
+    }
+
+    fn CommandLine(&self, arguments texts.List, directory String) Option<sinty.StartupRequest> {
+        if !self.app.HandleLocalOptions(arguments) return sinty.CommandLineRequest(arguments, directory)
+        var rest = texts.NewList()
+        for index in range(0, arguments.Len(), 1) {
+            const argument = arguments.At(index)
+            if argument != "--new" && argument != "--new-painting" { rest.Append(argument) }
+        }
+        sinty.CommandLineRequest(rest, directory)
+    }
+
+    fn BuildPlan(&self, $request sinty.StartupRequest) sinty.StartupPlan<drawState> {
+        if sinty.IsServiceRequest(request) return sinty.ServicePlan<drawState>("draw-1")
+        if !sinty.IsOpenRequest(request) {
+            return sinty.SingleTaskPlan<drawState>("draw-1", "window", .Shell, fn(&state drawState, context sinty.StartupContext) Result<void, sinty.StartupError> {
+                context.SetWindow(.Some(state.app.ShowWindow()))
+                .Ok
+            })
+        }
+        const shown = request.Clone()
+        const opened = request.Clone()
+        var plan = sinty.NewStartupPlan<drawState>(.Structured)
+        plan.Version = "draw-1"
+        var window = sinty.MainTask<drawState>("window", .Shell, fn(&state drawState, context sinty.StartupContext) Result<void, sinty.StartupError> capture($shown) {
+            const made = state.app.PresentWindow(filesOf(shown))
+            if !made.IsNull() { context.SetWindow(.Some(made.base().Window)) }
+            .Ok
+        })
+        window.Reaches(.ShellReady)
+        plan.Add($window)
+        var opening = sinty.MainTask<drawState>("open-file", .Content, fn(&state drawState, context sinty.StartupContext) Result<void, sinty.StartupError> capture($opened) {
+            discard context
+            state.app.OpenFiles(filesOf(opened))
+            .Ok
+        })
+        opening.DependsOn("window")
+        opening.Reaches(.ContentReady)
+        opening.Reaches(.Interactive)
+        plan.Add($opening)
+        plan
+    }
+
+    fn HandleRequest(&self, $request sinty.StartupRequest) void { self.app.HandleRequest(request) }
+
+    fn PrepareMove(&self) Result<void, sinty.MigrationError> {
+        const ready = self.app.PrepareMove() else fault { return .Err(sinty.MigrationError { Failure = .Unsupported Message = fault.Message }) }
+        discard ready
+        .Ok
+    }
+
+    fn SaveModel(&self) sinty.Variant { appcore.SintyVariant(self.app.SaveModel()) }
+
+    fn RestoreModel(&self, model sinty.Variant) Result<void, sinty.MigrationError> {
+        discard model
+        .Ok
+    }
+
+    fn WindowKind(&self, window sit.Window) String { self.app.WindowKind(window) }
+
+    fn SaveWindow(&self, window sit.Window) sinty.Variant { appcore.SintyVariant(self.app.SaveWindow(window)) }
+
+    fn MigrationFiles(&self) texts.List { values.PlainTexts(self.app.Files()) }
+
+    fn RebuildWindow(&self, kind String, data sinty.Variant) Option<sit.Window> { self.app.RebuildWindow(kind, appcore.VariantFromSinty(data)) else { .None } }
+
+    fn Shutdown(&self) void { self.app.DbusUnregister() }
+}
+
+fn main(args [String]) i32 {
+    i18n.SetLocale("singularity-draw", i18n.ProgramLocaleDirectory())
+    sinty.RunApp<drawState>("dev.sinty.draw", "singularity-draw", "Draw", true, args, fn(host sinty.AppHost) drawState {
+        drawState { app = NewDrawApp(host, "dev.sinty.draw", "Draw", "dev.sinty.draw", "Diagrams, flowcharts and vector drawings", false) }
+    })
+}
