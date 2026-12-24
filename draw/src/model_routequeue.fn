@@ -1,0 +1,258 @@
+package draw
+
+import sinty.cells
+
+/// A priority queue that gives entries of equal cost back in the order of the queue of libgee, so routes with ties look the same.
+/// Derived from gee/priorityqueue.vala, Copyright (C) 2009 Didier Villevalois, 2012-2014 Maciej Piechotka, LGPL-2.1-or-later.
+struct routeQueue {
+    costs cells.List<f64>
+    held cells.List<i32>
+    before cells.List<i32>
+    after cells.List<i32>
+    firstChild cells.List<i32>
+    lastChild cells.List<i32>
+    degree cells.List<i32>
+    paired cells.List<i32>
+    byDegree cells.List<i32>
+    odd cells.List<bool>
+    pairLeft cells.List<i32>
+    pairRight cells.List<i32>
+    pairBefore cells.List<i32>
+    pairAfter cells.List<i32>
+    root i32
+    second i32
+    firstPair i32
+    lastPair i32
+
+    fn IsEmpty(self) bool { self.root < 0 }
+
+    fn Offer(&self, entry i32, cost f64) void {
+        if self.root < 0 {
+            self.root = self.node(entry, cost)
+            return
+        }
+        if self.second < 0 {
+            self.second = self.node(entry, cost)
+            if self.costOf(self.second) < self.costOf(self.root) { self.swap(self.second, self.root) }
+            return
+        }
+        const added = self.node(entry, cost)
+        self.place(added)
+        if self.costOf(added) < self.costOf(self.second) { self.swap(added, self.second) }
+        if self.costOf(self.second) < self.costOf(self.root) { self.swap(self.second, self.root) }
+        discard self.link()
+    }
+
+    fn Poll(&self) i32 {
+        const least = self.held.At(self.root)
+        if self.second < 0 {
+            self.root = -1
+            return least
+        }
+        self.move(self.root, self.second)
+        if self.firstChild.At(self.second) < 0 {
+            self.second = -1
+            return least
+        }
+        var at = self.firstChild.At(self.second)
+        var low = at
+        while at >= 0 {
+            if self.costOf(at) < self.costOf(low) { low = at }
+            at = self.after.At(at)
+        }
+        self.move(self.second, low)
+        self.take(low)
+        at = self.firstChild.At(low)
+        while at >= 0 {
+            const next = self.after.At(at)
+            self.before.Set(at, -1)
+            self.after.Set(at, -1)
+            self.place(at)
+            at = next
+        }
+        while self.link() {}
+        least
+    }
+
+    fn costOf(self, node i32) f64 { self.costs.At(node) }
+
+    fn node(self, entry i32, cost f64) i32 {
+        self.costs.Add(cost)
+        self.held.Add(entry)
+        self.before.Add(-1)
+        self.after.Add(-1)
+        self.firstChild.Add(-1)
+        self.lastChild.Add(-1)
+        self.degree.Add(0)
+        self.paired.Add(-1)
+        self.held.Size() - 1
+    }
+
+    fn move(self, target i32, source i32) void {
+        self.costs.Set(target, self.costs.At(source))
+        self.held.Set(target, self.held.At(source))
+    }
+
+    fn swap(self, left i32, right i32) void {
+        const cost = self.costs.At(left)
+        const entry = self.held.At(left)
+        self.move(left, right)
+        self.costs.Set(right, cost)
+        self.held.Set(right, entry)
+    }
+
+    /// Joins the first pair of children of the same degree.
+    fn link(&self) bool {
+        if self.firstPair < 0 return false
+        const left = self.pairLeft.At(self.firstPair)
+        const right = self.pairRight.At(self.firstPair)
+        self.take(left)
+        self.take(right)
+        const above = right if self.costOf(left) > self.costOf(right) else left
+        const below = left if above == right else right
+        const last = self.lastChild.At(above)
+        if last < 0 {
+            self.firstChild.Set(above, below)
+        } else {
+            self.before.Set(below, last)
+            self.after.Set(last, below)
+        }
+        self.lastChild.Set(above, below)
+        self.degree.Set(above, self.degree.At(above) + 1)
+        self.place(above)
+        true
+    }
+
+    fn fitDegree(self, degree i32) void {
+        while self.byDegree.Size() <= degree {
+            self.byDegree.Add(-1)
+            self.odd.Add(false)
+        }
+    }
+
+    /// Makes a node a child of the second one, before those of its degree.
+    fn place(&self, node i32) void {
+        const degree = self.degree.At(node)
+        const at = self.byDegree.At(degree) if degree < self.byDegree.Size() else -1
+        if at < 0 {
+            const last = self.lastChild.At(self.second)
+            if last >= 0 {
+                self.before.Set(node, last)
+                self.after.Set(last, node)
+            } else {
+                self.firstChild.Set(self.second, node)
+            }
+            self.lastChild.Set(self.second, node)
+        } else {
+            const previous = self.before.At(at)
+            if previous >= 0 {
+                self.after.Set(previous, node)
+                self.before.Set(node, previous)
+            } else {
+                self.firstChild.Set(self.second, node)
+            }
+            self.after.Set(node, at)
+            self.before.Set(at, node)
+        }
+        self.fitDegree(degree)
+        const joins = self.byDegree.At(degree) >= 0 && self.odd.At(degree)
+        if joins { self.pair(node, self.after.At(node)) }
+        self.odd.Set(degree, !joins)
+        self.byDegree.Set(degree, node)
+    }
+
+    fn pair(&self, left i32, right i32) void {
+        const made = self.pairLeft.Size()
+        self.pairLeft.Add(left)
+        self.pairRight.Add(right)
+        self.pairBefore.Add(self.lastPair)
+        self.pairAfter.Add(-1)
+        self.paired.Set(left, made)
+        self.paired.Set(right, made)
+        if self.firstPair < 0 {
+            self.firstPair = made
+        } else {
+            self.pairAfter.Set(self.lastPair, made)
+        }
+        self.lastPair = made
+    }
+
+    fn unpair(&self, pair i32) void {
+        self.paired.Set(self.pairLeft.At(pair), -1)
+        self.paired.Set(self.pairRight.At(pair), -1)
+        const previous = self.pairBefore.At(pair)
+        const next = self.pairAfter.At(pair)
+        if next >= 0 {
+            self.pairBefore.Set(next, previous)
+        } else {
+            self.lastPair = previous
+        }
+        if previous >= 0 {
+            self.pairAfter.Set(previous, next)
+        } else {
+            self.firstPair = next
+        }
+    }
+
+    /// Takes a node away from the children of the second one.
+    fn take(&self, node i32) void {
+        const degree = self.degree.At(node)
+        self.fitDegree(degree)
+        self.odd.Set(degree, !self.odd.At(degree))
+        const previous = self.before.At(node)
+        const next = self.after.At(node)
+        if self.byDegree.At(degree) == node {
+            if next >= 0 && self.degree.At(next) == degree {
+                self.byDegree.Set(degree, next)
+            } else {
+                self.byDegree.Set(degree, -1)
+                self.trimDegrees()
+            }
+        }
+        if self.paired.At(node) >= 0 { self.unpair(self.paired.At(node)) }
+        if previous < 0 {
+            self.firstChild.Set(self.second, next)
+        } else {
+            self.after.Set(previous, next)
+        }
+        if next < 0 {
+            self.lastChild.Set(self.second, previous)
+        } else {
+            self.before.Set(next, previous)
+        }
+        self.before.Set(node, -1)
+        self.after.Set(node, -1)
+    }
+
+    fn trimDegrees(self) void {
+        var size = self.byDegree.Size()
+        while size > 0 && self.byDegree.At(size - 1) < 0 {
+            size -= 1
+        }
+        self.byDegree.Truncate(size)
+        self.odd.Truncate(size)
+    }
+}
+
+fn newRouteQueue() routeQueue {
+    routeQueue {
+        costs = cells.Reals()
+        held = cells.Ints()
+        before = cells.Ints()
+        after = cells.Ints()
+        firstChild = cells.Ints()
+        lastChild = cells.Ints()
+        degree = cells.Ints()
+        paired = cells.Ints()
+        byDegree = cells.Ints()
+        odd = cells.Flags()
+        pairLeft = cells.Ints()
+        pairRight = cells.Ints()
+        pairBefore = cells.Ints()
+        pairAfter = cells.Ints()
+        root = -1
+        second = -1
+        firstPair = -1
+        lastPair = -1
+    }
+}

@@ -24,6 +24,7 @@ meson install -C build
 ## Third-party code
 
 - `draw/src/io_vsd.fn`: the Visio VSD reader is derived from [libvisio](https://git.libreoffice.org/libvisio) and stays under the Mozilla Public License 2.0, as stated in the file.
+- `draw/src/model_routequeue.fn`: the order of equal routes is derived from the priority queue of [libgee](https://gitlab.gnome.org/GNOME/libgee), under the GNU Lesser General Public License 2.1 or later.
 - `tests/fixtures/vsd/*.vsd` and `tests/fixtures/vsdx/poi/*.vsdx`: test documents from the [Apache POI](https://github.com/apache/poi) test data, under the Apache License 2.0, see [tests/fixtures/LICENSE.Apache-2.0](tests/fixtures/LICENSE.Apache-2.0).
 
 ## License

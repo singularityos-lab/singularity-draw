@@ -429,14 +429,16 @@ fn RouterOrthogonal(s End, d End, obstacles cells.List<Rect>) cells.List<Point> 
     blocked.Set(sxi * ny + syi, false)
     blocked.Set(dxi * ny + dyi, false)
     const best = cells.IntMap<f64>(fn(value f64) f64 { value })
-    const open = cells.Handles<RouterNode>()
+    const nodes = cells.Handles<RouterNode>()
+    var open = newRouteQueue()
     const first = NewRouterNode()
     first.SetXi(sxi)
     first.SetYi(syi)
     first.SetDir(startDir)
     first.SetG(0.0)
     first.SetF(numeric.Abs(xs.At(dxi) - xs.At(sxi)) + numeric.Abs(ys.At(dyi) - ys.At(syi)))
-    offerNode(open, first.Clone())
+    nodes.Add(first.Clone())
+    open.Offer(0, first.F())
     var found = NoRouterNode()
     const dxs = cells.IntsOf([1, 0, -1, 0])
     const dys = cells.IntsOf([0, 1, 0, -1])
@@ -449,7 +451,7 @@ fn RouterOrthogonal(s End, d End, obstacles cells.List<Rect>) cells.List<Point> 
             holds = before < 60000
         }
         if !holds break
-        const cur = pollNode(open)
+        const cur = nodes.At(open.Poll())
         const key = (cur.Xi() * ny + cur.Yi()) * 5 + (cur.Dir() + 1)
         if best.Has(key) && values.ValueOr<f64>(best.Get(key), values.Gap()) < cur.G() - 1e-9 continue
         if cur.Xi() == dxi && cur.Yi() == dyi {
@@ -486,7 +488,8 @@ fn RouterOrthogonal(s End, d End, obstacles cells.List<Rect>) cells.List<Point> 
             n.SetG(g)
             n.SetF(g + numeric.Abs(xs.At(dxi) - xs.At(ni)) + numeric.Abs(ys.At(dyi) - ys.At(nj)))
             n.SetPrev(cur.Clone())
-            offerNode(open, n.Clone())
+            nodes.Add(n.Clone())
+            open.Offer(nodes.Size() - 1, n.F())
         }
     }
     var pts = cells.NewList<Point>(fn(value Point) Point { value }, fn(left Point, right Point) bool { false })
@@ -611,38 +614,4 @@ fn addSorted(sorted cells.List<f64>, value f64) void {
     }
     if at < sorted.Size() && sorted.At(at) == value return
     sorted.Insert(at, value)
-}
-
-fn offerNode(heap cells.List<RouterNode>, node RouterNode) void {
-    heap.Add(node.Clone())
-    var at = heap.Size() - 1
-    while at > 0 {
-        const above = (at - 1) / 2
-        const parent = heap.At(above)
-        if node.F() >= parent.F() break
-        heap.Set(at, $parent)
-        at = above
-    }
-    heap.Set(at, node.Clone())
-}
-
-fn pollNode(heap cells.List<RouterNode>) RouterNode {
-    const first = heap.At(0)
-    const last = heap.RemoveAt(heap.Size() - 1)
-    const size = heap.Size()
-    if size == 0 return first
-    var at = 0
-    while true {
-        var below = at * 2 + 1
-        if below >= size break
-        if below + 1 < size && heap.At(below + 1).F() < heap.At(below).F() {
-            below += 1
-        }
-        const child = heap.At(below)
-        if last.F() <= child.F() break
-        heap.Set(at, $child)
-        at = below
-    }
-    heap.Set(at, $last)
-    first
 }
