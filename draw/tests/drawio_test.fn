@@ -480,3 +480,8 @@ test "drawio compressed" {
         Err(fault): { panic(fault.Message) }
     }
 }
+
+test "drawio keeps accented keys" {
+    values.Assert(DrawioSafeKey("Età netta") == "Età_netta")
+    values.Assert(DrawioSafeKey("1st") == "_1st" && DrawioSafeKey("label") == "_label")
+}

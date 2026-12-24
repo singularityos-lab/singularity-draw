@@ -434,7 +434,7 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
             n.SetNum(v)
             return n
         }
-        if cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || i32.From(values.SmallOfU8(c)) >= 0x80 || c == 39 {
+        if cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || i32.From(c) >= 0x80 || c == 39 {
             const sb = cells.NewWriter()
             if c == 39 {
                 self.SetPos(self.Pos() + 1)
@@ -525,7 +525,7 @@ fn SheetFormulaParserParse(formula String) SheetNode {
 }
 
 fn SheetFormulaParserIdentChar(c u8) bool {
-    return cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 46 || c == 33 || i32.From(values.SmallOfU8(c)) >= 0x80
+    return cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(c))) || c == 95 || c == 46 || c == 33 || i32.From(c) >= 0x80
 }
 
 fn SheetFormulaParserUnitFactor(u String, &ok bool) f64 {

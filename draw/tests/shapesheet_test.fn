@@ -62,6 +62,7 @@ fn shapesheetTestArithmetic() void {
     values.Assert(shapesheetNear(shapesheetEvalNum("BOUND(15,0,FALSE,0,10)", NoShapeSheet()), 10.0, 1e-6))
     values.Assert(shapesheetEvalStr("RGB(255,0,128)", NoShapeSheet()) == "#ff0080")
     values.Assert(shapesheetNear(shapesheetEvalNum("CEILING(1.2)+FLOOR(1.8)", NoShapeSheet()), 3.0, 1e-6))
+    values.Assert(SheetEvalParses("Prop.Età+1") && SheetEvalParses("Àrea*2"))
     values.Assert(!SheetEvalParses("1+"))
     values.Assert(!SheetEvalParses("MAX(1,"))
     const ctx = NewSheetContext(NewShapeSheet(), NoItem(), NoPage())

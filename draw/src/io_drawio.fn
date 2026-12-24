@@ -1744,7 +1744,7 @@ fn DrawioSafeKey(k String) String {
     const sb = cells.NewWriter()
     for i in range(0, cells.Length(k), 1) {
         const ch = cells.ByteAt(k, i)
-        if cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(ch))) || ch == 95 || ch == 45 || ch == 46 || i32.From(values.SmallOfU8(ch)) >= 0x80 {
+        if cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(ch))) || ch == 95 || ch == 45 || ch == 46 || i32.From(ch) >= 0x80 {
             sb.Append(values.ByteText(ch))
         } else {
             sb.AppendChar(95)

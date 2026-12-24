@@ -621,3 +621,8 @@ test "odg libreoffice fixture" {
         Err(fault): { panic(fault.Message) }
     }
 }
+
+test "odg names hold the bytes of accented letters" {
+    values.Assert(OdgNcname("a b") == "a_20b")
+    values.Assert(OdgNcname("é") == "_c3_a9")
+}
