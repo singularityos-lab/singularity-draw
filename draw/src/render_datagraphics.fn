@@ -48,11 +48,11 @@ fn DataGraphicsIconSets() cells.List<String> {
 }
 
 fn DataGraphicsIconSetLabel(id String) String {
-    if id == "arrows" return i18n.Tr("Trend Arrows")
-    if id == "flags" return i18n.Tr("Flags")
-    if id == "stars" return i18n.Tr("Stars")
-    if id == "checks" return i18n.Tr("Check Marks")
-    return i18n.Tr("Traffic Lights")
+    if id == "arrows" return i18n.TrIn("singularity-draw", "Trend Arrows")
+    if id == "flags" return i18n.TrIn("singularity-draw", "Flags")
+    if id == "stars" return i18n.TrIn("singularity-draw", "Stars")
+    if id == "checks" return i18n.TrIn("singularity-draw", "Check Marks")
+    return i18n.TrIn("singularity-draw", "Traffic Lights")
 }
 
 fn DataGraphicsKinds() cells.List<String> {
@@ -60,10 +60,10 @@ fn DataGraphicsKinds() cells.List<String> {
 }
 
 fn DataGraphicsKindLabel(id String) String {
-    if id == "bar" return i18n.Tr("Data Bar")
-    if id == "icon" return i18n.Tr("Icon Set")
-    if id == "color" return i18n.Tr("Color by Value")
-    return i18n.Tr("Text Callout")
+    if id == "bar" return i18n.TrIn("singularity-draw", "Data Bar")
+    if id == "icon" return i18n.TrIn("singularity-draw", "Icon Set")
+    if id == "color" return i18n.TrIn("singularity-draw", "Color by Value")
+    return i18n.TrIn("singularity-draw", "Text Callout")
 }
 
 fn DataGraphicsPositions() cells.List<String> {
@@ -71,15 +71,15 @@ fn DataGraphicsPositions() cells.List<String> {
 }
 
 fn DataGraphicsPositionLabel(id String) String {
-    if id == "top-left" return i18n.Tr("Top Left")
-    if id == "top-center" return i18n.Tr("Top")
-    if id == "bottom-center" return i18n.Tr("Bottom")
-    if id == "bottom-left" return i18n.Tr("Bottom Left")
-    if id == "bottom-right" return i18n.Tr("Bottom Right")
-    if id == "left" return i18n.Tr("Left")
-    if id == "right" return i18n.Tr("Right")
-    if id == "center" return i18n.Tr("Center")
-    return i18n.Tr("Top Right")
+    if id == "top-left" return i18n.TrIn("singularity-draw", "Top Left")
+    if id == "top-center" return i18n.TrIn("singularity-draw", "Top")
+    if id == "bottom-center" return i18n.TrIn("singularity-draw", "Bottom")
+    if id == "bottom-left" return i18n.TrIn("singularity-draw", "Bottom Left")
+    if id == "bottom-right" return i18n.TrIn("singularity-draw", "Bottom Right")
+    if id == "left" return i18n.TrIn("singularity-draw", "Left")
+    if id == "right" return i18n.TrIn("singularity-draw", "Right")
+    if id == "center" return i18n.TrIn("singularity-draw", "Center")
+    return i18n.TrIn("singularity-draw", "Top Right")
 }
 
 fn DataGraphicsGraphicOf(page Page, it Item) DataGraphic {

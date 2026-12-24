@@ -406,7 +406,7 @@ fn DrawLiveSyncMapFrom(st jsondoc.Object) cells.Map<String, String> {
 fn DrawLiveSyncDocumentFrom(st jsondoc.Object) Result<Document, values.Fault> {
     const map = DrawLiveSyncMapFrom(st)
     if !map.Has("doc") || !map.Has("pages") {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The live drawing is not complete.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "The live drawing is not complete.")))
     }
     const got = NativeFormatParseDocument(cells.OrEmpty(map.Get("doc"))) else fault { return .Err(fault) }
     const d = got.Clone()

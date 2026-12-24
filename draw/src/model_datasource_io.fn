@@ -223,10 +223,10 @@ fn DataSourcesKindForPath(path String) String {
 }
 
 fn DataSourcesKindLabel(kind String) String {
-    if kind == "xlsx" return i18n.Tr("Excel Workbook")
-    if kind == "ods" return i18n.Tr("OpenDocument Spreadsheet")
-    if kind == "sqlite" return i18n.Tr("SQLite Database")
-    return i18n.Tr("CSV File")
+    if kind == "xlsx" return i18n.TrIn("singularity-draw", "Excel Workbook")
+    if kind == "ods" return i18n.TrIn("singularity-draw", "OpenDocument Spreadsheet")
+    if kind == "sqlite" return i18n.TrIn("singularity-draw", "SQLite Database")
+    return i18n.TrIn("singularity-draw", "CSV File")
 }
 
 fn DataSourcesLoad(d DataSource) Result<CsvTable, values.Fault> {
@@ -282,7 +282,7 @@ fn DataSourcesSheets(path String) Result<cells.List<String>, values.Fault> {
         const got3 = zip.ReadText("xl/workbook.xml") else fault { return .Err(fault) }
         const wb = cells.CopyOption(got3)
         if wb.IsNone() {
-            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not an Excel workbook.")))
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not an Excel workbook.")))
         }
         const got4 = XmlUtilParse(cells.OrEmpty(wb)) else fault { return .Err(fault) }
         const x = got4
@@ -297,7 +297,7 @@ fn DataSourcesSheets(path String) Result<cells.List<String>, values.Fault> {
             const got3 = zip.ReadText("content.xml") else fault { return .Err(fault) }
             const content = cells.CopyOption(got3)
             if content.IsNone() {
-                return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a spreadsheet.")))
+                return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a spreadsheet.")))
             }
             const got4 = XmlUtilParse(cells.OrEmpty(content)) else fault { return .Err(fault) }
             const x = got4
@@ -312,7 +312,7 @@ fn DataSourcesSheets(path String) Result<cells.List<String>, values.Fault> {
                 const code = sqlite.OpenV2(path, &made, sqlite.OpenReadOnly(), "")
                 db = made.Clone()
                 if code != sqlite.Ok() {
-                    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't open the database.")))
+                    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "Couldn't open the database.")))
                 }
                 var st = sqlite.NilStatement()
                 var made2 = sqlite.NilStatement()
@@ -333,7 +333,7 @@ fn DataSourcesXlsxSheetPath(zip ZipReader, sheet String) Result<String, values.F
     const got = zip.ReadText("xl/workbook.xml") else fault { return .Err(fault) }
     const wb = cells.CopyOption(got)
     if wb.IsNone() {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not an Excel workbook.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not an Excel workbook.")))
     }
     const got2 = XmlUtilParse(cells.OrEmpty(wb)) else fault { return .Err(fault) }
     const x = got2
@@ -383,7 +383,7 @@ fn DataSourcesRowsToTable(rows cells.List<cells.List<String>>) CsvTable {
     }
     for i in range(0, t.Header().Size(), 1) {
         if t.Header().At(i) == "" {
-            t.Header().Set(i, i18n.Fill1(i18n.Tr("Column %d"), format.I32(i + 1)))
+            t.Header().Set(i, i18n.Fill1(i18n.TrIn("singularity-draw", "Column %d"), format.I32(i + 1)))
         }
     }
     var i = start + 1
@@ -422,7 +422,7 @@ fn DataSourcesReadXlsx(path String, sheet String) Result<CsvTable, values.Fault>
     const got5 = zip.ReadText(got4) else fault { return .Err(fault) }
     const text = cells.CopyOption(got5)
     if text.IsNone() {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't read the worksheet.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "Couldn't read the worksheet.")))
     }
     const got6 = XmlUtilParse(cells.OrEmpty(text)) else fault { return .Err(fault) }
     const x = got6
@@ -477,7 +477,7 @@ fn DataSourcesReadOds(path String, sheet String) Result<CsvTable, values.Fault> 
     const got3 = zip.ReadText("content.xml") else fault { return .Err(fault) }
     const content = cells.CopyOption(got3)
     if content.IsNone() {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a spreadsheet.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a spreadsheet.")))
     }
     const got4 = XmlUtilParse(cells.OrEmpty(content)) else fault { return .Err(fault) }
     const x = got4
@@ -543,14 +543,14 @@ fn DataSourcesReadSqlite(path String, query String) Result<CsvTable, values.Faul
     const code = sqlite.OpenV2(path, &made, sqlite.OpenReadOnly(), "")
     db = made.Clone()
     if code != sqlite.Ok() {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't open the database.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "Couldn't open the database.")))
     }
     var q = strings.Copy(query)
     if cells.Strip(q) == "" {
         const got = DataSourcesSheets(path) else fault { return .Err(fault) }
         const names = got.Clone()
         if names.Size() == 0 {
-            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The database has no tables.")))
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "The database has no tables.")))
         }
         q = "SELECT * FROM \"" + values.Replaced(names.At(0), "\"", "\"\"") + "\""
     }
@@ -559,13 +559,13 @@ fn DataSourcesReadSqlite(path String, query String) Result<CsvTable, values.Faul
     const code2 = db.PrepareV2(q, &made2)
     st = made2.Clone()
     if code2 != sqlite.Ok() {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Fill1(i18n.Tr("The query failed: %s"), db.Errmsg())))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Fill1(i18n.TrIn("singularity-draw", "The query failed: %s"), db.Errmsg())))
     }
     const t = NewCsvTable()
     var i = 0
     while i < st.ColumnCount() {
         const found = st.ColumnName(i)
-        t.Header().Add(strings.Copy(found) if !false else i18n.Fill1(i18n.Tr("Column %d"), format.I32(i + 1)))
+        t.Header().Add(strings.Copy(found) if !false else i18n.Fill1(i18n.TrIn("singularity-draw", "Column %d"), format.I32(i + 1)))
         i += 1
     }
     var guard = 0
@@ -735,7 +735,7 @@ fn DataSourcesBuildProcess(doc Document, d DataSource, m ProcessMap, x0 f64, y0 
     var pool = NoShape()
     const laneShapes = cells.TextMap<Shape>(fn(value Shape) Shape { value.Clone() })
     if lanes.Size() > 0 {
-        pool = SwimlanesInsert(doc, x0, y0, false, lanes.Size(), i18n.Tr("Process"))
+        pool = SwimlanesInsert(doc, x0, y0, false, lanes.Size(), i18n.TrIn("singularity-draw", "Process"))
         const ls = SwimlanesLanes(doc.Page(), pool)
         var i = 0
         while i < ls.Size() && i < lanes.Size() {

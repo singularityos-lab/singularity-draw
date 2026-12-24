@@ -194,7 +194,7 @@ fn OraSave(doc Document, which Page) Result<values.Octets, values.Fault> {
         cr.Paint()
         files.Add(strings.Copy(src))
         datas.Add(PixelsPng(bg))
-        discard stack.Start("layer").Attr("name", .Some(i18n.Tr("Background"))).Attr("src", .Some(strings.Copy(src))).Attr("x", .Some("0")).Attr("y", .Some("0")).Attr("opacity", .Some("1")).Attr("visibility", .Some("visible")).Attr("composite-op", .Some("svg:src-over")).Attr("sdraw-background", .Some(page.Background())).End()
+        discard stack.Start("layer").Attr("name", .Some(i18n.TrIn("singularity-draw", "Background"))).Attr("src", .Some(strings.Copy(src))).Attr("x", .Some("0")).Attr("y", .Some("0")).Attr("opacity", .Some("1")).Attr("visibility", .Some("visible")).Attr("composite-op", .Some("svg:src-over")).Attr("sdraw-background", .Some(page.Background())).End()
     }
     discard stack.End()
     discard stack.End()
@@ -254,7 +254,7 @@ fn OraLoad(data values.Octets) Result<Document, values.Fault> {
     const got2 = zip.ReadText("stack.xml") else fault { return .Err(fault) }
     const stack = cells.CopyOption(got2)
     if stack.IsNone() {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The image has no layers.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "The image has no layers.")))
     }
     const got3 = XmlUtilParse(cells.OrEmpty(stack)) else fault { return .Err(fault) }
     const xdoc = got3
@@ -263,7 +263,7 @@ fn OraLoad(data values.Octets) Result<Document, values.Fault> {
     const page = doc.Page()
     const entries = cells.Handles<Entry>()
     if root.IsNull() || root.Name() != "image" {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The image has no layers.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "The image has no layers.")))
     }
     page.SetWidth(numeric.Max(1.0, AttrDouble(root, "w", 1.0, .None)))
     page.SetHeight(numeric.Max(1.0, AttrDouble(root, "h", 1.0, .None)))

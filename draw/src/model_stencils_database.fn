@@ -39,25 +39,25 @@ fn NewStencilsDatabase() StencilsDatabase {
 }
 
 fn StencilsDatabaseRegister() void {
-    StencilsCategory("er", i18n.Tr("Entity Relationship"), "draw-shapes-symbolic", Software())
+    StencilsCategory("er", i18n.TrIn("singularity-draw", "Entity Relationship"), "draw-shapes-symbolic", Software())
     StencilsDatabaseChen()
     StencilsDatabaseTables()
     StencilsDatabaseObjects()
 }
 
 fn StencilsDatabaseChen() void {
-    discard StencilsShape("er-entity", i18n.Tr("Entity"), 130.0, 60.0, "entity chen strong").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("bold:1").Text(i18n.Tr("Entity")).PortsEight()
-    discard StencilsShape("er-weak-entity", i18n.Tr("Weak Entity"), 130.0, 60.0, "weak entity chen double").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line(StencilKitRect(4.0, 8.0, 92.0, 84.0)).Defaults("bold:1").Text(i18n.Tr("Weak Entity")).Label(6.0, 10.0, 88.0, 80.0).PortsEight()
-    discard StencilsShape("er-attribute", i18n.Tr("Attribute"), 110.0, 50.0, "attribute property chen ellipse").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Text(i18n.Tr("attribute")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
-    discard StencilsShape("er-key-attribute", i18n.Tr("Key Attribute"), 110.0, 50.0, "primary key attribute underline").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Defaults("underline:1").Text(i18n.Tr("id")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
-    discard StencilsShape("er-partial-key", i18n.Tr("Partial Key Attribute"), 110.0, 50.0, "discriminator partial key weak").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Line(StencilKitDashedLine(30.0, 70.0, 70.0, 70.0, 4.0, 3.0)).Text(i18n.Tr("key")).Label(12.0, 12.0, 76.0, 56.0).PortsBox()
-    discard StencilsShape("er-multivalued", i18n.Tr("Multivalued Attribute"), 110.0, 50.0, "multivalued attribute double ellipse").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Line(StencilKitEllipse(50.0, 50.0, 45.0, 40.0)).Text(i18n.Tr("values")).Label(14.0, 14.0, 72.0, 72.0).PortsBox()
-    discard StencilsShape("er-derived", i18n.Tr("Derived Attribute"), 110.0, 50.0, "derived computed attribute dashed").Solid(StencilKitEllipse(50.0, 50.0, 50.0, 50.0), "@fill").Line(StencilKitDashedEllipse(50.0, 50.0, 50.0, 50.0, 18)).Text(i18n.Tr("derived")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
-    discard StencilsShape("er-composite-attribute", i18n.Tr("Composite Attribute"), 110.0, 50.0, "composite attribute parts").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Line("M50 100 V120").Text(i18n.Tr("address")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
-    discard StencilsShape("er-relationship", i18n.Tr("Relationship"), 120.0, 70.0, "relationship chen diamond association").Fill(StencilKitPoly(cells.RealsOf([50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0]), true)).Text(i18n.Tr("relates")).Label(20.0, 20.0, 60.0, 60.0).PortsBox()
-    discard StencilsShape("er-identifying", i18n.Tr("Identifying Relationship"), 120.0, 70.0, "identifying weak relationship double diamond").Fill(StencilKitPoly(cells.RealsOf([50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0]), true)).Line(StencilKitPoly(cells.RealsOf([50.0, 10.0, 88.0, 50.0, 50.0, 90.0, 12.0, 50.0]), true)).Text(i18n.Tr("owns")).Label(24.0, 24.0, 52.0, 52.0).PortsBox()
-    discard StencilsShape("er-isa", i18n.Tr("Specialization (ISA)"), 70.0, 60.0, "isa inheritance subtype generalization").Fill(StencilKitPoly(cells.RealsOf([50.0, 100.0, 100.0, 0.0, 0.0, 0.0]), true)).Defaults("font-size:10;bold:1").Text("ISA").Label(25.0, 5.0, 50.0, 45.0).Port(50.0, 0.0).Port(50.0, 100.0).Port(75.0, 50.0).Port(25.0, 50.0)
-    discard StencilsShape("er-associative", i18n.Tr("Associative Entity"), 160.0, 80.0, "associative entity diamond in box").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line(StencilKitPoly(cells.RealsOf([50.0, 4.0, 96.0, 50.0, 50.0, 96.0, 4.0, 50.0]), true)).Text(i18n.Tr("Enrollment")).Label(18.0, 24.0, 64.0, 52.0).PortsEight()
+    discard StencilsShape("er-entity", i18n.TrIn("singularity-draw", "Entity"), 130.0, 60.0, "entity chen strong").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("bold:1").Text(i18n.TrIn("singularity-draw", "Entity")).PortsEight()
+    discard StencilsShape("er-weak-entity", i18n.TrIn("singularity-draw", "Weak Entity"), 130.0, 60.0, "weak entity chen double").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line(StencilKitRect(4.0, 8.0, 92.0, 84.0)).Defaults("bold:1").Text(i18n.TrIn("singularity-draw", "Weak Entity")).Label(6.0, 10.0, 88.0, 80.0).PortsEight()
+    discard StencilsShape("er-attribute", i18n.TrIn("singularity-draw", "Attribute"), 110.0, 50.0, "attribute property chen ellipse").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Text(i18n.TrIn("singularity-draw", "attribute")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
+    discard StencilsShape("er-key-attribute", i18n.TrIn("singularity-draw", "Key Attribute"), 110.0, 50.0, "primary key attribute underline").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Defaults("underline:1").Text(i18n.TrIn("singularity-draw", "id")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
+    discard StencilsShape("er-partial-key", i18n.TrIn("singularity-draw", "Partial Key Attribute"), 110.0, 50.0, "discriminator partial key weak").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Line(StencilKitDashedLine(30.0, 70.0, 70.0, 70.0, 4.0, 3.0)).Text(i18n.TrIn("singularity-draw", "key")).Label(12.0, 12.0, 76.0, 56.0).PortsBox()
+    discard StencilsShape("er-multivalued", i18n.TrIn("singularity-draw", "Multivalued Attribute"), 110.0, 50.0, "multivalued attribute double ellipse").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Line(StencilKitEllipse(50.0, 50.0, 45.0, 40.0)).Text(i18n.TrIn("singularity-draw", "values")).Label(14.0, 14.0, 72.0, 72.0).PortsBox()
+    discard StencilsShape("er-derived", i18n.TrIn("singularity-draw", "Derived Attribute"), 110.0, 50.0, "derived computed attribute dashed").Solid(StencilKitEllipse(50.0, 50.0, 50.0, 50.0), "@fill").Line(StencilKitDashedEllipse(50.0, 50.0, 50.0, 50.0, 18)).Text(i18n.TrIn("singularity-draw", "derived")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
+    discard StencilsShape("er-composite-attribute", i18n.TrIn("singularity-draw", "Composite Attribute"), 110.0, 50.0, "composite attribute parts").Fill(StencilKitEllipse(50.0, 50.0, 50.0, 50.0)).Line("M50 100 V120").Text(i18n.TrIn("singularity-draw", "address")).Label(12.0, 12.0, 76.0, 76.0).PortsBox()
+    discard StencilsShape("er-relationship", i18n.TrIn("singularity-draw", "Relationship"), 120.0, 70.0, "relationship chen diamond association").Fill(StencilKitPoly(cells.RealsOf([50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0]), true)).Text(i18n.TrIn("singularity-draw", "relates")).Label(20.0, 20.0, 60.0, 60.0).PortsBox()
+    discard StencilsShape("er-identifying", i18n.TrIn("singularity-draw", "Identifying Relationship"), 120.0, 70.0, "identifying weak relationship double diamond").Fill(StencilKitPoly(cells.RealsOf([50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0]), true)).Line(StencilKitPoly(cells.RealsOf([50.0, 10.0, 88.0, 50.0, 50.0, 90.0, 12.0, 50.0]), true)).Text(i18n.TrIn("singularity-draw", "owns")).Label(24.0, 24.0, 52.0, 52.0).PortsBox()
+    discard StencilsShape("er-isa", i18n.TrIn("singularity-draw", "Specialization (ISA)"), 70.0, 60.0, "isa inheritance subtype generalization").Fill(StencilKitPoly(cells.RealsOf([50.0, 100.0, 100.0, 0.0, 0.0, 0.0]), true)).Defaults("font-size:10;bold:1").Text("ISA").Label(25.0, 5.0, 50.0, 45.0).Port(50.0, 0.0).Port(50.0, 100.0).Port(75.0, 50.0).Port(25.0, 50.0)
+    discard StencilsShape("er-associative", i18n.TrIn("singularity-draw", "Associative Entity"), 160.0, 80.0, "associative entity diamond in box").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line(StencilKitPoly(cells.RealsOf([50.0, 4.0, 96.0, 50.0, 50.0, 96.0, 4.0, 50.0]), true)).Text(i18n.TrIn("singularity-draw", "Enrollment")).Label(18.0, 24.0, 64.0, 52.0).PortsEight()
 }
 
 fn StencilsDatabaseTable(kind String, name String, keywords String, rows i32, keys bool) StencilDef {
@@ -67,7 +67,7 @@ fn StencilsDatabaseTable(kind String, name String, keywords String, rows i32, ke
         discard d.Line(StencilKitLine(32.0, 24.0, 32.0, h))
         discard d.Label(4.0, 4.0, 172.0, h - 6.0)
     }
-    const t = cells.NewWriterWith(i18n.Tr("Table"))
+    const t = cells.NewWriterWith(i18n.TrIn("singularity-draw", "Table"))
     for i in range(0, rows, 1) {
         t.AppendChar(10)
         if keys {
@@ -81,22 +81,22 @@ fn StencilsDatabaseTable(kind String, name String, keywords String, rows i32, ke
 }
 
 fn StencilsDatabaseTables() void {
-    discard StencilsDatabaseTable("er-table-3", i18n.Tr("Table, 3 Columns"), "table entity crow foot ie columns", 3, true)
-    discard StencilsDatabaseTable("er-table-5", i18n.Tr("Table, 5 Columns"), "table entity crow foot ie columns", 5, true)
-    discard StencilsDatabaseTable("er-table-8", i18n.Tr("Table, 8 Columns"), "table entity crow foot ie columns", 8, true)
-    discard StencilsDatabaseTable("er-table-plain", i18n.Tr("Table without Keys"), "table entity simple columns", 4, false)
-    discard StencilsShape("er-table-header", i18n.Tr("Table Header"), 180.0, 26.0, "table title entity name").Shade(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("bold:1").Text(i18n.Tr("Table")).PortsBox()
-    discard StencilsShape("er-table-row", i18n.Tr("Table Row"), 180.0, 20.0, "column row field").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M18 0 V100").Defaults("halign:left;font-size:10").Text("         column").Label(1.0, 0.0, 98.0, 100.0).Port(0.0, 50.0).Port(100.0, 50.0)
+    discard StencilsDatabaseTable("er-table-3", i18n.TrIn("singularity-draw", "Table, 3 Columns"), "table entity crow foot ie columns", 3, true)
+    discard StencilsDatabaseTable("er-table-5", i18n.TrIn("singularity-draw", "Table, 5 Columns"), "table entity crow foot ie columns", 5, true)
+    discard StencilsDatabaseTable("er-table-8", i18n.TrIn("singularity-draw", "Table, 8 Columns"), "table entity crow foot ie columns", 8, true)
+    discard StencilsDatabaseTable("er-table-plain", i18n.TrIn("singularity-draw", "Table without Keys"), "table entity simple columns", 4, false)
+    discard StencilsShape("er-table-header", i18n.TrIn("singularity-draw", "Table Header"), 180.0, 26.0, "table title entity name").Shade(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("bold:1").Text(i18n.TrIn("singularity-draw", "Table")).PortsBox()
+    discard StencilsShape("er-table-row", i18n.TrIn("singularity-draw", "Table Row"), 180.0, 20.0, "column row field").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M18 0 V100").Defaults("halign:left;font-size:10").Text("         column").Label(1.0, 0.0, 98.0, 100.0).Port(0.0, 50.0).Port(100.0, 50.0)
 }
 
 fn StencilsDatabaseObjects() void {
-    discard StencilsShape("er-view", i18n.Tr("View"), 160.0, 110.0, "view virtual table query").Solid(StencilKitRect(0.0, 0.0, 100.0, 100.0), "@fill").Line(StencilKitDashedRect(0.0, 0.0, 100.0, 100.0, 5.0, 3.0)).Shade(StencilKitRect(0.0, 0.0, 100.0, 22.0)).Defaults("halign:left;valign:top;font-size:10").Text(i18n.Tr("«view»\nName")).Label(3.0, 2.0, 94.0, 96.0).PortsEight()
-    discard StencilsShape("er-procedure", i18n.Tr("Stored Procedure"), 150.0, 60.0, "stored procedure function routine").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M8 0 V100 M92 0 V100").Text(i18n.Tr("procedure()")).Label(10.0, 4.0, 80.0, 92.0).PortsBox()
-    discard StencilsShape("er-index", i18n.Tr("Index"), 120.0, 44.0, "index key lookup").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 20.0)).Line(StencilKitCircle(14.0, 50.0, 7.0) + " M21 50 H34 M30 50 V60").Text(i18n.Tr("idx_name")).Label(36.0, 4.0, 60.0, 92.0).PortsBox()
-    discard StencilsShape("er-trigger", i18n.Tr("Trigger"), 120.0, 44.0, "trigger event database").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line(StencilKitPoly(cells.RealsOf([16.0, 20.0, 10.0, 52.0, 17.0, 52.0, 12.0, 80.0, 26.0, 42.0, 18.0, 42.0, 22.0, 20.0]), true)).Text(i18n.Tr("trigger")).Label(30.0, 4.0, 66.0, 92.0).PortsBox()
-    discard StencilsShape("er-sequence", i18n.Tr("Sequence"), 120.0, 44.0, "sequence counter autoincrement").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("italic:1").Text(i18n.Tr("seq_name")).PortsBox()
-    discard StencilsShape("er-schema", i18n.Tr("Schema"), 400.0, 280.0, "schema database namespace container").Box(400.0, 280.0).Fill(StencilKitRect(0.0, 0.0, 120.0, 26.0)).Fill(StencilKitRect(0.0, 26.0, 400.0, 254.0)).Defaults("bold:1;font-size:10").Text(i18n.Tr("schema")).Label(4.0, 2.0, 112.0, 22.0).AsContainer().PortsBox()
-    discard StencilsShape("er-database", i18n.Tr("Database"), 70.0, 80.0, "database server storage").Fill("M0 14 V86 A50 14 0 0 0 100 86 V14 A50 14 0 0 0 0 14 Z").Line("M0 14 A50 14 0 0 0 100 14").LabelBelow().PortsBox()
-    discard StencilsShape("er-category", i18n.Tr("Category Discriminator"), 60.0, 40.0, "idef1x category subtype complete").Line(StencilKitCircle(50.0, 30.0, 26.0) + " M0 72 H100 M0 86 H100 M50 0 V4").Defaults("fill-kind:none").LabelBelow().Port(50.0, 0.0).Port(50.0, 86.0)
-    discard StencilsShape("er-note", i18n.Tr("Database Note"), 150.0, 80.0, "comment note remark").Fill("M0 0 H130 L150 20 V80 H0 Z").Shade("M130 0 V20 H150 Z").Box(150.0, 80.0).Defaults("fill:#fff6c9;stroke:#b59a2b;halign:left;valign:top").Label(6.0, 4.0, 122.0, 72.0).PortsBox()
+    discard StencilsShape("er-view", i18n.TrIn("singularity-draw", "View"), 160.0, 110.0, "view virtual table query").Solid(StencilKitRect(0.0, 0.0, 100.0, 100.0), "@fill").Line(StencilKitDashedRect(0.0, 0.0, 100.0, 100.0, 5.0, 3.0)).Shade(StencilKitRect(0.0, 0.0, 100.0, 22.0)).Defaults("halign:left;valign:top;font-size:10").Text(i18n.TrIn("singularity-draw", "«view»\nName")).Label(3.0, 2.0, 94.0, 96.0).PortsEight()
+    discard StencilsShape("er-procedure", i18n.TrIn("singularity-draw", "Stored Procedure"), 150.0, 60.0, "stored procedure function routine").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M8 0 V100 M92 0 V100").Text(i18n.TrIn("singularity-draw", "procedure()")).Label(10.0, 4.0, 80.0, 92.0).PortsBox()
+    discard StencilsShape("er-index", i18n.TrIn("singularity-draw", "Index"), 120.0, 44.0, "index key lookup").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 20.0)).Line(StencilKitCircle(14.0, 50.0, 7.0) + " M21 50 H34 M30 50 V60").Text(i18n.TrIn("singularity-draw", "idx_name")).Label(36.0, 4.0, 60.0, 92.0).PortsBox()
+    discard StencilsShape("er-trigger", i18n.TrIn("singularity-draw", "Trigger"), 120.0, 44.0, "trigger event database").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line(StencilKitPoly(cells.RealsOf([16.0, 20.0, 10.0, 52.0, 17.0, 52.0, 12.0, 80.0, 26.0, 42.0, 18.0, 42.0, 22.0, 20.0]), true)).Text(i18n.TrIn("singularity-draw", "trigger")).Label(30.0, 4.0, 66.0, 92.0).PortsBox()
+    discard StencilsShape("er-sequence", i18n.TrIn("singularity-draw", "Sequence"), 120.0, 44.0, "sequence counter autoincrement").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("italic:1").Text(i18n.TrIn("singularity-draw", "seq_name")).PortsBox()
+    discard StencilsShape("er-schema", i18n.TrIn("singularity-draw", "Schema"), 400.0, 280.0, "schema database namespace container").Box(400.0, 280.0).Fill(StencilKitRect(0.0, 0.0, 120.0, 26.0)).Fill(StencilKitRect(0.0, 26.0, 400.0, 254.0)).Defaults("bold:1;font-size:10").Text(i18n.TrIn("singularity-draw", "schema")).Label(4.0, 2.0, 112.0, 22.0).AsContainer().PortsBox()
+    discard StencilsShape("er-database", i18n.TrIn("singularity-draw", "Database"), 70.0, 80.0, "database server storage").Fill("M0 14 V86 A50 14 0 0 0 100 86 V14 A50 14 0 0 0 0 14 Z").Line("M0 14 A50 14 0 0 0 100 14").LabelBelow().PortsBox()
+    discard StencilsShape("er-category", i18n.TrIn("singularity-draw", "Category Discriminator"), 60.0, 40.0, "idef1x category subtype complete").Line(StencilKitCircle(50.0, 30.0, 26.0) + " M0 72 H100 M0 86 H100 M50 0 V4").Defaults("fill-kind:none").LabelBelow().Port(50.0, 0.0).Port(50.0, 86.0)
+    discard StencilsShape("er-note", i18n.TrIn("singularity-draw", "Database Note"), 150.0, 80.0, "comment note remark").Fill("M0 0 H130 L150 20 V80 H0 Z").Shade("M130 0 V20 H150 Z").Box(150.0, 80.0).Defaults("fill:#fff6c9;stroke:#b59a2b;halign:left;valign:top").Label(6.0, 4.0, 122.0, 72.0).PortsBox()
 }

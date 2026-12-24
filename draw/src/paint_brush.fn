@@ -29,19 +29,19 @@ methods BrushKind {
     fn Label(self) String {
         match self {
             Pencil: {
-                return i18n.Tr("Pencil")
+                return i18n.TrIn("singularity-draw", "Pencil")
             }
             Airbrush: {
-                return i18n.Tr("Airbrush")
+                return i18n.TrIn("singularity-draw", "Airbrush")
             }
             Marker: {
-                return i18n.Tr("Marker")
+                return i18n.TrIn("singularity-draw", "Marker")
             }
             Eraser: {
-                return i18n.Tr("Eraser")
+                return i18n.TrIn("singularity-draw", "Eraser")
             }
             _: {
-                return i18n.Tr("Brush")
+                return i18n.TrIn("singularity-draw", "Brush")
             }
         }
     }

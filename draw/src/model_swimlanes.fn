@@ -146,7 +146,7 @@ fn SwimlanesInsert(doc Document, x f64, y f64, verticalLayout bool, count i32, p
         pool.Base.Style().SetQuickStyle(QuickStyle.Subtle.Value())
     }
     for i in range(0, count, 1) {
-        const l = SwimlanesMakeLane(doc, pool, i18n.Fill1(i18n.Tr("Function %d"), format.I32(i + 1)))
+        const l = SwimlanesMakeLane(doc, pool, i18n.Fill1(i18n.TrIn("singularity-draw", "Function %d"), format.I32(i + 1)))
         if verticalLayout {
             l.SetBounds(NewRect(x + f64.From(i) * lane, y + SwimlanesHeader(), lane, pool.H() - SwimlanesHeader()))
         } else {
@@ -322,7 +322,7 @@ fn SwimlanesAddPhase(doc Document, pool Shape, title String) Shape {
         }
         const first = NewShape("cff-phase-h" if v else "cff-phase", 0.0, 0.0, 120.0, 60.0)
         ShapeLibraryApplyDefaults(first)
-        first.Base.SetText(i18n.Tr("Phase 1"))
+        first.Base.SetText(i18n.TrIn("singularity-draw", "Phase 1"))
         if v {
             first.SetBounds(NewRect(pool.X(), pool.Y() + SwimlanesHeader(), pool.W(), pool.H() - SwimlanesHeader()))
         } else {

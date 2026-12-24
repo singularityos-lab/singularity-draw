@@ -64,36 +64,36 @@ fn StencilsBpmnRegister() void {
 }
 
 fn StencilsBpmnMarkerName(m String) String {
-    if m == "message" return i18n.Tr("Message")
-    if m == "timer" return i18n.Tr("Timer")
-    if m == "error" return i18n.Tr("Error")
-    if m == "escalation" return i18n.Tr("Escalation")
-    if m == "cancel" return i18n.Tr("Cancel")
-    if m == "compensation" return i18n.Tr("Compensation")
-    if m == "conditional" return i18n.Tr("Conditional")
-    if m == "link" return i18n.Tr("Link")
-    if m == "signal" return i18n.Tr("Signal")
-    if m == "terminate" return i18n.Tr("Terminate")
-    if m == "multiple" return i18n.Tr("Multiple")
-    if m == "parallel" return i18n.Tr("Parallel Multiple")
-    return i18n.Tr("None")
+    if m == "message" return i18n.TrIn("singularity-draw", "Message")
+    if m == "timer" return i18n.TrIn("singularity-draw", "Timer")
+    if m == "error" return i18n.TrIn("singularity-draw", "Error")
+    if m == "escalation" return i18n.TrIn("singularity-draw", "Escalation")
+    if m == "cancel" return i18n.TrIn("singularity-draw", "Cancel")
+    if m == "compensation" return i18n.TrIn("singularity-draw", "Compensation")
+    if m == "conditional" return i18n.TrIn("singularity-draw", "Conditional")
+    if m == "link" return i18n.TrIn("singularity-draw", "Link")
+    if m == "signal" return i18n.TrIn("singularity-draw", "Signal")
+    if m == "terminate" return i18n.TrIn("singularity-draw", "Terminate")
+    if m == "multiple" return i18n.TrIn("singularity-draw", "Multiple")
+    if m == "parallel" return i18n.TrIn("singularity-draw", "Parallel Multiple")
+    return i18n.TrIn("singularity-draw", "None")
 }
 
 fn StencilsBpmnEventName(typeValue String, m String) String {
     const mk = StencilsBpmnMarkerName(m)
     if typeValue == StencilsBpmnStart() {
-        return i18n.Tr("Start Event") if m == "none" else i18n.Fill1(i18n.Tr("%s Start Event"), mk)
+        return i18n.TrIn("singularity-draw", "Start Event") if m == "none" else i18n.Fill1(i18n.TrIn("singularity-draw", "%s Start Event"), mk)
     }
-    if typeValue == StencilsBpmnStartNi() return i18n.Fill1(i18n.Tr("Non-Interrupting %s Start Event"), mk)
-    if typeValue == StencilsBpmnCatch() return i18n.Fill1(i18n.Tr("%s Intermediate Catch Event"), mk)
+    if typeValue == StencilsBpmnStartNi() return i18n.Fill1(i18n.TrIn("singularity-draw", "Non-Interrupting %s Start Event"), mk)
+    if typeValue == StencilsBpmnCatch() return i18n.Fill1(i18n.TrIn("singularity-draw", "%s Intermediate Catch Event"), mk)
     if typeValue == StencilsBpmnThrow() {
-        return i18n.Tr("Intermediate Throw Event") if m == "none" else i18n.Fill1(i18n.Tr("%s Intermediate Throw Event"), mk)
+        return i18n.TrIn("singularity-draw", "Intermediate Throw Event") if m == "none" else i18n.Fill1(i18n.TrIn("singularity-draw", "%s Intermediate Throw Event"), mk)
     }
-    if typeValue == StencilsBpmnBoundary() return i18n.Fill1(i18n.Tr("%s Boundary Event"), mk)
+    if typeValue == StencilsBpmnBoundary() return i18n.Fill1(i18n.TrIn("singularity-draw", "%s Boundary Event"), mk)
     if typeValue == StencilsBpmnBoundaryNi() {
-        return i18n.Fill1(i18n.Tr("Non-Interrupting %s Boundary Event"), mk)
+        return i18n.Fill1(i18n.TrIn("singularity-draw", "Non-Interrupting %s Boundary Event"), mk)
     }
-    return i18n.Tr("End Event") if m == "none" else i18n.Fill1(i18n.Tr("%s End Event"), mk)
+    return i18n.TrIn("singularity-draw", "End Event") if m == "none" else i18n.Fill1(i18n.TrIn("singularity-draw", "%s End Event"), mk)
 }
 
 fn StencilsBpmnAddMarker(d StencilDef, m String, filled bool) void {
@@ -260,32 +260,32 @@ fn StencilsBpmnGear(cx f64, cy f64, r f64) String {
 }
 
 fn StencilsBpmnActivities() void {
-    discard StencilsBpmnTask("bpmn2-task-user", i18n.Tr("User Task"), "task human person activity").Fill(StencilKitCircle(16.0, 11.0, 5.0)).Fill("M7 26 C7 18 11 16 16 16 C21 16 25 18 25 26 Z")
-    discard StencilsBpmnTask("bpmn2-task-service", i18n.Tr("Service Task"), "task automated system gear activity").Fill(StencilsBpmnGear(15.0, 14.0, 9.0)).Fill(StencilKitCircle(15.0, 14.0, 3.5)).Fill(StencilsBpmnGear(21.0, 20.0, 8.0)).Fill(StencilKitCircle(21.0, 20.0, 3.0))
-    discard StencilsBpmnTask("bpmn2-task-script", i18n.Tr("Script Task"), "task script code activity").Fill("M10 6 H26 C22 11 22 13 26 18 C30 23 26 26 26 26 H10 C14 21 14 19 10 14 C6 9 10 6 10 6 Z").Line("M13 11 H22 M13 16 H23 M14 21 H23")
-    discard StencilsBpmnTask("bpmn2-task-send", i18n.Tr("Send Task"), "task send message activity").Dark(StencilKitRect(7.0, 7.0, 20.0, 14.0)).Ink(StencilKitEnvelopeFlap(7.0, 7.0, 20.0, 14.0), "@fill")
-    discard StencilsBpmnTask("bpmn2-task-receive", i18n.Tr("Receive Task"), "task receive message activity").Fill(StencilKitRect(7.0, 7.0, 20.0, 14.0)).Line(StencilKitEnvelopeFlap(7.0, 7.0, 20.0, 14.0))
-    discard StencilsBpmnTask("bpmn2-task-manual", i18n.Tr("Manual Task"), "task manual hand activity").Fill("M6 16 C6 12 9 10 12 10 H26 C28 10 28 13 26 13 H18 H28 C30 13 30 16 28 16 H19 H28 C30 16 30 19 28 19 H19 H27 C29 19 29 22 27 22 H12 C8 22 6 20 6 16 Z")
-    discard StencilsBpmnTask("bpmn2-task-rule", i18n.Tr("Business Rule Task"), "task decision rule table dmn activity").Fill(StencilKitRect(6.0, 7.0, 22.0, 16.0)).Shade(StencilKitRect(6.0, 7.0, 22.0, 5.0)).Line("M6 17 H28 M12 12 V23")
-    discard StencilsBpmnTask("bpmn2-task-loop", i18n.Tr("Loop Task"), "task loop repeat standard loop").Line(StencilKitArc(60.0, 68.0, 6.0, 6.0, -60.0, 220.0)).Line("M53 61 L55 67 L50 69")
-    discard StencilsBpmnTask("bpmn2-task-mi-parallel", i18n.Tr("Multi-Instance Task, Parallel"), "task multi instance parallel").Line("M55 62 V74 M60 62 V74 M65 62 V74")
-    discard StencilsBpmnTask("bpmn2-task-mi-sequential", i18n.Tr("Multi-Instance Task, Sequential"), "task multi instance sequential").Line("M54 62 H66 M54 68 H66 M54 74 H66")
-    discard StencilsBpmnTask("bpmn2-task-compensation", i18n.Tr("Compensation Task"), "task compensation undo").Line(StencilKitPoly(cells.RealsOf([50.0, 68.0, 60.0, 62.0, 60.0, 74.0]), true) + " " + StencilKitPoly(cells.RealsOf([60.0, 68.0, 70.0, 62.0, 70.0, 74.0]), true))
-    discard StencilsShape("bpmn2-subprocess-expanded", i18n.Tr("Expanded Subprocess"), 360.0, 220.0, "subprocess expanded container activity").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 5.0)).Defaults("valign:top;halign:left;bold:1").Label(3.0, 2.0, 94.0, 12.0).AsContainer().PortsBox()
-    discard StencilsShape("bpmn2-event-subprocess", i18n.Tr("Event Subprocess"), 360.0, 220.0, "event subprocess dotted container").Solid(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 5.0), "@fill").Line(StencilKitDashedRect(2.0, 0.0, 96.0, 100.0, 1.5, 1.5)).Defaults("valign:top;halign:left").Label(3.0, 2.0, 94.0, 12.0).AsContainer().PortsBox()
-    discard StencilsShape("bpmn2-transaction", i18n.Tr("Transaction"), 360.0, 220.0, "transaction double border container").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 5.0)).Line(StencilKitRrect(1.5, 2.5, 97.0, 95.0, 4.0)).Defaults("valign:top;halign:left").Label(3.0, 4.0, 94.0, 12.0).AsContainer().PortsBox()
-    discard StencilsShape("bpmn2-call-activity", i18n.Tr("Call Activity"), 120.0, 80.0, "call activity global reusable").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Defaults("stroke-width:4").Label(8.0, 8.0, 104.0, 64.0).PortsBox()
-    discard StencilsShape("bpmn2-call-activity-collapsed", i18n.Tr("Collapsed Call Activity"), 120.0, 80.0, "call activity subprocess collapsed").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Line(StencilKitRect(53.0, 60.0, 14.0, 14.0) + " M56 67 H64 M60 63 V71").Defaults("stroke-width:4").Label(8.0, 8.0, 104.0, 50.0).PortsBox()
-    discard StencilsShape("bpmn2-adhoc-subprocess", i18n.Tr("Ad-Hoc Subprocess"), 120.0, 80.0, "adhoc subprocess tilde").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Line(StencilKitRect(60.0, 60.0, 14.0, 14.0) + " M63 67 H71 M67 63 V71 M42 68 C45 63 48 63 50 67 C52 71 55 71 58 66").Label(8.0, 8.0, 104.0, 50.0).PortsBox()
-    discard StencilsShape("bpmn2-subprocess-loop", i18n.Tr("Looping Subprocess"), 120.0, 80.0, "subprocess loop collapsed").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Line(StencilKitRect(60.0, 60.0, 14.0, 14.0) + " M63 67 H71 M67 63 V71").Line(StencilKitArc(48.0, 67.0, 6.0, 6.0, -60.0, 220.0) + " M41 60 L43 66 L38 68").Label(8.0, 8.0, 104.0, 50.0).PortsBox()
+    discard StencilsBpmnTask("bpmn2-task-user", i18n.TrIn("singularity-draw", "User Task"), "task human person activity").Fill(StencilKitCircle(16.0, 11.0, 5.0)).Fill("M7 26 C7 18 11 16 16 16 C21 16 25 18 25 26 Z")
+    discard StencilsBpmnTask("bpmn2-task-service", i18n.TrIn("singularity-draw", "Service Task"), "task automated system gear activity").Fill(StencilsBpmnGear(15.0, 14.0, 9.0)).Fill(StencilKitCircle(15.0, 14.0, 3.5)).Fill(StencilsBpmnGear(21.0, 20.0, 8.0)).Fill(StencilKitCircle(21.0, 20.0, 3.0))
+    discard StencilsBpmnTask("bpmn2-task-script", i18n.TrIn("singularity-draw", "Script Task"), "task script code activity").Fill("M10 6 H26 C22 11 22 13 26 18 C30 23 26 26 26 26 H10 C14 21 14 19 10 14 C6 9 10 6 10 6 Z").Line("M13 11 H22 M13 16 H23 M14 21 H23")
+    discard StencilsBpmnTask("bpmn2-task-send", i18n.TrIn("singularity-draw", "Send Task"), "task send message activity").Dark(StencilKitRect(7.0, 7.0, 20.0, 14.0)).Ink(StencilKitEnvelopeFlap(7.0, 7.0, 20.0, 14.0), "@fill")
+    discard StencilsBpmnTask("bpmn2-task-receive", i18n.TrIn("singularity-draw", "Receive Task"), "task receive message activity").Fill(StencilKitRect(7.0, 7.0, 20.0, 14.0)).Line(StencilKitEnvelopeFlap(7.0, 7.0, 20.0, 14.0))
+    discard StencilsBpmnTask("bpmn2-task-manual", i18n.TrIn("singularity-draw", "Manual Task"), "task manual hand activity").Fill("M6 16 C6 12 9 10 12 10 H26 C28 10 28 13 26 13 H18 H28 C30 13 30 16 28 16 H19 H28 C30 16 30 19 28 19 H19 H27 C29 19 29 22 27 22 H12 C8 22 6 20 6 16 Z")
+    discard StencilsBpmnTask("bpmn2-task-rule", i18n.TrIn("singularity-draw", "Business Rule Task"), "task decision rule table dmn activity").Fill(StencilKitRect(6.0, 7.0, 22.0, 16.0)).Shade(StencilKitRect(6.0, 7.0, 22.0, 5.0)).Line("M6 17 H28 M12 12 V23")
+    discard StencilsBpmnTask("bpmn2-task-loop", i18n.TrIn("singularity-draw", "Loop Task"), "task loop repeat standard loop").Line(StencilKitArc(60.0, 68.0, 6.0, 6.0, -60.0, 220.0)).Line("M53 61 L55 67 L50 69")
+    discard StencilsBpmnTask("bpmn2-task-mi-parallel", i18n.TrIn("singularity-draw", "Multi-Instance Task, Parallel"), "task multi instance parallel").Line("M55 62 V74 M60 62 V74 M65 62 V74")
+    discard StencilsBpmnTask("bpmn2-task-mi-sequential", i18n.TrIn("singularity-draw", "Multi-Instance Task, Sequential"), "task multi instance sequential").Line("M54 62 H66 M54 68 H66 M54 74 H66")
+    discard StencilsBpmnTask("bpmn2-task-compensation", i18n.TrIn("singularity-draw", "Compensation Task"), "task compensation undo").Line(StencilKitPoly(cells.RealsOf([50.0, 68.0, 60.0, 62.0, 60.0, 74.0]), true) + " " + StencilKitPoly(cells.RealsOf([60.0, 68.0, 70.0, 62.0, 70.0, 74.0]), true))
+    discard StencilsShape("bpmn2-subprocess-expanded", i18n.TrIn("singularity-draw", "Expanded Subprocess"), 360.0, 220.0, "subprocess expanded container activity").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 5.0)).Defaults("valign:top;halign:left;bold:1").Label(3.0, 2.0, 94.0, 12.0).AsContainer().PortsBox()
+    discard StencilsShape("bpmn2-event-subprocess", i18n.TrIn("singularity-draw", "Event Subprocess"), 360.0, 220.0, "event subprocess dotted container").Solid(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 5.0), "@fill").Line(StencilKitDashedRect(2.0, 0.0, 96.0, 100.0, 1.5, 1.5)).Defaults("valign:top;halign:left").Label(3.0, 2.0, 94.0, 12.0).AsContainer().PortsBox()
+    discard StencilsShape("bpmn2-transaction", i18n.TrIn("singularity-draw", "Transaction"), 360.0, 220.0, "transaction double border container").Fill(StencilKitRrect(0.0, 0.0, 100.0, 100.0, 5.0)).Line(StencilKitRrect(1.5, 2.5, 97.0, 95.0, 4.0)).Defaults("valign:top;halign:left").Label(3.0, 4.0, 94.0, 12.0).AsContainer().PortsBox()
+    discard StencilsShape("bpmn2-call-activity", i18n.TrIn("singularity-draw", "Call Activity"), 120.0, 80.0, "call activity global reusable").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Defaults("stroke-width:4").Label(8.0, 8.0, 104.0, 64.0).PortsBox()
+    discard StencilsShape("bpmn2-call-activity-collapsed", i18n.TrIn("singularity-draw", "Collapsed Call Activity"), 120.0, 80.0, "call activity subprocess collapsed").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Line(StencilKitRect(53.0, 60.0, 14.0, 14.0) + " M56 67 H64 M60 63 V71").Defaults("stroke-width:4").Label(8.0, 8.0, 104.0, 50.0).PortsBox()
+    discard StencilsShape("bpmn2-adhoc-subprocess", i18n.TrIn("singularity-draw", "Ad-Hoc Subprocess"), 120.0, 80.0, "adhoc subprocess tilde").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Line(StencilKitRect(60.0, 60.0, 14.0, 14.0) + " M63 67 H71 M67 63 V71 M42 68 C45 63 48 63 50 67 C52 71 55 71 58 66").Label(8.0, 8.0, 104.0, 50.0).PortsBox()
+    discard StencilsShape("bpmn2-subprocess-loop", i18n.TrIn("singularity-draw", "Looping Subprocess"), 120.0, 80.0, "subprocess loop collapsed").Box(120.0, 80.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 80.0, 10.0)).Line(StencilKitRect(60.0, 60.0, 14.0, 14.0) + " M63 67 H71 M67 63 V71").Line(StencilKitArc(48.0, 67.0, 6.0, 6.0, -60.0, 220.0) + " M41 60 L43 66 L38 68").Label(8.0, 8.0, 104.0, 50.0).PortsBox()
 }
 
 fn StencilsBpmnGateways() void {
     const diamond = StencilKitPoly(cells.RealsOf([50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0]), true)
-    discard StencilsShape("bpmn2-gateway-blank", i18n.Tr("Exclusive Gateway (Unmarked)"), 50.0, 50.0, "gateway xor decision blank").Fill(diamond).LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-gateway-complex", i18n.Tr("Complex Gateway"), 50.0, 50.0, "gateway complex asterisk").Fill(diamond).Line("M50 26 V74 M26 50 H74 M33 33 L67 67 M67 33 L33 67").Defaults("stroke-width:2").LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-gateway-event-start", i18n.Tr("Exclusive Event-Based Start Gateway"), 50.0, 50.0, "gateway event instantiate").Fill(diamond).Line(StencilKitCircle(50.0, 50.0, 20.0)).Line(StencilKitRegular(5, 50.0, 51.0, 12.0, 12.0, -90.0)).LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-gateway-event-parallel", i18n.Tr("Parallel Event-Based Gateway"), 50.0, 50.0, "gateway event parallel instantiate").Fill(diamond).Line(StencilKitCircle(50.0, 50.0, 20.0)).Line(StencilKitPoly(cells.RealsOf([46.0, 36.0, 54.0, 36.0, 54.0, 46.0, 64.0, 46.0, 64.0, 54.0, 54.0, 54.0, 54.0, 64.0, 46.0, 64.0, 46.0, 54.0, 36.0, 54.0, 36.0, 46.0, 46.0, 46.0]), true)).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-gateway-blank", i18n.TrIn("singularity-draw", "Exclusive Gateway (Unmarked)"), 50.0, 50.0, "gateway xor decision blank").Fill(diamond).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-gateway-complex", i18n.TrIn("singularity-draw", "Complex Gateway"), 50.0, 50.0, "gateway complex asterisk").Fill(diamond).Line("M50 26 V74 M26 50 H74 M33 33 L67 67 M67 33 L33 67").Defaults("stroke-width:2").LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-gateway-event-start", i18n.TrIn("singularity-draw", "Exclusive Event-Based Start Gateway"), 50.0, 50.0, "gateway event instantiate").Fill(diamond).Line(StencilKitCircle(50.0, 50.0, 20.0)).Line(StencilKitRegular(5, 50.0, 51.0, 12.0, 12.0, -90.0)).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-gateway-event-parallel", i18n.TrIn("singularity-draw", "Parallel Event-Based Gateway"), 50.0, 50.0, "gateway event parallel instantiate").Fill(diamond).Line(StencilKitCircle(50.0, 50.0, 20.0)).Line(StencilKitPoly(cells.RealsOf([46.0, 36.0, 54.0, 36.0, 54.0, 46.0, 64.0, 46.0, 64.0, 54.0, 54.0, 54.0, 54.0, 64.0, 46.0, 64.0, 46.0, 54.0, 36.0, 54.0, 36.0, 46.0, 46.0, 46.0]), true)).LabelBelow().PortsBox()
 }
 
 fn StencilsBpmnDocPage() String {
@@ -293,25 +293,25 @@ fn StencilsBpmnDocPage() String {
 }
 
 fn StencilsBpmnData() void {
-    discard StencilsShape("bpmn2-data-input", i18n.Tr("Data Input"), 40.0, 54.0, "data input parameter").Fill(StencilsBpmnDocPage()).Line("M72 0 V26 H100").Line(StencilKitPoly(cells.RealsOf([8.0, 12.0, 24.0, 12.0, 24.0, 6.0, 36.0, 17.0, 24.0, 28.0, 24.0, 22.0, 8.0, 22.0]), true)).LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-data-output", i18n.Tr("Data Output"), 40.0, 54.0, "data output result").Fill(StencilsBpmnDocPage()).Line("M72 0 V26 H100").Dark(StencilKitPoly(cells.RealsOf([8.0, 12.0, 24.0, 12.0, 24.0, 6.0, 36.0, 17.0, 24.0, 28.0, 24.0, 22.0, 8.0, 22.0]), true)).LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-data-collection", i18n.Tr("Data Collection"), 40.0, 54.0, "data object list collection").Fill(StencilsBpmnDocPage()).Line("M72 0 V26 H100 M40 76 V94 M50 76 V94 M60 76 V94").LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-message", i18n.Tr("Message"), 50.0, 34.0, "message envelope initiating").Fill(StencilKitEnvelopeBody(0.0, 0.0, 100.0, 100.0)).Line(StencilKitEnvelopeFlap(0.0, 0.0, 100.0, 100.0)).LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-message-reply", i18n.Tr("Non-Initiating Message"), 50.0, 34.0, "message envelope reply non initiating").Shade(StencilKitEnvelopeBody(0.0, 0.0, 100.0, 100.0)).Line(StencilKitEnvelopeFlap(0.0, 0.0, 100.0, 100.0)).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-data-input", i18n.TrIn("singularity-draw", "Data Input"), 40.0, 54.0, "data input parameter").Fill(StencilsBpmnDocPage()).Line("M72 0 V26 H100").Line(StencilKitPoly(cells.RealsOf([8.0, 12.0, 24.0, 12.0, 24.0, 6.0, 36.0, 17.0, 24.0, 28.0, 24.0, 22.0, 8.0, 22.0]), true)).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-data-output", i18n.TrIn("singularity-draw", "Data Output"), 40.0, 54.0, "data output result").Fill(StencilsBpmnDocPage()).Line("M72 0 V26 H100").Dark(StencilKitPoly(cells.RealsOf([8.0, 12.0, 24.0, 12.0, 24.0, 6.0, 36.0, 17.0, 24.0, 28.0, 24.0, 22.0, 8.0, 22.0]), true)).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-data-collection", i18n.TrIn("singularity-draw", "Data Collection"), 40.0, 54.0, "data object list collection").Fill(StencilsBpmnDocPage()).Line("M72 0 V26 H100 M40 76 V94 M50 76 V94 M60 76 V94").LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-message", i18n.TrIn("singularity-draw", "Message"), 50.0, 34.0, "message envelope initiating").Fill(StencilKitEnvelopeBody(0.0, 0.0, 100.0, 100.0)).Line(StencilKitEnvelopeFlap(0.0, 0.0, 100.0, 100.0)).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-message-reply", i18n.TrIn("singularity-draw", "Non-Initiating Message"), 50.0, 34.0, "message envelope reply non initiating").Shade(StencilKitEnvelopeBody(0.0, 0.0, 100.0, 100.0)).Line(StencilKitEnvelopeFlap(0.0, 0.0, 100.0, 100.0)).LabelBelow().PortsBox()
 }
 
 fn StencilsBpmnPools() void {
-    discard StencilsShape("bpmn2-pool-v", i18n.Tr("Vertical Pool"), 240.0, 520.0, "pool participant vertical swimlane").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Shade(StencilKitRect(0.0, 0.0, 100.0, 6.0)).Defaults("bold:1;valign:top").Text(i18n.Tr("Pool")).Label(2.0, 0.0, 96.0, 6.0).AsContainer().PortsBox()
-    discard StencilsShape("bpmn2-lane-h", i18n.Tr("Lane"), 560.0, 140.0, "lane swimlane role horizontal").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M5 0 V100").Defaults("valign:top;halign:left").Text(i18n.Tr("Lane")).Label(6.0, 3.0, 60.0, 22.0).AsContainer().PortsBox()
-    discard StencilsShape("bpmn2-lane-v", i18n.Tr("Vertical Lane"), 200.0, 480.0, "lane swimlane role vertical").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M0 6 H100").Text(i18n.Tr("Lane")).Label(2.0, 0.0, 96.0, 6.0).AsContainer().PortsBox()
-    discard StencilsShape("bpmn2-pool-collapsed", i18n.Tr("Collapsed Pool"), 500.0, 60.0, "black box pool participant").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("bold:1").Text(i18n.Tr("Participant")).PortsBox()
+    discard StencilsShape("bpmn2-pool-v", i18n.TrIn("singularity-draw", "Vertical Pool"), 240.0, 520.0, "pool participant vertical swimlane").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Shade(StencilKitRect(0.0, 0.0, 100.0, 6.0)).Defaults("bold:1;valign:top").Text(i18n.TrIn("singularity-draw", "Pool")).Label(2.0, 0.0, 96.0, 6.0).AsContainer().PortsBox()
+    discard StencilsShape("bpmn2-lane-h", i18n.TrIn("singularity-draw", "Lane"), 560.0, 140.0, "lane swimlane role horizontal").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M5 0 V100").Defaults("valign:top;halign:left").Text(i18n.TrIn("singularity-draw", "Lane")).Label(6.0, 3.0, 60.0, 22.0).AsContainer().PortsBox()
+    discard StencilsShape("bpmn2-lane-v", i18n.TrIn("singularity-draw", "Vertical Lane"), 200.0, 480.0, "lane swimlane role vertical").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Line("M0 6 H100").Text(i18n.TrIn("singularity-draw", "Lane")).Label(2.0, 0.0, 96.0, 6.0).AsContainer().PortsBox()
+    discard StencilsShape("bpmn2-pool-collapsed", i18n.TrIn("singularity-draw", "Collapsed Pool"), 500.0, 60.0, "black box pool participant").Fill(StencilKitRect(0.0, 0.0, 100.0, 100.0)).Defaults("bold:1").Text(i18n.TrIn("singularity-draw", "Participant")).PortsBox()
 }
 
 fn StencilsBpmnChoreography() void {
-    discard StencilsShape("bpmn2-choreo-task", i18n.Tr("Choreography Task"), 120.0, 100.0, "choreography interaction participants").Box(120.0, 100.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 100.0, 10.0)).Shade("M0 22 V10 A10 10 0 0 1 10 0 H110 A10 10 0 0 1 120 10 V22 Z").Shade("M0 78 V90 A10 10 0 0 0 10 100 H110 A10 10 0 0 0 120 90 V78 Z").Label(6.0, 24.0, 108.0, 52.0).PortsBox()
-    discard StencilsShape("bpmn2-choreo-subprocess", i18n.Tr("Choreography Subprocess"), 120.0, 100.0, "choreography subprocess participants").Box(120.0, 100.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 100.0, 10.0)).Shade("M0 22 V10 A10 10 0 0 1 10 0 H110 A10 10 0 0 1 120 10 V22 Z").Shade("M0 78 V90 A10 10 0 0 0 10 100 H110 A10 10 0 0 0 120 90 V78 Z").Line(StencilKitRect(53.0, 62.0, 14.0, 14.0) + " M56 69 H64 M60 65 V73").Label(6.0, 24.0, 108.0, 36.0).PortsBox()
+    discard StencilsShape("bpmn2-choreo-task", i18n.TrIn("singularity-draw", "Choreography Task"), 120.0, 100.0, "choreography interaction participants").Box(120.0, 100.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 100.0, 10.0)).Shade("M0 22 V10 A10 10 0 0 1 10 0 H110 A10 10 0 0 1 120 10 V22 Z").Shade("M0 78 V90 A10 10 0 0 0 10 100 H110 A10 10 0 0 0 120 90 V78 Z").Label(6.0, 24.0, 108.0, 52.0).PortsBox()
+    discard StencilsShape("bpmn2-choreo-subprocess", i18n.TrIn("singularity-draw", "Choreography Subprocess"), 120.0, 100.0, "choreography subprocess participants").Box(120.0, 100.0).Fill(StencilKitRrect(0.0, 0.0, 120.0, 100.0, 10.0)).Shade("M0 22 V10 A10 10 0 0 1 10 0 H110 A10 10 0 0 1 120 10 V22 Z").Shade("M0 78 V90 A10 10 0 0 0 10 100 H110 A10 10 0 0 0 120 90 V78 Z").Line(StencilKitRect(53.0, 62.0, 14.0, 14.0) + " M56 69 H64 M60 65 V73").Label(6.0, 24.0, 108.0, 36.0).PortsBox()
     const hex = StencilKitPoly(cells.RealsOf([25.0, 0.0, 75.0, 0.0, 100.0, 50.0, 75.0, 100.0, 25.0, 100.0, 0.0, 50.0]), true)
-    discard StencilsShape("bpmn2-conversation", i18n.Tr("Conversation"), 50.0, 44.0, "conversation hexagon message exchange").Fill(hex).LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-call-conversation", i18n.Tr("Call Conversation"), 50.0, 44.0, "conversation call global").Fill(hex).Defaults("stroke-width:4").LabelBelow().PortsBox()
-    discard StencilsShape("bpmn2-subconversation", i18n.Tr("Sub-Conversation"), 50.0, 44.0, "conversation sub collapsed").Fill(hex).Line(StencilKitRect(38.0, 66.0, 24.0, 26.0) + " M43 79 H57 M50 71 V87").LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-conversation", i18n.TrIn("singularity-draw", "Conversation"), 50.0, 44.0, "conversation hexagon message exchange").Fill(hex).LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-call-conversation", i18n.TrIn("singularity-draw", "Call Conversation"), 50.0, 44.0, "conversation call global").Fill(hex).Defaults("stroke-width:4").LabelBelow().PortsBox()
+    discard StencilsShape("bpmn2-subconversation", i18n.TrIn("singularity-draw", "Sub-Conversation"), 50.0, 44.0, "conversation sub collapsed").Fill(hex).Line(StencilKitRect(38.0, 66.0, 24.0, 26.0) + " M43 79 H57 M50 71 V87").LabelBelow().PortsBox()
 }

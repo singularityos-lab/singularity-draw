@@ -78,7 +78,7 @@ fn ExportPng(page Page, path String, area Rect, scale f64, transparent bool, onl
     const surf = ExportRenderArea(page, area, scale, transparent, only)
     const status = drawing.StatusOf(surf.WritePng(path))
     if status != 0 {
-        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Couldn't write the image.")))
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-draw", "Couldn't write the image.")))
     }
     .Ok(true)
 }
@@ -159,7 +159,7 @@ fn ExportPdf(doc Document, path String, allPages bool, fitContent bool) Result<b
     if !surf.IsNull() {
         surf.Surface().Finish()
         if surf.Surface().Status() != 0 {
-            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Couldn't write the PDF.")))
+            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.TrIn("singularity-draw", "Couldn't write the PDF.")))
         }
     }
     .Ok(true)

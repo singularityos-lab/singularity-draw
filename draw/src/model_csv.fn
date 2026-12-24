@@ -179,7 +179,7 @@ fn CsvTableParse(raw String, hasHeader bool) CsvTable {
     } else {
         var k = 0
         while k < cleaned.At(0).Size() {
-            t.Header().Add(i18n.Fill1(i18n.Tr("Column %d"), format.I32(k + 1)))
+            t.Header().Add(i18n.Fill1(i18n.TrIn("singularity-draw", "Column %d"), format.I32(k + 1)))
             k += 1
         }
         t.Rows().AddAll(cleaned)
@@ -321,7 +321,7 @@ fn DataImportToCsv(items cells.List<Item>) String {
         }
     }
     const sb = cells.NewWriter()
-    sb.Append(DataImportQuote(i18n.Tr("Text")))
+    sb.Append(DataImportQuote(i18n.TrIn("singularity-draw", "Text")))
     for k in keys.Items() {
         sb.AppendChar(44)
         sb.Append(DataImportQuote(k))

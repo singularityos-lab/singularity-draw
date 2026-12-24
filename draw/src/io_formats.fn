@@ -283,7 +283,7 @@ fn FormatsLoadData(data values.Octets, path String) Result<Document, values.Faul
             doc = got.Clone()
         }
         _: {
-            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.Tr("This file type is not supported.")))
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.TrIn("singularity-draw", "This file type is not supported.")))
         }
     }
     doc.SyncIds()

@@ -108,7 +108,7 @@ fn VsdParse(data values.Octets) Result<VsdModel, values.Fault> {
     const cfb = got.Clone()
     const stream = cfb.Read("VisioDocument")
     if stream.IsNull() || stream.Size() < 0x40 {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a Visio drawing.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a Visio drawing.")))
     }
     const parser = NewVsdParser(stream)
     const done = parser.Parse() else fault { return .Err(fault) }
@@ -1597,7 +1597,7 @@ struct VsdParser implements cells.Handle<VsdParser> {
                 if v >= 1 && v <= 5 {
                     self.SetVersion(5)
                 } else {
-                    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.Tr("This version of Visio drawings is not supported.")))
+                    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.TrIn("singularity-draw", "This version of Visio drawings is not supported.")))
                 }
             }
         }
@@ -1608,7 +1608,7 @@ struct VsdParser implements cells.Handle<VsdParser> {
         const compressed = (ptr.Format() & 2) == 2
         const trailer = NewVsdBuf(self.Decompress(ptr.Offset(), ptr.Length(), compressed))
         if trailer.Length() == 0 {
-            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This Visio drawing is damaged.")))
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This Visio drawing is damaged.")))
         }
         self.HandleStreams(trailer, 0x14, 4 if compressed else 0, 0)
         self.LevelChange(0)
@@ -3380,7 +3380,7 @@ fn VdxParserParse(text String) Result<VsdModel, values.Fault> {
     const x = got
     const root = x.Root()
     if root.Name() != "VisioDocument" {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a Visio drawing.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a Visio drawing.")))
     }
     const p = NewVdxParser()
     p.Read(root)
@@ -3495,7 +3495,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
             values.ValueOr<Page>(map.Get(vp2.IdValue()), NoPage()).SetBackPage(bg.IdValue())
         }
         if doc.Pages().Size() == 0 {
-            const p = NewPage(i18n.Tr("Page 1"))
+            const p = NewPage(i18n.TrIn("singularity-draw", "Page 1"))
             p.SetIdValue("page1")
             doc.Pages().Add(p.Clone())
         }
@@ -3529,13 +3529,13 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
                 }
             }
             if list.Size() == 0 continue
-            const master = StencilMasterFromItems(mp.Name() if mp.Name() != "" else i18n.Fill1(i18n.Tr("Master %d"), format.I32(n)), list)
+            const master = StencilMasterFromItems(mp.Name() if mp.Name() != "" else i18n.Fill1(i18n.TrIn("singularity-draw", "Master %d"), format.I32(n)), list)
             master.SetIdValue(st.NewMasterId())
             master.SetKeywords(values.Down(mp.Name()))
             st.Masters().Add(master.Clone())
         }
         if st.Masters().Size() == 0 {
-            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This file has no masters.")))
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This file has no masters.")))
         }
         return .Ok(st)
     }
@@ -3543,7 +3543,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
     fn BuildPage(self, vp VsdPage, id String) Page {
         var pageName = vp.Name()
         if pageName == "" {
-            pageName = i18n.Fill1(i18n.Tr("Background %d"), format.I32(self.PageNo())) if vp.Background() else i18n.Fill1(i18n.Tr("Page %d"), format.I32(self.PageNo()))
+            pageName = i18n.Fill1(i18n.TrIn("singularity-draw", "Background %d"), format.I32(self.PageNo())) if vp.Background() else i18n.Fill1(i18n.TrIn("singularity-draw", "Page %d"), format.I32(self.PageNo()))
         }
         const page = NewPage(pageName)
         page.SetIdValue(strings.Copy(id))
@@ -3559,7 +3559,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
             page.Layers().Clear()
             var i = 0
             for vl in vp.Layers().Items() {
-                const l = NewLayer("layer" + format.I32(i + 1), vl.Name() if vl.Name() != "" else i18n.Fill1(i18n.Tr("Layer %d"), format.I32(i + 1)))
+                const l = NewLayer("layer" + format.I32(i + 1), vl.Name() if vl.Name() != "" else i18n.Fill1(i18n.TrIn("singularity-draw", "Layer %d"), format.I32(i + 1)))
                 l.SetVisible(vl.Visible())
                 l.SetPrintable(vl.Printable())
                 page.Layers().Add(l.Clone())

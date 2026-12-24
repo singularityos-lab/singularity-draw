@@ -564,7 +564,7 @@ struct Document implements cells.Handle<Document> {
 
     fn AddPage(self, index i32, name Option<String>) Page {
         var index2 = index
-        const p = NewPage(cells.Or(name, i18n.Fill1(i18n.Tr("Page %d"), format.I32(self.Pages().Size() + 1))))
+        const p = NewPage(cells.Or(name, i18n.Fill1(i18n.TrIn("singularity-draw", "Page %d"), format.I32(self.Pages().Size() + 1))))
         p.SetIdValue(self.NewPageId())
         const cur = self.Page()
         p.SetWidth(cur.Width())
@@ -596,7 +596,7 @@ struct Document implements cells.Handle<Document> {
     fn DuplicatePage(self, src Page) Page {
         const p = src.Duplicate()
         p.SetIdValue(self.NewPageId())
-        p.SetName(i18n.Fill1(i18n.Tr("%s (Copy)"), src.Name()))
+        p.SetName(i18n.Fill1(i18n.TrIn("singularity-draw", "%s (Copy)"), src.Name()))
         const map = cells.TextTable()
         for it in p.AllItems().Items() {
             const nid = self.NewId("s")
@@ -1255,7 +1255,7 @@ fn freshDocument() Document {
 
 fn NewDocument() Document {
     const made = freshDocument()
-    const p = NewPage(i18n.Tr("Page 1"))
+    const p = NewPage(i18n.TrIn("singularity-draw", "Page 1"))
     p.SetIdValue("page1")
     made.Pages().Add(p.Clone())
     made

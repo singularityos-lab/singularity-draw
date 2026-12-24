@@ -406,7 +406,7 @@ fn NativeFormatParseDocument(text String) Result<Document, values.Fault> {
     doc.SetValidationRules(AttrOr(root, "validation", "", .None))
     const tn = Child(root, "theme-def", .None)
     if !tn.IsNull() {
-        const t = NewTheme("file", AttrOr(tn, "name", i18n.Tr("Drawing Theme"), .None))
+        const t = NewTheme("file", AttrOr(tn, "name", i18n.TrIn("singularity-draw", "Drawing Theme"), .None))
         t.SetDark(AttrOr(tn, "dark", t.Dark(), .None))
         t.SetLight(AttrOr(tn, "light", t.Light(), .None))
         t.SetLine(AttrOr(tn, "line", t.Line(), .None))
@@ -523,7 +523,7 @@ fn NativeFormatParseDocument(text String) Result<Document, values.Fault> {
         doc.Pages().Add(p.Clone())
     }
     if doc.Pages().Size() == 0 {
-        doc.Pages().Add(NewPage(i18n.Tr("Page 1")))
+        doc.Pages().Add(NewPage(i18n.TrIn("singularity-draw", "Page 1")))
     }
     doc.SetPageIndex(numeric.ClampInt(numeric.ParseInt(AttrOr(root, "page-index", "0", .None)), 0, doc.Pages().Size() - 1))
     doc.SyncIds()

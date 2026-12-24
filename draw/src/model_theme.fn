@@ -31,25 +31,25 @@ methods QuickStyle {
     fn Label(self) String {
         match self {
             Subtle: {
-                return i18n.Tr("Subtle")
+                return i18n.TrIn("singularity-draw", "Subtle")
             }
             Refined: {
-                return i18n.Tr("Refined")
+                return i18n.TrIn("singularity-draw", "Refined")
             }
             Balanced: {
-                return i18n.Tr("Balanced")
+                return i18n.TrIn("singularity-draw", "Balanced")
             }
             Moderate: {
-                return i18n.Tr("Moderate")
+                return i18n.TrIn("singularity-draw", "Moderate")
             }
             Focused: {
-                return i18n.Tr("Focused")
+                return i18n.TrIn("singularity-draw", "Focused")
             }
             Intense: {
-                return i18n.Tr("Intense")
+                return i18n.TrIn("singularity-draw", "Intense")
             }
             _: {
-                return i18n.Tr("Outline")
+                return i18n.TrIn("singularity-draw", "Outline")
             }
         }
     }
@@ -338,7 +338,7 @@ fn SetThemeAll(fresh cells.List<Theme>) void {
 }
 
 fn ThemeVariantLabels() cells.List<String> {
-    return cells.TextsOf([i18n.Tr("Standard"), i18n.Tr("Shifted"), i18n.Tr("Soft"), i18n.Tr("Dark")])
+    return cells.TextsOf([i18n.TrIn("singularity-draw", "Standard"), i18n.TrIn("singularity-draw", "Shifted"), i18n.TrIn("singularity-draw", "Soft"), i18n.TrIn("singularity-draw", "Dark")])
 }
 
 fn ThemeShade(c String, t f64) String {
@@ -359,18 +359,18 @@ fn ThemeMake(id String, name String, dark String, line String, accents cells.Lis
 fn ThemeBuiltin() cells.List<Theme> {
     if !ThemeAll().IsNull() return ThemeAll()
     const l = cells.Handles<Theme>()
-    l.Add(ThemeMake("classic", i18n.Tr("Classic"), "#1e2a36", "#4a5561", cells.TextsOf(["#3a6ea5", "#e07b39", "#5b9a4b", "#c44d58", "#8a63c9", "#2a9d8f"]), "Sans", 0))
-    l.Add(ThemeMake("harbor", i18n.Tr("Harbor"), "#173042", "#3f5a6b", cells.TextsOf(["#1f6f8b", "#e6a400", "#0e9aa7", "#99a8b2", "#3da4ab", "#d1603d"]), "Sans", 1))
-    l.Add(ThemeMake("meadow", i18n.Tr("Meadow"), "#23351f", "#4f6448", cells.TextsOf(["#4c9a2a", "#a4c639", "#2e7d32", "#c5a100", "#6d8b3a", "#7fb685"]), "Sans", 0))
-    l.Add(ThemeMake("sunset", i18n.Tr("Sunset"), "#3a1f2b", "#6b4453", cells.TextsOf(["#e4572e", "#f3a712", "#a8201a", "#76323f", "#ec9a29", "#5e2b50"]), "Serif", 2))
-    l.Add(ThemeMake("graphite", i18n.Tr("Graphite"), "#1c1c1c", "#555555", cells.TextsOf(["#4d4d4d", "#7a7a7a", "#2b7bb9", "#a0a0a0", "#333333", "#e0a800"]), "Sans", 0))
-    l.Add(ThemeMake("orchid", i18n.Tr("Orchid"), "#2d1b36", "#5d4a6b", cells.TextsOf(["#8e44ad", "#d35d9b", "#5b3a8f", "#e384b7", "#b085f5", "#6c5b7b"]), "Sans", 1))
-    l.Add(ThemeMake("citrus", i18n.Tr("Citrus"), "#2b2a14", "#5c5a33", cells.TextsOf(["#e3b505", "#7cb518", "#f08a24", "#fb6107", "#5c8001", "#c9a227"]), "Sans", 2))
-    l.Add(ThemeMake("ocean", i18n.Tr("Ocean"), "#0b2239", "#34506b", cells.TextsOf(["#006494", "#13293d", "#1b98e0", "#247ba0", "#00a6a6", "#5bc0eb"]), "Sans", 1))
-    l.Add(ThemeMake("retro", i18n.Tr("Retro"), "#2e2a24", "#6d6457", cells.TextsOf(["#d9822b", "#3d7068", "#b56b45", "#8f8f45", "#43a2a4", "#a64942"]), "Serif", 0))
-    l.Add(ThemeMake("nordic", i18n.Tr("Nordic"), "#2e3440", "#4c566a", cells.TextsOf(["#5e81ac", "#88c0d0", "#a3be8c", "#bf616a", "#b48ead", "#d08770"]), "Sans", 0))
-    l.Add(ThemeMake("ember", i18n.Tr("Ember"), "#2a1414", "#5a3a3a", cells.TextsOf(["#b3261e", "#e25822", "#f2a541", "#7d1d1d", "#c9563c", "#8c4a2f"]), "Sans", 2))
-    l.Add(ThemeMake("blueprint", i18n.Tr("Blueprint"), "#0d2c54", "#2a4f7f", cells.TextsOf(["#1d4e89", "#00b2ca", "#7dcfb6", "#f79256", "#2e86ab", "#4a6fa5"]), "Monospace", 0))
+    l.Add(ThemeMake("classic", i18n.TrIn("singularity-draw", "Classic"), "#1e2a36", "#4a5561", cells.TextsOf(["#3a6ea5", "#e07b39", "#5b9a4b", "#c44d58", "#8a63c9", "#2a9d8f"]), "Sans", 0))
+    l.Add(ThemeMake("harbor", i18n.TrIn("singularity-draw", "Harbor"), "#173042", "#3f5a6b", cells.TextsOf(["#1f6f8b", "#e6a400", "#0e9aa7", "#99a8b2", "#3da4ab", "#d1603d"]), "Sans", 1))
+    l.Add(ThemeMake("meadow", i18n.TrIn("singularity-draw", "Meadow"), "#23351f", "#4f6448", cells.TextsOf(["#4c9a2a", "#a4c639", "#2e7d32", "#c5a100", "#6d8b3a", "#7fb685"]), "Sans", 0))
+    l.Add(ThemeMake("sunset", i18n.TrIn("singularity-draw", "Sunset"), "#3a1f2b", "#6b4453", cells.TextsOf(["#e4572e", "#f3a712", "#a8201a", "#76323f", "#ec9a29", "#5e2b50"]), "Serif", 2))
+    l.Add(ThemeMake("graphite", i18n.TrIn("singularity-draw", "Graphite"), "#1c1c1c", "#555555", cells.TextsOf(["#4d4d4d", "#7a7a7a", "#2b7bb9", "#a0a0a0", "#333333", "#e0a800"]), "Sans", 0))
+    l.Add(ThemeMake("orchid", i18n.TrIn("singularity-draw", "Orchid"), "#2d1b36", "#5d4a6b", cells.TextsOf(["#8e44ad", "#d35d9b", "#5b3a8f", "#e384b7", "#b085f5", "#6c5b7b"]), "Sans", 1))
+    l.Add(ThemeMake("citrus", i18n.TrIn("singularity-draw", "Citrus"), "#2b2a14", "#5c5a33", cells.TextsOf(["#e3b505", "#7cb518", "#f08a24", "#fb6107", "#5c8001", "#c9a227"]), "Sans", 2))
+    l.Add(ThemeMake("ocean", i18n.TrIn("singularity-draw", "Ocean"), "#0b2239", "#34506b", cells.TextsOf(["#006494", "#13293d", "#1b98e0", "#247ba0", "#00a6a6", "#5bc0eb"]), "Sans", 1))
+    l.Add(ThemeMake("retro", i18n.TrIn("singularity-draw", "Retro"), "#2e2a24", "#6d6457", cells.TextsOf(["#d9822b", "#3d7068", "#b56b45", "#8f8f45", "#43a2a4", "#a64942"]), "Serif", 0))
+    l.Add(ThemeMake("nordic", i18n.TrIn("singularity-draw", "Nordic"), "#2e3440", "#4c566a", cells.TextsOf(["#5e81ac", "#88c0d0", "#a3be8c", "#bf616a", "#b48ead", "#d08770"]), "Sans", 0))
+    l.Add(ThemeMake("ember", i18n.TrIn("singularity-draw", "Ember"), "#2a1414", "#5a3a3a", cells.TextsOf(["#b3261e", "#e25822", "#f2a541", "#7d1d1d", "#c9563c", "#8c4a2f"]), "Sans", 2))
+    l.Add(ThemeMake("blueprint", i18n.TrIn("singularity-draw", "Blueprint"), "#0d2c54", "#2a4f7f", cells.TextsOf(["#1d4e89", "#00b2ca", "#7dcfb6", "#f79256", "#2e86ab", "#4a6fa5"]), "Monospace", 0))
     SetThemeAll(l.Clone())
     return l
 }

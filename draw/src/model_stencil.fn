@@ -710,15 +710,15 @@ fn UserStencilParse(text String) Result<UserStencil, values.Fault> {
     const doc = got
     const root = doc.Root()
     if root.IsNull() || root.Name() != "sdstencil" {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a stencil.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a stencil.")))
     }
     const st = NewUserStencil()
     st.SetIdValue(AttrOr(root, "id", "", .None))
-    st.SetName(AttrOr(root, "name", i18n.Tr("Stencil"), .None))
+    st.SetName(AttrOr(root, "name", i18n.TrIn("singularity-draw", "Stencil"), .None))
     for mn in Children(root, .Some("master"), .None).Items() {
         const m = NewStencilMaster()
         m.SetIdValue(AttrOr(mn, "id", st.NewMasterId(), .None))
-        m.SetName(AttrOr(mn, "name", i18n.Tr("Master"), .None))
+        m.SetName(AttrOr(mn, "name", i18n.TrIn("singularity-draw", "Master"), .None))
         m.SetKeywords(AttrOr(mn, "keywords", "", .None))
         m.SetW(AttrDouble(mn, "w", 100.0, .None))
         m.SetH(AttrDouble(mn, "h", 60.0, .None))
@@ -858,7 +858,7 @@ fn UserStencilsMyShapes() UserStencil {
     if !s.IsNull() return s
     s = NewUserStencil()
     s.SetIdValue(UserStencilsMyShapesValue())
-    s.SetName(i18n.Tr("Favorites"))
+    s.SetName(i18n.TrIn("singularity-draw", "Favorites"))
     UserStencilsStencils().Insert(0, s.Clone())
     return s
 }
@@ -949,7 +949,7 @@ fn UserStencilsImportFile(path String) Result<UserStencil, values.Fault> {
 
 fn UserStencilsImportSvgFiles(paths cells.List<String>) Result<UserStencil, values.Fault> {
     const folder = values.BaseName(values.DirectoryName(paths.At(0))) if paths.Size() > 0 else ""
-    const got = StencilImportFromSvgFiles(paths, strings.Copy(folder) if folder != "" && folder != "." else i18n.Tr("Imported Shapes")) else fault { return .Err(fault) }
+    const got = StencilImportFromSvgFiles(paths, strings.Copy(folder) if folder != "" && folder != "." else i18n.TrIn("singularity-draw", "Imported Shapes")) else fault { return .Err(fault) }
     const st = got.Clone()
     st.SetIdValue(UserStencilsUniqueId(st.Name()))
     st.SetPath("")
@@ -1063,7 +1063,7 @@ fn StencilImportJsonText(text String) Result<String, values.Fault> {
     const b = cells.IndexOf(text, ">", a)
     const e = values.LastIndexOf(text, "</mxlibrary>", 0)
     if b < 0 || e < 0 || e <= b {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a draw.io library.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a draw.io library.")))
     }
     return .Ok(cells.Strip(DrawioDecodeEntities(cells.Substring(text, b + 1, e - b - 1))))
 }
@@ -1074,7 +1074,7 @@ fn StencilImportLoadMxlibrary(text String) Result<UserStencil, values.Fault> {
     const got = parser.LoadFromData(held) else fault { return .Err(fault) }
     const root = parser.GetRoot()
     if root.IsNull() || root.GetNodeType() != jsondoc.NodeType.Array {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a draw.io library.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a draw.io library.")))
     }
     const st = NewUserStencil()
     var n = 0
@@ -1084,7 +1084,7 @@ fn StencilImportLoadMxlibrary(text String) Result<UserStencil, values.Fault> {
         n += 1
         var title = o.GetStringMember("title") if o.HasMember("title") else ""
         if title == "" {
-            title = i18n.Fill1(i18n.Tr("Shape %d"), format.I32(n))
+            title = i18n.Fill1(i18n.TrIn("singularity-draw", "Shape %d"), format.I32(n))
         }
         const items = cells.Handles<Item>()
         if o.HasMember("xml") {
@@ -1138,7 +1138,7 @@ fn StencilImportLoadMxlibrary(text String) Result<UserStencil, values.Fault> {
         st.Masters().Add(m.Clone())
     }
     if st.Masters().Size() == 0 {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("The library has no shapes.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "The library has no shapes.")))
     }
     return .Ok(st)
 }
@@ -1165,7 +1165,7 @@ fn StencilImportFromSvgFiles(paths cells.List<String>, name String) Result<UserS
         st.Masters().Add(m.Clone())
     }
     if st.Masters().Size() == 0 {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("None of the files has shapes.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "None of the files has shapes.")))
     }
     return .Ok(st)
 }
@@ -1184,7 +1184,7 @@ fn StencilImportLoad(data values.Octets, path String) Result<UserStencil, values
         const got = VsdLoadStencil(data) else fault { return .Err(fault) }
         return .Ok(got.Clone())
     }
-    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.Tr("This stencil type is not supported.")))
+    return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.UNSUPPORTED", i18n.TrIn("singularity-draw", "This stencil type is not supported.")))
 }
 
 fn General() String { "general" }
@@ -1206,15 +1206,15 @@ fn Schedule() String { "schedule" }
 fn Custom() String { "custom" }
 
 fn Label(id String) String {
-    if id == Business() return i18n.Tr("Business")
-    if id == Software() return i18n.Tr("Software and Database")
-    if id == Network() return i18n.Tr("Network")
-    if id == Cloud() return i18n.Tr("Cloud")
-    if id == Engineering() return i18n.Tr("Engineering")
-    if id == Plans() return i18n.Tr("Maps and Floor Plans")
-    if id == Schedule() return i18n.Tr("Schedule")
-    if id == Custom() return i18n.Tr("My Shapes")
-    return i18n.Tr("General")
+    if id == Business() return i18n.TrIn("singularity-draw", "Business")
+    if id == Software() return i18n.TrIn("singularity-draw", "Software and Database")
+    if id == Network() return i18n.TrIn("singularity-draw", "Network")
+    if id == Cloud() return i18n.TrIn("singularity-draw", "Cloud")
+    if id == Engineering() return i18n.TrIn("singularity-draw", "Engineering")
+    if id == Plans() return i18n.TrIn("singularity-draw", "Maps and Floor Plans")
+    if id == Schedule() return i18n.TrIn("singularity-draw", "Schedule")
+    if id == Custom() return i18n.TrIn("singularity-draw", "My Shapes")
+    return i18n.TrIn("singularity-draw", "General")
 }
 
 fn Order() cells.List<String> {

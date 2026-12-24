@@ -348,7 +348,7 @@ fn ThreeWayMergeMergePage(bp Page, op Page, tp Page, policy ConflictPolicy, r Sy
                         }
                         copy.MoveBy(24.0, 24.0)
                         if copy.Name() == "" {
-                            copy.SetName(i18n.Tr("Online version"))
+                            copy.SetName(i18n.TrIn("singularity-draw", "Online version"))
                         }
                         op.Items().Add(copy.Clone())
                         r.SetAdded(r.Added() + 1)

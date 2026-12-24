@@ -80,9 +80,9 @@ fn StencilsBusinessExtraWedge(cx f64, cy f64, ro f64, ri f64, a1 f64, a2 f64) St
 }
 
 fn StencilsBusinessExtraRegisterDiagrams() void {
-    StencilsCategory("business-diagrams", i18n.Tr("Business Diagrams"), "draw-shapes-symbolic", Business())
+    StencilsCategory("business-diagrams", i18n.TrIn("singularity-draw", "Business Diagrams"), "draw-shapes-symbolic", Business())
     for k in range(2, 4 + 1, 1) {
-        const d = StencilsBusinessExtraDiagram("biz-venn-" + format.I32(k), i18n.Fill1(i18n.Tr("Venn Diagram, %d Sets"), format.I32(k)), 200.0, 180.0, "venn overlap sets intersection")
+        const d = StencilsBusinessExtraDiagram("biz-venn-" + format.I32(k), i18n.Fill1(i18n.TrIn("singularity-draw", "Venn Diagram, %d Sets"), format.I32(k)), 200.0, 180.0, "venn overlap sets intersection")
         const r = 30.0 if k == 2 else 28.0
         for i in range(0, k, 1) {
             const ang = (-90.0 + f64.From(i) * 360.0 / f64.From(k)) * numeric.Pi() / 180.0
@@ -100,8 +100,8 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
         }
     }
     for k in range(3, 6 + 1, 1) {
-        const d = StencilsBusinessExtraDiagram("biz-pyramid-" + format.I32(k), i18n.Fill1(i18n.Tr("Pyramid, %d Levels"), format.I32(k)), 200.0, 180.0, "pyramid hierarchy levels")
-        const inv = StencilsBusinessExtraDiagram("biz-pyramid-inverted-" + format.I32(k), i18n.Fill1(i18n.Tr("Inverted Pyramid, %d Levels"), format.I32(k)), 200.0, 180.0, "inverted pyramid funnel levels")
+        const d = StencilsBusinessExtraDiagram("biz-pyramid-" + format.I32(k), i18n.Fill1(i18n.TrIn("singularity-draw", "Pyramid, %d Levels"), format.I32(k)), 200.0, 180.0, "pyramid hierarchy levels")
+        const inv = StencilsBusinessExtraDiagram("biz-pyramid-inverted-" + format.I32(k), i18n.Fill1(i18n.TrIn("singularity-draw", "Inverted Pyramid, %d Levels"), format.I32(k)), 200.0, 180.0, "inverted pyramid funnel levels")
         for i in range(0, k, 1) {
             const y1 = f64.From(i) * 100.0 / f64.From(k)
             const y2 = f64.From(i + 1) * 100.0 / f64.From(k)
@@ -113,7 +113,7 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
         }
     }
     for k in range(3, 6 + 1, 1) {
-        const d = StencilsBusinessExtraDiagram("biz-funnel-" + format.I32(k), i18n.Fill1(i18n.Tr("Funnel, %d Stages"), format.I32(k)), 200.0, 200.0, "sales funnel conversion stages")
+        const d = StencilsBusinessExtraDiagram("biz-funnel-" + format.I32(k), i18n.Fill1(i18n.TrIn("singularity-draw", "Funnel, %d Stages"), format.I32(k)), 200.0, 200.0, "sales funnel conversion stages")
         for i in range(0, k, 1) {
             const y1 = f64.From(i) * 80.0 / f64.From(k)
             const y2 = f64.From(i + 1) * 80.0 / f64.From(k) - 1.5
@@ -125,7 +125,7 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
     }
     const cycles = cells.IntsOf([3, 5, 6, 7, 8])
     for k in cycles.Items() {
-        const d = StencilsBusinessExtraDiagram("biz-cycle-" + format.I32(k), i18n.Fill1(i18n.Tr("Cycle, %d Steps"), format.I32(k)), 200.0, 200.0, "cycle loop circular process")
+        const d = StencilsBusinessExtraDiagram("biz-cycle-" + format.I32(k), i18n.Fill1(i18n.TrIn("singularity-draw", "Cycle, %d Steps"), format.I32(k)), 200.0, 200.0, "cycle loop circular process")
         const span = 360.0 / f64.From(k)
         for i in range(0, k, 1) {
             const a1 = -90.0 + f64.From(i) * span + 3.0
@@ -137,7 +137,7 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
         }
     }
     for k2 in range(4, 8 + 1, 1) {
-        const d = StencilsShape("biz-chevrons-" + format.I32(k2), i18n.Fill1(i18n.Tr("Chevron Process, %d Steps"), format.I32(k2)), f64.From(70 * k2), 60.0, "chevron process steps flow").Box(f64.From(100 * k2), 100.0).Defaults(StencilsBusinessExtraDiagramValue()).PortsBox()
+        const d = StencilsShape("biz-chevrons-" + format.I32(k2), i18n.Fill1(i18n.TrIn("singularity-draw", "Chevron Process, %d Steps"), format.I32(k2)), f64.From(70 * k2), 60.0, "chevron process steps flow").Box(f64.From(100 * k2), 100.0).Defaults(StencilsBusinessExtraDiagramValue()).PortsBox()
         for i in range(0, k2, 1) {
             const x = f64.From(i * 100)
             const pts = cells.RealsOf([x, 0.0, x + 80.0, 0.0, x + 100.0, 50.0, x + 80.0, 100.0, x, 100.0]) if i == 0 else cells.RealsOf([x, 0.0, x + 80.0, 0.0, x + 100.0, 50.0, x + 80.0, 100.0, x, 100.0, x + 20.0, 50.0])
@@ -145,7 +145,7 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
         }
     }
     for k2 in range(2, 5 + 1, 1) {
-        const d = StencilsBusinessExtraDiagram("biz-target-" + format.I32(k2), i18n.Fill1(i18n.Tr("Target, %d Rings"), format.I32(k2)), 180.0, 180.0, "target bullseye concentric goals")
+        const d = StencilsBusinessExtraDiagram("biz-target-" + format.I32(k2), i18n.Fill1(i18n.TrIn("singularity-draw", "Target, %d Rings"), format.I32(k2)), 180.0, 180.0, "target bullseye concentric goals")
         for i in range(0, k2, 1) {
             discard d.Solid(StencilKitCircle(50.0, 50.0, 50.0 - f64.From(i) * 50.0 / f64.From(k2)), StencilsBusinessExtraColor(i))
         }
@@ -153,16 +153,16 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
             discard d.Line(StencilKitCircle(50.0, 50.0, 50.0 - f64.From(i) * 50.0 / f64.From(k2)))
         }
     }
-    const m2 = StencilsBusinessExtraDiagram("biz-matrix-2x2", i18n.Tr("Matrix, 2 by 2"), 200.0, 200.0, "swot matrix quadrant")
+    const m2 = StencilsBusinessExtraDiagram("biz-matrix-2x2", i18n.TrIn("singularity-draw", "Matrix, 2 by 2"), 200.0, 200.0, "swot matrix quadrant")
     for i in range(0, 4, 1) {
         discard m2.Solid(StencilKitRect(f64.From(i % 2 * 50 + 1), f64.From(i / 2 * 50 + 1), 48.0, 48.0), StencilsBusinessExtraColor(i))
     }
-    const m3 = StencilsBusinessExtraDiagram("biz-matrix-3x3", i18n.Tr("Matrix, 3 by 3"), 220.0, 220.0, "nine box grid matrix")
+    const m3 = StencilsBusinessExtraDiagram("biz-matrix-3x3", i18n.TrIn("singularity-draw", "Matrix, 3 by 3"), 220.0, 220.0, "nine box grid matrix")
     for i in range(0, 9, 1) {
         discard m3.Solid(StencilKitRect(f64.From(i % 3) * 33.3 + 1.0, f64.From(i / 3) * 33.3 + 1.0, 31.3, 31.3), StencilsBusinessExtraColor(i))
     }
     for k2 in range(3, 8 + 1, 1) {
-        const d = StencilsBusinessExtraDiagram("biz-radial-" + format.I32(k2), i18n.Fill1(i18n.Tr("Radial, %d Nodes"), format.I32(k2)), 220.0, 220.0, "radial hub spoke central idea")
+        const d = StencilsBusinessExtraDiagram("biz-radial-" + format.I32(k2), i18n.Fill1(i18n.TrIn("singularity-draw", "Radial, %d Nodes"), format.I32(k2)), 220.0, 220.0, "radial hub spoke central idea")
         const spokes = cells.NewWriter()
         for i in range(0, k2, 1) {
             const a = (-90.0 + f64.From(i) * 360.0 / f64.From(k2)) * numeric.Pi() / 180.0
@@ -177,7 +177,7 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
         }
     }
     for k2 in range(3, 6 + 1, 1) {
-        const d = StencilsBusinessExtraDiagram("biz-staircase-" + format.I32(k2), i18n.Fill1(i18n.Tr("Staircase, %d Steps"), format.I32(k2)), 220.0, 180.0, "staircase steps growth ascending")
+        const d = StencilsBusinessExtraDiagram("biz-staircase-" + format.I32(k2), i18n.Fill1(i18n.TrIn("singularity-draw", "Staircase, %d Steps"), format.I32(k2)), 220.0, 180.0, "staircase steps growth ascending")
         for i in range(0, k2, 1) {
             const w = 100.0 / f64.From(k2)
             const h = f64.From(i + 1) * 100.0 / f64.From(k2)
@@ -185,13 +185,13 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
         }
     }
     for k2 in range(3, 8 + 1, 1) {
-        const d = StencilsBusinessExtraDiagram("biz-segmented-ring-" + format.I32(k2), i18n.Fill1(i18n.Tr("Segmented Ring, %d Parts"), format.I32(k2)), 180.0, 180.0, "donut ring segments parts")
+        const d = StencilsBusinessExtraDiagram("biz-segmented-ring-" + format.I32(k2), i18n.Fill1(i18n.TrIn("singularity-draw", "Segmented Ring, %d Parts"), format.I32(k2)), 180.0, 180.0, "donut ring segments parts")
         for i in range(0, k2, 1) {
             discard d.Solid(StencilsBusinessExtraWedge(50.0, 50.0, 50.0, 28.0, -90.0 + f64.From(i) * 360.0 / f64.From(k2) + 1.5, -90.0 + f64.From(i + 1) * 360.0 / f64.From(k2) - 1.5), StencilsBusinessExtraColor(i))
         }
     }
     for k2 in range(2, 3 + 1, 1) {
-        const d = StencilsShape("biz-gears-" + format.I32(k2), i18n.Fill1(i18n.Tr("Gear Process, %d Gears"), format.I32(k2)), f64.From(90 * k2), 100.0, "gears process interlocking mechanism").Box(f64.From(90 * k2), 100.0).Defaults(StencilsBusinessExtraDiagramValue()).PortsBox()
+        const d = StencilsShape("biz-gears-" + format.I32(k2), i18n.Fill1(i18n.TrIn("singularity-draw", "Gear Process, %d Gears"), format.I32(k2)), f64.From(90 * k2), 100.0, "gears process interlocking mechanism").Box(f64.From(90 * k2), 100.0).Defaults(StencilsBusinessExtraDiagramValue()).PortsBox()
         for i in range(0, k2, 1) {
             const cx = f64.From(45 + i * 80)
             const cy = 55.0 if i % 2 == 0 else 45.0
@@ -199,24 +199,24 @@ fn StencilsBusinessExtraRegisterDiagrams() void {
             discard d.Ink(StencilsBusinessExtraPen().Circle(cx, cy, 12.0).Str(), "#ffffff")
         }
     }
-    const conv = StencilsBusinessExtraDiagram("biz-converging-3", i18n.Tr("Converging Arrows"), 200.0, 160.0, "converging arrows merge combine")
+    const conv = StencilsBusinessExtraDiagram("biz-converging-3", i18n.TrIn("singularity-draw", "Converging Arrows"), 200.0, 160.0, "converging arrows merge combine")
     discard conv.Solid(StencilKitPoly(cells.RealsOf([0.0, 4.0, 46.0, 30.0, 52.0, 22.0, 60.0, 46.0, 36.0, 46.0, 42.0, 38.0, 0.0, 16.0]), true), StencilsBusinessExtraColor(0))
     discard conv.Solid(StencilKitPoly(cells.RealsOf([0.0, 44.0, 50.0, 44.0, 50.0, 36.0, 64.0, 50.0, 50.0, 64.0, 50.0, 56.0, 0.0, 56.0]), true), StencilsBusinessExtraColor(1))
     discard conv.Solid(StencilKitPoly(cells.RealsOf([0.0, 96.0, 46.0, 70.0, 52.0, 78.0, 60.0, 54.0, 36.0, 54.0, 42.0, 62.0, 0.0, 84.0]), true), StencilsBusinessExtraColor(2))
     discard conv.Solid(StencilKitCircle(80.0, 50.0, 18.0), StencilsBusinessExtraColor(3))
-    const div = StencilsBusinessExtraDiagram("biz-diverging-3", i18n.Tr("Diverging Arrows"), 200.0, 160.0, "diverging arrows split branch")
+    const div = StencilsBusinessExtraDiagram("biz-diverging-3", i18n.TrIn("singularity-draw", "Diverging Arrows"), 200.0, 160.0, "diverging arrows split branch")
     discard div.Solid(StencilKitCircle(20.0, 50.0, 18.0), StencilsBusinessExtraColor(3))
     discard div.Solid(StencilKitPoly(cells.RealsOf([100.0, 4.0, 54.0, 30.0, 48.0, 22.0, 40.0, 46.0, 64.0, 46.0, 58.0, 38.0, 100.0, 16.0]), true), StencilsBusinessExtraColor(0))
     discard div.Solid(StencilKitPoly(cells.RealsOf([40.0, 44.0, 86.0, 44.0, 86.0, 36.0, 100.0, 50.0, 86.0, 64.0, 86.0, 56.0, 40.0, 56.0]), true), StencilsBusinessExtraColor(1))
     discard div.Solid(StencilKitPoly(cells.RealsOf([100.0, 96.0, 54.0, 70.0, 48.0, 78.0, 40.0, 54.0, 64.0, 54.0, 58.0, 62.0, 100.0, 84.0]), true), StencilsBusinessExtraColor(2))
-    const bal = StencilsBusinessExtraDiagram("biz-balance", i18n.Tr("Balance"), 200.0, 160.0, "balance scale pros cons compare")
+    const bal = StencilsBusinessExtraDiagram("biz-balance", i18n.TrIn("singularity-draw", "Balance"), 200.0, 160.0, "balance scale pros cons compare")
     discard bal.Solid(StencilKitPoly(cells.RealsOf([44.0, 100.0, 56.0, 100.0, 52.0, 30.0, 48.0, 30.0]), true), "#595959")
     discard bal.Solid(StencilKitPoly(cells.RealsOf([6.0, 24.0, 94.0, 32.0, 94.0, 36.0, 6.0, 28.0]), true), "#595959")
     discard bal.Solid(StencilsBusinessExtraPen().M(0.0, 60.0).L(30.0, 60.0).Q(15.0, 76.0, 0.0, 60.0).Z().Str(), StencilsBusinessExtraColor(0))
     discard bal.Solid(StencilsBusinessExtraPen().M(70.0, 66.0).L(100.0, 66.0).Q(85.0, 82.0, 70.0, 66.0).Z().Str(), StencilsBusinessExtraColor(1))
     discard bal.Ink(StencilsBusinessExtraPen().Line(15.0, 26.0, 2.0, 60.0).Line(15.0, 26.0, 28.0, 60.0).Line(85.0, 34.0, 72.0, 66.0).Line(85.0, 34.0, 98.0, 66.0).Str(), "#595959")
     for k2 in range(3, 6 + 1, 1) {
-        const d = StencilsShape("biz-milestones-" + format.I32(k2), i18n.Fill1(i18n.Tr("Milestone Line, %d Points"), format.I32(k2)), f64.From(70 * k2), 60.0, "milestones roadmap timeline points").Box(f64.From(100 * k2), 100.0).Defaults(StencilsBusinessExtraDiagramValue()).PortsBox()
+        const d = StencilsShape("biz-milestones-" + format.I32(k2), i18n.Fill1(i18n.TrIn("singularity-draw", "Milestone Line, %d Points"), format.I32(k2)), f64.From(70 * k2), 60.0, "milestones roadmap timeline points").Box(f64.From(100 * k2), 100.0).Defaults(StencilsBusinessExtraDiagramValue()).PortsBox()
         discard d.Solid(StencilKitRect(0.0, 46.0, f64.From(100 * k2), 8.0), "#a6a6a6")
         for i in range(0, k2, 1) {
             discard d.Solid(StencilKitCircle(f64.From(50 + i * 100), 50.0, 22.0), StencilsBusinessExtraColor(i))
@@ -229,52 +229,52 @@ fn StencilsBusinessExtraChart(kind String, name String, kw String) StencilDef {
 }
 
 fn StencilsBusinessExtraRegisterCharts() void {
-    StencilsCategory("charts", i18n.Tr("Charts and Graphs"), "draw-shapes-symbolic", Business())
+    StencilsCategory("charts", i18n.TrIn("singularity-draw", "Charts and Graphs"), "draw-shapes-symbolic", Business())
     const axes = StencilKitLines(cells.RealsOf([8.0, 4.0, 8.0, 68.0, 8.0, 68.0, 96.0, 68.0]))
     const vals = cells.RealsOf([30.0, 52.0, 40.0, 62.0, 46.0])
-    const colValue = StencilsBusinessExtraChart("chart-column", i18n.Tr("Column Chart"), "bar column chart vertical")
+    const colValue = StencilsBusinessExtraChart("chart-column", i18n.TrIn("singularity-draw", "Column Chart"), "bar column chart vertical")
     for i in range(0, 5, 1) {
         discard colValue.Solid(StencilKitRect(f64.From(16 + i * 16), 68.0 - vals.At(i), 10.0, vals.At(i)), StencilsBusinessExtraColor(0))
     }
     discard colValue.Line(axes)
-    const bar = StencilsBusinessExtraChart("chart-bar", i18n.Tr("Bar Chart"), "horizontal bar chart")
+    const bar = StencilsBusinessExtraChart("chart-bar", i18n.TrIn("singularity-draw", "Bar Chart"), "horizontal bar chart")
     for i in range(0, 5, 1) {
         discard bar.Solid(StencilKitRect(8.0, f64.From(8 + i * 12), vals.At(i) * 1.3, 8.0), StencilsBusinessExtraColor(0))
     }
     discard bar.Line(axes)
-    const cl = StencilsBusinessExtraChart("chart-column-clustered", i18n.Tr("Clustered Column Chart"), "grouped column chart series")
+    const cl = StencilsBusinessExtraChart("chart-column-clustered", i18n.TrIn("singularity-draw", "Clustered Column Chart"), "grouped column chart series")
     for i in range(0, 4, 1) {
         discard cl.Solid(StencilKitRect(f64.From(14 + i * 20), 68.0 - vals.At(i), 7.0, vals.At(i)), StencilsBusinessExtraColor(0))
         discard cl.Solid(StencilKitRect(f64.From(21 + i * 20), 68.0 - vals.At(i + 1) * 0.7, 7.0, vals.At(i + 1) * 0.7), StencilsBusinessExtraColor(1))
     }
     discard cl.Line(axes)
-    const st = StencilsBusinessExtraChart("chart-column-stacked", i18n.Tr("Stacked Column Chart"), "stacked column chart")
+    const st = StencilsBusinessExtraChart("chart-column-stacked", i18n.TrIn("singularity-draw", "Stacked Column Chart"), "stacked column chart")
     for i in range(0, 5, 1) {
         discard st.Solid(StencilKitRect(f64.From(16 + i * 16), 68.0 - vals.At(i) * 0.6, 10.0, vals.At(i) * 0.6), StencilsBusinessExtraColor(0))
         discard st.Solid(StencilKitRect(f64.From(16 + i * 16), 68.0 - vals.At(i), 10.0, vals.At(i) * 0.4), StencilsBusinessExtraColor(1))
     }
     discard st.Line(axes)
-    const line = StencilsBusinessExtraChart("chart-line", i18n.Tr("Line Chart"), "line graph trend")
+    const line = StencilsBusinessExtraChart("chart-line", i18n.TrIn("singularity-draw", "Line Chart"), "line graph trend")
     discard line.Line(axes)
     discard line.Ink(StencilKitPoly(cells.RealsOf([14.0, 50.0, 32.0, 36.0, 50.0, 42.0, 68.0, 20.0, 88.0, 28.0]), false), StencilsBusinessExtraColor(0))
     discard line.Ink(StencilKitPoly(cells.RealsOf([14.0, 60.0, 32.0, 52.0, 50.0, 56.0, 68.0, 44.0, 88.0, 40.0]), false), StencilsBusinessExtraColor(1))
-    const area = StencilsBusinessExtraChart("chart-area", i18n.Tr("Area Chart"), "area chart filled")
+    const area = StencilsBusinessExtraChart("chart-area", i18n.TrIn("singularity-draw", "Area Chart"), "area chart filled")
     discard area.Solid(StencilKitPoly(cells.RealsOf([8.0, 68.0, 8.0, 50.0, 30.0, 36.0, 52.0, 44.0, 74.0, 22.0, 96.0, 30.0, 96.0, 68.0]), true), StencilsBusinessExtraColor(0))
     discard area.Line(axes)
-    const pie = StencilsBusinessExtraChart("chart-pie", i18n.Tr("Pie Chart"), "pie chart share")
+    const pie = StencilsBusinessExtraChart("chart-pie", i18n.TrIn("singularity-draw", "Pie Chart"), "pie chart share")
     const shares = cells.RealsOf([0.4, 0.25, 0.2, 0.15])
     var a = -90.0
     for i in range(0, 4, 1) {
         discard pie.Solid(StencilsBusinessExtraWedge(50.0, 37.0, 34.0, 0.0, a, a + shares.At(i) * 360.0), StencilsBusinessExtraColor(i))
         a += shares.At(i) * 360.0
     }
-    const dn = StencilsBusinessExtraChart("chart-doughnut", i18n.Tr("Doughnut Chart"), "doughnut ring chart")
+    const dn = StencilsBusinessExtraChart("chart-doughnut", i18n.TrIn("singularity-draw", "Doughnut Chart"), "doughnut ring chart")
     a = -90.0
     for i in range(0, 4, 1) {
         discard dn.Solid(StencilsBusinessExtraWedge(50.0, 37.0, 34.0, 20.0, a, a + shares.At(i) * 360.0), StencilsBusinessExtraColor(i))
         a += shares.At(i) * 360.0
     }
-    const sc = StencilsBusinessExtraChart("chart-scatter", i18n.Tr("Scatter Plot"), "scatter xy plot points")
+    const sc = StencilsBusinessExtraChart("chart-scatter", i18n.TrIn("singularity-draw", "Scatter Plot"), "scatter xy plot points")
     discard sc.Line(axes)
     const px = cells.RealsOf([18.0, 26.0, 34.0, 40.0, 48.0, 56.0, 62.0, 70.0, 78.0, 86.0])
     const py = cells.RealsOf([58.0, 50.0, 54.0, 44.0, 40.0, 42.0, 30.0, 32.0, 22.0, 18.0])
@@ -284,68 +284,68 @@ fn StencilsBusinessExtraRegisterCharts() void {
         dots.Append(" ")
     }
     discard sc.Solid(cells.Strip(dots.Text()), StencilsBusinessExtraColor(0))
-    const bub = StencilsBusinessExtraChart("chart-bubble", i18n.Tr("Bubble Chart"), "bubble chart sizes")
+    const bub = StencilsBusinessExtraChart("chart-bubble", i18n.TrIn("singularity-draw", "Bubble Chart"), "bubble chart sizes")
     discard bub.Line(axes)
     discard bub.Solid(StencilKitCircle(26.0, 48.0, 8.0), StencilsBusinessExtraColor(0))
     discard bub.Solid(StencilKitCircle(50.0, 34.0, 12.0), StencilsBusinessExtraColor(1))
     discard bub.Solid(StencilKitCircle(76.0, 26.0, 6.0), StencilsBusinessExtraColor(2))
     discard bub.Solid(StencilKitCircle(70.0, 52.0, 9.0), StencilsBusinessExtraColor(3))
-    const radar = StencilsBusinessExtraChart("chart-radar", i18n.Tr("Radar Chart"), "radar spider web chart")
+    const radar = StencilsBusinessExtraChart("chart-radar", i18n.TrIn("singularity-draw", "Radar Chart"), "radar spider web chart")
     discard radar.Line(StencilKitRegular(6, 50.0, 37.0, 34.0, 34.0, -90.0) + " " + StencilKitRegular(6, 50.0, 37.0, 22.0, 22.0, -90.0) + " " + StencilKitRegular(6, 50.0, 37.0, 11.0, 11.0, -90.0))
     discard radar.Solid(StencilKitPoly(cells.RealsOf([50.0, 9.0, 76.0, 25.0, 70.0, 50.0, 50.0, 58.0, 26.0, 46.0, 32.0, 25.0]), true), StencilsBusinessExtraColor(0))
-    const gauge = StencilsBusinessExtraChart("chart-gauge", i18n.Tr("Gauge"), "gauge speedometer dial kpi")
+    const gauge = StencilsBusinessExtraChart("chart-gauge", i18n.TrIn("singularity-draw", "Gauge"), "gauge speedometer dial kpi")
     discard gauge.Solid(StencilsBusinessExtraWedge(50.0, 62.0, 44.0, 28.0, 180.0, 240.0), StencilsBusinessExtraColor(1))
     discard gauge.Solid(StencilsBusinessExtraWedge(50.0, 62.0, 44.0, 28.0, 240.0, 300.0), StencilsBusinessExtraColor(3))
     discard gauge.Solid(StencilsBusinessExtraWedge(50.0, 62.0, 44.0, 28.0, 300.0, 360.0), StencilsBusinessExtraColor(2))
     discard gauge.Ink(StencilsBusinessExtraPen().Line(50.0, 62.0, 72.0, 34.0).Str(), "#1e1e1e")
     discard gauge.Solid(StencilKitCircle(50.0, 62.0, 4.0), "#1e1e1e")
-    const wf = StencilsBusinessExtraChart("chart-waterfall", i18n.Tr("Waterfall Chart"), "waterfall bridge chart")
+    const wf = StencilsBusinessExtraChart("chart-waterfall", i18n.TrIn("singularity-draw", "Waterfall Chart"), "waterfall bridge chart")
     discard wf.Line(axes)
     discard wf.Solid(StencilKitRect(14.0, 30.0, 12.0, 38.0), StencilsBusinessExtraColor(0))
     discard wf.Solid(StencilKitRect(30.0, 18.0, 12.0, 12.0), StencilsBusinessExtraColor(2))
     discard wf.Solid(StencilKitRect(46.0, 18.0, 12.0, 20.0), StencilsBusinessExtraColor(1))
     discard wf.Solid(StencilKitRect(62.0, 26.0, 12.0, 12.0), StencilsBusinessExtraColor(2))
     discard wf.Solid(StencilKitRect(78.0, 26.0, 12.0, 42.0), StencilsBusinessExtraColor(0))
-    const box = StencilsBusinessExtraChart("chart-box", i18n.Tr("Box Plot"), "box whisker plot statistics")
+    const box = StencilsBusinessExtraChart("chart-box", i18n.TrIn("singularity-draw", "Box Plot"), "box whisker plot statistics")
     discard box.Line(axes)
     for i in range(0, 3, 1) {
         const x = f64.From(22 + i * 26)
         discard box.Line(StencilKitLines(cells.RealsOf([x + 6.0, f64.From(10 + i * 6), x + 6.0, f64.From(22 + i * 4), x + 6.0, f64.From(46 - i * 2), x + 6.0, f64.From(60 - i * 4), x, f64.From(10 + i * 6), x + 12.0, f64.From(10 + i * 6), x, f64.From(60 - i * 4), x + 12.0, f64.From(60 - i * 4)])))
         discard box.Solid(StencilKitRect(x, f64.From(22 + i * 4), 12.0, f64.From(24 - i * 6)), StencilsBusinessExtraColor(i))
     }
-    const heat = StencilsBusinessExtraChart("chart-heatmap", i18n.Tr("Heat Map"), "heat map grid intensity")
+    const heat = StencilsBusinessExtraChart("chart-heatmap", i18n.TrIn("singularity-draw", "Heat Map"), "heat map grid intensity")
     const heatCols = cells.TextsOf(["#fdecea", "#f4a19b", "#e5534b", "#c62828"])
     for r in range(0, 4, 1) {
         for c in range(0, 6, 1) {
             discard heat.Solid(StencilKitRect(8.0 + f64.From(c) * 14.5, 6.0 + f64.From(r) * 15.5, 14.0, 15.0), heatCols.At((r * 3 + c * 2) % 4))
         }
     }
-    const hist = StencilsBusinessExtraChart("chart-histogram-bins", i18n.Tr("Histogram"), "histogram distribution bins")
+    const hist = StencilsBusinessExtraChart("chart-histogram-bins", i18n.TrIn("singularity-draw", "Histogram"), "histogram distribution bins")
     const hv = cells.RealsOf([8.0, 20.0, 38.0, 56.0, 44.0, 26.0, 12.0])
     for i in range(0, 7, 1) {
         discard hist.Solid(StencilKitRect(f64.From(10 + i * 12), 68.0 - hv.At(i), 12.0, hv.At(i)), StencilsBusinessExtraColor(5))
     }
     discard hist.Line(axes)
-    const spark = StencilsShape("chart-sparkline", i18n.Tr("Sparkline"), 120.0, 30.0, "sparkline mini trend").Box(100.0, 25.0).Defaults("fill-kind:none;stroke:#3a6ea5;stroke-width:1.5").PortsBox()
+    const spark = StencilsShape("chart-sparkline", i18n.TrIn("singularity-draw", "Sparkline"), 120.0, 30.0, "sparkline mini trend").Box(100.0, 25.0).Defaults("fill-kind:none;stroke:#3a6ea5;stroke-width:1.5").PortsBox()
     discard spark.Line(StencilKitPoly(cells.RealsOf([0.0, 18.0, 12.0, 12.0, 24.0, 16.0, 36.0, 8.0, 48.0, 14.0, 60.0, 6.0, 72.0, 10.0, 84.0, 4.0, 100.0, 8.0]), false))
-    const kpi = StencilsShape("chart-kpi", i18n.Tr("KPI Tile"), 160.0, 90.0, "kpi metric tile number dashboard").Box(160.0, 90.0).Defaults("fill:#ffffff;stroke:#d9d9d9;font-size:22;bold:1;text-color:#1e1e1e").Text("42%").Label(10.0, 20.0, 140.0, 40.0).PortsBox()
+    const kpi = StencilsShape("chart-kpi", i18n.TrIn("singularity-draw", "KPI Tile"), 160.0, 90.0, "kpi metric tile number dashboard").Box(160.0, 90.0).Defaults("fill:#ffffff;stroke:#d9d9d9;font-size:22;bold:1;text-color:#1e1e1e").Text("42%").Label(10.0, 20.0, 140.0, 40.0).PortsBox()
     discard kpi.Fill(StencilKitRrect(0.0, 0.0, 160.0, 90.0, 8.0))
     discard kpi.Solid(StencilKitPoly(cells.RealsOf([130.0, 70.0, 140.0, 60.0, 150.0, 70.0]), true), StencilsBusinessExtraColor(2))
-    const legend = StencilsShape("chart-legend", i18n.Tr("Chart Legend"), 120.0, 70.0, "legend key series").Box(120.0, 70.0).Defaults("fill:#ffffff;stroke:#d9d9d9;font-size:9").PortsBox()
+    const legend = StencilsShape("chart-legend", i18n.TrIn("singularity-draw", "Chart Legend"), 120.0, 70.0, "legend key series").Box(120.0, 70.0).Defaults("fill:#ffffff;stroke:#d9d9d9;font-size:9").PortsBox()
     discard legend.Fill(StencilKitRect(0.0, 0.0, 120.0, 70.0))
     for i in range(0, 3, 1) {
         discard legend.Solid(StencilKitRect(10.0, f64.From(12 + i * 18), 12.0, 10.0), StencilsBusinessExtraColor(i))
         discard legend.Ink(StencilKitLine(30.0, f64.From(17 + i * 18), 100.0, f64.From(17 + i * 18)), "#a6a6a6")
     }
-    const trendUp = StencilsShape("chart-trend-up", i18n.Tr("Trend Up"), 60.0, 60.0, "trend increase growth arrow").Box(100.0, 100.0).Defaults("fill-kind:none;stroke:#2e7d32;stroke-width:3").PortsBox()
+    const trendUp = StencilsShape("chart-trend-up", i18n.TrIn("singularity-draw", "Trend Up"), 60.0, 60.0, "trend increase growth arrow").Box(100.0, 100.0).Defaults("fill-kind:none;stroke:#2e7d32;stroke-width:3").PortsBox()
     discard trendUp.Line(StencilsBusinessExtraPen().Poly(cells.RealsOf([4.0, 86.0, 36.0, 54.0, 56.0, 70.0, 92.0, 24.0]), false).Str())
     discard trendUp.Solid(StencilKitPoly(cells.RealsOf([70.0, 18.0, 98.0, 14.0, 94.0, 42.0]), true), "#2e7d32")
-    const trendDown = StencilsShape("chart-trend-down", i18n.Tr("Trend Down"), 60.0, 60.0, "trend decrease decline arrow").Box(100.0, 100.0).Defaults("fill-kind:none;stroke:#c62828;stroke-width:3").PortsBox()
+    const trendDown = StencilsShape("chart-trend-down", i18n.TrIn("singularity-draw", "Trend Down"), 60.0, 60.0, "trend decrease decline arrow").Box(100.0, 100.0).Defaults("fill-kind:none;stroke:#c62828;stroke-width:3").PortsBox()
     discard trendDown.Line(StencilsBusinessExtraPen().Poly(cells.RealsOf([4.0, 14.0, 36.0, 46.0, 56.0, 30.0, 92.0, 76.0]), false).Str())
     discard trendDown.Solid(StencilKitPoly(cells.RealsOf([70.0, 82.0, 98.0, 86.0, 94.0, 58.0]), true), "#c62828")
-    const axis = StencilsShape("chart-axes", i18n.Tr("Chart Axes"), 160.0, 120.0, "axis x y grid").Box(100.0, 75.0).Defaults("fill-kind:none;stroke:#595959;stroke-width:1").PortsBox()
+    const axis = StencilsShape("chart-axes", i18n.TrIn("singularity-draw", "Chart Axes"), 160.0, 120.0, "axis x y grid").Box(100.0, 75.0).Defaults("fill-kind:none;stroke:#595959;stroke-width:1").PortsBox()
     discard axis.Line(axes + " " + StencilKitLines(cells.RealsOf([8.0, 52.0, 96.0, 52.0, 8.0, 36.0, 96.0, 36.0, 8.0, 20.0, 96.0, 20.0])))
-    const pareto = StencilsBusinessExtraChart("chart-pareto-line", i18n.Tr("Combo Chart"), "combo column line chart")
+    const pareto = StencilsBusinessExtraChart("chart-pareto-line", i18n.TrIn("singularity-draw", "Combo Chart"), "combo column line chart")
     for i in range(0, 5, 1) {
         discard pareto.Solid(StencilKitRect(f64.From(16 + i * 16), 68.0 - vals.At(i), 10.0, vals.At(i)), StencilsBusinessExtraColor(0))
     }
@@ -390,51 +390,51 @@ fn StencilsBusinessExtraFlame(x f64, y f64, s f64) String {
 }
 
 fn StencilsBusinessExtraRegisterSafety() void {
-    StencilsCategory("safety-signs", i18n.Tr("Safety Signs"), "draw-shapes-symbolic", Plans())
-    StencilsBusinessExtraWarning("sign-warn-general", i18n.Tr("General Warning"), "warning caution danger", StencilsBusinessExtraPen().Rect(46.0, 34.0, 8.0, 30.0).Rect(46.0, 70.0, 8.0, 8.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-electric", i18n.Tr("Electricity Warning"), "high voltage electric shock", StencilsBusinessExtraPen().Poly(cells.RealsOf([56.0, 30.0, 40.0, 58.0, 50.0, 58.0, 44.0, 80.0, 62.0, 50.0, 52.0, 50.0]), true).Str())
-    StencilsBusinessExtraWarning("sign-warn-flammable", i18n.Tr("Flammable Material"), "flammable fire hazard", StencilsBusinessExtraFlame(32.0, 38.0, 36.0))
-    StencilsBusinessExtraWarning("sign-warn-toxic", i18n.Tr("Toxic Material"), "toxic poison skull", StencilsBusinessExtraPen().Circle(50.0, 52.0, 12.0).Rect(42.0, 62.0, 16.0, 10.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-corrosive", i18n.Tr("Corrosive Substance"), "corrosive acid", StencilsBusinessExtraPen().Poly(cells.RealsOf([30.0, 48.0, 48.0, 48.0, 44.0, 56.0, 30.0, 56.0]), true).Poly(cells.RealsOf([52.0, 48.0, 70.0, 48.0, 70.0, 56.0, 56.0, 56.0]), true).Rect(30.0, 70.0, 40.0, 6.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-radiation", i18n.Tr("Radiation Hazard"), "radioactive ionizing", StencilsBusinessExtraPen().Circle(50.0, 60.0, 4.0).Str() + " " + StencilsBusinessExtraWedge(50.0, 60.0, 18.0, 7.0, -120.0, -60.0) + " " + StencilsBusinessExtraWedge(50.0, 60.0, 18.0, 7.0, 0.0, 60.0) + " " + StencilsBusinessExtraWedge(50.0, 60.0, 18.0, 7.0, 120.0, 180.0))
-    StencilsBusinessExtraWarning("sign-warn-laser", i18n.Tr("Laser Beam"), "laser radiation", StencilsBusinessExtraPen().Circle(40.0, 60.0, 6.0).Rect(46.0, 59.0, 30.0, 2.0).Rect(24.0, 59.0, 10.0, 2.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-biohazard", i18n.Tr("Biological Hazard"), "biohazard infectious", StencilsBusinessExtraPen().Circle(50.0, 50.0, 8.0).Circle(41.0, 66.0, 8.0).Circle(59.0, 66.0, 8.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-slippery", i18n.Tr("Slippery Surface"), "slippery wet floor", StencilsBusinessExtraPerson(34.0, 34.0, 30.0) + " " + StencilsBusinessExtraPen().Rect(26.0, 76.0, 48.0, 3.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-hot", i18n.Tr("Hot Surface"), "hot surface burn", StencilsBusinessExtraPen().Rect(28.0, 74.0, 44.0, 4.0).M(36.0, 70.0).Q(32.0, 60.0, 36.0, 50.0).Q(40.0, 42.0, 36.0, 36.0).L(40.0, 36.0).Q(44.0, 42.0, 40.0, 50.0).Q(36.0, 60.0, 40.0, 70.0).Z().M(56.0, 70.0).Q(52.0, 60.0, 56.0, 50.0).Q(60.0, 42.0, 56.0, 36.0).L(60.0, 36.0).Q(64.0, 42.0, 60.0, 50.0).Q(56.0, 60.0, 60.0, 70.0).Z().Str())
-    StencilsBusinessExtraWarning("sign-warn-forklift", i18n.Tr("Forklift Trucks"), "forklift industrial vehicles", StencilsBusinessExtraPen().Rect(34.0, 54.0, 24.0, 16.0).Rect(40.0, 42.0, 12.0, 12.0).Rect(60.0, 40.0, 3.0, 30.0).Rect(63.0, 66.0, 12.0, 3.0).Circle(40.0, 74.0, 4.0).Circle(54.0, 74.0, 4.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-falling", i18n.Tr("Falling Objects"), "falling objects overhead", StencilsBusinessExtraPen().Rect(40.0, 36.0, 12.0, 12.0).Rect(52.0, 52.0, 10.0, 10.0).Rect(30.0, 74.0, 40.0, 4.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-obstacle", i18n.Tr("Floor Level Obstacle"), "trip hazard obstacle", StencilsBusinessExtraPerson(36.0, 34.0, 28.0) + " " + StencilsBusinessExtraPen().Rect(54.0, 70.0, 16.0, 8.0).Str())
-    StencilsBusinessExtraWarning("sign-warn-magnetic", i18n.Tr("Magnetic Field"), "magnetic field magnet", StencilsBusinessExtraPen().M(36.0, 44.0).L(44.0, 44.0).L(44.0, 62.0).Q(44.0, 68.0, 50.0, 68.0).Q(56.0, 68.0, 56.0, 62.0).L(56.0, 44.0).L(64.0, 44.0).L(64.0, 62.0).Q(64.0, 76.0, 50.0, 76.0).Q(36.0, 76.0, 36.0, 62.0).Z().Str())
-    StencilsBusinessExtraProhibition("sign-no-smoking", i18n.Tr("No Smoking"), "no smoking prohibited cigarette", StencilsBusinessExtraPen().Rect(22.0, 48.0, 48.0, 8.0).Rect(72.0, 48.0, 6.0, 8.0).Str())
-    StencilsBusinessExtraProhibition("sign-no-entry", i18n.Tr("No Entry"), "no access unauthorized", StencilsBusinessExtraPerson(32.0, 22.0, 36.0))
-    StencilsBusinessExtraProhibition("sign-no-flames", i18n.Tr("No Open Flames"), "no naked flames fire", StencilsBusinessExtraFlame(30.0, 24.0, 40.0))
-    StencilsBusinessExtraProhibition("sign-no-phones", i18n.Tr("No Mobile Phones"), "no mobile phone cell", StencilsBusinessExtraPen().Round(38.0, 24.0, 24.0, 50.0, 4.0).Str())
-    StencilsBusinessExtraProhibition("sign-no-pedestrians", i18n.Tr("No Pedestrians"), "no walking pedestrians", StencilsBusinessExtraPerson(32.0, 20.0, 36.0))
-    StencilsBusinessExtraProhibition("sign-no-drinking", i18n.Tr("Not Drinking Water"), "not drinking water", StencilsBusinessExtraPen().Poly(cells.RealsOf([34.0, 30.0, 66.0, 30.0, 62.0, 74.0, 38.0, 74.0]), true).Str())
-    StencilsBusinessExtraProhibition("sign-no-touch", i18n.Tr("Do Not Touch"), "do not touch hand", StencilsBusinessExtraPen().Round(38.0, 30.0, 24.0, 42.0, 8.0).Rect(40.0, 20.0, 5.0, 16.0).Rect(47.0, 18.0, 5.0, 16.0).Rect(54.0, 20.0, 5.0, 16.0).Str())
-    StencilsBusinessExtraProhibition("sign-no-food", i18n.Tr("No Food or Drink"), "no eating drinking", StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 34.0, 50.0, 34.0, 48.0, 70.0, 34.0, 70.0]), true).Rect(58.0, 30.0, 4.0, 40.0).Str())
-    StencilsBusinessExtraMandatory("sign-must-helmet", i18n.Tr("Wear Safety Helmet"), "hard hat head protection", StencilsBusinessExtraPen().M(24.0, 62.0).Q(24.0, 30.0, 50.0, 28.0).Q(76.0, 30.0, 76.0, 62.0).Z().Rect(18.0, 62.0, 64.0, 8.0).Str())
-    StencilsBusinessExtraMandatory("sign-must-goggles", i18n.Tr("Wear Eye Protection"), "safety goggles glasses", StencilsBusinessExtraPen().Round(18.0, 40.0, 28.0, 20.0, 8.0).Round(54.0, 40.0, 28.0, 20.0, 8.0).Rect(44.0, 46.0, 12.0, 6.0).Str())
-    StencilsBusinessExtraMandatory("sign-must-gloves", i18n.Tr("Wear Protective Gloves"), "gloves hand protection", StencilsBusinessExtraPen().Round(34.0, 40.0, 32.0, 40.0, 8.0).Rect(34.0, 22.0, 6.0, 22.0).Rect(42.0, 18.0, 6.0, 26.0).Rect(50.0, 20.0, 6.0, 24.0).Rect(58.0, 26.0, 6.0, 20.0).Str())
-    StencilsBusinessExtraMandatory("sign-must-ears", i18n.Tr("Wear Ear Protection"), "ear defenders hearing", StencilsBusinessExtraPen().Round(20.0, 40.0, 16.0, 28.0, 6.0).Round(64.0, 40.0, 16.0, 28.0, 6.0).M(28.0, 42.0).Q(28.0, 18.0, 50.0, 18.0).Q(72.0, 18.0, 72.0, 42.0).L(66.0, 42.0).Q(66.0, 26.0, 50.0, 26.0).Q(34.0, 26.0, 34.0, 42.0).Z().Str())
-    StencilsBusinessExtraMandatory("sign-must-mask", i18n.Tr("Wear Respiratory Protection"), "mask respirator", StencilsBusinessExtraPen().M(26.0, 44.0).Q(50.0, 30.0, 74.0, 44.0).Q(74.0, 72.0, 50.0, 76.0).Q(26.0, 72.0, 26.0, 44.0).Z().Str())
-    StencilsBusinessExtraMandatory("sign-must-boots", i18n.Tr("Wear Safety Footwear"), "safety boots shoes", StencilsBusinessExtraPen().M(30.0, 24.0).L(50.0, 24.0).L(50.0, 54.0).L(74.0, 62.0).L(74.0, 76.0).L(30.0, 76.0).Z().Str())
-    StencilsBusinessExtraMandatory("sign-must-wash", i18n.Tr("Wash Your Hands"), "hand washing hygiene", StencilsBusinessExtraPen().Round(30.0, 40.0, 40.0, 22.0, 8.0).Rect(44.0, 26.0, 12.0, 14.0).Circle(40.0, 72.0, 3.0).Circle(50.0, 76.0, 3.0).Circle(60.0, 72.0, 3.0).Str())
-    StencilsBusinessExtraMandatory("sign-must-vest", i18n.Tr("Wear High-Visibility Vest"), "hi vis vest", StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 22.0, 42.0, 22.0, 50.0, 34.0, 58.0, 22.0, 68.0, 22.0, 74.0, 40.0, 70.0, 78.0, 30.0, 78.0, 26.0, 40.0]), true).Str())
-    StencilsBusinessExtraSafe("sign-first-aid", i18n.Tr("First Aid"), "first aid medical", StencilsBusinessExtraPen().Rect(40.0, 18.0, 20.0, 64.0).Rect(18.0, 40.0, 64.0, 20.0).Str())
-    StencilsBusinessExtraSafe("sign-exit-left", i18n.Tr("Emergency Exit, Left"), "emergency exit escape route left", StencilsBusinessExtraPerson(52.0, 22.0, 40.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([12.0, 50.0, 30.0, 34.0, 30.0, 44.0, 46.0, 44.0, 46.0, 56.0, 30.0, 56.0, 30.0, 66.0]), true).Str())
-    StencilsBusinessExtraSafe("sign-exit-right", i18n.Tr("Emergency Exit, Right"), "emergency exit escape route right", StencilsBusinessExtraPerson(8.0, 22.0, 40.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([88.0, 50.0, 70.0, 34.0, 70.0, 44.0, 54.0, 44.0, 54.0, 56.0, 70.0, 56.0, 70.0, 66.0]), true).Str())
-    StencilsBusinessExtraSafe("sign-assembly", i18n.Tr("Assembly Point"), "muster assembly point", StencilsBusinessExtraPerson(12.0, 50.0, 26.0) + " " + StencilsBusinessExtraPerson(37.0, 50.0, 26.0) + " " + StencilsBusinessExtraPerson(62.0, 50.0, 26.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([50.0, 14.0, 62.0, 26.0, 54.0, 26.0, 54.0, 36.0, 46.0, 36.0, 46.0, 26.0, 38.0, 26.0]), true).Str())
-    StencilsBusinessExtraSafe("sign-eyewash", i18n.Tr("Eyewash Station"), "eye wash emergency", StencilsBusinessExtraPen().Ellipse(50.0, 40.0, 22.0, 10.0).Circle(50.0, 40.0, 5.0).Circle(40.0, 64.0, 3.0).Circle(50.0, 70.0, 3.0).Circle(60.0, 64.0, 3.0).Str())
-    StencilsBusinessExtraSafe("sign-emergency-phone", i18n.Tr("Emergency Telephone"), "emergency phone call", StencilsBusinessExtraPen().Round(24.0, 24.0, 52.0, 20.0, 8.0).Rect(34.0, 44.0, 32.0, 34.0).Str())
-    StencilsBusinessExtraSafe("sign-defibrillator", i18n.Tr("Defibrillator"), "aed defibrillator heart", StencilsBusinessExtraPen().M(50.0, 78.0).C(10.0, 50.0, 22.0, 18.0, 50.0, 36.0).C(78.0, 18.0, 90.0, 50.0, 50.0, 78.0).Z().Str())
-    StencilsBusinessExtraSafe("sign-safety-shower", i18n.Tr("Safety Shower"), "emergency shower", StencilsBusinessExtraPen().Rect(46.0, 14.0, 8.0, 20.0).Ellipse(50.0, 36.0, 18.0, 6.0).Str() + " " + StencilsBusinessExtraPerson(38.0, 46.0, 24.0))
-    StencilsBusinessExtraFire("sign-fire-extinguisher", i18n.Tr("Fire Extinguisher"), "fire extinguisher", StencilsBusinessExtraPen().Round(36.0, 30.0, 22.0, 50.0, 6.0).Rect(42.0, 20.0, 10.0, 10.0).M(52.0, 22.0).L(68.0, 16.0).L(70.0, 22.0).L(54.0, 28.0).Z().Str())
-    StencilsBusinessExtraFire("sign-fire-hose", i18n.Tr("Fire Hose Reel"), "fire hose reel", StencilsBusinessExtraPen().Circle(46.0, 50.0, 26.0).Str() + " " + StencilsBusinessExtraPen().Circle(46.0, 50.0, 12.0).Str())
-    StencilsBusinessExtraFire("sign-fire-alarm", i18n.Tr("Fire Alarm Call Point"), "fire alarm call point break glass", StencilsBusinessExtraPen().Rect(24.0, 24.0, 52.0, 52.0).Str())
-    StencilsBusinessExtraFire("sign-fire-phone", i18n.Tr("Fire Emergency Telephone"), "fire telephone", StencilsBusinessExtraPen().Round(24.0, 24.0, 52.0, 20.0, 8.0).Rect(34.0, 44.0, 32.0, 34.0).Str())
-    StencilsBusinessExtraFire("sign-fire-ladder", i18n.Tr("Fire Ladder"), "fire escape ladder", StencilsBusinessExtraPen().Rect(34.0, 14.0, 6.0, 72.0).Rect(60.0, 14.0, 6.0, 72.0).Rect(40.0, 24.0, 20.0, 5.0).Rect(40.0, 40.0, 20.0, 5.0).Rect(40.0, 56.0, 20.0, 5.0).Rect(40.0, 72.0, 20.0, 5.0).Str())
-    StencilsBusinessExtraFire("sign-fire-blanket", i18n.Tr("Fire Blanket"), "fire blanket", StencilsBusinessExtraPen().Rect(28.0, 22.0, 44.0, 56.0).Str())
+    StencilsCategory("safety-signs", i18n.TrIn("singularity-draw", "Safety Signs"), "draw-shapes-symbolic", Plans())
+    StencilsBusinessExtraWarning("sign-warn-general", i18n.TrIn("singularity-draw", "General Warning"), "warning caution danger", StencilsBusinessExtraPen().Rect(46.0, 34.0, 8.0, 30.0).Rect(46.0, 70.0, 8.0, 8.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-electric", i18n.TrIn("singularity-draw", "Electricity Warning"), "high voltage electric shock", StencilsBusinessExtraPen().Poly(cells.RealsOf([56.0, 30.0, 40.0, 58.0, 50.0, 58.0, 44.0, 80.0, 62.0, 50.0, 52.0, 50.0]), true).Str())
+    StencilsBusinessExtraWarning("sign-warn-flammable", i18n.TrIn("singularity-draw", "Flammable Material"), "flammable fire hazard", StencilsBusinessExtraFlame(32.0, 38.0, 36.0))
+    StencilsBusinessExtraWarning("sign-warn-toxic", i18n.TrIn("singularity-draw", "Toxic Material"), "toxic poison skull", StencilsBusinessExtraPen().Circle(50.0, 52.0, 12.0).Rect(42.0, 62.0, 16.0, 10.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-corrosive", i18n.TrIn("singularity-draw", "Corrosive Substance"), "corrosive acid", StencilsBusinessExtraPen().Poly(cells.RealsOf([30.0, 48.0, 48.0, 48.0, 44.0, 56.0, 30.0, 56.0]), true).Poly(cells.RealsOf([52.0, 48.0, 70.0, 48.0, 70.0, 56.0, 56.0, 56.0]), true).Rect(30.0, 70.0, 40.0, 6.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-radiation", i18n.TrIn("singularity-draw", "Radiation Hazard"), "radioactive ionizing", StencilsBusinessExtraPen().Circle(50.0, 60.0, 4.0).Str() + " " + StencilsBusinessExtraWedge(50.0, 60.0, 18.0, 7.0, -120.0, -60.0) + " " + StencilsBusinessExtraWedge(50.0, 60.0, 18.0, 7.0, 0.0, 60.0) + " " + StencilsBusinessExtraWedge(50.0, 60.0, 18.0, 7.0, 120.0, 180.0))
+    StencilsBusinessExtraWarning("sign-warn-laser", i18n.TrIn("singularity-draw", "Laser Beam"), "laser radiation", StencilsBusinessExtraPen().Circle(40.0, 60.0, 6.0).Rect(46.0, 59.0, 30.0, 2.0).Rect(24.0, 59.0, 10.0, 2.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-biohazard", i18n.TrIn("singularity-draw", "Biological Hazard"), "biohazard infectious", StencilsBusinessExtraPen().Circle(50.0, 50.0, 8.0).Circle(41.0, 66.0, 8.0).Circle(59.0, 66.0, 8.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-slippery", i18n.TrIn("singularity-draw", "Slippery Surface"), "slippery wet floor", StencilsBusinessExtraPerson(34.0, 34.0, 30.0) + " " + StencilsBusinessExtraPen().Rect(26.0, 76.0, 48.0, 3.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-hot", i18n.TrIn("singularity-draw", "Hot Surface"), "hot surface burn", StencilsBusinessExtraPen().Rect(28.0, 74.0, 44.0, 4.0).M(36.0, 70.0).Q(32.0, 60.0, 36.0, 50.0).Q(40.0, 42.0, 36.0, 36.0).L(40.0, 36.0).Q(44.0, 42.0, 40.0, 50.0).Q(36.0, 60.0, 40.0, 70.0).Z().M(56.0, 70.0).Q(52.0, 60.0, 56.0, 50.0).Q(60.0, 42.0, 56.0, 36.0).L(60.0, 36.0).Q(64.0, 42.0, 60.0, 50.0).Q(56.0, 60.0, 60.0, 70.0).Z().Str())
+    StencilsBusinessExtraWarning("sign-warn-forklift", i18n.TrIn("singularity-draw", "Forklift Trucks"), "forklift industrial vehicles", StencilsBusinessExtraPen().Rect(34.0, 54.0, 24.0, 16.0).Rect(40.0, 42.0, 12.0, 12.0).Rect(60.0, 40.0, 3.0, 30.0).Rect(63.0, 66.0, 12.0, 3.0).Circle(40.0, 74.0, 4.0).Circle(54.0, 74.0, 4.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-falling", i18n.TrIn("singularity-draw", "Falling Objects"), "falling objects overhead", StencilsBusinessExtraPen().Rect(40.0, 36.0, 12.0, 12.0).Rect(52.0, 52.0, 10.0, 10.0).Rect(30.0, 74.0, 40.0, 4.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-obstacle", i18n.TrIn("singularity-draw", "Floor Level Obstacle"), "trip hazard obstacle", StencilsBusinessExtraPerson(36.0, 34.0, 28.0) + " " + StencilsBusinessExtraPen().Rect(54.0, 70.0, 16.0, 8.0).Str())
+    StencilsBusinessExtraWarning("sign-warn-magnetic", i18n.TrIn("singularity-draw", "Magnetic Field"), "magnetic field magnet", StencilsBusinessExtraPen().M(36.0, 44.0).L(44.0, 44.0).L(44.0, 62.0).Q(44.0, 68.0, 50.0, 68.0).Q(56.0, 68.0, 56.0, 62.0).L(56.0, 44.0).L(64.0, 44.0).L(64.0, 62.0).Q(64.0, 76.0, 50.0, 76.0).Q(36.0, 76.0, 36.0, 62.0).Z().Str())
+    StencilsBusinessExtraProhibition("sign-no-smoking", i18n.TrIn("singularity-draw", "No Smoking"), "no smoking prohibited cigarette", StencilsBusinessExtraPen().Rect(22.0, 48.0, 48.0, 8.0).Rect(72.0, 48.0, 6.0, 8.0).Str())
+    StencilsBusinessExtraProhibition("sign-no-entry", i18n.TrIn("singularity-draw", "No Entry"), "no access unauthorized", StencilsBusinessExtraPerson(32.0, 22.0, 36.0))
+    StencilsBusinessExtraProhibition("sign-no-flames", i18n.TrIn("singularity-draw", "No Open Flames"), "no naked flames fire", StencilsBusinessExtraFlame(30.0, 24.0, 40.0))
+    StencilsBusinessExtraProhibition("sign-no-phones", i18n.TrIn("singularity-draw", "No Mobile Phones"), "no mobile phone cell", StencilsBusinessExtraPen().Round(38.0, 24.0, 24.0, 50.0, 4.0).Str())
+    StencilsBusinessExtraProhibition("sign-no-pedestrians", i18n.TrIn("singularity-draw", "No Pedestrians"), "no walking pedestrians", StencilsBusinessExtraPerson(32.0, 20.0, 36.0))
+    StencilsBusinessExtraProhibition("sign-no-drinking", i18n.TrIn("singularity-draw", "Not Drinking Water"), "not drinking water", StencilsBusinessExtraPen().Poly(cells.RealsOf([34.0, 30.0, 66.0, 30.0, 62.0, 74.0, 38.0, 74.0]), true).Str())
+    StencilsBusinessExtraProhibition("sign-no-touch", i18n.TrIn("singularity-draw", "Do Not Touch"), "do not touch hand", StencilsBusinessExtraPen().Round(38.0, 30.0, 24.0, 42.0, 8.0).Rect(40.0, 20.0, 5.0, 16.0).Rect(47.0, 18.0, 5.0, 16.0).Rect(54.0, 20.0, 5.0, 16.0).Str())
+    StencilsBusinessExtraProhibition("sign-no-food", i18n.TrIn("singularity-draw", "No Food or Drink"), "no eating drinking", StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 34.0, 50.0, 34.0, 48.0, 70.0, 34.0, 70.0]), true).Rect(58.0, 30.0, 4.0, 40.0).Str())
+    StencilsBusinessExtraMandatory("sign-must-helmet", i18n.TrIn("singularity-draw", "Wear Safety Helmet"), "hard hat head protection", StencilsBusinessExtraPen().M(24.0, 62.0).Q(24.0, 30.0, 50.0, 28.0).Q(76.0, 30.0, 76.0, 62.0).Z().Rect(18.0, 62.0, 64.0, 8.0).Str())
+    StencilsBusinessExtraMandatory("sign-must-goggles", i18n.TrIn("singularity-draw", "Wear Eye Protection"), "safety goggles glasses", StencilsBusinessExtraPen().Round(18.0, 40.0, 28.0, 20.0, 8.0).Round(54.0, 40.0, 28.0, 20.0, 8.0).Rect(44.0, 46.0, 12.0, 6.0).Str())
+    StencilsBusinessExtraMandatory("sign-must-gloves", i18n.TrIn("singularity-draw", "Wear Protective Gloves"), "gloves hand protection", StencilsBusinessExtraPen().Round(34.0, 40.0, 32.0, 40.0, 8.0).Rect(34.0, 22.0, 6.0, 22.0).Rect(42.0, 18.0, 6.0, 26.0).Rect(50.0, 20.0, 6.0, 24.0).Rect(58.0, 26.0, 6.0, 20.0).Str())
+    StencilsBusinessExtraMandatory("sign-must-ears", i18n.TrIn("singularity-draw", "Wear Ear Protection"), "ear defenders hearing", StencilsBusinessExtraPen().Round(20.0, 40.0, 16.0, 28.0, 6.0).Round(64.0, 40.0, 16.0, 28.0, 6.0).M(28.0, 42.0).Q(28.0, 18.0, 50.0, 18.0).Q(72.0, 18.0, 72.0, 42.0).L(66.0, 42.0).Q(66.0, 26.0, 50.0, 26.0).Q(34.0, 26.0, 34.0, 42.0).Z().Str())
+    StencilsBusinessExtraMandatory("sign-must-mask", i18n.TrIn("singularity-draw", "Wear Respiratory Protection"), "mask respirator", StencilsBusinessExtraPen().M(26.0, 44.0).Q(50.0, 30.0, 74.0, 44.0).Q(74.0, 72.0, 50.0, 76.0).Q(26.0, 72.0, 26.0, 44.0).Z().Str())
+    StencilsBusinessExtraMandatory("sign-must-boots", i18n.TrIn("singularity-draw", "Wear Safety Footwear"), "safety boots shoes", StencilsBusinessExtraPen().M(30.0, 24.0).L(50.0, 24.0).L(50.0, 54.0).L(74.0, 62.0).L(74.0, 76.0).L(30.0, 76.0).Z().Str())
+    StencilsBusinessExtraMandatory("sign-must-wash", i18n.TrIn("singularity-draw", "Wash Your Hands"), "hand washing hygiene", StencilsBusinessExtraPen().Round(30.0, 40.0, 40.0, 22.0, 8.0).Rect(44.0, 26.0, 12.0, 14.0).Circle(40.0, 72.0, 3.0).Circle(50.0, 76.0, 3.0).Circle(60.0, 72.0, 3.0).Str())
+    StencilsBusinessExtraMandatory("sign-must-vest", i18n.TrIn("singularity-draw", "Wear High-Visibility Vest"), "hi vis vest", StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 22.0, 42.0, 22.0, 50.0, 34.0, 58.0, 22.0, 68.0, 22.0, 74.0, 40.0, 70.0, 78.0, 30.0, 78.0, 26.0, 40.0]), true).Str())
+    StencilsBusinessExtraSafe("sign-first-aid", i18n.TrIn("singularity-draw", "First Aid"), "first aid medical", StencilsBusinessExtraPen().Rect(40.0, 18.0, 20.0, 64.0).Rect(18.0, 40.0, 64.0, 20.0).Str())
+    StencilsBusinessExtraSafe("sign-exit-left", i18n.TrIn("singularity-draw", "Emergency Exit, Left"), "emergency exit escape route left", StencilsBusinessExtraPerson(52.0, 22.0, 40.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([12.0, 50.0, 30.0, 34.0, 30.0, 44.0, 46.0, 44.0, 46.0, 56.0, 30.0, 56.0, 30.0, 66.0]), true).Str())
+    StencilsBusinessExtraSafe("sign-exit-right", i18n.TrIn("singularity-draw", "Emergency Exit, Right"), "emergency exit escape route right", StencilsBusinessExtraPerson(8.0, 22.0, 40.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([88.0, 50.0, 70.0, 34.0, 70.0, 44.0, 54.0, 44.0, 54.0, 56.0, 70.0, 56.0, 70.0, 66.0]), true).Str())
+    StencilsBusinessExtraSafe("sign-assembly", i18n.TrIn("singularity-draw", "Assembly Point"), "muster assembly point", StencilsBusinessExtraPerson(12.0, 50.0, 26.0) + " " + StencilsBusinessExtraPerson(37.0, 50.0, 26.0) + " " + StencilsBusinessExtraPerson(62.0, 50.0, 26.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([50.0, 14.0, 62.0, 26.0, 54.0, 26.0, 54.0, 36.0, 46.0, 36.0, 46.0, 26.0, 38.0, 26.0]), true).Str())
+    StencilsBusinessExtraSafe("sign-eyewash", i18n.TrIn("singularity-draw", "Eyewash Station"), "eye wash emergency", StencilsBusinessExtraPen().Ellipse(50.0, 40.0, 22.0, 10.0).Circle(50.0, 40.0, 5.0).Circle(40.0, 64.0, 3.0).Circle(50.0, 70.0, 3.0).Circle(60.0, 64.0, 3.0).Str())
+    StencilsBusinessExtraSafe("sign-emergency-phone", i18n.TrIn("singularity-draw", "Emergency Telephone"), "emergency phone call", StencilsBusinessExtraPen().Round(24.0, 24.0, 52.0, 20.0, 8.0).Rect(34.0, 44.0, 32.0, 34.0).Str())
+    StencilsBusinessExtraSafe("sign-defibrillator", i18n.TrIn("singularity-draw", "Defibrillator"), "aed defibrillator heart", StencilsBusinessExtraPen().M(50.0, 78.0).C(10.0, 50.0, 22.0, 18.0, 50.0, 36.0).C(78.0, 18.0, 90.0, 50.0, 50.0, 78.0).Z().Str())
+    StencilsBusinessExtraSafe("sign-safety-shower", i18n.TrIn("singularity-draw", "Safety Shower"), "emergency shower", StencilsBusinessExtraPen().Rect(46.0, 14.0, 8.0, 20.0).Ellipse(50.0, 36.0, 18.0, 6.0).Str() + " " + StencilsBusinessExtraPerson(38.0, 46.0, 24.0))
+    StencilsBusinessExtraFire("sign-fire-extinguisher", i18n.TrIn("singularity-draw", "Fire Extinguisher"), "fire extinguisher", StencilsBusinessExtraPen().Round(36.0, 30.0, 22.0, 50.0, 6.0).Rect(42.0, 20.0, 10.0, 10.0).M(52.0, 22.0).L(68.0, 16.0).L(70.0, 22.0).L(54.0, 28.0).Z().Str())
+    StencilsBusinessExtraFire("sign-fire-hose", i18n.TrIn("singularity-draw", "Fire Hose Reel"), "fire hose reel", StencilsBusinessExtraPen().Circle(46.0, 50.0, 26.0).Str() + " " + StencilsBusinessExtraPen().Circle(46.0, 50.0, 12.0).Str())
+    StencilsBusinessExtraFire("sign-fire-alarm", i18n.TrIn("singularity-draw", "Fire Alarm Call Point"), "fire alarm call point break glass", StencilsBusinessExtraPen().Rect(24.0, 24.0, 52.0, 52.0).Str())
+    StencilsBusinessExtraFire("sign-fire-phone", i18n.TrIn("singularity-draw", "Fire Emergency Telephone"), "fire telephone", StencilsBusinessExtraPen().Round(24.0, 24.0, 52.0, 20.0, 8.0).Rect(34.0, 44.0, 32.0, 34.0).Str())
+    StencilsBusinessExtraFire("sign-fire-ladder", i18n.TrIn("singularity-draw", "Fire Ladder"), "fire escape ladder", StencilsBusinessExtraPen().Rect(34.0, 14.0, 6.0, 72.0).Rect(60.0, 14.0, 6.0, 72.0).Rect(40.0, 24.0, 20.0, 5.0).Rect(40.0, 40.0, 20.0, 5.0).Rect(40.0, 56.0, 20.0, 5.0).Rect(40.0, 72.0, 20.0, 5.0).Str())
+    StencilsBusinessExtraFire("sign-fire-blanket", i18n.TrIn("singularity-draw", "Fire Blanket"), "fire blanket", StencilsBusinessExtraPen().Rect(28.0, 22.0, 44.0, 56.0).Str())
 }
 
 fn StencilsBusinessExtraTraffic(kind String, name String, kw String) StencilDef {
@@ -499,35 +499,35 @@ fn StencilsBusinessExtraDigits(t String, x f64, y f64, h f64) String {
 }
 
 fn StencilsBusinessExtraRegisterTraffic() void {
-    StencilsCategory("traffic-signs", i18n.Tr("Traffic Signs"), "draw-shapes-symbolic", Plans())
-    discard StencilsBusinessExtraTrafficText("traffic-stop", i18n.Tr("Stop"), "stop sign octagon").Solid(StencilKitRegular(8, 50.0, 50.0, 50.0, 50.0, -67.5), "#c62828").Ink(StencilKitRegular(8, 50.0, 50.0, 44.0, 44.0, -67.5), "#ffffff").Defaults("text-color:#ffffff;bold:1;font-size:14").Text("STOP").Label(0.0, 30.0, 100.0, 40.0)
-    discard StencilsBusinessExtraTraffic("traffic-yield", i18n.Tr("Give Way"), "yield give way triangle").Solid(StencilKitPoly(cells.RealsOf([2.0, 6.0, 98.0, 6.0, 50.0, 94.0]), true), "#c62828").Solid(StencilKitPoly(cells.RealsOf([18.0, 16.0, 82.0, 16.0, 50.0, 76.0]), true), "#ffffff")
-    discard StencilsBusinessExtraTraffic("traffic-no-entry", i18n.Tr("No Entry for Vehicles"), "no entry one way wrong way").Solid(StencilKitCircle(50.0, 50.0, 48.0), "#c62828").Solid(StencilKitRect(18.0, 42.0, 64.0, 16.0), "#ffffff")
+    StencilsCategory("traffic-signs", i18n.TrIn("singularity-draw", "Traffic Signs"), "draw-shapes-symbolic", Plans())
+    discard StencilsBusinessExtraTrafficText("traffic-stop", i18n.TrIn("singularity-draw", "Stop"), "stop sign octagon").Solid(StencilKitRegular(8, 50.0, 50.0, 50.0, 50.0, -67.5), "#c62828").Ink(StencilKitRegular(8, 50.0, 50.0, 44.0, 44.0, -67.5), "#ffffff").Defaults("text-color:#ffffff;bold:1;font-size:14").Text("STOP").Label(0.0, 30.0, 100.0, 40.0)
+    discard StencilsBusinessExtraTraffic("traffic-yield", i18n.TrIn("singularity-draw", "Give Way"), "yield give way triangle").Solid(StencilKitPoly(cells.RealsOf([2.0, 6.0, 98.0, 6.0, 50.0, 94.0]), true), "#c62828").Solid(StencilKitPoly(cells.RealsOf([18.0, 16.0, 82.0, 16.0, 50.0, 76.0]), true), "#ffffff")
+    discard StencilsBusinessExtraTraffic("traffic-no-entry", i18n.TrIn("singularity-draw", "No Entry for Vehicles"), "no entry one way wrong way").Solid(StencilKitCircle(50.0, 50.0, 48.0), "#c62828").Solid(StencilKitRect(18.0, 42.0, 64.0, 16.0), "#ffffff")
     for speed in cells.TextsOf(["20", "30", "50", "70", "90", "110", "130"]).Items() {
         const h = 34.0
         const total = f64.From(cells.Length(speed)) * (h * 0.55) + f64.From(cells.Length(speed) - 1) * h * 0.18
-        StencilsBusinessExtraRoundSign("traffic-speed-" + speed, i18n.Fill1(i18n.Tr("Speed Limit %s"), speed), "speed limit maximum " + speed, StencilsBusinessExtraDigits(speed, 50.0 - total / 2.0, 33.0, h), false)
+        StencilsBusinessExtraRoundSign("traffic-speed-" + speed, i18n.Fill1(i18n.TrIn("singularity-draw", "Speed Limit %s"), speed), "speed limit maximum " + speed, StencilsBusinessExtraDigits(speed, 50.0 - total / 2.0, 33.0, h), false)
     }
-    StencilsBusinessExtraRoundSign("traffic-no-overtaking", i18n.Tr("No Overtaking"), "no passing overtaking", StencilsBusinessExtraPen().Round(24.0, 40.0, 22.0, 30.0, 4.0).Round(54.0, 40.0, 22.0, 30.0, 4.0).Str(), false)
-    discard StencilsBusinessExtraTraffic("traffic-no-parking", i18n.Tr("No Parking"), "no parking").Solid(StencilKitCircle(50.0, 50.0, 48.0), "#c62828").Solid(StencilKitCircle(50.0, 50.0, 38.0), "#1f5fae").Solid(StencilKitPoly(cells.RealsOf([19.0, 25.0, 25.0, 19.0, 81.0, 75.0, 75.0, 81.0]), true), "#c62828")
-    StencilsBusinessExtraRoundSign("traffic-roundabout", i18n.Tr("Roundabout Ahead"), "roundabout circular traffic", StencilsBusinessExtraPen().Poly(cells.RealsOf([50.0, 18.0, 62.0, 30.0, 54.0, 30.0, 54.0, 36.0, 46.0, 36.0, 46.0, 30.0, 38.0, 30.0]), true).Poly(cells.RealsOf([78.0, 62.0, 62.0, 66.0, 66.0, 58.0, 60.0, 54.0, 64.0, 47.0, 70.0, 51.0, 74.0, 44.0]), true).Poly(cells.RealsOf([22.0, 62.0, 26.0, 44.0, 30.0, 51.0, 36.0, 47.0, 40.0, 54.0, 34.0, 58.0, 38.0, 66.0]), true).Str(), true)
-    StencilsBusinessExtraRoundSign("traffic-ahead-only", i18n.Tr("Ahead Only"), "straight ahead only mandatory", StencilsBusinessExtraPen().Poly(cells.RealsOf([50.0, 16.0, 68.0, 38.0, 56.0, 38.0, 56.0, 82.0, 44.0, 82.0, 44.0, 38.0, 32.0, 38.0]), true).Str(), true)
-    StencilsBusinessExtraRoundSign("traffic-turn-right", i18n.Tr("Turn Right"), "turn right mandatory", StencilsBusinessExtraPen().Poly(cells.RealsOf([82.0, 46.0, 62.0, 28.0, 62.0, 40.0, 36.0, 40.0, 36.0, 82.0, 48.0, 82.0, 48.0, 52.0, 62.0, 52.0, 62.0, 64.0]), true).Str(), true)
-    StencilsBusinessExtraRoundSign("traffic-turn-left", i18n.Tr("Turn Left"), "turn left mandatory", StencilsBusinessExtraPen().Poly(cells.RealsOf([18.0, 46.0, 38.0, 28.0, 38.0, 40.0, 64.0, 40.0, 64.0, 82.0, 52.0, 82.0, 52.0, 52.0, 38.0, 52.0, 38.0, 64.0]), true).Str(), true)
-    StencilsBusinessExtraRoundSign("traffic-cycle-route", i18n.Tr("Cycle Route"), "bicycle lane cycle path", StencilsBusinessExtraPen().Circle(32.0, 62.0, 12.0).Circle(68.0, 62.0, 12.0).Str() + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 62.0, 46.0, 40.0, 68.0, 62.0, 64.0, 64.0, 46.0, 46.0, 36.0, 62.0]), true).Str(), true)
-    StencilsBusinessExtraTriSign("traffic-pedestrian", i18n.Tr("Pedestrian Crossing Ahead"), "pedestrian crossing zebra", StencilsBusinessExtraPerson(36.0, 36.0, 28.0))
-    StencilsBusinessExtraTriSign("traffic-children", i18n.Tr("Children"), "school children crossing", StencilsBusinessExtraPerson(28.0, 40.0, 24.0) + " " + StencilsBusinessExtraPerson(48.0, 46.0, 20.0))
-    StencilsBusinessExtraTriSign("traffic-roadworks", i18n.Tr("Road Works"), "road works construction", StencilsBusinessExtraPerson(30.0, 38.0, 30.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([52.0, 76.0, 70.0, 58.0, 74.0, 62.0, 58.0, 76.0]), true).Str())
-    StencilsBusinessExtraTriSign("traffic-curve-left", i18n.Tr("Bend to Left"), "curve bend left", StencilsBusinessExtraPen().M(58.0, 78.0).L(58.0, 58.0).Q(58.0, 46.0, 42.0, 42.0).L(42.0, 36.0).L(32.0, 46.0).L(42.0, 56.0).L(42.0, 50.0).Q(50.0, 52.0, 50.0, 60.0).L(50.0, 78.0).Z().Str())
-    StencilsBusinessExtraTriSign("traffic-curve-right", i18n.Tr("Bend to Right"), "curve bend right", StencilsBusinessExtraPen().M(42.0, 78.0).L(42.0, 58.0).Q(42.0, 46.0, 58.0, 42.0).L(58.0, 36.0).L(68.0, 46.0).L(58.0, 56.0).L(58.0, 50.0).Q(50.0, 52.0, 50.0, 60.0).L(50.0, 78.0).Z().Str())
-    StencilsBusinessExtraTriSign("traffic-slippery", i18n.Tr("Slippery Road"), "slippery road skid", StencilsBusinessExtraPen().Round(36.0, 44.0, 28.0, 16.0, 4.0).Str() + " " + StencilsBusinessExtraPen().M(34.0, 76.0).Q(42.0, 66.0, 50.0, 76.0).Q(58.0, 66.0, 66.0, 76.0).L(66.0, 72.0).Q(58.0, 62.0, 50.0, 72.0).Q(42.0, 62.0, 34.0, 72.0).Z().Str())
-    StencilsBusinessExtraTriSign("traffic-lights", i18n.Tr("Traffic Signals Ahead"), "traffic lights signals", StencilsBusinessExtraPen().Round(42.0, 34.0, 16.0, 44.0, 4.0).Str())
-    StencilsBusinessExtraTriSign("traffic-animals", i18n.Tr("Wild Animals"), "deer animals crossing", StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 70.0, 36.0, 56.0, 52.0, 52.0, 60.0, 40.0, 64.0, 42.0, 62.0, 54.0, 66.0, 70.0, 62.0, 70.0, 58.0, 60.0, 44.0, 62.0, 40.0, 70.0]), true).Str())
-    StencilsBusinessExtraTriSign("traffic-narrows", i18n.Tr("Road Narrows"), "road narrows both sides", StencilsBusinessExtraPen().Poly(cells.RealsOf([38.0, 78.0, 42.0, 54.0, 42.0, 36.0, 46.0, 36.0, 46.0, 56.0, 44.0, 78.0]), true).Poly(cells.RealsOf([62.0, 78.0, 58.0, 54.0, 58.0, 36.0, 54.0, 36.0, 54.0, 56.0, 56.0, 78.0]), true).Str())
-    discard StencilsBusinessExtraTrafficText("traffic-parking", i18n.Tr("Parking"), "parking area").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Defaults("text-color:#ffffff;bold:1;font-size:30").Text("P").Label(0.0, 10.0, 100.0, 80.0)
-    discard StencilsBusinessExtraTraffic("traffic-hospital", i18n.Tr("Hospital"), "hospital medical").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Solid(StencilKitRrect(20.0, 20.0, 60.0, 60.0, 4.0), "#ffffff").Solid(StencilsBusinessExtraPen().Rect(44.0, 26.0, 12.0, 48.0).Rect(26.0, 44.0, 48.0, 12.0).Str(), "#c62828")
-    discard StencilsBusinessExtraTraffic("traffic-dead-end", i18n.Tr("Dead End"), "dead end no through road").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Solid(StencilsBusinessExtraPen().Rect(44.0, 40.0, 12.0, 50.0).Str(), "#ffffff").Solid(StencilsBusinessExtraPen().Rect(28.0, 26.0, 44.0, 14.0).Str(), "#c62828")
-    discard StencilsBusinessExtraTraffic("traffic-motorway", i18n.Tr("Motorway"), "motorway highway freeway").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Solid(StencilsBusinessExtraPen().Poly(cells.RealsOf([20.0, 84.0, 44.0, 22.0, 48.0, 22.0, 40.0, 84.0]), true).Poly(cells.RealsOf([80.0, 84.0, 56.0, 22.0, 52.0, 22.0, 60.0, 84.0]), true).Str(), "#ffffff")
+    StencilsBusinessExtraRoundSign("traffic-no-overtaking", i18n.TrIn("singularity-draw", "No Overtaking"), "no passing overtaking", StencilsBusinessExtraPen().Round(24.0, 40.0, 22.0, 30.0, 4.0).Round(54.0, 40.0, 22.0, 30.0, 4.0).Str(), false)
+    discard StencilsBusinessExtraTraffic("traffic-no-parking", i18n.TrIn("singularity-draw", "No Parking"), "no parking").Solid(StencilKitCircle(50.0, 50.0, 48.0), "#c62828").Solid(StencilKitCircle(50.0, 50.0, 38.0), "#1f5fae").Solid(StencilKitPoly(cells.RealsOf([19.0, 25.0, 25.0, 19.0, 81.0, 75.0, 75.0, 81.0]), true), "#c62828")
+    StencilsBusinessExtraRoundSign("traffic-roundabout", i18n.TrIn("singularity-draw", "Roundabout Ahead"), "roundabout circular traffic", StencilsBusinessExtraPen().Poly(cells.RealsOf([50.0, 18.0, 62.0, 30.0, 54.0, 30.0, 54.0, 36.0, 46.0, 36.0, 46.0, 30.0, 38.0, 30.0]), true).Poly(cells.RealsOf([78.0, 62.0, 62.0, 66.0, 66.0, 58.0, 60.0, 54.0, 64.0, 47.0, 70.0, 51.0, 74.0, 44.0]), true).Poly(cells.RealsOf([22.0, 62.0, 26.0, 44.0, 30.0, 51.0, 36.0, 47.0, 40.0, 54.0, 34.0, 58.0, 38.0, 66.0]), true).Str(), true)
+    StencilsBusinessExtraRoundSign("traffic-ahead-only", i18n.TrIn("singularity-draw", "Ahead Only"), "straight ahead only mandatory", StencilsBusinessExtraPen().Poly(cells.RealsOf([50.0, 16.0, 68.0, 38.0, 56.0, 38.0, 56.0, 82.0, 44.0, 82.0, 44.0, 38.0, 32.0, 38.0]), true).Str(), true)
+    StencilsBusinessExtraRoundSign("traffic-turn-right", i18n.TrIn("singularity-draw", "Turn Right"), "turn right mandatory", StencilsBusinessExtraPen().Poly(cells.RealsOf([82.0, 46.0, 62.0, 28.0, 62.0, 40.0, 36.0, 40.0, 36.0, 82.0, 48.0, 82.0, 48.0, 52.0, 62.0, 52.0, 62.0, 64.0]), true).Str(), true)
+    StencilsBusinessExtraRoundSign("traffic-turn-left", i18n.TrIn("singularity-draw", "Turn Left"), "turn left mandatory", StencilsBusinessExtraPen().Poly(cells.RealsOf([18.0, 46.0, 38.0, 28.0, 38.0, 40.0, 64.0, 40.0, 64.0, 82.0, 52.0, 82.0, 52.0, 52.0, 38.0, 52.0, 38.0, 64.0]), true).Str(), true)
+    StencilsBusinessExtraRoundSign("traffic-cycle-route", i18n.TrIn("singularity-draw", "Cycle Route"), "bicycle lane cycle path", StencilsBusinessExtraPen().Circle(32.0, 62.0, 12.0).Circle(68.0, 62.0, 12.0).Str() + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 62.0, 46.0, 40.0, 68.0, 62.0, 64.0, 64.0, 46.0, 46.0, 36.0, 62.0]), true).Str(), true)
+    StencilsBusinessExtraTriSign("traffic-pedestrian", i18n.TrIn("singularity-draw", "Pedestrian Crossing Ahead"), "pedestrian crossing zebra", StencilsBusinessExtraPerson(36.0, 36.0, 28.0))
+    StencilsBusinessExtraTriSign("traffic-children", i18n.TrIn("singularity-draw", "Children"), "school children crossing", StencilsBusinessExtraPerson(28.0, 40.0, 24.0) + " " + StencilsBusinessExtraPerson(48.0, 46.0, 20.0))
+    StencilsBusinessExtraTriSign("traffic-roadworks", i18n.TrIn("singularity-draw", "Road Works"), "road works construction", StencilsBusinessExtraPerson(30.0, 38.0, 30.0) + " " + StencilsBusinessExtraPen().Poly(cells.RealsOf([52.0, 76.0, 70.0, 58.0, 74.0, 62.0, 58.0, 76.0]), true).Str())
+    StencilsBusinessExtraTriSign("traffic-curve-left", i18n.TrIn("singularity-draw", "Bend to Left"), "curve bend left", StencilsBusinessExtraPen().M(58.0, 78.0).L(58.0, 58.0).Q(58.0, 46.0, 42.0, 42.0).L(42.0, 36.0).L(32.0, 46.0).L(42.0, 56.0).L(42.0, 50.0).Q(50.0, 52.0, 50.0, 60.0).L(50.0, 78.0).Z().Str())
+    StencilsBusinessExtraTriSign("traffic-curve-right", i18n.TrIn("singularity-draw", "Bend to Right"), "curve bend right", StencilsBusinessExtraPen().M(42.0, 78.0).L(42.0, 58.0).Q(42.0, 46.0, 58.0, 42.0).L(58.0, 36.0).L(68.0, 46.0).L(58.0, 56.0).L(58.0, 50.0).Q(50.0, 52.0, 50.0, 60.0).L(50.0, 78.0).Z().Str())
+    StencilsBusinessExtraTriSign("traffic-slippery", i18n.TrIn("singularity-draw", "Slippery Road"), "slippery road skid", StencilsBusinessExtraPen().Round(36.0, 44.0, 28.0, 16.0, 4.0).Str() + " " + StencilsBusinessExtraPen().M(34.0, 76.0).Q(42.0, 66.0, 50.0, 76.0).Q(58.0, 66.0, 66.0, 76.0).L(66.0, 72.0).Q(58.0, 62.0, 50.0, 72.0).Q(42.0, 62.0, 34.0, 72.0).Z().Str())
+    StencilsBusinessExtraTriSign("traffic-lights", i18n.TrIn("singularity-draw", "Traffic Signals Ahead"), "traffic lights signals", StencilsBusinessExtraPen().Round(42.0, 34.0, 16.0, 44.0, 4.0).Str())
+    StencilsBusinessExtraTriSign("traffic-animals", i18n.TrIn("singularity-draw", "Wild Animals"), "deer animals crossing", StencilsBusinessExtraPen().Poly(cells.RealsOf([32.0, 70.0, 36.0, 56.0, 52.0, 52.0, 60.0, 40.0, 64.0, 42.0, 62.0, 54.0, 66.0, 70.0, 62.0, 70.0, 58.0, 60.0, 44.0, 62.0, 40.0, 70.0]), true).Str())
+    StencilsBusinessExtraTriSign("traffic-narrows", i18n.TrIn("singularity-draw", "Road Narrows"), "road narrows both sides", StencilsBusinessExtraPen().Poly(cells.RealsOf([38.0, 78.0, 42.0, 54.0, 42.0, 36.0, 46.0, 36.0, 46.0, 56.0, 44.0, 78.0]), true).Poly(cells.RealsOf([62.0, 78.0, 58.0, 54.0, 58.0, 36.0, 54.0, 36.0, 54.0, 56.0, 56.0, 78.0]), true).Str())
+    discard StencilsBusinessExtraTrafficText("traffic-parking", i18n.TrIn("singularity-draw", "Parking"), "parking area").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Defaults("text-color:#ffffff;bold:1;font-size:30").Text("P").Label(0.0, 10.0, 100.0, 80.0)
+    discard StencilsBusinessExtraTraffic("traffic-hospital", i18n.TrIn("singularity-draw", "Hospital"), "hospital medical").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Solid(StencilKitRrect(20.0, 20.0, 60.0, 60.0, 4.0), "#ffffff").Solid(StencilsBusinessExtraPen().Rect(44.0, 26.0, 12.0, 48.0).Rect(26.0, 44.0, 48.0, 12.0).Str(), "#c62828")
+    discard StencilsBusinessExtraTraffic("traffic-dead-end", i18n.TrIn("singularity-draw", "Dead End"), "dead end no through road").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Solid(StencilsBusinessExtraPen().Rect(44.0, 40.0, 12.0, 50.0).Str(), "#ffffff").Solid(StencilsBusinessExtraPen().Rect(28.0, 26.0, 44.0, 14.0).Str(), "#c62828")
+    discard StencilsBusinessExtraTraffic("traffic-motorway", i18n.TrIn("singularity-draw", "Motorway"), "motorway highway freeway").Solid(StencilKitRrect(4.0, 4.0, 92.0, 92.0, 8.0), "#1f5fae").Solid(StencilsBusinessExtraPen().Poly(cells.RealsOf([20.0, 84.0, 44.0, 22.0, 48.0, 22.0, 40.0, 84.0]), true).Poly(cells.RealsOf([80.0, 84.0, 56.0, 22.0, 52.0, 22.0, 60.0, 84.0]), true).Str(), "#ffffff")
 }
 
 fn StencilsBusinessExtraField(kind String, name String, w f64, h f64, kw String) StencilDef {
@@ -535,22 +535,22 @@ fn StencilsBusinessExtraField(kind String, name String, w f64, h f64, kw String)
 }
 
 fn StencilsBusinessExtraRegisterSports() void {
-    StencilsCategory("sports-fields", i18n.Tr("Sports Fields"), "draw-shapes-symbolic", Plans())
-    discard StencilsBusinessExtraField("sport-soccer", i18n.Tr("Soccer Field"), 210.0, 136.0, "football soccer pitch").Fill(StencilKitRect(0.0, 0.0, 210.0, 136.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 198.0, 124.0).Line(105.0, 6.0, 105.0, 130.0).Circle(105.0, 68.0, 18.0).Rect(6.0, 38.0, 32.0, 60.0).Rect(172.0, 38.0, 32.0, 60.0).Rect(6.0, 54.0, 11.0, 28.0).Rect(193.0, 54.0, 11.0, 28.0).Str())
-    discard StencilsBusinessExtraField("sport-basketball", i18n.Tr("Basketball Court"), 200.0, 107.0, "basketball court").Defaults("fill:#d9a066;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 200.0, 107.0)).Line(StencilsBusinessExtraPen().Rect(4.0, 4.0, 192.0, 99.0).Line(100.0, 4.0, 100.0, 103.0).Circle(100.0, 53.5, 14.0).Rect(4.0, 37.0, 36.0, 33.0).Rect(160.0, 37.0, 36.0, 33.0).M(4.0, 12.0).L(20.0, 12.0).A(42.0, 42.0, false, true, 20.0, 95.0).L(4.0, 95.0).M(196.0, 12.0).L(180.0, 12.0).A(42.0, 42.0, false, false, 180.0, 95.0).L(196.0, 95.0).Str())
-    discard StencilsBusinessExtraField("sport-tennis", i18n.Tr("Tennis Court"), 220.0, 102.0, "tennis court").Defaults("fill:#3a7ca5;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 220.0, 102.0)).Line(StencilsBusinessExtraPen().Rect(10.0, 6.0, 200.0, 90.0).Line(10.0, 17.0, 210.0, 17.0).Line(10.0, 85.0, 210.0, 85.0).Line(110.0, 6.0, 110.0, 96.0).Line(56.0, 17.0, 56.0, 85.0).Line(164.0, 17.0, 164.0, 85.0).Line(56.0, 51.0, 164.0, 51.0).Str())
-    discard StencilsBusinessExtraField("sport-volleyball", i18n.Tr("Volleyball Court"), 180.0, 90.0, "volleyball court").Defaults("fill:#e08a3c;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 180.0, 90.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 168.0, 78.0).Line(90.0, 6.0, 90.0, 84.0).Line(62.0, 6.0, 62.0, 84.0).Line(118.0, 6.0, 118.0, 84.0).Str())
-    discard StencilsBusinessExtraField("sport-badminton", i18n.Tr("Badminton Court"), 180.0, 84.0, "badminton court").Defaults("fill:#3f9b6d;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 180.0, 84.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 168.0, 72.0).Line(6.0, 12.0, 174.0, 12.0).Line(6.0, 72.0, 174.0, 72.0).Line(90.0, 6.0, 90.0, 78.0).Line(66.0, 6.0, 66.0, 78.0).Line(114.0, 6.0, 114.0, 78.0).Line(12.0, 6.0, 12.0, 78.0).Line(168.0, 6.0, 168.0, 78.0).Line(12.0, 42.0, 66.0, 42.0).Line(114.0, 42.0, 168.0, 42.0).Str())
-    discard StencilsBusinessExtraField("sport-baseball", i18n.Tr("Baseball Diamond"), 160.0, 160.0, "baseball softball diamond").Fill(StencilsBusinessExtraPen().M(80.0, 158.0).L(2.0, 80.0).A(110.0, 110.0, false, true, 158.0, 80.0).Z().Str()).Line(StencilsBusinessExtraPen().Poly(cells.RealsOf([80.0, 150.0, 40.0, 110.0, 80.0, 70.0, 120.0, 110.0]), true).Circle(80.0, 110.0, 6.0).Str())
-    discard StencilsBusinessExtraField("sport-american-football", i18n.Tr("American Football Field"), 240.0, 106.0, "american football gridiron").Fill(StencilKitRect(0.0, 0.0, 240.0, 106.0)).Line(StencilsBusinessExtraPen().Rect(4.0, 4.0, 232.0, 98.0).Line(24.0, 4.0, 24.0, 102.0).Line(216.0, 4.0, 216.0, 102.0).Line(44.0, 4.0, 44.0, 102.0).Line(64.0, 4.0, 64.0, 102.0).Line(84.0, 4.0, 84.0, 102.0).Line(104.0, 4.0, 104.0, 102.0).Line(120.0, 4.0, 120.0, 102.0).Line(136.0, 4.0, 136.0, 102.0).Line(156.0, 4.0, 156.0, 102.0).Line(176.0, 4.0, 176.0, 102.0).Line(196.0, 4.0, 196.0, 102.0).Str())
-    discard StencilsBusinessExtraField("sport-ice-hockey", i18n.Tr("Ice Hockey Rink"), 200.0, 90.0, "ice hockey rink").Defaults("fill:#eef6fb;stroke:#c62828").Fill(StencilKitRrect(0.0, 0.0, 200.0, 90.0, 26.0)).Line(StencilsBusinessExtraPen().Line(100.0, 0.0, 100.0, 90.0).Line(70.0, 0.0, 70.0, 90.0).Line(130.0, 0.0, 130.0, 90.0).Circle(100.0, 45.0, 12.0).Circle(40.0, 25.0, 8.0).Circle(40.0, 65.0, 8.0).Circle(160.0, 25.0, 8.0).Circle(160.0, 65.0, 8.0).Line(12.0, 0.0, 12.0, 90.0).Line(188.0, 0.0, 188.0, 90.0).Str())
-    discard StencilsBusinessExtraField("sport-swimming", i18n.Tr("Swimming Pool Lanes"), 200.0, 100.0, "swimming pool lanes").Defaults("fill:#6cc3e8;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 200.0, 100.0)).Line(StencilsBusinessExtraPen().Line(0.0, 12.5, 200.0, 12.5).Line(0.0, 25.0, 200.0, 25.0).Line(0.0, 37.5, 200.0, 37.5).Line(0.0, 50.0, 200.0, 50.0).Line(0.0, 62.5, 200.0, 62.5).Line(0.0, 75.0, 200.0, 75.0).Line(0.0, 87.5, 200.0, 87.5).Str())
-    discard StencilsBusinessExtraField("sport-track", i18n.Tr("Running Track"), 220.0, 110.0, "athletics running track oval").Defaults("fill:#c8553d;stroke:#ffffff").Fill(StencilKitRrect(0.0, 0.0, 220.0, 110.0, 55.0)).Solid(StencilKitRrect(30.0, 30.0, 160.0, 50.0, 25.0), "#5aa457").Line(StencilsBusinessExtraPen().Round(8.0, 8.0, 204.0, 94.0, 47.0).Round(16.0, 16.0, 188.0, 78.0, 39.0).Round(24.0, 24.0, 172.0, 62.0, 31.0).Str())
-    discard StencilsBusinessExtraField("sport-golf-green", i18n.Tr("Golf Green"), 120.0, 90.0, "golf green hole flag").Fill(StencilsBusinessExtraPen().M(10.0, 50.0).Q(0.0, 10.0, 50.0, 6.0).Q(110.0, 0.0, 116.0, 44.0).Q(120.0, 86.0, 60.0, 86.0).Q(14.0, 88.0, 10.0, 50.0).Z().Str()).Line(StencilsBusinessExtraPen().Line(62.0, 50.0, 62.0, 18.0).Str()).Solid(StencilsBusinessExtraPen().Poly(cells.RealsOf([62.0, 18.0, 80.0, 24.0, 62.0, 30.0]), true).Str(), "#c62828").Solid(StencilKitCircle(62.0, 50.0, 3.0), "#1e1e1e")
-    discard StencilsBusinessExtraField("sport-table-tennis", i18n.Tr("Table Tennis Table"), 120.0, 70.0, "ping pong table").Defaults("fill:#1f5fae;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 120.0, 70.0)).Line(StencilsBusinessExtraPen().Rect(3.0, 3.0, 114.0, 64.0).Line(60.0, 0.0, 60.0, 70.0).Line(3.0, 35.0, 117.0, 35.0).Str())
-    discard StencilsBusinessExtraField("sport-pool-table", i18n.Tr("Pool Table"), 140.0, 80.0, "billiards pool snooker").Defaults("fill:#2e7d32;stroke:#5a3a1a").Fill(StencilKitRect(0.0, 0.0, 140.0, 80.0)).Solid(StencilsBusinessExtraPen().Circle(6.0, 6.0, 4.0).Circle(70.0, 4.0, 4.0).Circle(134.0, 6.0, 4.0).Circle(6.0, 74.0, 4.0).Circle(70.0, 76.0, 4.0).Circle(134.0, 74.0, 4.0).Str(), "#1e1e1e")
-    discard StencilsBusinessExtraField("sport-handball", i18n.Tr("Handball Court"), 200.0, 100.0, "handball court").Defaults("fill:#3a7ca5;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 200.0, 100.0)).Line(StencilsBusinessExtraPen().Rect(4.0, 4.0, 192.0, 92.0).Line(100.0, 4.0, 100.0, 96.0).M(4.0, 20.0).A(30.0, 30.0, false, true, 4.0, 80.0).M(196.0, 20.0).A(30.0, 30.0, false, false, 196.0, 80.0).Str())
-    discard StencilsBusinessExtraField("sport-rugby", i18n.Tr("Rugby Field"), 220.0, 140.0, "rugby union league pitch").Fill(StencilKitRect(0.0, 0.0, 220.0, 140.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 208.0, 128.0).Line(24.0, 6.0, 24.0, 134.0).Line(196.0, 6.0, 196.0, 134.0).Line(110.0, 6.0, 110.0, 134.0).Line(68.0, 6.0, 68.0, 134.0).Line(152.0, 6.0, 152.0, 134.0).Str())
+    StencilsCategory("sports-fields", i18n.TrIn("singularity-draw", "Sports Fields"), "draw-shapes-symbolic", Plans())
+    discard StencilsBusinessExtraField("sport-soccer", i18n.TrIn("singularity-draw", "Soccer Field"), 210.0, 136.0, "football soccer pitch").Fill(StencilKitRect(0.0, 0.0, 210.0, 136.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 198.0, 124.0).Line(105.0, 6.0, 105.0, 130.0).Circle(105.0, 68.0, 18.0).Rect(6.0, 38.0, 32.0, 60.0).Rect(172.0, 38.0, 32.0, 60.0).Rect(6.0, 54.0, 11.0, 28.0).Rect(193.0, 54.0, 11.0, 28.0).Str())
+    discard StencilsBusinessExtraField("sport-basketball", i18n.TrIn("singularity-draw", "Basketball Court"), 200.0, 107.0, "basketball court").Defaults("fill:#d9a066;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 200.0, 107.0)).Line(StencilsBusinessExtraPen().Rect(4.0, 4.0, 192.0, 99.0).Line(100.0, 4.0, 100.0, 103.0).Circle(100.0, 53.5, 14.0).Rect(4.0, 37.0, 36.0, 33.0).Rect(160.0, 37.0, 36.0, 33.0).M(4.0, 12.0).L(20.0, 12.0).A(42.0, 42.0, false, true, 20.0, 95.0).L(4.0, 95.0).M(196.0, 12.0).L(180.0, 12.0).A(42.0, 42.0, false, false, 180.0, 95.0).L(196.0, 95.0).Str())
+    discard StencilsBusinessExtraField("sport-tennis", i18n.TrIn("singularity-draw", "Tennis Court"), 220.0, 102.0, "tennis court").Defaults("fill:#3a7ca5;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 220.0, 102.0)).Line(StencilsBusinessExtraPen().Rect(10.0, 6.0, 200.0, 90.0).Line(10.0, 17.0, 210.0, 17.0).Line(10.0, 85.0, 210.0, 85.0).Line(110.0, 6.0, 110.0, 96.0).Line(56.0, 17.0, 56.0, 85.0).Line(164.0, 17.0, 164.0, 85.0).Line(56.0, 51.0, 164.0, 51.0).Str())
+    discard StencilsBusinessExtraField("sport-volleyball", i18n.TrIn("singularity-draw", "Volleyball Court"), 180.0, 90.0, "volleyball court").Defaults("fill:#e08a3c;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 180.0, 90.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 168.0, 78.0).Line(90.0, 6.0, 90.0, 84.0).Line(62.0, 6.0, 62.0, 84.0).Line(118.0, 6.0, 118.0, 84.0).Str())
+    discard StencilsBusinessExtraField("sport-badminton", i18n.TrIn("singularity-draw", "Badminton Court"), 180.0, 84.0, "badminton court").Defaults("fill:#3f9b6d;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 180.0, 84.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 168.0, 72.0).Line(6.0, 12.0, 174.0, 12.0).Line(6.0, 72.0, 174.0, 72.0).Line(90.0, 6.0, 90.0, 78.0).Line(66.0, 6.0, 66.0, 78.0).Line(114.0, 6.0, 114.0, 78.0).Line(12.0, 6.0, 12.0, 78.0).Line(168.0, 6.0, 168.0, 78.0).Line(12.0, 42.0, 66.0, 42.0).Line(114.0, 42.0, 168.0, 42.0).Str())
+    discard StencilsBusinessExtraField("sport-baseball", i18n.TrIn("singularity-draw", "Baseball Diamond"), 160.0, 160.0, "baseball softball diamond").Fill(StencilsBusinessExtraPen().M(80.0, 158.0).L(2.0, 80.0).A(110.0, 110.0, false, true, 158.0, 80.0).Z().Str()).Line(StencilsBusinessExtraPen().Poly(cells.RealsOf([80.0, 150.0, 40.0, 110.0, 80.0, 70.0, 120.0, 110.0]), true).Circle(80.0, 110.0, 6.0).Str())
+    discard StencilsBusinessExtraField("sport-american-football", i18n.TrIn("singularity-draw", "American Football Field"), 240.0, 106.0, "american football gridiron").Fill(StencilKitRect(0.0, 0.0, 240.0, 106.0)).Line(StencilsBusinessExtraPen().Rect(4.0, 4.0, 232.0, 98.0).Line(24.0, 4.0, 24.0, 102.0).Line(216.0, 4.0, 216.0, 102.0).Line(44.0, 4.0, 44.0, 102.0).Line(64.0, 4.0, 64.0, 102.0).Line(84.0, 4.0, 84.0, 102.0).Line(104.0, 4.0, 104.0, 102.0).Line(120.0, 4.0, 120.0, 102.0).Line(136.0, 4.0, 136.0, 102.0).Line(156.0, 4.0, 156.0, 102.0).Line(176.0, 4.0, 176.0, 102.0).Line(196.0, 4.0, 196.0, 102.0).Str())
+    discard StencilsBusinessExtraField("sport-ice-hockey", i18n.TrIn("singularity-draw", "Ice Hockey Rink"), 200.0, 90.0, "ice hockey rink").Defaults("fill:#eef6fb;stroke:#c62828").Fill(StencilKitRrect(0.0, 0.0, 200.0, 90.0, 26.0)).Line(StencilsBusinessExtraPen().Line(100.0, 0.0, 100.0, 90.0).Line(70.0, 0.0, 70.0, 90.0).Line(130.0, 0.0, 130.0, 90.0).Circle(100.0, 45.0, 12.0).Circle(40.0, 25.0, 8.0).Circle(40.0, 65.0, 8.0).Circle(160.0, 25.0, 8.0).Circle(160.0, 65.0, 8.0).Line(12.0, 0.0, 12.0, 90.0).Line(188.0, 0.0, 188.0, 90.0).Str())
+    discard StencilsBusinessExtraField("sport-swimming", i18n.TrIn("singularity-draw", "Swimming Pool Lanes"), 200.0, 100.0, "swimming pool lanes").Defaults("fill:#6cc3e8;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 200.0, 100.0)).Line(StencilsBusinessExtraPen().Line(0.0, 12.5, 200.0, 12.5).Line(0.0, 25.0, 200.0, 25.0).Line(0.0, 37.5, 200.0, 37.5).Line(0.0, 50.0, 200.0, 50.0).Line(0.0, 62.5, 200.0, 62.5).Line(0.0, 75.0, 200.0, 75.0).Line(0.0, 87.5, 200.0, 87.5).Str())
+    discard StencilsBusinessExtraField("sport-track", i18n.TrIn("singularity-draw", "Running Track"), 220.0, 110.0, "athletics running track oval").Defaults("fill:#c8553d;stroke:#ffffff").Fill(StencilKitRrect(0.0, 0.0, 220.0, 110.0, 55.0)).Solid(StencilKitRrect(30.0, 30.0, 160.0, 50.0, 25.0), "#5aa457").Line(StencilsBusinessExtraPen().Round(8.0, 8.0, 204.0, 94.0, 47.0).Round(16.0, 16.0, 188.0, 78.0, 39.0).Round(24.0, 24.0, 172.0, 62.0, 31.0).Str())
+    discard StencilsBusinessExtraField("sport-golf-green", i18n.TrIn("singularity-draw", "Golf Green"), 120.0, 90.0, "golf green hole flag").Fill(StencilsBusinessExtraPen().M(10.0, 50.0).Q(0.0, 10.0, 50.0, 6.0).Q(110.0, 0.0, 116.0, 44.0).Q(120.0, 86.0, 60.0, 86.0).Q(14.0, 88.0, 10.0, 50.0).Z().Str()).Line(StencilsBusinessExtraPen().Line(62.0, 50.0, 62.0, 18.0).Str()).Solid(StencilsBusinessExtraPen().Poly(cells.RealsOf([62.0, 18.0, 80.0, 24.0, 62.0, 30.0]), true).Str(), "#c62828").Solid(StencilKitCircle(62.0, 50.0, 3.0), "#1e1e1e")
+    discard StencilsBusinessExtraField("sport-table-tennis", i18n.TrIn("singularity-draw", "Table Tennis Table"), 120.0, 70.0, "ping pong table").Defaults("fill:#1f5fae;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 120.0, 70.0)).Line(StencilsBusinessExtraPen().Rect(3.0, 3.0, 114.0, 64.0).Line(60.0, 0.0, 60.0, 70.0).Line(3.0, 35.0, 117.0, 35.0).Str())
+    discard StencilsBusinessExtraField("sport-pool-table", i18n.TrIn("singularity-draw", "Pool Table"), 140.0, 80.0, "billiards pool snooker").Defaults("fill:#2e7d32;stroke:#5a3a1a").Fill(StencilKitRect(0.0, 0.0, 140.0, 80.0)).Solid(StencilsBusinessExtraPen().Circle(6.0, 6.0, 4.0).Circle(70.0, 4.0, 4.0).Circle(134.0, 6.0, 4.0).Circle(6.0, 74.0, 4.0).Circle(70.0, 76.0, 4.0).Circle(134.0, 74.0, 4.0).Str(), "#1e1e1e")
+    discard StencilsBusinessExtraField("sport-handball", i18n.TrIn("singularity-draw", "Handball Court"), 200.0, 100.0, "handball court").Defaults("fill:#3a7ca5;stroke:#ffffff").Fill(StencilKitRect(0.0, 0.0, 200.0, 100.0)).Line(StencilsBusinessExtraPen().Rect(4.0, 4.0, 192.0, 92.0).Line(100.0, 4.0, 100.0, 96.0).M(4.0, 20.0).A(30.0, 30.0, false, true, 4.0, 80.0).M(196.0, 20.0).A(30.0, 30.0, false, false, 196.0, 80.0).Str())
+    discard StencilsBusinessExtraField("sport-rugby", i18n.TrIn("singularity-draw", "Rugby Field"), 220.0, 140.0, "rugby union league pitch").Fill(StencilKitRect(0.0, 0.0, 220.0, 140.0)).Line(StencilsBusinessExtraPen().Rect(6.0, 6.0, 208.0, 128.0).Line(24.0, 6.0, 24.0, 134.0).Line(196.0, 6.0, 196.0, 134.0).Line(110.0, 6.0, 110.0, 134.0).Line(68.0, 6.0, 68.0, 134.0).Line(152.0, 6.0, 152.0, 134.0).Str())
 }
 
 fn StencilsBusinessExtraRegister() void {

@@ -123,37 +123,37 @@ methods BlendMode {
     fn Label(self) String {
         match self {
             Multiply: {
-                return i18n.Tr("Multiply")
+                return i18n.TrIn("singularity-draw", "Multiply")
             }
             Screen: {
-                return i18n.Tr("Screen")
+                return i18n.TrIn("singularity-draw", "Screen")
             }
             Overlay: {
-                return i18n.Tr("Overlay")
+                return i18n.TrIn("singularity-draw", "Overlay")
             }
             Darken: {
-                return i18n.Tr("Darken")
+                return i18n.TrIn("singularity-draw", "Darken")
             }
             Lighten: {
-                return i18n.Tr("Lighten")
+                return i18n.TrIn("singularity-draw", "Lighten")
             }
             ColorDodge: {
-                return i18n.Tr("Color Dodge")
+                return i18n.TrIn("singularity-draw", "Color Dodge")
             }
             ColorBurn: {
-                return i18n.Tr("Color Burn")
+                return i18n.TrIn("singularity-draw", "Color Burn")
             }
             HardLight: {
-                return i18n.Tr("Hard Light")
+                return i18n.TrIn("singularity-draw", "Hard Light")
             }
             SoftLight: {
-                return i18n.Tr("Soft Light")
+                return i18n.TrIn("singularity-draw", "Soft Light")
             }
             Difference: {
-                return i18n.Tr("Difference")
+                return i18n.TrIn("singularity-draw", "Difference")
             }
             _: {
-                return i18n.Tr("Normal")
+                return i18n.TrIn("singularity-draw", "Normal")
             }
         }
     }
@@ -280,7 +280,7 @@ fn PixelsPng(surf drawing.Picture) values.Octets {
 
 fn PixelsJpeg(surf drawing.Picture, quality i32) Result<values.Octets, values.Fault> {
     const buf = surf.Jpeg(numeric.ClampInt(quality, 1, 100))
-    if buf.IsNull() return .Err(values.NewFault("Gdk.PixbufError.FAILED", i18n.Tr("The image could not be written.")))
+    if buf.IsNull() return .Err(values.NewFault("Gdk.PixbufError.FAILED", i18n.TrIn("singularity-draw", "The image could not be written.")))
     return .Ok(buf)
 }
 
@@ -532,7 +532,7 @@ fn RasterNextLayerName(page Page) String {
             n += 1
         }
     }
-    return i18n.Fill1(i18n.Tr("Paint Layer %d"), format.I32(n))
+    return i18n.Fill1(i18n.TrIn("singularity-draw", "Paint Layer %d"), format.I32(n))
 }
 
 fn RasterAddLayer(doc Document, page Page, name Option<String>, content RasterItem, index i32) Layer {
@@ -606,7 +606,7 @@ fn RasterNewPainting(w i32, h i32, background String) Document {
 fn RasterFromImage(data values.Octets) Result<Document, values.Fault> {
     const surf = PixelsDecode(data)
     if surf.IsNull() {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("Couldn't read the image.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "Couldn't read the image.")))
     }
     const doc = NewDocument()
     const p = doc.Page()
@@ -614,7 +614,7 @@ fn RasterFromImage(data values.Octets) Result<Document, values.Fault> {
     p.SetHeight(f64.From(surf.Height()))
     p.SetBackground("none")
     p.Layers().Clear()
-    discard RasterAddLayer(doc, p, .Some(i18n.Tr("Background")), NewRasterItemFromSurface(surf, 0.0, 0.0), -1)
+    discard RasterAddLayer(doc, p, .Some(i18n.TrIn("singularity-draw", "Background")), NewRasterItemFromSurface(surf, 0.0, 0.0), -1)
     return .Ok(doc)
 }
 

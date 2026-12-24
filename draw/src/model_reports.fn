@@ -177,15 +177,15 @@ fn ShapeReportFmt(v f64) String {
 
 fn ShapeReportBuild(items cells.List<Item>, withText bool, withType bool, fields cells.List<String>, group String, totals bool) ShapeReport {
     const r = NewShapeReport()
-    r.SetTitle(i18n.Tr("Shape Report"))
+    r.SetTitle(i18n.TrIn("singularity-draw", "Shape Report"))
     if group != "" {
-        r.Header().Add(i18n.Tr("Shape Type") if group == "@type" else strings.Copy(group))
+        r.Header().Add(i18n.TrIn("singularity-draw", "Shape Type") if group == "@type" else strings.Copy(group))
     }
     if withText {
-        r.Header().Add(i18n.Tr("Text"))
+        r.Header().Add(i18n.TrIn("singularity-draw", "Text"))
     }
     if withType {
-        r.Header().Add(i18n.Tr("Shape Type"))
+        r.Header().Add(i18n.TrIn("singularity-draw", "Shape Type"))
     }
     r.Header().AddAll(fields)
     const entries = cells.Handles<Item>()
@@ -229,9 +229,9 @@ fn ShapeReportBuild(items cells.List<Item>, withText bool, withType bool, fields
     const flushGroup = NewFlush(fn() void capture($current2, $group3, totals, withText, $count2, withType, $fields2, $gnums2, $gsums2, $r2) {
         if current2.Get().IsNone() || group3 == "" || !totals return
         const row = cells.Texts()
-        row.Add(i18n.Fill1(i18n.Tr("%s total"), cells.OrEmpty(current2.Get() if !cells.IsText(current2.Get(), "") else .Some(i18n.Tr("(empty)")))))
+        row.Add(i18n.Fill1(i18n.TrIn("singularity-draw", "%s total"), cells.OrEmpty(current2.Get() if !cells.IsText(current2.Get(), "") else .Some(i18n.TrIn("singularity-draw", "(empty)")))))
         if withText {
-            row.Add(i18n.Fill1(i18n.TrN("%d shape", "%d shapes", count2.Get()), format.I32(count2.Get())))
+            row.Add(i18n.Fill1(i18n.TrNIn("singularity-draw", "%d shape", "%d shapes", count2.Get()), format.I32(count2.Get())))
         }
         if withType {
             row.Add("")
@@ -283,12 +283,12 @@ fn ShapeReportBuild(items cells.List<Item>, withText bool, withType bool, fields
         const total = cells.Texts()
         const avg = cells.Texts()
         if group != "" {
-            total.Add(i18n.Tr("Total"))
-            avg.Add(i18n.Tr("Average"))
+            total.Add(i18n.TrIn("singularity-draw", "Total"))
+            avg.Add(i18n.TrIn("singularity-draw", "Average"))
         }
         if withText {
-            total.Add(i18n.Fill1(i18n.Tr("Total, %d shapes"), format.I32(entries.Size())) if group == "" else i18n.Fill1(i18n.TrN("%d shape", "%d shapes", entries.Size()), format.I32(entries.Size())))
-            avg.Add(i18n.Tr("Average") if group == "" else "")
+            total.Add(i18n.Fill1(i18n.TrIn("singularity-draw", "Total, %d shapes"), format.I32(entries.Size())) if group == "" else i18n.Fill1(i18n.TrNIn("singularity-draw", "%d shape", "%d shapes", entries.Size()), format.I32(entries.Size())))
+            avg.Add(i18n.TrIn("singularity-draw", "Average") if group == "" else "")
         }
         if withType {
             total.Add("")

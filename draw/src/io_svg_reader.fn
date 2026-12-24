@@ -228,7 +228,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         const root = xdoc.Root()
         const items = cells.Handles<Item>()
         if root.Name() != "svg" {
-            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not an SVG image.")))
+            return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not an SVG image.")))
         }
         self.Index(root)
         self.CollectStyles(root)
@@ -1015,7 +1015,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         img.Base.Base.Style().SetOpacity(ctx.Opacity())
         if raster {
             img.Base.Base.Style().SetOpacity(1.0)
-            const l = NewLayer("paint" + format.I32(self.RasterLayers().Size() + 1), AttrOr(n, "data-sdraw-layer", i18n.Fill1(i18n.Tr("Paint Layer %d"), format.I32(self.RasterLayers().Size() + 1)), .None))
+            const l = NewLayer("paint" + format.I32(self.RasterLayers().Size() + 1), AttrOr(n, "data-sdraw-layer", i18n.Fill1(i18n.TrIn("singularity-draw", "Paint Layer %d"), format.I32(self.RasterLayers().Size() + 1)), .None))
             l.SetRaster(true)
             l.SetVisible(!cells.IsText(Attr(n, "data-sdraw-hidden", .None), "1"))
             l.SetLocked(cells.IsText(Attr(n, "data-sdraw-locked", .None), "1"))

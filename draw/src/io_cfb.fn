@@ -249,11 +249,11 @@ fn NewCompoundFile(data values.Octets) Result<CompoundFile, values.Fault> {
     const made = freshCompoundFile()
     made.SetData(data.Copy())
     if data.Size() < 512 || i32.From(data.At(0)) != 0xd0 || i32.From(data.At(1)) != 0xcf || i32.From(data.At(2)) != 0x11 || i32.From(data.At(3)) != 0xe0 {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a compound document.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a compound document.")))
     }
     const shift = made.U16(0x1e)
     if shift < 7 || shift > 16 {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a compound document.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a compound document.")))
     }
     made.SetSectorSize(values.ShlI32(1, shift))
     const mshift = made.U16(0x20)
@@ -332,7 +332,7 @@ fn NewCompoundFile(data values.Octets) Result<CompoundFile, values.Fault> {
         i += 128
     }
     if made.Entries().Size() == 0 || made.Entries().At(0).Kind() != 5 {
-        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.Tr("This is not a compound document.")))
+        return .Err(values.NewFault("Singularity.Apps.Draw.FormatError.INVALID", i18n.TrIn("singularity-draw", "This is not a compound document.")))
     }
     const mf = made.Chain(firstMinifat, 18446744073709551615)
     var mtable = cells.NewList<u32>(fn(value u32) u32 { value }, fn(left u32, right u32) bool { left == right })

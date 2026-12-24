@@ -19,7 +19,7 @@ methods IssueSeverity {
     }
 
     fn Label(self) String {
-        return i18n.Tr("Error") if self.Value() == IssueSeverity.Error.Value() else i18n.Tr("Warning")
+        return i18n.TrIn("singularity-draw", "Error") if self.Value() == IssueSeverity.Error.Value() else i18n.TrIn("singularity-draw", "Warning")
     }
 }
 
@@ -273,9 +273,9 @@ fn ValidatorRuleSets() cells.List<String> {
 }
 
 fn ValidatorRuleSetLabel(id String) String {
-    if id == "bpmn" return i18n.Tr("BPMN 2.0")
-    if id == "uml" return i18n.Tr("UML")
-    return i18n.Tr("Flowchart")
+    if id == "bpmn" return i18n.TrIn("singularity-draw", "BPMN 2.0")
+    if id == "uml" return i18n.TrIn("singularity-draw", "UML")
+    return i18n.TrIn("singularity-draw", "Flowchart")
 }
 
 fn ValidatorRole(s Shape) Role {
@@ -431,7 +431,7 @@ fn ValidatorRun(doc Document, sets cells.List<String>) cells.List<ValidationIssu
 fn ValidatorConnectors(page Page, list cells.List<ValidationIssue>, set String) void {
     for c in page.Connectors().Items() {
         if !c.Src().Attached() || !c.Dst().Attached() {
-            list.Add(NewValidationIssue(set, "dangling-connector", page, c.Base, i18n.Tr("Connector is not glued to a shape at both ends"), IssueSeverity.Error))
+            list.Add(NewValidationIssue(set, "dangling-connector", page, c.Base, i18n.TrIn("singularity-draw", "Connector is not glued to a shape at both ends"), IssueSeverity.Error))
         }
     }
 }
@@ -453,7 +453,7 @@ fn ValidatorFlowchart(page Page, map cells.Map<String, Flow>, list cells.List<Va
     }
     if steps == 0 return
     if terminators == 0 && steps > 1 {
-        list.Add(NewValidationIssue("flowchart", "flow-no-terminator", page, NoItem(), i18n.Tr("The flowchart has no start or end shape"), IssueSeverity.Warning))
+        list.Add(NewValidationIssue("flowchart", "flow-no-terminator", page, NoItem(), i18n.TrIn("singularity-draw", "The flowchart has no start or end shape"), IssueSeverity.Warning))
     }
     for s in shapes.Items() {
         const f = ValidatorFlowOf(map, s.Base)
@@ -461,16 +461,16 @@ fn ValidatorFlowchart(page Page, map cells.Map<String, Flow>, list cells.List<Va
         const ins = f.Incoming().Size()
         const outs = f.Outgoing().Size()
         if ins + outs == 0 && steps > 1 {
-            list.Add(NewValidationIssue("flowchart", "flow-unconnected", page, s.Base, i18n.Fill1(i18n.Tr("%s is not connected to the flow"), ValidatorLabel(s)), IssueSeverity.Error))
+            list.Add(NewValidationIssue("flowchart", "flow-unconnected", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s is not connected to the flow"), ValidatorLabel(s)), IssueSeverity.Error))
             continue
         }
         if cells.Strip(s.Base.DisplayText()) == "" && r != Role.FlowTerminator {
-            list.Add(NewValidationIssue("flowchart", "flow-no-text", page, s.Base, i18n.Fill1(i18n.Tr("%s has no text"), ShapeLibraryDisplayName(s.Kind())), IssueSeverity.Warning))
+            list.Add(NewValidationIssue("flowchart", "flow-no-text", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s has no text"), ShapeLibraryDisplayName(s.Kind())), IssueSeverity.Warning))
         }
         match r {
             FlowDecision: {
                 if outs < 2 {
-                    list.Add(NewValidationIssue("flowchart", "flow-decision-branches", page, s.Base, i18n.Fill1(i18n.Tr("Decision %s needs at least two outgoing connectors"), ValidatorLabel(s)), IssueSeverity.Error))
+                    list.Add(NewValidationIssue("flowchart", "flow-decision-branches", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Decision %s needs at least two outgoing connectors"), ValidatorLabel(s)), IssueSeverity.Error))
                 }
                 var unlabeled = false
                 for c in f.Outgoing().Items() {
@@ -479,23 +479,23 @@ fn ValidatorFlowchart(page Page, map cells.Map<String, Flow>, list cells.List<Va
                     }
                 }
                 if outs >= 2 && unlabeled {
-                    list.Add(NewValidationIssue("flowchart", "flow-decision-labels", page, s.Base, i18n.Fill1(i18n.Tr("Outgoing connectors of decision %s should be labeled"), ValidatorLabel(s)), IssueSeverity.Warning))
+                    list.Add(NewValidationIssue("flowchart", "flow-decision-labels", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Outgoing connectors of decision %s should be labeled"), ValidatorLabel(s)), IssueSeverity.Warning))
                 }
                 if ins == 0 {
-                    list.Add(NewValidationIssue("flowchart", "flow-no-incoming", page, s.Base, i18n.Fill1(i18n.Tr("%s has no incoming connector"), ValidatorLabel(s)), IssueSeverity.Warning))
+                    list.Add(NewValidationIssue("flowchart", "flow-no-incoming", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s has no incoming connector"), ValidatorLabel(s)), IssueSeverity.Warning))
                 }
             }
             FlowTerminator: {
                 if ins > 0 && outs > 0 {
-                    list.Add(NewValidationIssue("flowchart", "flow-terminator-both", page, s.Base, i18n.Fill1(i18n.Tr("Start or end shape %s has both incoming and outgoing connectors"), ValidatorLabel(s)), IssueSeverity.Error))
+                    list.Add(NewValidationIssue("flowchart", "flow-terminator-both", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Start or end shape %s has both incoming and outgoing connectors"), ValidatorLabel(s)), IssueSeverity.Error))
                 }
             }
             _: {
                 if outs == 0 {
-                    list.Add(NewValidationIssue("flowchart", "flow-dead-end", page, s.Base, i18n.Fill1(i18n.Tr("%s has no outgoing connector; end the flow with an end shape"), ValidatorLabel(s)), IssueSeverity.Warning))
+                    list.Add(NewValidationIssue("flowchart", "flow-dead-end", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s has no outgoing connector; end the flow with an end shape"), ValidatorLabel(s)), IssueSeverity.Warning))
                 }
                 if ins == 0 {
-                    list.Add(NewValidationIssue("flowchart", "flow-no-incoming", page, s.Base, i18n.Fill1(i18n.Tr("%s has no incoming connector"), ValidatorLabel(s)), IssueSeverity.Warning))
+                    list.Add(NewValidationIssue("flowchart", "flow-no-incoming", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s has no incoming connector"), ValidatorLabel(s)), IssueSeverity.Warning))
                 }
             }
         }
@@ -525,10 +525,10 @@ fn ValidatorBpmn(page Page, map cells.Map<String, Flow>, list cells.List<Validat
     }
     if shapes.Size() == 0 return
     if nodes > 0 && starts == 0 {
-        list.Add(NewValidationIssue("bpmn", "bpmn-no-start", page, NoItem(), i18n.Tr("The process has no start event"), IssueSeverity.Warning))
+        list.Add(NewValidationIssue("bpmn", "bpmn-no-start", page, NoItem(), i18n.TrIn("singularity-draw", "The process has no start event"), IssueSeverity.Warning))
     }
     if nodes > 0 && ends == 0 {
-        list.Add(NewValidationIssue("bpmn", "bpmn-no-end", page, NoItem(), i18n.Tr("The process has no end event"), IssueSeverity.Warning))
+        list.Add(NewValidationIssue("bpmn", "bpmn-no-end", page, NoItem(), i18n.TrIn("singularity-draw", "The process has no end event"), IssueSeverity.Warning))
     }
     for s in shapes.Items() {
         const f = ValidatorFlowOf(map, s.Base)
@@ -547,37 +547,37 @@ fn ValidatorBpmn(page Page, map cells.Map<String, Flow>, list cells.List<Validat
         }
         if r == Role.BpmnStart {
             if ins > 0 {
-                list.Add(NewValidationIssue("bpmn", "bpmn-start-incoming", page, s.Base, i18n.Fill1(i18n.Tr("Start event %s cannot have incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+                list.Add(NewValidationIssue("bpmn", "bpmn-start-incoming", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Start event %s cannot have incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
             }
             if outs == 0 {
-                list.Add(NewValidationIssue("bpmn", "bpmn-start-outgoing", page, s.Base, i18n.Fill1(i18n.Tr("Start event %s has no outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+                list.Add(NewValidationIssue("bpmn", "bpmn-start-outgoing", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Start event %s has no outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
             }
         }
         if r == Role.BpmnEnd {
             if outs > 0 {
-                list.Add(NewValidationIssue("bpmn", "bpmn-end-outgoing", page, s.Base, i18n.Fill1(i18n.Tr("End event %s cannot have outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+                list.Add(NewValidationIssue("bpmn", "bpmn-end-outgoing", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "End event %s cannot have outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
             }
             if ins == 0 {
-                list.Add(NewValidationIssue("bpmn", "bpmn-end-incoming", page, s.Base, i18n.Fill1(i18n.Tr("End event %s has no incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+                list.Add(NewValidationIssue("bpmn", "bpmn-end-incoming", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "End event %s has no incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
             }
         }
         if r == Role.BpmnActivity || r == Role.BpmnIntermediate {
             if ins == 0 && !strings.Contains(s.Kind(), "boundary") {
-                list.Add(NewValidationIssue("bpmn", "bpmn-unreachable", page, s.Base, i18n.Fill1(i18n.Tr("%s has no incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+                list.Add(NewValidationIssue("bpmn", "bpmn-unreachable", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s has no incoming sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
             }
             if outs == 0 {
-                list.Add(NewValidationIssue("bpmn", "bpmn-no-outgoing", page, s.Base, i18n.Fill1(i18n.Tr("%s has no outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+                list.Add(NewValidationIssue("bpmn", "bpmn-no-outgoing", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s has no outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
             }
             if r == Role.BpmnActivity && cells.Strip(s.Base.DisplayText()) == "" {
-                list.Add(NewValidationIssue("bpmn", "bpmn-unnamed", page, s.Base, i18n.Tr("Activity has no name"), IssueSeverity.Warning))
+                list.Add(NewValidationIssue("bpmn", "bpmn-unnamed", page, s.Base, i18n.TrIn("singularity-draw", "Activity has no name"), IssueSeverity.Warning))
             }
         }
         if r == Role.BpmnGateway || r == Role.BpmnEventGateway {
             if ins == 0 || outs == 0 {
-                list.Add(NewValidationIssue("bpmn", "bpmn-gateway-flow", page, s.Base, i18n.Fill1(i18n.Tr("Gateway %s needs incoming and outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
+                list.Add(NewValidationIssue("bpmn", "bpmn-gateway-flow", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Gateway %s needs incoming and outgoing sequence flow"), ValidatorLabel(s)), IssueSeverity.Error))
             } else {
                 if ins < 2 && outs < 2 {
-                    list.Add(NewValidationIssue("bpmn", "bpmn-gateway-useless", page, s.Base, i18n.Fill1(i18n.Tr("Gateway %s neither splits nor joins the flow"), ValidatorLabel(s)), IssueSeverity.Warning))
+                    list.Add(NewValidationIssue("bpmn", "bpmn-gateway-useless", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Gateway %s neither splits nor joins the flow"), ValidatorLabel(s)), IssueSeverity.Warning))
                 }
             }
             if r == Role.BpmnEventGateway {
@@ -586,7 +586,7 @@ fn ValidatorBpmn(page Page, map cells.Map<String, Flow>, list cells.List<Validat
                     if t.IsNull() continue
                     const tr = ValidatorRole(t)
                     if tr != Role.BpmnIntermediate && !(tr == Role.BpmnActivity && strings.Contains(t.Kind(), "receive")) {
-                        list.Add(NewValidationIssue("bpmn", "bpmn-event-gateway-target", page, t.Base, i18n.Tr("An event-based gateway must be followed by intermediate catch events or receive tasks"), IssueSeverity.Error))
+                        list.Add(NewValidationIssue("bpmn", "bpmn-event-gateway-target", page, t.Base, i18n.TrIn("singularity-draw", "An event-based gateway must be followed by intermediate catch events or receive tasks"), IssueSeverity.Error))
                     }
                 }
             }
@@ -602,10 +602,10 @@ fn ValidatorBpmn(page Page, map cells.Map<String, Flow>, list cells.List<Validat
         const pb = ValidatorPoolOf(page, b)
         const cross = !pa.IsNull() && !pb.IsNull() && !pa.Same(pb)
         if cross && !ValidatorIsMessageFlow(c) {
-            list.Add(NewValidationIssue("bpmn", "bpmn-sequence-cross-pool", page, c.Base, i18n.Tr("Sequence flow cannot cross pool boundaries; use a message flow"), IssueSeverity.Error))
+            list.Add(NewValidationIssue("bpmn", "bpmn-sequence-cross-pool", page, c.Base, i18n.TrIn("singularity-draw", "Sequence flow cannot cross pool boundaries; use a message flow"), IssueSeverity.Error))
         }
         if !cross && !pa.IsNull() && pa.Same(pb) && ValidatorIsMessageFlow(c) && c.Base.Style().Dash() == DashKind.Dash {
-            list.Add(NewValidationIssue("bpmn", "bpmn-message-same-pool", page, c.Base, i18n.Tr("Message flow must connect different pools"), IssueSeverity.Error))
+            list.Add(NewValidationIssue("bpmn", "bpmn-message-same-pool", page, c.Base, i18n.TrIn("singularity-draw", "Message flow must connect different pools"), IssueSeverity.Error))
         }
     }
 }
@@ -623,12 +623,12 @@ fn ValidatorUml(page Page, map cells.Map<String, Flow>, list cells.List<Validati
                 const n = cells.Strip(values.Replaced(cells.Split(s.Base.DisplayText(), "\n", 0).At(0), "«interface»", ""))
                 if n == "" || n == "ClassName" {
                     if n == "" {
-                        list.Add(NewValidationIssue("uml", "uml-class-name", page, s.Base, i18n.Tr("Class has no name"), IssueSeverity.Error))
+                        list.Add(NewValidationIssue("uml", "uml-class-name", page, s.Base, i18n.TrIn("singularity-draw", "Class has no name"), IssueSeverity.Error))
                     }
                     break
                 }
                 if names.Has(n) {
-                    list.Add(NewValidationIssue("uml", "uml-duplicate-class", page, s.Base, i18n.Fill1(i18n.Tr("Class name “%s” is used more than once"), n), IssueSeverity.Error))
+                    list.Add(NewValidationIssue("uml", "uml-duplicate-class", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Class name “%s” is used more than once"), n), IssueSeverity.Error))
                 } else {
                     names.Set(strings.Copy(n), s.Clone())
                 }
@@ -637,36 +637,36 @@ fn ValidatorUml(page Page, map cells.Map<String, Flow>, list cells.List<Validati
         }
         if r == Role.UmlUsecase {
             if f.Incoming().Size() + f.Outgoing().Size() == 0 {
-                list.Add(NewValidationIssue("uml", "uml-usecase-actor", page, s.Base, i18n.Fill1(i18n.Tr("Use case %s is not associated with an actor"), ValidatorLabel(s)), IssueSeverity.Warning))
+                list.Add(NewValidationIssue("uml", "uml-usecase-actor", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "Use case %s is not associated with an actor"), ValidatorLabel(s)), IssueSeverity.Warning))
             }
         }
         if r == Role.UmlInitial {
             initials += 1
             if f.Incoming().Size() > 0 {
-                list.Add(NewValidationIssue("uml", "uml-initial-incoming", page, s.Base, i18n.Tr("Initial node cannot have incoming edges"), IssueSeverity.Error))
+                list.Add(NewValidationIssue("uml", "uml-initial-incoming", page, s.Base, i18n.TrIn("singularity-draw", "Initial node cannot have incoming edges"), IssueSeverity.Error))
             }
             if f.Outgoing().Size() != 1 {
-                list.Add(NewValidationIssue("uml", "uml-initial-outgoing", page, s.Base, i18n.Tr("Initial node must have exactly one outgoing edge"), IssueSeverity.Error))
+                list.Add(NewValidationIssue("uml", "uml-initial-outgoing", page, s.Base, i18n.TrIn("singularity-draw", "Initial node must have exactly one outgoing edge"), IssueSeverity.Error))
             }
         }
         if r == Role.UmlInitialState {
             if f.Outgoing().Size() != 1 {
-                list.Add(NewValidationIssue("uml", "uml-initial-outgoing", page, s.Base, i18n.Tr("Initial pseudostate must have exactly one outgoing transition"), IssueSeverity.Error))
+                list.Add(NewValidationIssue("uml", "uml-initial-outgoing", page, s.Base, i18n.TrIn("singularity-draw", "Initial pseudostate must have exactly one outgoing transition"), IssueSeverity.Error))
             }
         }
         if r == Role.UmlFinal {
             if f.Outgoing().Size() > 0 {
-                list.Add(NewValidationIssue("uml", "uml-final-outgoing", page, s.Base, i18n.Tr("Final node cannot have outgoing edges"), IssueSeverity.Error))
+                list.Add(NewValidationIssue("uml", "uml-final-outgoing", page, s.Base, i18n.TrIn("singularity-draw", "Final node cannot have outgoing edges"), IssueSeverity.Error))
             }
         }
         if r == Role.UmlActivityNode || r == Role.UmlState {
             if f.Incoming().Size() + f.Outgoing().Size() == 0 {
-                list.Add(NewValidationIssue("uml", "uml-unconnected", page, s.Base, i18n.Fill1(i18n.Tr("%s is not connected"), ValidatorLabel(s)), IssueSeverity.Warning))
+                list.Add(NewValidationIssue("uml", "uml-unconnected", page, s.Base, i18n.Fill1(i18n.TrIn("singularity-draw", "%s is not connected"), ValidatorLabel(s)), IssueSeverity.Warning))
             }
         }
     }
     if initials > 1 {
-        list.Add(NewValidationIssue("uml", "uml-multiple-initial", page, NoItem(), i18n.Tr("The activity has more than one initial node"), IssueSeverity.Warning))
+        list.Add(NewValidationIssue("uml", "uml-multiple-initial", page, NoItem(), i18n.TrIn("singularity-draw", "The activity has more than one initial node"), IssueSeverity.Warning))
     }
     const parents = cells.TextMap<cells.List<String>>(fn(value cells.List<String>) cells.List<String> { value.Clone() })
     for c in page.Connectors().Items() {
@@ -698,7 +698,7 @@ fn ValidatorUml(page Page, map cells.Map<String, Flow>, list cells.List<Validati
             }
         }
         if cycle {
-            list.Add(NewValidationIssue("uml", "uml-generalization-cycle", page, page.Find(start), i18n.Tr("Generalization forms a cycle"), IssueSeverity.Error))
+            list.Add(NewValidationIssue("uml", "uml-generalization-cycle", page, page.Find(start), i18n.TrIn("singularity-draw", "Generalization forms a cycle"), IssueSeverity.Error))
         }
     }
 }

@@ -312,7 +312,7 @@ struct GanttShape implements cells.Handle<GanttShape> {
         cr.MoveTo(self.NameWidth(), self.HeaderHeight() / 2.0)
         cr.LineTo(self.Base.W(), self.HeaderHeight() / 2.0)
         cr.Stroke()
-        self.Text(cr, i18n.Tr("Task"), 6.0, self.HeaderHeight() / 2.0, self.NameWidth() - 12.0, true, self.Base.Base.Style().FontSize() + 1.0)
+        self.Text(cr, i18n.TrIn("singularity-draw", "Task"), 6.0, self.HeaderHeight() / 2.0, self.NameWidth() - 12.0, true, self.Base.Base.Style().FontSize() + 1.0)
         if has {
             var d = first
             const step = 1 if self.Scale() == "day" else (0 if self.Scale() == "month" else 7)
@@ -541,7 +541,7 @@ fn GanttShapeFormatDate(d platform.Date) String {
 }
 
 fn GanttShapeMonthName(m i32) String {
-    const names = cells.TextsOf([i18n.Tr("Jan"), i18n.Tr("Feb"), i18n.Tr("Mar"), i18n.Tr("Apr"), i18n.Tr("May"), i18n.Tr("Jun"), i18n.Tr("Jul"), i18n.Tr("Aug"), i18n.Tr("Sep"), i18n.Tr("Oct"), i18n.Tr("Nov"), i18n.Tr("Dec")])
+    const names = cells.TextsOf([i18n.TrIn("singularity-draw", "Jan"), i18n.TrIn("singularity-draw", "Feb"), i18n.TrIn("singularity-draw", "Mar"), i18n.TrIn("singularity-draw", "Apr"), i18n.TrIn("singularity-draw", "May"), i18n.TrIn("singularity-draw", "Jun"), i18n.TrIn("singularity-draw", "Jul"), i18n.TrIn("singularity-draw", "Aug"), i18n.TrIn("singularity-draw", "Sep"), i18n.TrIn("singularity-draw", "Oct"), i18n.TrIn("singularity-draw", "Nov"), i18n.TrIn("singularity-draw", "Dec")])
     const i = m - 1
     return names.At(i) if i >= 0 && i < 12 else ""
 }
@@ -550,7 +550,7 @@ fn GanttShapeSample() GanttShape {
     const g = NewGanttShape()
     const now = platform.DateTimeNowLocal()
     const today = platform.DateOf(now.GetDayOfMonth(), now.GetMonth(), now.GetYear())
-    const names = cells.TextsOf([i18n.Tr("Planning"), i18n.Tr("Requirements"), i18n.Tr("Design"), i18n.Tr("Build"), i18n.Tr("Testing"), i18n.Tr("Launch")])
+    const names = cells.TextsOf([i18n.TrIn("singularity-draw", "Planning"), i18n.TrIn("singularity-draw", "Requirements"), i18n.TrIn("singularity-draw", "Design"), i18n.TrIn("singularity-draw", "Build"), i18n.TrIn("singularity-draw", "Testing"), i18n.TrIn("singularity-draw", "Launch")])
     const durs = cells.IntsOf([0, 5, 7, 12, 6, 0])
     const levels = cells.IntsOf([0, 1, 1, 1, 1, 0])
     const d = today

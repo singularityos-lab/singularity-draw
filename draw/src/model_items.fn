@@ -2288,7 +2288,7 @@ fn freshPage() Page {
 fn NewPage(name String) Page {
     const made = freshPage()
     made.SetName(strings.Copy(name))
-    const l = NewLayer("layer1", i18n.Tr("Layer 1"))
+    const l = NewLayer("layer1", i18n.TrIn("singularity-draw", "Layer 1"))
     made.Layers().Add(l.Clone())
     made.SetActiveLayer(l.IdValue())
     made
