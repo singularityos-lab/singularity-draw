@@ -807,6 +807,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
     }
 
     fn FillRecent(self) void {
+        sit.ReleaseChildren(self.RecentList())
         var child Option<sit.WidgetRef> = .None
         while true {
             child = self.RecentList().GetFirstChild()
@@ -1093,6 +1094,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         self.SetDocPagesId(self.Doc().OnPagesChanged(fn() void capture($owner2) { owner2.RebuildPages() }))
         const owner3 = self.Clone()
         discard self.Doc().OnNotify("modified", fn() void capture($owner3) { owner3.UpdateTitle() })
+        sit.ReleaseChildren(self.DocPage())
         var child Option<sit.WidgetRef> = .None
         while true {
             child = self.DocPage().GetFirstChild()
@@ -2344,8 +2346,10 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         self.SetTextEditor(.None)
         self.SetEditingItem(draw.NoItem())
         self.CanvasOverlay().RemoveOverlay(values.Must(frame))
+        sit.ReleaseWidget(values.Must(frame))
         if !self.RichBar().IsNone() {
             self.CanvasOverlay().RemoveOverlay(values.Must(self.RichBar()))
+            sit.ReleaseWidget(values.Must(self.RichBar()))
             self.SetRichBar(.None)
         }
         self.Canvas().SetEditingId(.None)
@@ -2719,11 +2723,16 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             owner.EndTextEdit(false)
             owner.SetDoc(draw.NoDocument())
             owner.SetCanvas(NoCanvas())
+            match owner.OldInspectorRevealer() {
+                Some(old): old.UnsetChild()
+                None: {}
+            }
             var child Option<sit.WidgetRef> = .None
             while true {
                 child = owner.DocPage().GetFirstChild()
                 if !(!child.IsNone()) break
                 owner.DocPage().Remove(values.Must(child))
+                if values.Must(child).Id().Slot != owner.Ribbon().base().Root.Id().Slot { sit.ReleaseWidget(values.Must(child)) }
             }
             owner.ShowWelcome()
         }))
@@ -4958,6 +4967,7 @@ fn DrawWindowPopupMenu(menu sinty.ContextMenu) void {
     discard menu.Popover.OnClosed(fn() void capture(menu) {
         discard sit.AddIdle(200, fn() bool capture(menu) {
             menu.Popover.Unparent()
+            sit.ReleaseWidget(menu.Popover)
             return false
         })
     })

@@ -200,7 +200,9 @@ fn DrawClipboardPastePixels(clipboard sit.Clipboard, page draw.Page) PastedPixel
     }
     if formats.ContainGtype(sit.ContentTypeTexture()) {
         const tex = appcore.ClipboardTexture(clipboard) else { return NoPastedPixels() }
-        const png = tex.SaveToPngBytes() else { return NoPastedPixels() }
+        const encoded = tex.SaveToPngBytes()
+        sit.ReleasePaintable(tex)
+        const png = encoded else { return NoPastedPixels() }
         const surf = draw.PixelsDecode(values.OctetsOfBytes(png))
         if !surf.IsNull() {
             result.SetSurface(surf.Clone())
@@ -249,7 +251,9 @@ fn DrawClipboardPaste(clipboard sit.Clipboard, doc draw.Document) cells.List<dra
         }
         if formats.ContainGtype(sit.ContentTypeTexture()) {
             const tex = appcore.ClipboardTexture(clipboard) else { return cells.NullList<draw.Item>() }
-            const png = tex.SaveToPngBytes() else { return cells.NullList<draw.Item>() }
+            const encoded = tex.SaveToPngBytes()
+            sit.ReleasePaintable(tex)
+            const png = encoded else { return cells.NullList<draw.Item>() }
             const list = cells.Handles<draw.Item>()
             list.Add(draw.FormatsImageItem(values.OctetsOfBytes(png), 0.0, 0.0).Base.Base.Clone())
             return list

@@ -437,6 +437,7 @@ fn DrawLiveSendPresence(win DrawWindow) void {
 
 fn DrawLiveUpdateChip(win DrawWindow) void {
     const st = DrawLiveStateOf(win)
+    sit.ReleaseChildren(st.Dots())
     var c Option<sit.WidgetRef> = .None
     while true {
         c = st.Dots().GetFirstChild()

@@ -275,6 +275,7 @@ struct StencilSection implements cells.Handle<StencilSection> {
     }
 
     fn Refill(self) void {
+        sit.ReleaseChildren(self.Flow())
         var child Option<sit.WidgetRef> = .None
         while true {
             child = self.Flow().GetFirstChild()
@@ -531,6 +532,7 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
     }
 
     fn Rebuild(self) void {
+        sit.ReleaseChildren(self.Sections())
         var child Option<sit.WidgetRef> = .None
         while true {
             child = self.Sections().GetFirstChild()
@@ -603,6 +605,7 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
 
     fn Filter(self, text String) void {
         self.SetQuery(platform.CaseFold(cells.Strip(text)))
+        sit.ReleaseChildren(self.Results())
         var child Option<sit.WidgetRef> = .None
         while true {
             child = self.Results().GetFirstChild()

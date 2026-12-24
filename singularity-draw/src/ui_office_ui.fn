@@ -186,6 +186,7 @@ fn OfficeUiPopoverAt(parent sit.WidgetRef, x f64, y f64) sit.Popover {
     discard pop.OnClosed(fn() void capture(pop) {
         discard sit.AddIdle(200, fn() bool capture(pop) {
             pop.Unparent()
+            sit.ReleaseWidget(pop)
             return false
         })
     })
@@ -333,6 +334,7 @@ fn OfficeUiDesignPopover(win DrawWindow, anchor sit.WidgetRef) void {
     discard pop.OnClosed(fn() void capture(pop) {
         discard sit.AddIdle(200, fn() bool capture(pop) {
             pop.Unparent()
+            sit.ReleaseWidget(pop)
             return false
         })
     })
@@ -877,6 +879,7 @@ fn OfficeUiCommentsPopover(win DrawWindow, anchor sit.WidgetRef) void {
     discard pop.OnClosed(fn() void capture(pop) {
         discard sit.AddIdle(200, fn() bool capture(pop) {
             pop.Unparent()
+            sit.ReleaseWidget(pop)
             return false
         })
     })
@@ -1233,6 +1236,7 @@ fn OfficeUiDataGraphics(win DrawWindow) void {
     const rebuild5 = rebuild.Clone()
     const fieldArr2 = fieldArr.Clone()
     rebuild.Set(NewApply(fn() void capture(itemsBox, $g3, $rebuild5, $fieldArr2) {
+        sit.ReleaseChildren(itemsBox)
         var child Option<sit.WidgetRef> = .None
         while true {
             child = itemsBox.GetFirstChild()
@@ -1579,6 +1583,7 @@ fn OfficeUiSnippets(win DrawWindow) void {
     rebuild.Set(NewApply(fn() void capture($rows2, g, $doc4, $rebuild4) {
         for r in rows2.Items() {
             g.RemoveRow(r)
+            sit.ReleaseWidget(r)
         }
         rows2.Clear()
         var n = 0

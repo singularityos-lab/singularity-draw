@@ -177,6 +177,7 @@ struct ColorButton implements cells.Handle<ColorButton> {
         discard pop.OnClosed(fn() void capture(pop) {
             discard sit.AddIdle(200, fn() bool capture(pop) {
                 pop.Unparent()
+                sit.ReleaseWidget(pop)
                 return false
             })
         })
@@ -225,6 +226,7 @@ struct ColorButton implements cells.Handle<ColorButton> {
         discard pop.OnClosed(fn() void capture(pop) {
             discard sit.AddIdle(200, fn() bool capture(pop) {
                 pop.Unparent()
+                sit.ReleaseWidget(pop)
                 return false
             })
         })
@@ -555,6 +557,7 @@ struct Inspector implements cells.Handle<Inspector> {
             return false
         })
         self.SetUpdating(true)
+        sit.ReleaseChildren(self.Content())
         var child Option<sit.WidgetRef> = .None
         while true {
             child = self.Content().GetFirstChild()
