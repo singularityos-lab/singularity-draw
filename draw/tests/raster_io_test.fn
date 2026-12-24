@@ -276,18 +276,14 @@ fn rasterIoTestBackwardCompat() Result<bool, values.Fault> {
     const layers = cells.Handles<Layer>()
     OdgDecodeLayers("layer1,Layer%201,1,0,1;layer2,Notes,0,1,1", layers)
     values.Assert(layers.Size() == 2 && !layers.At(0).Raster() && !layers.At(1).Raster() && !layers.At(1).Visible())
-    const fixtures = values.EnvironmentText("DRAW_FIXTURES")
-    if !fixtures.IsNone() {
-        const got = FormatsLoad(values.JoinPath([cells.OrEmpty(fixtures), "odg", "lo-sample.fodg"])) else fault { return .Err(fault) }
-        const d = got.Clone()
-        values.Assert(!RasterHasRaster(d.Page()))
-        for it in d.Page().Items().Items() {
-            values.Assert(!it.IsRasterItem())
-        }
-        const got2 = FormatsLoad(values.JoinPath([cells.OrEmpty(fixtures), "svg", "shapes.svg"])) else fault { return .Err(fault) }
-        const svg = got2.Clone()
-        values.Assert(!RasterHasRaster(svg.Page()))
+    const fixtures = cells.Or(values.EnvironmentText("DRAW_FIXTURES"), "../tests/fixtures")
+    const sample = FormatsLoad(values.JoinPath([strings.Copy(fixtures), "odg", "lo-sample.fodg"])) else fault { return .Err(fault) }
+    values.Assert(!RasterHasRaster(sample.Page()))
+    for it in sample.Page().Items().Items() {
+        values.Assert(!it.IsRasterItem())
     }
+    const shapes = FormatsLoad(values.JoinPath([strings.Copy(fixtures), "svg", "shapes.svg"])) else fault { return .Err(fault) }
+    values.Assert(!RasterHasRaster(shapes.Page()))
     const doc = NewDocument()
     const img = FormatsImageItem(PixelsPng(PixelsBlank(8, 8)), 40.0, 40.0)
     doc.AddItem(img.Base.Base, -1)

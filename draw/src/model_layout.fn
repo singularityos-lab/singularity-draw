@@ -263,7 +263,17 @@ struct AutoLayout implements cells.Handle<AutoLayout> {
             s3.SetX(s3.X() + tx)
             s3.SetY(s3.Y() + ty)
         }
+        self.release()
         return true
+    }
+
+    /// Parts the nodes, which hold each other.
+    fn release(self) void {
+        for n in self.Nodes().Items() {
+            n.Outs().Clear()
+            n.Ins().Clear()
+            n.Children().Clear()
+        }
     }
 
     fn Roots(self) cells.List<AutoLayoutNode> {

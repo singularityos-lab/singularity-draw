@@ -649,6 +649,11 @@ struct Item implements cells.Handle<Item> {
 
     fn IsGanttShape(self) bool { self.sort.isGanttShape() }
 
+    /// Whether the item is a shape of no special sort.
+    fn IsPlainShape(self) bool {
+        self.IsShape() && !self.IsPathShape() && !self.IsImageShape() && !self.IsTableShape() && !self.IsGanttShape() && !self.IsSheetShape()
+    }
+
     fn AsPathShape(self) PathShape { self.sort.asPathShape(self) }
 
     fn IsPathShape(self) bool { self.sort.isPathShape() }

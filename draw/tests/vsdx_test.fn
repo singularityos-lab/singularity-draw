@@ -475,12 +475,11 @@ fn vsdxByName(items cells.List<Item>, prefix String) Item {
 }
 
 fn vsdxTestFixture() void {
-    const root = values.EnvironmentText("DRAW_FIXTURES")
-    values.Assert(!root.IsNone())
+    const root = cells.Or(values.EnvironmentText("DRAW_FIXTURES"), "../tests/fixtures")
     const w = NewZipWriter()
     var failure Option<values.Fault> = .None
     while true {
-        const done = vsdxAddTree(w, values.JoinPath([cells.OrEmpty(root), "vsdx", "flowchart"]), "") else fault {
+        const done = vsdxAddTree(w, values.JoinPath([root, "vsdx", "flowchart"]), "") else fault {
             failure = .Some(fault)
             break
         }
@@ -651,12 +650,11 @@ fn vsdxPart(data values.Octets, name String) String {
 }
 
 fn vsdxFixture(name String) values.Octets {
-    const root = values.EnvironmentText("DRAW_FIXTURES")
-    values.Assert(!root.IsNone())
+    const root = cells.Or(values.EnvironmentText("DRAW_FIXTURES"), "../tests/fixtures")
     var data = values.NoOctets()
     var failure Option<values.Fault> = .None
     while true {
-        const got = values.ReadFile(values.JoinPath([cells.OrEmpty(root), "vsdx", "poi", strings.Copy(name)])) else fault {
+        const got = values.ReadFile(values.JoinPath([root, "vsdx", "poi", strings.Copy(name)])) else fault {
             failure = .Some(fault)
             break
         }

@@ -605,7 +605,7 @@ struct Pptx implements cells.Handle<Pptx> {
         if !tb.IsNull() return tb.Base.Rotation() != 0.0
         const s = it.AsShape()
         if s.IsNull() return true
-        if it.IsImageShape() || it.IsRasterItem() || it.IsTableShape() return true
+        if !it.IsPlainShape() && !it.IsPathShape() return true
         if it.DataGraphic() != "" return true
         if s.Kind() == "uml-class" || s.Kind() == "uml-interface" || strings.StartsWith(s.Kind(), "org-") return true
         return false
