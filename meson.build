@@ -267,6 +267,7 @@ if get_option('legacy_vala')
   test('live', live_test, env: test_env, timeout: 120)
 elif foundation_binary == ''
   foundationc = find_program('foundationc')
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'singularity-draw', check: true)
   custom_target('singularity-draw',
     output: 'singularity-draw',
     command: [foundationc, 'build', meson.current_source_dir() / 'singularity-draw',
