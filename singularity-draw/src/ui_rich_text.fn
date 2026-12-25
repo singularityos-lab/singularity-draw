@@ -1,6 +1,6 @@
 package main
 
-import draw
+import sinty.draw
 import sinty
 import sinty.cells
 import sinty.values

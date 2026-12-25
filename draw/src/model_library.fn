@@ -1,4 +1,4 @@
-package draw
+package sinty.draw
 
 import sinty.cells
 import sinty.i18n

@@ -1,4 +1,4 @@
-package draw
+package sinty.draw
 
 import sinty.appcore
 import sinty.cells

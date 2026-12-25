@@ -9,9 +9,11 @@ Draw for the [Singularity Desktop Environment](https://github.com/singularityos-
 ## Requirements
 
 - [Meson](https://mesonbuild.com/) ≥ 1.0
-- [Foundation](https://github.com/mirkobrombin/foundation) compiler
+- [Foundation](https://github.com/mirkobrombin/foundation) SDK
 - libxml-2.0, zlib, sqlite3
-- [libsinty](https://github.com/singularityos-lab/libsinty) and [Sit](https://github.com/singularityos-lab/sit)
+
+The toolkit packages come from the Foundation registry. The drawing engine is
+the `sinty.draw` package.
 
 ## Build & Install
 

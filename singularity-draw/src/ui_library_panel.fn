@@ -1,7 +1,7 @@
 package main
 
 import sinty.appcore
-import draw
+import sinty.draw
 import sinty
 import sinty.cells
 import sinty.drawing
