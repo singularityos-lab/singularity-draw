@@ -5,6 +5,7 @@ import sinty.drawing
 import sinty.i18n
 import sinty.numeric
 import sinty.platform
+import sinty.scan
 import sinty.values
 import sinty.xmldoc
 import sit
@@ -3346,7 +3347,7 @@ fn NewEnhancedGeometrySimple(viewBox Rect, mods cells.List<f64>, eqs cells.Map<S
 }
 
 struct formulaParserData {
-    s String
+    s scan.Text
     pos i32
     geo EnhancedGeometry
 }
@@ -3362,9 +3363,9 @@ struct FormulaParser implements cells.Handle<FormulaParser> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn S(self) String { cells.Read(self.cell, fn(data formulaParserData) String { strings.Copy(data.s) }) }
+    fn S(self) scan.Text { cells.Read(self.cell, fn(data formulaParserData) scan.Text { data.s.Clone() }) }
 
-    fn SetS(self, value String) void { self.cell.Edit(fn(&data formulaParserData) void capture(value) { data.s = strings.Copy(value) }) }
+    fn SetS(self, value String) void { self.cell.Edit(fn(&data formulaParserData) void capture(value) { data.s = scan.NewText(strings.Copy(value)) }) }
 
     fn Pos(self) i32 { cells.Read(self.cell, fn(data formulaParserData) i32 { data.pos }) }
 
@@ -3375,7 +3376,7 @@ struct FormulaParser implements cells.Handle<FormulaParser> {
     fn SetGeo(self, value EnhancedGeometry) void { self.cell.Edit(fn(&data formulaParserData) void capture(value) { data.geo = value.Clone() }) }
 
     fn Ws(self) void {
-        while self.Pos() < cells.Length(self.S()) && cells.IsSpace(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+        while self.Pos() < self.S().Len() && cells.IsSpace(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) {
             self.SetPos(self.Pos() + 1)
         }
     }
@@ -3389,11 +3390,11 @@ struct FormulaParser implements cells.Handle<FormulaParser> {
         var v = self.Term()
         while true {
             self.Ws()
-            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 43 {
+            if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 43 {
                 self.SetPos(self.Pos() + 1)
                 v += self.Term()
             } else {
-                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 45 {
+                if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 45 {
                     self.SetPos(self.Pos() + 1)
                     v -= self.Term()
                 } else {
@@ -3408,11 +3409,11 @@ struct FormulaParser implements cells.Handle<FormulaParser> {
         var v = self.Factor()
         while true {
             self.Ws()
-            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 42 {
+            if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 42 {
                 self.SetPos(self.Pos() + 1)
                 v *= self.Factor()
             } else {
-                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 47 {
+                if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 47 {
                     self.SetPos(self.Pos() + 1)
                     const d = self.Factor()
                     v = v / d if d != 0.0 else 0.0
@@ -3426,8 +3427,8 @@ struct FormulaParser implements cells.Handle<FormulaParser> {
 
     fn Factor(self) f64 {
         self.Ws()
-        if self.Pos() >= cells.Length(self.S()) return 0.0
-        const c = cells.ByteAt(self.S(), self.Pos())
+        if self.Pos() >= self.S().Len() return 0.0
+        const c = self.S().ByteAt(self.Pos())
         if c == 45 {
             self.SetPos(self.Pos() + 1)
             return -self.Factor()
@@ -3440,7 +3441,7 @@ struct FormulaParser implements cells.Handle<FormulaParser> {
             self.SetPos(self.Pos() + 1)
             const v = self.Expr()
             self.Ws()
-            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 41 {
+            if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 41 {
                 self.SetPos(self.Pos() + 1)
             }
             return v
@@ -3448,54 +3449,54 @@ struct FormulaParser implements cells.Handle<FormulaParser> {
         if c == 63 || c == 36 {
             const start = self.Pos()
             self.SetPos(self.Pos() + 1)
-            while self.Pos() < cells.Length(self.S()) && (cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 95) {
+            while self.Pos() < self.S().Len() && (cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) || self.S().ByteAt(self.Pos()) == 95) {
                 self.SetPos(self.Pos() + 1)
             }
-            return self.Geo().Param(cells.Substring(self.S(), start, self.Pos() - start))
+            return self.Geo().Param(self.S().Substring(start, self.Pos() - start))
         }
         if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) || c == 46 {
             const start = self.Pos()
-            while self.Pos() < cells.Length(self.S()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 46) {
+            while self.Pos() < self.S().Len() && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) || self.S().ByteAt(self.Pos()) == 46) {
                 self.SetPos(self.Pos() + 1)
             }
-            if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 101 || cells.ByteAt(self.S(), self.Pos()) == 69) {
+            if self.Pos() < self.S().Len() && (self.S().ByteAt(self.Pos()) == 101 || self.S().ByteAt(self.Pos()) == 69) {
                 const save = self.Pos()
                 self.SetPos(self.Pos() + 1)
-                if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 45 || cells.ByteAt(self.S(), self.Pos()) == 43) {
+                if self.Pos() < self.S().Len() && (self.S().ByteAt(self.Pos()) == 45 || self.S().ByteAt(self.Pos()) == 43) {
                     self.SetPos(self.Pos() + 1)
                 }
-                if self.Pos() < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
-                    while self.Pos() < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+                if self.Pos() < self.S().Len() && cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) {
+                    while self.Pos() < self.S().Len() && cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) {
                         self.SetPos(self.Pos() + 1)
                     }
                 } else {
                     self.SetPos(save)
                 }
             }
-            return values.ParseReal(cells.Substring(self.S(), start, self.Pos() - start))
+            return values.ParseReal(self.S().Substring(start, self.Pos() - start))
         }
         if cells.IsLetter(values.UintOfI8(values.SmallOfU8(c))) {
             const start = self.Pos()
-            while self.Pos() < cells.Length(self.S()) && (cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 95) {
+            while self.Pos() < self.S().Len() && (cells.IsAlphanumeric(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) || self.S().ByteAt(self.Pos()) == 95) {
                 self.SetPos(self.Pos() + 1)
             }
-            const id = cells.Substring(self.S(), start, self.Pos() - start)
+            const id = self.S().Substring(start, self.Pos() - start)
             self.Ws()
-            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 40 {
+            if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 40 {
                 self.SetPos(self.Pos() + 1)
                 var args = cells.Reals()
                 self.Ws()
-                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 41 {
+                if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 41 {
                     self.SetPos(self.Pos() + 1)
                 } else {
                     while true {
                         args.Add(self.Expr())
                         self.Ws()
-                        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 44 {
+                        if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 44 {
                             self.SetPos(self.Pos() + 1)
                             continue
                         }
-                        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 41 {
+                        if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 41 {
                             self.SetPos(self.Pos() + 1)
                         }
                         break
@@ -3531,7 +3532,7 @@ fn NoFormulaParser() FormulaParser { FormulaParser { cell = cells.NullCell<formu
 fn formulaParserFields() formulaParserData {
 
     formulaParserData {
-        s = ""
+        s = scan.NewText("")
         pos = 0
         geo = NoEnhancedGeometry()
     }

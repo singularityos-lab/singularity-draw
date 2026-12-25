@@ -3,6 +3,7 @@ package sinty.draw
 import sinty.cells
 import sinty.numeric
 import sinty.platform
+import sinty.scan
 import sinty.values
 import sit
 import std.format
@@ -193,7 +194,7 @@ fn NewSheetNode(kind SheetNodeKind) SheetNode {
 }
 
 struct sheetFormulaParserData {
-    s String
+    s scan.Text
     pos i32
     failed bool
 }
@@ -209,9 +210,9 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn S(self) String { cells.Read(self.cell, fn(data sheetFormulaParserData) String { strings.Copy(data.s) }) }
+    fn S(self) scan.Text { cells.Read(self.cell, fn(data sheetFormulaParserData) scan.Text { data.s.Clone() }) }
 
-    fn SetS(self, value String) void { self.cell.Edit(fn(&data sheetFormulaParserData) void capture(value) { data.s = strings.Copy(value) }) }
+    fn SetS(self, value String) void { self.cell.Edit(fn(&data sheetFormulaParserData) void capture(value) { data.s = scan.NewText(strings.Copy(value)) }) }
 
     fn Pos(self) i32 { cells.Read(self.cell, fn(data sheetFormulaParserData) i32 { data.pos }) }
 
@@ -222,14 +223,14 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
     fn SetFailed(self, value bool) void { self.cell.Edit(fn(&data sheetFormulaParserData) void capture(value) { data.failed = value }) }
 
     fn Ws(self) void {
-        while self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 32 || cells.ByteAt(self.S(), self.Pos()) == 9 || cells.ByteAt(self.S(), self.Pos()) == 10 || cells.ByteAt(self.S(), self.Pos()) == 13) {
+        while self.Pos() < self.S().Len() && (self.S().ByteAt(self.Pos()) == 32 || self.S().ByteAt(self.Pos()) == 9 || self.S().ByteAt(self.Pos()) == 10 || self.S().ByteAt(self.Pos()) == 13) {
             self.SetPos(self.Pos() + 1)
         }
     }
 
     fn Accept(self, tok String) bool {
         self.Ws()
-        if strings.StartsWith(cells.Substring(self.S(), self.Pos(), -1), tok) {
+        if strings.StartsWith(self.S().Substring(self.Pos(), -1), tok) {
             self.SetPos(self.Pos() + cells.Length(tok))
             return true
         }
@@ -250,7 +251,7 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
             self.Ws()
             var op Option<String> = .None
             for o in cells.TextsOf(["<>", "<=", ">=", "=", "<", ">"]).Items() {
-                if strings.StartsWith(cells.Substring(self.S(), self.Pos(), -1), o) {
+                if strings.StartsWith(self.S().Substring(self.Pos(), -1), o) {
                     op = .Some(strings.Copy(o))
                     break
                 }
@@ -284,8 +285,8 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
         var a = self.Mul()
         while !a.IsNull() && !self.Failed() {
             self.Ws()
-            if self.Pos() >= cells.Length(self.S()) || cells.ByteAt(self.S(), self.Pos()) != 43 && cells.ByteAt(self.S(), self.Pos()) != 45 break
-            const op = values.ByteText(cells.ByteAt(self.S(), self.Pos()))
+            if self.Pos() >= self.S().Len() || self.S().ByteAt(self.Pos()) != 43 && self.S().ByteAt(self.Pos()) != 45 break
+            const op = values.ByteText(self.S().ByteAt(self.Pos()))
             self.SetPos(self.Pos() + 1)
             const b = self.Mul()
             if b.IsNull() {
@@ -301,8 +302,8 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
         var a = self.Power()
         while !a.IsNull() && !self.Failed() {
             self.Ws()
-            if self.Pos() >= cells.Length(self.S()) || cells.ByteAt(self.S(), self.Pos()) != 42 && cells.ByteAt(self.S(), self.Pos()) != 47 break
-            const op = values.ByteText(cells.ByteAt(self.S(), self.Pos()))
+            if self.Pos() >= self.S().Len() || self.S().ByteAt(self.Pos()) != 42 && self.S().ByteAt(self.Pos()) != 47 break
+            const op = values.ByteText(self.S().ByteAt(self.Pos()))
             self.SetPos(self.Pos() + 1)
             const b = self.Power()
             if b.IsNull() {
@@ -329,7 +330,7 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
 
     fn Unary(self) SheetNode {
         self.Ws()
-        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 45 {
+        if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 45 {
             self.SetPos(self.Pos() + 1)
             const a = self.Unary()
             if a.IsNull() return NoSheetNode()
@@ -337,7 +338,7 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
             n.Args().Add(a.Clone())
             return n
         }
-        if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 43 {
+        if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 43 {
             self.SetPos(self.Pos() + 1)
             return self.Unary()
         }
@@ -352,11 +353,11 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
 
     fn Primary(self) SheetNode {
         self.Ws()
-        if self.Pos() >= cells.Length(self.S()) {
+        if self.Pos() >= self.S().Len() {
             self.SetFailed(true)
             return NoSheetNode()
         }
-        const c = cells.ByteAt(self.S(), self.Pos())
+        const c = self.S().ByteAt(self.Pos())
         if c == 40 {
             self.SetPos(self.Pos() + 1)
             const e = self.Expr()
@@ -369,19 +370,19 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
         if c == 34 {
             self.SetPos(self.Pos() + 1)
             const sb = cells.NewWriter()
-            while self.Pos() < cells.Length(self.S()) {
-                if cells.ByteAt(self.S(), self.Pos()) == 34 {
-                    if self.Pos() + 1 < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos() + 1) == 34 {
+            while self.Pos() < self.S().Len() {
+                if self.S().ByteAt(self.Pos()) == 34 {
+                    if self.Pos() + 1 < self.S().Len() && self.S().ByteAt(self.Pos() + 1) == 34 {
                         sb.AppendChar(34)
                         self.SetPos(self.Pos() + 2)
                         continue
                     }
                     break
                 }
-                sb.Append(values.ByteText(cells.ByteAt(self.S(), self.Pos())))
+                sb.Append(values.ByteText(self.S().ByteAt(self.Pos())))
                 self.SetPos(self.Pos() + 1)
             }
-            if self.Pos() >= cells.Length(self.S()) {
+            if self.Pos() >= self.S().Len() {
                 self.SetFailed(true)
                 return NoSheetNode()
             }
@@ -392,39 +393,39 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
         }
         if cells.IsDigit(values.UintOfI8(values.SmallOfU8(c))) || c == 46 {
             const start = self.Pos()
-            while self.Pos() < cells.Length(self.S()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) || cells.ByteAt(self.S(), self.Pos()) == 46) {
+            while self.Pos() < self.S().Len() && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) || self.S().ByteAt(self.Pos()) == 46) {
                 self.SetPos(self.Pos() + 1)
             }
-            if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 101 || cells.ByteAt(self.S(), self.Pos()) == 69) && self.Pos() + 1 < cells.Length(self.S()) && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos() + 1)))) || (cells.ByteAt(self.S(), self.Pos() + 1) == 45 || cells.ByteAt(self.S(), self.Pos() + 1) == 43) && self.Pos() + 2 < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos() + 2))))) {
+            if self.Pos() < self.S().Len() && (self.S().ByteAt(self.Pos()) == 101 || self.S().ByteAt(self.Pos()) == 69) && self.Pos() + 1 < self.S().Len() && (cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos() + 1)))) || (self.S().ByteAt(self.Pos() + 1) == 45 || self.S().ByteAt(self.Pos() + 1) == 43) && self.Pos() + 2 < self.S().Len() && cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos() + 2))))) {
                 self.SetPos(self.Pos() + 2)
-                while self.Pos() < cells.Length(self.S()) && cells.IsDigit(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+                while self.Pos() < self.S().Len() && cells.IsDigit(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) {
                     self.SetPos(self.Pos() + 1)
                 }
             }
             var v = 0.0
-            if !values.TryReal(cells.Substring(self.S(), start, self.Pos() - start), &v) {
+            if !values.TryReal(self.S().Substring(start, self.Pos() - start), &v) {
                 self.SetFailed(true)
                 return NoSheetNode()
             }
             const save = self.Pos()
-            while self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 32 {
+            while self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 32 {
                 self.SetPos(self.Pos() + 1)
             }
             const us = self.Pos()
-            if strings.StartsWith(cells.Substring(self.S(), self.Pos(), -1), "°") {
+            if strings.StartsWith(self.S().Substring(self.Pos(), -1), "°") {
                 self.SetPos(self.Pos() + cells.Length("°"))
                 v *= numeric.Pi() / 180.0
             } else {
-                while self.Pos() < cells.Length(self.S()) && cells.IsLetter(values.UintOfI8(values.SmallOfU8(cells.ByteAt(self.S(), self.Pos())))) {
+                while self.Pos() < self.S().Len() && cells.IsLetter(values.UintOfI8(values.SmallOfU8(self.S().ByteAt(self.Pos())))) {
                     self.SetPos(self.Pos() + 1)
                 }
-                if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 46 && self.Pos() > us {
+                if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 46 && self.Pos() > us {
                     self.SetPos(self.Pos() + 1)
                 }
-                const unit = cells.Substring(self.S(), us, self.Pos() - us)
+                const unit = self.S().Substring(us, self.Pos() - us)
                 var ok = false
                 const f = SheetFormulaParserUnitFactor(unit, &ok) if unit != "" else 1.0
-                if unit != "" && ok && (self.Pos() >= cells.Length(self.S()) || !SheetFormulaParserIdentChar(cells.ByteAt(self.S(), self.Pos())) || cells.ByteAt(self.S(), self.Pos()) == 46) {
+                if unit != "" && ok && (self.Pos() >= self.S().Len() || !SheetFormulaParserIdentChar(self.S().ByteAt(self.Pos())) || self.S().ByteAt(self.Pos()) == 46) {
                     v *= f
                 } else {
                     self.SetPos(save)
@@ -438,25 +439,25 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
             const sb = cells.NewWriter()
             if c == 39 {
                 self.SetPos(self.Pos() + 1)
-                while self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) != 39 {
+                while self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) != 39 {
                     const before = self.Pos()
                     self.SetPos(self.Pos() + 1)
-                    sb.Append(values.ByteText(cells.ByteAt(self.S(), before)))
+                    sb.Append(values.ByteText(self.S().ByteAt(before)))
                 }
-                if self.Pos() >= cells.Length(self.S()) {
+                if self.Pos() >= self.S().Len() {
                     self.SetFailed(true)
                     return NoSheetNode()
                 }
                 self.SetPos(self.Pos() + 1)
             }
-            while self.Pos() < cells.Length(self.S()) && SheetFormulaParserIdentChar(cells.ByteAt(self.S(), self.Pos())) {
+            while self.Pos() < self.S().Len() && SheetFormulaParserIdentChar(self.S().ByteAt(self.Pos())) {
                 const before = self.Pos()
                 self.SetPos(self.Pos() + 1)
-                sb.Append(values.ByteText(cells.ByteAt(self.S(), before)))
+                sb.Append(values.ByteText(self.S().ByteAt(before)))
             }
             const name = sb.Text()
             self.Ws()
-            if self.Pos() < cells.Length(self.S()) && cells.ByteAt(self.S(), self.Pos()) == 40 {
+            if self.Pos() < self.S().Len() && self.S().ByteAt(self.Pos()) == 40 {
                 self.SetPos(self.Pos() + 1)
                 const n = NewSheetNode(SheetNodeKind.Call)
                 n.SetText(values.Up(name))
@@ -464,7 +465,7 @@ struct SheetFormulaParser implements cells.Handle<SheetFormulaParser> {
                 if self.Accept(")") return n
                 while true {
                     self.Ws()
-                    if self.Pos() < cells.Length(self.S()) && (cells.ByteAt(self.S(), self.Pos()) == 44 || cells.ByteAt(self.S(), self.Pos()) == 41) {
+                    if self.Pos() < self.S().Len() && (self.S().ByteAt(self.Pos()) == 44 || self.S().ByteAt(self.Pos()) == 41) {
                         n.Args().Add(NewSheetNode(SheetNodeKind.Str))
                     } else {
                         const a = self.Expr()
@@ -495,7 +496,7 @@ fn NoSheetFormulaParser() SheetFormulaParser { SheetFormulaParser { cell = cells
 fn sheetFormulaParserFields() sheetFormulaParserData {
 
     sheetFormulaParserData {
-        s = ""
+        s = scan.NewText("")
         pos = 0
         failed = false
     }
@@ -520,7 +521,7 @@ fn SheetFormulaParserParse(formula String) SheetNode {
     const p = NewSheetFormulaParser(f)
     const n = p.Expr()
     p.Ws()
-    if p.Failed() || n.IsNull() || p.Pos() < cells.Length(p.S()) return NoSheetNode()
+    if p.Failed() || n.IsNull() || p.Pos() < p.S().Len() return NoSheetNode()
     return n
 }
 

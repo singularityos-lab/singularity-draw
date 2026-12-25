@@ -20,3 +20,4 @@ dependency reals ^0.1.5 registry foundation
 dependency sinty.i18n ^0.1.7 registry foundation
 dependency sinty.numeric ^0.1.5 registry foundation
 dependency sit ^1.0.0 registry foundation
+dependency sinty.scan ^0.1.0 registry foundation
