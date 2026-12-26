@@ -9,10 +9,11 @@ import sinty.numeric
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct applyData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Apply implements cells.Handle<Apply> {
@@ -26,17 +27,18 @@ struct Apply implements cells.Handle<Apply> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data applyData) void { runApply(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data applyData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoApply() Apply { Apply { cell = cells.NullCell<applyData>() } }
 
-fn NewApply($run fn() void) Apply { Apply { cell = cells.NewCell<applyData>(applyData { run = run }) } }
-
-fn runApply(call fn() void) void { call() }
+fn NewApply($run fn() void) Apply { Apply { cell = cells.NewCell<applyData>(applyData { run = shared.New<fn() void>($run) }) } }
 
 struct renameCallbackData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct RenameCallback implements cells.Handle<RenameCallback> {
@@ -50,14 +52,15 @@ struct RenameCallback implements cells.Handle<RenameCallback> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, name String) void { self.cell.With(fn(data renameCallbackData) void capture(name) { runRenameCallback(data.run, name) }) }
+    fn Call(self, name String) void {
+        const held = cells.Read(self.cell, fn(data renameCallbackData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(name) { run(name) })
+    }
 }
 
 fn NoRenameCallback() RenameCallback { RenameCallback { cell = cells.NullCell<renameCallbackData>() } }
 
-fn NewRenameCallback($run fn(String) void) RenameCallback { RenameCallback { cell = cells.NewCell<renameCallbackData>(renameCallbackData { run = run }) } }
-
-fn runRenameCallback(call fn(String) void, name String) void { call(name) }
+fn NewRenameCallback($run fn(String) void) RenameCallback { RenameCallback { cell = cells.NewCell<renameCallbackData>(renameCallbackData { run = shared.New<fn(String) void>($run) }) } }
 
 struct dialogsData {
     made bool

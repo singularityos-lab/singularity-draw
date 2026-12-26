@@ -8,10 +8,11 @@ import sinty.numeric
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct cellFactoryData {
-    run fn() draw.SheetCell
+    run shared.Shared<fn() draw.SheetCell>
 }
 
 struct CellFactory implements cells.Handle<CellFactory> {
@@ -25,14 +26,18 @@ struct CellFactory implements cells.Handle<CellFactory> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) draw.SheetCell { cells.Read(self.cell, fn(data cellFactoryData) draw.SheetCell { runCellFactory(data.run) }) }
+    fn Call(self) draw.SheetCell {
+        const held = cells.Read(self.cell, fn(data cellFactoryData) shared.Shared<fn() draw.SheetCell> { data.run.Clone() })
+        var given Option<draw.SheetCell> = .None
+        held.With(fn(run fn() draw.SheetCell) void capture(&given) { given = .Some(run()) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoCellFactory() CellFactory { CellFactory { cell = cells.NullCell<cellFactoryData>() } }
 
-fn NewCellFactory($run fn() draw.SheetCell) CellFactory { CellFactory { cell = cells.NewCell<cellFactoryData>(cellFactoryData { run = run }) } }
-
-fn runCellFactory(call fn() draw.SheetCell) draw.SheetCell { call() }
+fn NewCellFactory($run fn() draw.SheetCell) CellFactory { CellFactory { cell = cells.NewCell<cellFactoryData>(cellFactoryData { run = shared.New<fn() draw.SheetCell>($run) }) } }
 
 struct shapeSheetPanelData {
     made bool

@@ -17,11 +17,12 @@ import sinty.values
 import sit
 import sit.gio
 import std.format
+import std.shared
 import std.text as strings
 import texts
 
 struct sourceFuncData {
-    run fn() bool
+    run shared.Shared<fn() bool>
 }
 
 struct SourceFunc implements cells.Handle<SourceFunc> {
@@ -35,14 +36,18 @@ struct SourceFunc implements cells.Handle<SourceFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) bool { cells.Read(self.cell, fn(data sourceFuncData) bool { runSourceFunc(data.run) }) }
+    fn Call(self) bool {
+        const held = cells.Read(self.cell, fn(data sourceFuncData) shared.Shared<fn() bool> { data.run.Clone() })
+        var given Option<bool> = .None
+        held.With(fn(run fn() bool) void capture(&given) { given = .Some(run()) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoSourceFunc() SourceFunc { SourceFunc { cell = cells.NullCell<sourceFuncData>() } }
 
-fn NewSourceFunc($run fn() bool) SourceFunc { SourceFunc { cell = cells.NewCell<sourceFuncData>(sourceFuncData { run = run }) } }
-
-fn runSourceFunc(call fn() bool) bool { call() }
+fn NewSourceFunc($run fn() bool) SourceFunc { SourceFunc { cell = cells.NewCell<sourceFuncData>(sourceFuncData { run = shared.New<fn() bool>($run) }) } }
 
 enum OraChoice {
     Cancel
@@ -68,7 +73,7 @@ fn OraChoiceOf(value i32) OraChoice {
 }
 
 struct barSyncData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct BarSync implements cells.Handle<BarSync> {
@@ -82,17 +87,18 @@ struct BarSync implements cells.Handle<BarSync> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data barSyncData) void { runBarSync(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data barSyncData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoBarSync() BarSync { BarSync { cell = cells.NullCell<barSyncData>() } }
 
-fn NewBarSync($run fn() void) BarSync { BarSync { cell = cells.NewCell<barSyncData>(barSyncData { run = run }) } }
-
-fn runBarSync(call fn() void) void { call() }
+fn NewBarSync($run fn() void) BarSync { BarSync { cell = cells.NewCell<barSyncData>(barSyncData { run = shared.New<fn() void>($run) }) } }
 
 struct actionHandlerData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct ActionHandler implements cells.Handle<ActionHandler> {
@@ -106,17 +112,18 @@ struct ActionHandler implements cells.Handle<ActionHandler> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data actionHandlerData) void { runActionHandler(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data actionHandlerData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoActionHandler() ActionHandler { ActionHandler { cell = cells.NullCell<actionHandlerData>() } }
 
-fn NewActionHandler($run fn() void) ActionHandler { ActionHandler { cell = cells.NewCell<actionHandlerData>(actionHandlerData { run = run }) } }
-
-fn runActionHandler(call fn() void) void { call() }
+fn NewActionHandler($run fn() void) ActionHandler { ActionHandler { cell = cells.NewCell<actionHandlerData>(actionHandlerData { run = shared.New<fn() void>($run) }) } }
 
 struct drawWindowActData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct DrawWindowAct implements cells.Handle<DrawWindowAct> {
@@ -130,17 +137,18 @@ struct DrawWindowAct implements cells.Handle<DrawWindowAct> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data drawWindowActData) void { runDrawWindowAct(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data drawWindowActData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoDrawWindowAct() DrawWindowAct { DrawWindowAct { cell = cells.NullCell<drawWindowActData>() } }
 
-fn NewDrawWindowAct($run fn() void) DrawWindowAct { DrawWindowAct { cell = cells.NewCell<drawWindowActData>(drawWindowActData { run = run }) } }
-
-fn runDrawWindowAct(call fn() void) void { call() }
+fn NewDrawWindowAct($run fn() void) DrawWindowAct { DrawWindowAct { cell = cells.NewCell<drawWindowActData>(drawWindowActData { run = shared.New<fn() void>($run) }) } }
 
 struct toggleHandlerData {
-    run fn(bool) void
+    run shared.Shared<fn(bool) void>
 }
 
 struct ToggleHandler implements cells.Handle<ToggleHandler> {
@@ -154,17 +162,18 @@ struct ToggleHandler implements cells.Handle<ToggleHandler> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, on bool) void { self.cell.With(fn(data toggleHandlerData) void capture(on) { runToggleHandler(data.run, on) }) }
+    fn Call(self, on bool) void {
+        const held = cells.Read(self.cell, fn(data toggleHandlerData) shared.Shared<fn(bool) void> { data.run.Clone() })
+        held.With(fn(run fn(bool) void) void capture(on) { run(on) })
+    }
 }
 
 fn NoToggleHandler() ToggleHandler { ToggleHandler { cell = cells.NullCell<toggleHandlerData>() } }
 
-fn NewToggleHandler($run fn(bool) void) ToggleHandler { ToggleHandler { cell = cells.NewCell<toggleHandlerData>(toggleHandlerData { run = run }) } }
-
-fn runToggleHandler(call fn(bool) void, on bool) void { call(on) }
+fn NewToggleHandler($run fn(bool) void) ToggleHandler { ToggleHandler { cell = cells.NewCell<toggleHandlerData>(toggleHandlerData { run = shared.New<fn(bool) void>($run) }) } }
 
 struct styleFlagData {
-    run fn(draw.Style) bool
+    run shared.Shared<fn(draw.Style) bool>
 }
 
 struct StyleFlag implements cells.Handle<StyleFlag> {
@@ -178,17 +187,21 @@ struct StyleFlag implements cells.Handle<StyleFlag> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, s draw.Style) bool { cells.Read(self.cell, fn(data styleFlagData) bool capture(s) { runStyleFlag(data.run, s) }) }
+    fn Call(self, s draw.Style) bool {
+        const held = cells.Read(self.cell, fn(data styleFlagData) shared.Shared<fn(draw.Style) bool> { data.run.Clone() })
+        var given Option<bool> = .None
+        held.With(fn(run fn(draw.Style) bool) void capture(s, &given) { given = .Some(run(s)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoStyleFlag() StyleFlag { StyleFlag { cell = cells.NullCell<styleFlagData>() } }
 
-fn NewStyleFlag($run fn(draw.Style) bool) StyleFlag { StyleFlag { cell = cells.NewCell<styleFlagData>(styleFlagData { run = run }) } }
-
-fn runStyleFlag(call fn(draw.Style) bool, s draw.Style) bool { call(s) }
+fn NewStyleFlag($run fn(draw.Style) bool) StyleFlag { StyleFlag { cell = cells.NewCell<styleFlagData>(styleFlagData { run = shared.New<fn(draw.Style) bool>($run) }) } }
 
 struct styleSetData {
-    run fn(draw.Style, bool) void
+    run shared.Shared<fn(draw.Style, bool) void>
 }
 
 struct StyleSet implements cells.Handle<StyleSet> {
@@ -202,14 +215,15 @@ struct StyleSet implements cells.Handle<StyleSet> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, s draw.Style, on bool) void { self.cell.With(fn(data styleSetData) void capture(s, on) { runStyleSet(data.run, s, on) }) }
+    fn Call(self, s draw.Style, on bool) void {
+        const held = cells.Read(self.cell, fn(data styleSetData) shared.Shared<fn(draw.Style, bool) void> { data.run.Clone() })
+        held.With(fn(run fn(draw.Style, bool) void) void capture(s, on) { run(s, on) })
+    }
 }
 
 fn NoStyleSet() StyleSet { StyleSet { cell = cells.NullCell<styleSetData>() } }
 
-fn NewStyleSet($run fn(draw.Style, bool) void) StyleSet { StyleSet { cell = cells.NewCell<styleSetData>(styleSetData { run = run }) } }
-
-fn runStyleSet(call fn(draw.Style, bool) void, s draw.Style, on bool) void { call(s, on) }
+fn NewStyleSet($run fn(draw.Style, bool) void) StyleSet { StyleSet { cell = cells.NewCell<styleSetData>(styleSetData { run = shared.New<fn(draw.Style, bool) void>($run) }) } }
 
 fn keptSwitcher(held Option<sinty.Switcher>) sinty.Switcher {
     match held {

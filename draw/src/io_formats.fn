@@ -5,6 +5,7 @@ import sinty.i18n
 import sinty.numeric
 import sinty.platform
 import sinty.values
+import std.shared
 import std.text as strings
 
 enum FileKind {
@@ -65,7 +66,7 @@ fn FileKindOf(value i32) FileKind {
 }
 
 struct svgLoaderData {
-    run fn(String) Result<Document, values.Fault>
+    run shared.Shared<fn(String) Result<Document, values.Fault>>
 }
 
 struct SvgLoader implements cells.Handle<SvgLoader> {
@@ -79,17 +80,21 @@ struct SvgLoader implements cells.Handle<SvgLoader> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, text String) Result<Document, values.Fault> { cells.Read(self.cell, fn(data svgLoaderData) Result<Document, values.Fault> capture(text) { runSvgLoader(data.run, text) }) }
+    fn Call(self, text String) Result<Document, values.Fault> {
+        const held = cells.Read(self.cell, fn(data svgLoaderData) shared.Shared<fn(String) Result<Document, values.Fault>> { data.run.Clone() })
+        var given Option<Result<Document, values.Fault>> = .None
+        held.With(fn(run fn(String) Result<Document, values.Fault>) void capture(text, &given) { given = .Some(run(text)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoSvgLoader() SvgLoader { SvgLoader { cell = cells.NullCell<svgLoaderData>() } }
 
-fn NewSvgLoader($run fn(String) Result<Document, values.Fault>) SvgLoader { SvgLoader { cell = cells.NewCell<svgLoaderData>(svgLoaderData { run = run }) } }
-
-fn runSvgLoader(call fn(String) Result<Document, values.Fault>, text String) Result<Document, values.Fault> { call(text) }
+fn NewSvgLoader($run fn(String) Result<Document, values.Fault>) SvgLoader { SvgLoader { cell = cells.NewCell<svgLoaderData>(svgLoaderData { run = shared.New<fn(String) Result<Document, values.Fault>>($run) }) } }
 
 struct svgDocumentWriterData {
-    run fn(Document) Result<String, values.Fault>
+    run shared.Shared<fn(Document) Result<String, values.Fault>>
 }
 
 struct SvgDocumentWriter implements cells.Handle<SvgDocumentWriter> {
@@ -103,14 +108,18 @@ struct SvgDocumentWriter implements cells.Handle<SvgDocumentWriter> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, document Document) Result<String, values.Fault> { cells.Read(self.cell, fn(data svgDocumentWriterData) Result<String, values.Fault> capture(document) { runSvgDocumentWriter(data.run, document) }) }
+    fn Call(self, document Document) Result<String, values.Fault> {
+        const held = cells.Read(self.cell, fn(data svgDocumentWriterData) shared.Shared<fn(Document) Result<String, values.Fault>> { data.run.Clone() })
+        var given Option<Result<String, values.Fault>> = .None
+        held.With(fn(run fn(Document) Result<String, values.Fault>) void capture(document, &given) { given = .Some(run(document)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoSvgDocumentWriter() SvgDocumentWriter { SvgDocumentWriter { cell = cells.NullCell<svgDocumentWriterData>() } }
 
-fn NewSvgDocumentWriter($run fn(Document) Result<String, values.Fault>) SvgDocumentWriter { SvgDocumentWriter { cell = cells.NewCell<svgDocumentWriterData>(svgDocumentWriterData { run = run }) } }
-
-fn runSvgDocumentWriter(call fn(Document) Result<String, values.Fault>, document Document) Result<String, values.Fault> { call(document) }
+fn NewSvgDocumentWriter($run fn(Document) Result<String, values.Fault>) SvgDocumentWriter { SvgDocumentWriter { cell = cells.NewCell<svgDocumentWriterData>(svgDocumentWriterData { run = shared.New<fn(Document) Result<String, values.Fault>>($run) }) } }
 
 struct formatsData {
     made bool

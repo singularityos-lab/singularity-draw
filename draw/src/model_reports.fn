@@ -5,10 +5,11 @@ import sinty.i18n
 import sinty.numeric
 import sinty.values
 import std.format
+import std.shared
 import std.text as strings
 
 struct keyFuncData {
-    run fn(Item) String
+    run shared.Shared<fn(Item) String>
 }
 
 struct KeyFunc implements cells.Handle<KeyFunc> {
@@ -22,17 +23,21 @@ struct KeyFunc implements cells.Handle<KeyFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, it Item) String { cells.Read(self.cell, fn(data keyFuncData) String capture(it) { runKeyFunc(data.run, it) }) }
+    fn Call(self, it Item) String {
+        const held = cells.Read(self.cell, fn(data keyFuncData) shared.Shared<fn(Item) String> { data.run.Clone() })
+        var given Option<String> = .None
+        held.With(fn(run fn(Item) String) void capture(it, &given) { given = .Some(run(it)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoKeyFunc() KeyFunc { KeyFunc { cell = cells.NullCell<keyFuncData>() } }
 
-fn NewKeyFunc($run fn(Item) String) KeyFunc { KeyFunc { cell = cells.NewCell<keyFuncData>(keyFuncData { run = run }) } }
-
-fn runKeyFunc(call fn(Item) String, it Item) String { call(it) }
+fn NewKeyFunc($run fn(Item) String) KeyFunc { KeyFunc { cell = cells.NewCell<keyFuncData>(keyFuncData { run = shared.New<fn(Item) String>($run) }) } }
 
 struct flushData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Flush implements cells.Handle<Flush> {
@@ -46,14 +51,15 @@ struct Flush implements cells.Handle<Flush> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data flushData) void { runFlush(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data flushData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoFlush() Flush { Flush { cell = cells.NullCell<flushData>() } }
 
-fn NewFlush($run fn() void) Flush { Flush { cell = cells.NewCell<flushData>(flushData { run = run }) } }
-
-fn runFlush(call fn() void) void { call() }
+fn NewFlush($run fn() void) Flush { Flush { cell = cells.NewCell<flushData>(flushData { run = shared.New<fn() void>($run) }) } }
 
 struct shapeReportData {
     title String

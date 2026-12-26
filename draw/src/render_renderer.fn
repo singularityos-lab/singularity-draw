@@ -7,10 +7,11 @@ import sinty.platform
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct spellFuncData {
-    run fn(String) bool
+    run shared.Shared<fn(String) bool>
 }
 
 struct SpellFunc implements cells.Handle<SpellFunc> {
@@ -24,14 +25,18 @@ struct SpellFunc implements cells.Handle<SpellFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, word String) bool { cells.Read(self.cell, fn(data spellFuncData) bool capture(word) { runSpellFunc(data.run, word) }) }
+    fn Call(self, word String) bool {
+        const held = cells.Read(self.cell, fn(data spellFuncData) shared.Shared<fn(String) bool> { data.run.Clone() })
+        var given Option<bool> = .None
+        held.With(fn(run fn(String) bool) void capture(word, &given) { given = .Some(run(word)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoSpellFunc() SpellFunc { SpellFunc { cell = cells.NullCell<spellFuncData>() } }
 
-fn NewSpellFunc($run fn(String) bool) SpellFunc { SpellFunc { cell = cells.NewCell<spellFuncData>(spellFuncData { run = run }) } }
-
-fn runSpellFunc(call fn(String) bool, word String) bool { call(word) }
+fn NewSpellFunc($run fn(String) bool) SpellFunc { SpellFunc { cell = cells.NewCell<spellFuncData>(spellFuncData { run = shared.New<fn(String) bool>($run) }) } }
 
 struct renderOptionsData {
     background bool

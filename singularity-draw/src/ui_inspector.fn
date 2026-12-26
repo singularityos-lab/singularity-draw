@@ -9,10 +9,11 @@ import sinty.platform
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct bubbleActionData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct BubbleAction implements cells.Handle<BubbleAction> {
@@ -26,14 +27,15 @@ struct BubbleAction implements cells.Handle<BubbleAction> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data bubbleActionData) void { runBubbleAction(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data bubbleActionData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoBubbleAction() BubbleAction { BubbleAction { cell = cells.NullCell<bubbleActionData>() } }
 
-fn NewBubbleAction($run fn() void) BubbleAction { BubbleAction { cell = cells.NewCell<bubbleActionData>(bubbleActionData { run = run }) } }
-
-fn runBubbleAction(call fn() void) void { call() }
+fn NewBubbleAction($run fn() void) BubbleAction { BubbleAction { cell = cells.NewCell<bubbleActionData>(bubbleActionData { run = shared.New<fn() void>($run) }) } }
 
 struct colorButtonData {
     value String
@@ -302,7 +304,7 @@ var colorButtonPaletteKept cells.List<String> = cells.TextsOf(["#ffffff", "#f2f2
 fn ColorButtonPalette() cells.List<String> { colorButtonPaletteKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
 
 struct styleEditData {
-    run fn(draw.Style, draw.Item) void
+    run shared.Shared<fn(draw.Style, draw.Item) void>
 }
 
 struct StyleEdit implements cells.Handle<StyleEdit> {
@@ -316,17 +318,18 @@ struct StyleEdit implements cells.Handle<StyleEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, st draw.Style, it draw.Item) void { self.cell.With(fn(data styleEditData) void capture(st, it) { runStyleEdit(data.run, st, it) }) }
+    fn Call(self, st draw.Style, it draw.Item) void {
+        const held = cells.Read(self.cell, fn(data styleEditData) shared.Shared<fn(draw.Style, draw.Item) void> { data.run.Clone() })
+        held.With(fn(run fn(draw.Style, draw.Item) void) void capture(st, it) { run(st, it) })
+    }
 }
 
 fn NoStyleEdit() StyleEdit { StyleEdit { cell = cells.NullCell<styleEditData>() } }
 
-fn NewStyleEdit($run fn(draw.Style, draw.Item) void) StyleEdit { StyleEdit { cell = cells.NewCell<styleEditData>(styleEditData { run = run }) } }
-
-fn runStyleEdit(call fn(draw.Style, draw.Item) void, st draw.Style, it draw.Item) void { call(st, it) }
+fn NewStyleEdit($run fn(draw.Style, draw.Item) void) StyleEdit { StyleEdit { cell = cells.NewCell<styleEditData>(styleEditData { run = shared.New<fn(draw.Style, draw.Item) void>($run) }) } }
 
 struct colorCallbackData {
-    run fn(String) void
+    run shared.Shared<fn(String) void>
 }
 
 struct ColorCallback implements cells.Handle<ColorCallback> {
@@ -340,17 +343,18 @@ struct ColorCallback implements cells.Handle<ColorCallback> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, c String) void { self.cell.With(fn(data colorCallbackData) void capture(c) { runColorCallback(data.run, c) }) }
+    fn Call(self, c String) void {
+        const held = cells.Read(self.cell, fn(data colorCallbackData) shared.Shared<fn(String) void> { data.run.Clone() })
+        held.With(fn(run fn(String) void) void capture(c) { run(c) })
+    }
 }
 
 fn NoColorCallback() ColorCallback { ColorCallback { cell = cells.NullCell<colorCallbackData>() } }
 
-fn NewColorCallback($run fn(String) void) ColorCallback { ColorCallback { cell = cells.NewCell<colorCallbackData>(colorCallbackData { run = run }) } }
-
-fn runColorCallback(call fn(String) void, c String) void { call(c) }
+fn NewColorCallback($run fn(String) void) ColorCallback { ColorCallback { cell = cells.NewCell<colorCallbackData>(colorCallbackData { run = shared.New<fn(String) void>($run) }) } }
 
 struct spinCallbackData {
-    run fn(f64) void
+    run shared.Shared<fn(f64) void>
 }
 
 struct SpinCallback implements cells.Handle<SpinCallback> {
@@ -364,17 +368,18 @@ struct SpinCallback implements cells.Handle<SpinCallback> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v f64) void { self.cell.With(fn(data spinCallbackData) void capture(v) { runSpinCallback(data.run, v) }) }
+    fn Call(self, v f64) void {
+        const held = cells.Read(self.cell, fn(data spinCallbackData) shared.Shared<fn(f64) void> { data.run.Clone() })
+        held.With(fn(run fn(f64) void) void capture(v) { run(v) })
+    }
 }
 
 fn NoSpinCallback() SpinCallback { SpinCallback { cell = cells.NullCell<spinCallbackData>() } }
 
-fn NewSpinCallback($run fn(f64) void) SpinCallback { SpinCallback { cell = cells.NewCell<spinCallbackData>(spinCallbackData { run = run }) } }
-
-fn runSpinCallback(call fn(f64) void, v f64) void { call(v) }
+fn NewSpinCallback($run fn(f64) void) SpinCallback { SpinCallback { cell = cells.NewCell<spinCallbackData>(spinCallbackData { run = shared.New<fn(f64) void>($run) }) } }
 
 struct choiceCallbackData {
-    run fn(i32) void
+    run shared.Shared<fn(i32) void>
 }
 
 struct ChoiceCallback implements cells.Handle<ChoiceCallback> {
@@ -388,17 +393,18 @@ struct ChoiceCallback implements cells.Handle<ChoiceCallback> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, index i32) void { self.cell.With(fn(data choiceCallbackData) void capture(index) { runChoiceCallback(data.run, index) }) }
+    fn Call(self, index i32) void {
+        const held = cells.Read(self.cell, fn(data choiceCallbackData) shared.Shared<fn(i32) void> { data.run.Clone() })
+        held.With(fn(run fn(i32) void) void capture(index) { run(index) })
+    }
 }
 
 fn NoChoiceCallback() ChoiceCallback { ChoiceCallback { cell = cells.NullCell<choiceCallbackData>() } }
 
-fn NewChoiceCallback($run fn(i32) void) ChoiceCallback { ChoiceCallback { cell = cells.NewCell<choiceCallbackData>(choiceCallbackData { run = run }) } }
-
-fn runChoiceCallback(call fn(i32) void, index i32) void { call(index) }
+fn NewChoiceCallback($run fn(i32) void) ChoiceCallback { ChoiceCallback { cell = cells.NewCell<choiceCallbackData>(choiceCallbackData { run = shared.New<fn(i32) void>($run) }) } }
 
 struct toggleCallbackData {
-    run fn(bool) void
+    run shared.Shared<fn(bool) void>
 }
 
 struct ToggleCallback implements cells.Handle<ToggleCallback> {
@@ -412,17 +418,18 @@ struct ToggleCallback implements cells.Handle<ToggleCallback> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, on bool) void { self.cell.With(fn(data toggleCallbackData) void capture(on) { runToggleCallback(data.run, on) }) }
+    fn Call(self, on bool) void {
+        const held = cells.Read(self.cell, fn(data toggleCallbackData) shared.Shared<fn(bool) void> { data.run.Clone() })
+        held.With(fn(run fn(bool) void) void capture(on) { run(on) })
+    }
 }
 
 fn NoToggleCallback() ToggleCallback { ToggleCallback { cell = cells.NullCell<toggleCallbackData>() } }
 
-fn NewToggleCallback($run fn(bool) void) ToggleCallback { ToggleCallback { cell = cells.NewCell<toggleCallbackData>(toggleCallbackData { run = run }) } }
-
-fn runToggleCallback(call fn(bool) void, on bool) void { call(on) }
+fn NewToggleCallback($run fn(bool) void) ToggleCallback { ToggleCallback { cell = cells.NewCell<toggleCallbackData>(toggleCallbackData { run = shared.New<fn(bool) void>($run) }) } }
 
 struct geometryEditData {
-    run fn(draw.Shape) void
+    run shared.Shared<fn(draw.Shape) void>
 }
 
 struct GeometryEdit implements cells.Handle<GeometryEdit> {
@@ -436,14 +443,15 @@ struct GeometryEdit implements cells.Handle<GeometryEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, s draw.Shape) void { self.cell.With(fn(data geometryEditData) void capture(s) { runGeometryEdit(data.run, s) }) }
+    fn Call(self, s draw.Shape) void {
+        const held = cells.Read(self.cell, fn(data geometryEditData) shared.Shared<fn(draw.Shape) void> { data.run.Clone() })
+        held.With(fn(run fn(draw.Shape) void) void capture(s) { run(s) })
+    }
 }
 
 fn NoGeometryEdit() GeometryEdit { GeometryEdit { cell = cells.NullCell<geometryEditData>() } }
 
-fn NewGeometryEdit($run fn(draw.Shape) void) GeometryEdit { GeometryEdit { cell = cells.NewCell<geometryEditData>(geometryEditData { run = run }) } }
-
-fn runGeometryEdit(call fn(draw.Shape) void, s draw.Shape) void { call(s) }
+fn NewGeometryEdit($run fn(draw.Shape) void) GeometryEdit { GeometryEdit { cell = cells.NewCell<geometryEditData>(geometryEditData { run = shared.New<fn(draw.Shape) void>($run) }) } }
 
 struct inspectorData {
     win DrawWindow

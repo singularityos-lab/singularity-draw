@@ -229,7 +229,7 @@ fn NewGuide(vertical bool, pos f64, from f64, to f64) Guide {
 }
 
 struct handleConstraintData {
-    run fn(draw.PathData, draw.PathData, i32, i32, bool) void
+    run shared.Shared<fn(draw.PathData, draw.PathData, i32, i32, bool) void>
 }
 
 struct HandleConstraint implements cells.Handle<HandleConstraint> {
@@ -243,14 +243,15 @@ struct HandleConstraint implements cells.Handle<HandleConstraint> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, before draw.PathData, after draw.PathData, segment i32, handle i32, independent bool) void { self.cell.With(fn(data handleConstraintData) void capture(before, after, segment, handle, independent) { runHandleConstraint(data.run, before, after, segment, handle, independent) }) }
+    fn Call(self, before draw.PathData, after draw.PathData, segment i32, handle i32, independent bool) void {
+        const held = cells.Read(self.cell, fn(data handleConstraintData) shared.Shared<fn(draw.PathData, draw.PathData, i32, i32, bool) void> { data.run.Clone() })
+        held.With(fn(run fn(draw.PathData, draw.PathData, i32, i32, bool) void) void capture(before, after, segment, handle, independent) { run(before, after, segment, handle, independent) })
+    }
 }
 
 fn NoHandleConstraint() HandleConstraint { HandleConstraint { cell = cells.NullCell<handleConstraintData>() } }
 
-fn NewHandleConstraint($run fn(draw.PathData, draw.PathData, i32, i32, bool) void) HandleConstraint { HandleConstraint { cell = cells.NewCell<handleConstraintData>(handleConstraintData { run = run }) } }
-
-fn runHandleConstraint(call fn(draw.PathData, draw.PathData, i32, i32, bool) void, before draw.PathData, after draw.PathData, segment i32, handle i32, independent bool) void { call(before, after, segment, handle, independent) }
+fn NewHandleConstraint($run fn(draw.PathData, draw.PathData, i32, i32, bool) void) HandleConstraint { HandleConstraint { cell = cells.NewCell<handleConstraintData>(handleConstraintData { run = shared.New<fn(draw.PathData, draw.PathData, i32, i32, bool) void>($run) }) } }
 
 struct canvasData {
     originX f64

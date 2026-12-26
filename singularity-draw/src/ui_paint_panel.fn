@@ -8,10 +8,11 @@ import sinty.numeric
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct valueCallbackData {
-    run fn(f64) void
+    run shared.Shared<fn(f64) void>
 }
 
 struct ValueCallback implements cells.Handle<ValueCallback> {
@@ -25,17 +26,18 @@ struct ValueCallback implements cells.Handle<ValueCallback> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v f64) void { self.cell.With(fn(data valueCallbackData) void capture(v) { runValueCallback(data.run, v) }) }
+    fn Call(self, v f64) void {
+        const held = cells.Read(self.cell, fn(data valueCallbackData) shared.Shared<fn(f64) void> { data.run.Clone() })
+        held.With(fn(run fn(f64) void) void capture(v) { run(v) })
+    }
 }
 
 fn NoValueCallback() ValueCallback { ValueCallback { cell = cells.NullCell<valueCallbackData>() } }
 
-fn NewValueCallback($run fn(f64) void) ValueCallback { ValueCallback { cell = cells.NewCell<valueCallbackData>(valueCallbackData { run = run }) } }
-
-fn runValueCallback(call fn(f64) void, v f64) void { call(v) }
+fn NewValueCallback($run fn(f64) void) ValueCallback { ValueCallback { cell = cells.NewCell<valueCallbackData>(valueCallbackData { run = shared.New<fn(f64) void>($run) }) } }
 
 struct toggledData {
-    run fn(bool) void
+    run shared.Shared<fn(bool) void>
 }
 
 struct Toggled implements cells.Handle<Toggled> {
@@ -49,14 +51,15 @@ struct Toggled implements cells.Handle<Toggled> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, on bool) void { self.cell.With(fn(data toggledData) void capture(on) { runToggled(data.run, on) }) }
+    fn Call(self, on bool) void {
+        const held = cells.Read(self.cell, fn(data toggledData) shared.Shared<fn(bool) void> { data.run.Clone() })
+        held.With(fn(run fn(bool) void) void capture(on) { run(on) })
+    }
 }
 
 fn NoToggled() Toggled { Toggled { cell = cells.NullCell<toggledData>() } }
 
-fn NewToggled($run fn(bool) void) Toggled { Toggled { cell = cells.NewCell<toggledData>(toggledData { run = run }) } }
-
-fn runToggled(call fn(bool) void, on bool) void { call(on) }
+fn NewToggled($run fn(bool) void) Toggled { Toggled { cell = cells.NewCell<toggledData>(toggledData { run = shared.New<fn(bool) void>($run) }) } }
 
 struct paintPanelData {
     made bool
