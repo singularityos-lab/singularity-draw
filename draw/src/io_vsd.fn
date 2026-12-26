@@ -3805,7 +3805,7 @@ struct VsdBuilder implements cells.Handle<VsdBuilder> {
         if self.Layers().Size() > 0 {
             var li = 0
             if cells.Strip(lm) != "" {
-                li = numeric.ParseInt(cells.Split(lm, ";", 0).At(0))
+                li = numeric.ParseInt(cells.Substring(lm, 0, cells.IndexOf(lm, ";", 0)))
             }
             it.SetLayerId(self.Layers().At(li).IdValue() if li >= 0 && li < self.Layers().Size() else self.Layers().At(0).IdValue())
         }

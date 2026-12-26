@@ -261,7 +261,7 @@ struct paintControllerData {
     grabSy f64
     grabAngle f64
     picking bool
-    canvas Canvas
+    canvas weakCanvas
     doc draw.Document
     active bool
     tool PaintTool
@@ -409,9 +409,9 @@ struct PaintController implements cells.Handle<PaintController> {
 
     fn SetPicking(self, value bool) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.picking = value }) }
 
-    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data paintControllerData) Canvas { data.canvas.Clone() }) }
+    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data paintControllerData) Canvas { data.canvas.Get() }) }
 
-    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.canvas = value.Clone() }) }
+    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data paintControllerData) void capture(value) { data.canvas = value.Weak() }) }
 
     fn Doc(self) draw.Document { cells.Read(self.cell, fn(data paintControllerData) draw.Document { data.doc.Clone() }) }
 
@@ -1430,7 +1430,7 @@ fn paintControllerFields() paintControllerData {
         grabSy = 0.0
         grabAngle = 0.0
         picking = false
-        canvas = NoCanvas()
+        canvas = NoCanvas().Weak()
         doc = draw.NoDocument()
         active = false
         tool = PaintTool.Brush

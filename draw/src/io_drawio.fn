@@ -1013,7 +1013,7 @@ fn DrawioMakeShape(c Cell, kind String, ox f64, oy f64) Shape {
             if comma > 0 {
                 const head = cells.Substring(src, 5, comma - 5)
                 const payload = cells.Substring(src, comma + 1, -1)
-                const mime = cells.Split(head, ";", 0).At(0)
+                const mime = cells.Substring(head, 0, cells.IndexOf(head, ";", 0))
                 if mime != "" {
                     img.SetMime(strings.Copy(mime))
                 }

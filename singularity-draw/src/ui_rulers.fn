@@ -10,7 +10,7 @@ import sit
 import std.text as strings
 
 struct rulerData {
-    canvas Canvas
+    canvas weakCanvas
     vertical bool
     pointer f64
     units String
@@ -30,9 +30,9 @@ struct Ruler implements cells.Handle<Ruler> {
 
     fn base(self) sit.DrawingArea { values.Must(self.native) }
 
-    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data rulerData) Canvas { data.canvas.Clone() }) }
+    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data rulerData) Canvas { data.canvas.Get() }) }
 
-    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data rulerData) void capture(value) { data.canvas = value.Clone() }) }
+    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data rulerData) void capture(value) { data.canvas = value.Weak() }) }
 
     fn Vertical(self) bool { cells.Read(self.cell, fn(data rulerData) bool { data.vertical }) }
 
@@ -151,7 +151,7 @@ fn NoRuler() Ruler { Ruler { native = .None cell = cells.NullCell<rulerData>() }
 fn rulerFields() rulerData {
 
     rulerData {
-        canvas = NoCanvas()
+        canvas = NoCanvas().Weak()
         vertical = false
         pointer = values.Gap()
         units = "px"

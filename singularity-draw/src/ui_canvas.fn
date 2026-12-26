@@ -348,6 +348,8 @@ struct Canvas implements cells.Handle<Canvas> {
     native Option<sit.CustomWidget>
     cell cells.Cell<canvasData>
 
+    fn Weak(self) weakCanvas { weakCanvas { native = self.native cell = self.cell.Weak() } }
+
     fn Clone(self) Canvas { Canvas { native = self.native cell = self.cell.Clone() } }
 
     fn Same(self, other Canvas) bool { self.cell.Same(other.cell) }
@@ -3709,6 +3711,15 @@ struct Canvas implements cells.Handle<Canvas> {
         rect.Height = numeric.MaxInt(1, values.IntOfF64(b.Y - a.Y))
         return rect
     }
+}
+
+struct weakCanvas {
+    native Option<sit.CustomWidget>
+    cell cells.Weak<canvasData>
+
+    fn Clone(self) weakCanvas { weakCanvas { native = self.native cell = self.cell.Clone() } }
+
+    fn Get(self) Canvas { Canvas { native = self.native cell = self.cell.Get() } }
 }
 
 fn NoCanvas() Canvas { Canvas { native = .None cell = cells.NullCell<canvasData>() } }

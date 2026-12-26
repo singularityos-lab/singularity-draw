@@ -65,7 +65,7 @@ fn NewCsvTable() CsvTable {
 }
 
 fn CsvTableDetectDelimiter(text String) u8 {
-    const first = cells.Split(text, "\n", 2).At(0)
+    const first = cells.Substring(text, 0, cells.IndexOf(text, "\n", 0))
     var commas = 0
     var semis = 0
     var tabs = 0

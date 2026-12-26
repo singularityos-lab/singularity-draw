@@ -279,7 +279,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         var ty = 0.0
         if !strings.StartsWith(par, "none") {
             const s = numeric.Max(sx, sy) if strings.Contains(par, "slice") else numeric.Min(sx, sy)
-            const align = cells.Split(par, " ", 0).At(0)
+            const align = cells.Substring(par, 0, cells.IndexOf(par, " ", 0))
             const ex = w - vb.At(2) * s
             const ey = h - vb.At(3) * s
             if strings.Contains(align, "xMid") {
@@ -983,7 +983,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         const payload = cells.Substring(cells.OrEmpty(href), comma + 1, -1)
         const raster = cells.IsText(Attr(n, "data-sdraw-raster", .None), "1")
         const img = NewRasterItem().Base.Clone() if raster else NewImageShape()
-        const mime = cells.Split(head, ";", 0).At(0)
+        const mime = cells.Substring(head, 0, cells.IndexOf(head, ";", 0))
         if strings.Contains(head, "base64") {
             img.SetBytes(values.DecodeBase64(values.Replaced(values.Replaced(payload, " ", ""), "\n", "")))
         } else {
@@ -1023,7 +1023,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
             const st = AttrOr(n, "style", "", .None)
             const bi = cells.IndexOf(st, "mix-blend-mode:", 0)
             if bi >= 0 {
-                l.SetBlend(BlendModeFromId(.Some(cells.Split(cells.Substring(st, bi + 15, -1), ";", 0).At(0))))
+                l.SetBlend(BlendModeFromId(.Some(cells.Split(cells.Substring(st, bi + 15, -1) + ";", ";", 2).At(0))))
             }
             self.RasterLayers().Add(l.Clone())
             img.Base.Base.SetLayerId(l.IdValue())
@@ -1285,7 +1285,7 @@ fn SvgReaderDashFrom(v Option<String>, width f64) DashKind {
 }
 
 fn SvgReaderCleanFamily(f String) String {
-    var first = cells.Strip(cells.Split(f, ",", 0).At(0))
+    var first = cells.Strip(cells.Substring(f, 0, cells.IndexOf(f, ",", 0)))
     first = values.Replaced(values.Replaced(first, "'", ""), "\"", "")
     if first == "sans-serif" return "Sans"
     if first == "serif" return "Serif"

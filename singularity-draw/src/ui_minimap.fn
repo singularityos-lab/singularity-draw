@@ -8,7 +8,7 @@ import sinty.values
 import sit
 
 struct miniMapData {
-    canvas Canvas
+    canvas weakCanvas
     scale f64
     world draw.Rect
     redrawId u32
@@ -28,9 +28,9 @@ struct MiniMap implements cells.Handle<MiniMap> {
 
     fn base(self) sit.DrawingArea { values.Must(self.native) }
 
-    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data miniMapData) Canvas { data.canvas.Clone() }) }
+    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data miniMapData) Canvas { data.canvas.Get() }) }
 
-    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data miniMapData) void capture(value) { data.canvas = value.Clone() }) }
+    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data miniMapData) void capture(value) { data.canvas = value.Weak() }) }
 
     fn Scale(self) f64 { cells.Read(self.cell, fn(data miniMapData) f64 { data.scale }) }
 
@@ -105,7 +105,7 @@ fn NoMiniMap() MiniMap { MiniMap { native = .None cell = cells.NullCell<miniMapD
 fn miniMapFields() miniMapData {
 
     miniMapData {
-        canvas = NoCanvas()
+        canvas = NoCanvas().Weak()
         scale = 1.0
         world = draw.ZeroRect()
         redrawId = 0

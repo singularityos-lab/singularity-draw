@@ -620,7 +620,7 @@ fn ValidatorUml(page Page, map cells.Map<String, Flow>, list cells.List<Validati
         const f = ValidatorFlowOf(map, s.Base)
         if r == Role.UmlClass {
             while true {
-                const n = cells.Strip(values.Replaced(cells.Split(s.Base.DisplayText(), "\n", 0).At(0), "«interface»", ""))
+                const n = cells.Strip(values.Replaced(cells.Split(s.Base.DisplayText() + "\n", "\n", 2).At(0), "«interface»", ""))
                 if n == "" || n == "ClassName" {
                     if n == "" {
                         list.Add(NewValidationIssue("uml", "uml-class-name", page, s.Base, i18n.TrIn("singularity-draw", "Class has no name"), IssueSeverity.Error))

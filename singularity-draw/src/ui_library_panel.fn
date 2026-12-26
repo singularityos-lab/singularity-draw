@@ -400,8 +400,8 @@ fn NewStencilSection(category draw.LibCategory, collapsed bool) StencilSection {
 }
 
 struct libraryPanelData {
-    win DrawWindow
-    canvas Canvas
+    win weakDrawWindow
+    canvas weakCanvas
     sections Option<sit.Box>
     resultsBox Option<sit.Box>
     results Option<sit.FlowBox>
@@ -428,13 +428,13 @@ struct LibraryPanel implements cells.Handle<LibraryPanel> {
 
     fn base(self) sinty.AppSidebar { values.Must(self.native) }
 
-    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data libraryPanelData) DrawWindow { data.win.Clone() }) }
+    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data libraryPanelData) DrawWindow { data.win.Get() }) }
 
-    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.win = value.Weak() }) }
 
-    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data libraryPanelData) Canvas { data.canvas.Clone() }) }
+    fn Canvas(self) Canvas { cells.Read(self.cell, fn(data libraryPanelData) Canvas { data.canvas.Get() }) }
 
-    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.canvas = value.Clone() }) }
+    fn SetCanvas(self, value Canvas) void { self.cell.Edit(fn(&data libraryPanelData) void capture(value) { data.canvas = value.Weak() }) }
 
     fn Sections(self) sit.Box { cells.Read(self.cell, fn(data libraryPanelData) sit.Box { values.Must(data.sections) }) }
 
@@ -990,8 +990,8 @@ fn NoLibraryPanel() LibraryPanel { LibraryPanel { native = .None cell = cells.Nu
 fn libraryPanelFields() libraryPanelData {
 
     libraryPanelData {
-        win = NoDrawWindow()
-        canvas = NoCanvas()
+        win = NoDrawWindow().Weak()
+        canvas = NoCanvas().Weak()
         sections = .None
         resultsBox = .None
         results = .None

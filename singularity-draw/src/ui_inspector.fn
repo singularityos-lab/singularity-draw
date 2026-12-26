@@ -454,7 +454,7 @@ fn NoGeometryEdit() GeometryEdit { GeometryEdit { cell = cells.NullCell<geometry
 fn NewGeometryEdit($run fn(draw.Shape) void) GeometryEdit { GeometryEdit { cell = cells.NewCell<geometryEditData>(geometryEditData { run = shared.New<fn(draw.Shape) void>($run) }) } }
 
 struct inspectorData {
-    win DrawWindow
+    win weakDrawWindow
     content Option<sit.Box>
     scroll Option<sit.ScrolledWindow>
     updating bool
@@ -476,9 +476,9 @@ struct Inspector implements cells.Handle<Inspector> {
 
     fn base(self) sit.Box { values.Must(self.native) }
 
-    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data inspectorData) DrawWindow { data.win.Clone() }) }
+    fn Win(self) DrawWindow { cells.Read(self.cell, fn(data inspectorData) DrawWindow { data.win.Get() }) }
 
-    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.win = value.Clone() }) }
+    fn SetWin(self, value DrawWindow) void { self.cell.Edit(fn(&data inspectorData) void capture(value) { data.win = value.Weak() }) }
 
     fn Content(self) sit.Box { cells.Read(self.cell, fn(data inspectorData) sit.Box { values.Must(data.content) }) }
 
@@ -1999,7 +1999,7 @@ fn NoInspector() Inspector { Inspector { native = .None cell = cells.NullCell<in
 fn inspectorFields() inspectorData {
 
     inspectorData {
-        win = NoDrawWindow()
+        win = NoDrawWindow().Weak()
         content = .None
         scroll = .None
         updating = false

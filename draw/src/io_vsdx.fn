@@ -3819,7 +3819,7 @@ struct VsdxReader implements cells.Handle<VsdxReader> {
             it.SetLayerId(self.Page().Layers().At(0).IdValue() if self.Page().Layers().Size() > 0 else "")
             return
         }
-        const i = numeric.ParseInt(cells.Split(cells.OrEmpty(v), ";", 0).At(0))
+        const i = numeric.ParseInt(cells.Split(cells.OrEmpty(v) + ";", ";", 2).At(0))
         it.SetLayerId(self.Page().Layers().At(i).IdValue() if i >= 0 && i < self.Page().Layers().Size() else self.Page().Layers().At(0).IdValue())
     }
 

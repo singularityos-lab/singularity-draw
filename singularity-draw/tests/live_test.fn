@@ -82,13 +82,13 @@ fn NewRelay(a draw.DrawLiveSync, b draw.DrawLiveSync) Relay {
     const made = freshRelay()
     made.SetA(a.Clone())
     made.SetB(b.Clone())
-    const owner = made.Clone()
-    discard a.OnOutgoing(fn(m jsondoc.Object) void capture($owner) {
-        owner.ToB().Add(RelayCopy(m))
+    const toB = made.ToB()
+    discard a.OnOutgoing(fn(m jsondoc.Object) void capture($toB) {
+        toB.Add(RelayCopy(m))
     })
-    const owner2 = made.Clone()
-    discard b.OnOutgoing(fn(m jsondoc.Object) void capture($owner2) {
-        owner2.ToA().Add(RelayCopy(m))
+    const toA = made.ToA()
+    discard b.OnOutgoing(fn(m jsondoc.Object) void capture($toA) {
+        toA.Add(RelayCopy(m))
     })
     made
 }
@@ -242,6 +242,8 @@ test "live join-and-edit" {
     relay.Flush()
     liveCheck(liveItems(ha) == liveItems(hb))
     liveCheck(hb.Pages().Size() == 2 && hb.Pages().At(1).Name() == "Second")
+    sa.Detach()
+    sb.Detach()
 }
 
 test "live undo-keeps-remote" {
@@ -273,6 +275,8 @@ test "live undo-keeps-remote" {
     relay.Flush()
     liveCheck(liveItems(ha) == liveItems(hb))
     liveCheck(ha.Page().Items().Size() == 1 && ha.Page().Items().At(0).Text() == "Theirs")
+    sa.Detach()
+    sb.Detach()
 }
 
 fn liveShape(doc draw.Document, kind String, x f64, y f64, w f64, h f64, text String) void {
@@ -294,10 +298,10 @@ fn liveSession(secure bool) void {
     const guest = live.NewLiveSession("Bruno", "draw-live", "/draw")
     const hs = draw.NewDrawLiveSync(hostDoc, host.MyId())
     const sender = host.Clone()
-    discard hs.OnOutgoing(fn(m jsondoc.Object) void capture($sender) { sender.Send(m) })
+    const outgoing = hs.OnOutgoing(fn(m jsondoc.Object) void capture($sender) { sender.Send(m) })
     const publisher = host.Clone()
     const source = hs.Clone()
-    discard host.OnStateRequested(fn() void capture($publisher, $source) { publisher.PublishState(source.Snapshot()) })
+    const requests = host.OnStateRequested(fn() void capture($publisher, $source) { publisher.PublishState(source.Snapshot()) })
     const sink = hs.Clone()
     discard host.OnMessage(fn(m jsondoc.Object) void capture($sink) {
         if m.GetStringMember("t") == "draw" { sink.Receive(m) }
@@ -315,7 +319,7 @@ fn liveSession(secure bool) void {
     const madeDoc = guestDoc.Clone()
     const madeSync = guestSync.Clone()
     const mine = guest.Clone()
-    discard guest.OnWelcome(fn(st jsondoc.Object) void capture($madeDoc, $madeSync, $mine) {
+    const welcome = guest.OnWelcome(fn(st jsondoc.Object) void capture($madeDoc, $madeSync, $mine) {
         const doc = draw.DrawLiveSyncDocumentFrom(st) else fault { panic("welcome: " + fault.Message) }
         madeDoc.Set(doc.Clone())
         doc.SetLiveTag("_g")
@@ -344,8 +348,16 @@ fn liveSession(secure bool) void {
     if secure && !(strings.Contains(host.Link(), "&fp=") && guest.Secure() && guest.Fingerprint() == host.Fingerprint()) { panic("the fingerprint") }
     if hostDoc.Page().Items().Size() != 2 { panic("the host has not both shapes") }
     liveCheck(liveItems(hostDoc) == liveItems(guestDoc.Get()))
+    hs.DisconnectHandler(outgoing)
+    host.ForgetStateRequested(requests)
+    guest.ForgetWelcome(welcome)
+    hs.Detach()
+    guestSync.Get().Detach()
+    guestDoc.Set(draw.NoDocument())
+    guestSync.Set(draw.NoDrawLiveSync())
     guest.Leave()
     host.Leave()
+    fibers.Sleep(300)
 }
 
 test "live session" { liveSession(false) }
@@ -378,4 +390,5 @@ test "live wrong-fingerprint" {
     }
     if !failed.Get() || welcomed.Get() { panic("a wrong fingerprint was accepted") }
     host.Leave()
+    fibers.Sleep(300)
 }

@@ -26,7 +26,7 @@ struct drawLiveStateData {
     dots Option<sit.Box>
     count Option<sit.Label>
     layer Option<sit.DrawingArea>
-    drawn Canvas
+    drawn weakCanvas
     selectionHandler u64
     viewHandler u64
     loading bool
@@ -71,9 +71,9 @@ struct DrawLiveState implements cells.Handle<DrawLiveState> {
 
     fn SetLayer(self, value Option<sit.DrawingArea>) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.layer = value }) }
 
-    fn Drawn(self) Canvas { cells.Read(self.cell, fn(data drawLiveStateData) Canvas { data.drawn.Clone() }) }
+    fn Drawn(self) Canvas { cells.Read(self.cell, fn(data drawLiveStateData) Canvas { data.drawn.Get() }) }
 
-    fn SetDrawn(self, value Canvas) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.drawn = value.Clone() }) }
+    fn SetDrawn(self, value Canvas) void { self.cell.Edit(fn(&data drawLiveStateData) void capture(value) { data.drawn = value.Weak() }) }
 
     fn SelectionHandler(self) u64 { cells.Read(self.cell, fn(data drawLiveStateData) u64 { data.selectionHandler }) }
 
@@ -115,7 +115,7 @@ fn drawLiveStateFields() drawLiveStateData {
         dots = .None
         count = .None
         layer = .None
-        drawn = NoCanvas()
+        drawn = NoCanvas().Weak()
         selectionHandler = 0
         viewHandler = 0
         loading = false
