@@ -44,8 +44,8 @@ struct MemDrive {
     }
 
     fn Put(self, id String, data values.Octets) void {
-        self.Files().Set(id, data.Clone())
-        self.Versions().Set(id, (values.Must(self.Versions().Get(id)) if self.Versions().Has(id) else 0) + 1)
+        self.Files().Set(strings.Copy(id), data.Clone())
+        self.Versions().Set(strings.Copy(id), (values.Must(self.Versions().Get(id)) if self.Versions().Has(id) else 0) + 1)
     }
 
     fn Store(self, id String, local platform.File) Result<cloud.CloudEntry, values.Fault> {
@@ -92,7 +92,7 @@ struct MemDrive {
         }
     }
 
-    fn one(self, made Result<cloud.CloudEntry, values.Fault>) Result<cloud.DriveAnswer, values.Fault> {
+    fn one(self, $made Result<cloud.CloudEntry, values.Fault>) Result<cloud.DriveAnswer, values.Fault> {
         const entry = made else fault { return .Err(fault) }
         .Ok(cloud.DriveAnswerOf(entry))
     }

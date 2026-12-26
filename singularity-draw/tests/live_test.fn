@@ -317,10 +317,10 @@ fn liveSession(secure bool) void {
     const mine = guest.Clone()
     discard guest.OnWelcome(fn(st jsondoc.Object) void capture($madeDoc, $madeSync, $mine) {
         const doc = draw.DrawLiveSyncDocumentFrom(st) else fault { panic("welcome: " + fault.Message) }
-        madeDoc.Set(doc)
+        madeDoc.Set(doc.Clone())
         doc.SetLiveTag("_g")
         const sync = draw.NewDrawLiveSync(doc, mine.MyId())
-        madeSync.Set(sync)
+        madeSync.Set(sync.Clone())
         sync.LoadStamps(st)
         const out = mine.Clone()
         discard sync.OnOutgoing(fn(m jsondoc.Object) void capture($out) { out.Send(m) })

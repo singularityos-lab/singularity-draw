@@ -16,7 +16,7 @@ test "route queue gives ties back in the order of libgee" {
             continue
         }
         offered += 1
-        open.Offer(offered, f64.From(drawn / 5 % 4))
+        open.Offer(offered, values.RealOfI64(drawn / 5 % 4))
     }
     while !open.IsEmpty() {
         polled.Add(open.Poll())

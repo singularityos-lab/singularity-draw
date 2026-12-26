@@ -479,7 +479,7 @@ fn vsdxTestFixture() void {
     const w = NewZipWriter()
     var failure Option<values.Fault> = .None
     while true {
-        const done = vsdxAddTree(w, values.JoinPath([root, "vsdx", "flowchart"]), "") else fault {
+        const done = vsdxAddTree(w, values.JoinPath([strings.Copy(root), "vsdx", "flowchart"]), "") else fault {
             failure = .Some(fault)
             break
         }
@@ -654,7 +654,7 @@ fn vsdxFixture(name String) values.Octets {
     var data = values.NoOctets()
     var failure Option<values.Fault> = .None
     while true {
-        const got = values.ReadFile(values.JoinPath([root, "vsdx", "poi", strings.Copy(name)])) else fault {
+        const got = values.ReadFile(values.JoinPath([strings.Copy(root), "vsdx", "poi", strings.Copy(name)])) else fault {
             failure = .Some(fault)
             break
         }
