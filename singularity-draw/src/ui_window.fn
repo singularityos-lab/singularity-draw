@@ -790,13 +790,15 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const cache = values.NewVar<draw.Document>(draw.NoDocument(), fn(value draw.Document) draw.Document { value.Clone() })
         const cache2 = cache.Clone()
         const info2 = info.Clone()
-        thumb.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($cache2, $info2) {
-            if cache2.Get().IsNull() {
-                cache2.Set(draw.TemplatesBuild(info2.IdValue()))
-            }
+        sinty.RunInTurn(fn() void capture($cache, $info2, thumb) {
+            cache.Set(draw.TemplatesBuild(info2.IdValue()))
+            thumb.QueueDraw()
+        })
+        thumb.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($cache2) {
             cr.SetSourceRgb(1.0, 1.0, 1.0)
             cr.Rectangle(0.0, 0.0, f64.From(w), f64.From(h))
             cr.Fill()
+            if cache2.Get().IsNull() return
             draw.RendererDrawThumbnail(cr, cache2.Get().Page(), f64.From(w), f64.From(h), true)
         })
         box.Append(thumb)

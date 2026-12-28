@@ -1072,7 +1072,8 @@ fn NewLibraryPanel() LibraryPanel {
             made.OpenIds().Add(strings.Copy(id))
         }
     }
-    made.Rebuild()
+    const owner4 = made.Clone()
+    sinty.RunInTurn(fn() void capture($owner4) { owner4.Rebuild() })
     made
 }
 
