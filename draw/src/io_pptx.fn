@@ -225,7 +225,7 @@ struct Pptx implements cells.Handle<Pptx> {
     fn AppProps(self, slides i32) String {
         const a = NewXmlWriter(true, false)
         discard a.Start("Properties").Attr("xmlns", .Some("http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"))
-        discard a.Element("Application", .Some("Singularity Draw"))
+        discard a.Element("Application", .Some("Sinty Draw"))
         discard a.Element("Slides", .Some(format.I32(slides)))
         return a.Finish()
     }

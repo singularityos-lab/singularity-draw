@@ -917,7 +917,7 @@ struct VsdxWriter implements cells.Handle<VsdxWriter> {
     fn AppXml(self) String {
         const w = NewXmlWriter(true, false)
         discard w.Start("Properties").Attr("xmlns", .Some("http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"))
-        discard w.Element("Application", .Some("Singularity Draw"))
+        discard w.Element("Application", .Some("Sinty Draw"))
         discard w.Element("AppVersion", .Some("15.0000"))
         discard w.End()
         return w.Finish()

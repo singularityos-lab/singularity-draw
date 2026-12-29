@@ -58,7 +58,7 @@ fn HtmlExportWrite(doc Document) String {
     const sb = cells.NewWriter()
     sb.Append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
     sb.Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-    sb.Append("<meta name=\"generator\" content=\"Singularity Draw\">\n")
+    sb.Append("<meta name=\"generator\" content=\"Sinty Draw\">\n")
     sb.Append("<title>" + HtmlExportEsc(title) + "</title>\n")
     sb.Append("<style>\n")
     sb.Append("body{margin:0;font-family:sans-serif;background:#eef0f3;color:#1e1e1e}\n")

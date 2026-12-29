@@ -1256,7 +1256,7 @@ struct OdgWriter implements cells.Handle<OdgWriter> {
     fn MetaInner(self) String {
         const w = NewXmlWriter(false, false)
         discard w.Start("office:meta")
-        discard w.Element("meta:generator", .Some("Singularity Draw"))
+        discard w.Element("meta:generator", .Some("Sinty Draw"))
         if self.Doc().Title() != "" {
             discard w.Element("dc:title", .Some(self.Doc().Title()))
         }

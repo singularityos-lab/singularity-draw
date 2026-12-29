@@ -1945,7 +1945,7 @@ fn DrawioAddPort(so StyleOut, page Page, e Endpoint, prefix String) void {
 
 fn DrawioSave(doc Document) Result<String, values.Fault> {
     const w = NewXmlWriter(true, true)
-    discard w.Start("mxfile").Attr("host", .Some("Singularity")).Attr("type", .Some("device"))
+    discard w.Start("mxfile").Attr("host", .Some("Sinty Draw")).Attr("type", .Some("device"))
     for page in doc.Pages().Items() {
         discard w.Start("diagram").Attr("id", .Some(page.IdValue())).Attr("name", .Some(page.Name()))
         discard w.Start("mxGraphModel").Attr("dx", .Some("0")).Attr("dy", .Some("0")).Attr("grid", .Some("1")).AttrNum("gridSize", doc.GridSize(), 2).Attr("guides", .Some("1")).Attr("tooltips", .Some("1")).Attr("connect", .Some("1")).Attr("arrows", .Some("1")).Attr("fold", .Some("1")).Attr("page", .Some("1")).Attr("pageScale", .Some("1")).AttrNum("pageWidth", page.Width(), 3).AttrNum("pageHeight", page.Height(), 3).Attr("background", .Some("none") if IsNone(.Some(page.Background())) else .Some(DrawioHex(page.Background()))).Attr("math", .Some("0")).Attr("shadow", .Some("0"))
