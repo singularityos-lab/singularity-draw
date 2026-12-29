@@ -316,9 +316,9 @@ struct Pptx implements cells.Handle<Pptx> {
 
     fn Theme(self) String {
         const t = NewXmlWriter(true, false)
-        discard t.Start("a:theme").Attr("xmlns:a", .Some(PptxNsA())).Attr("name", .Some("Singularity"))
+        discard t.Start("a:theme").Attr("xmlns:a", .Some(PptxNsA())).Attr("name", .Some("Sinty"))
         discard t.Start("a:themeElements")
-        discard t.Start("a:clrScheme").Attr("name", .Some("Singularity"))
+        discard t.Start("a:clrScheme").Attr("name", .Some("Sinty"))
         discard t.Start("a:dk1").Start("a:sysClr").Attr("val", .Some("windowText")).Attr("lastClr", .Some("000000")).End().End()
         discard t.Start("a:lt1").Start("a:sysClr").Attr("val", .Some("window")).Attr("lastClr", .Some("FFFFFF")).End().End()
         const cols = values.GridOf<String>(cells.TextsOf(["a:dk2", "1E1E1E", "a:lt2", "F2F2F2", "a:accent1", "3A6EA5", "a:accent2", "E5534B", "a:accent3", "6FBF5A", "a:accent4", "F5C518", "a:accent5", "8A63C9", "a:accent6", "35A797", "a:hlink", "1F4E79", "a:folHlink", "5A3A8F"]), 2)
@@ -328,12 +328,12 @@ struct Pptx implements cells.Handle<Pptx> {
             i += 1
         }
         discard t.End()
-        discard t.Start("a:fontScheme").Attr("name", .Some("Singularity"))
+        discard t.Start("a:fontScheme").Attr("name", .Some("Sinty"))
         for f in cells.TextsOf(["a:majorFont", "a:minorFont"]).Items() {
             discard t.Start(f).Start("a:latin").Attr("typeface", .Some("Calibri")).End().Start("a:ea").Attr("typeface", .Some("")).End().Start("a:cs").Attr("typeface", .Some("")).End().End()
         }
         discard t.End()
-        discard t.Start("a:fmtScheme").Attr("name", .Some("Singularity"))
+        discard t.Start("a:fmtScheme").Attr("name", .Some("Sinty"))
         discard t.Start("a:fillStyleLst")
         for i2 in range(0, 3, 1) {
             discard t.Start("a:solidFill").Start("a:schemeClr").Attr("val", .Some("phClr")).End().End()

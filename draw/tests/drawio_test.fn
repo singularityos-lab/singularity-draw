@@ -214,7 +214,7 @@ fn drawioTestRoundTrip() Result<bool, values.Fault> {
     const d = drawioRich(&png)
     const got = DrawioSave(d) else fault { return .Err(fault) }
     const xml = strings.Copy(got)
-    drawioCheck(strings.StartsWith(xml, "<?xml") && strings.Contains(xml, "<mxfile host=\"Singularity\""), "mxfile header")
+    drawioCheck(strings.StartsWith(xml, "<?xml") && strings.Contains(xml, "<mxfile host=\"Sinty Draw\""), "mxfile header")
     drawioCheck(strings.Contains(xml, "shape=mxgraph.flowchart.decision"), "flowchart shape name")
     drawioCheck(strings.Contains(xml, "<object "), "object wrapper")
     const path = values.JoinPath([values.TemporaryDirectory(), "roundtrip.drawio"])
