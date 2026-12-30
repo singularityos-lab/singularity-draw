@@ -1,0 +1,8706 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: singularity-draw\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid " Card"
+msgstr " Tarjeta"
+
+#, c-format
+msgid "%d Objects"
+msgstr "%d objetos"
+
+#, c-format
+msgid "%d added, %d removed"
+msgstr "%d añadidas, %d quitadas"
+
+#, c-format
+msgid "%d issue"
+msgid_plural "%d issues"
+msgstr[0] "%d problema"
+msgstr[1] "%d problemas"
+
+#, c-format
+msgid "%d lane"
+msgid_plural "%d lanes"
+msgstr[0] "%d carril"
+msgstr[1] "%d carriles"
+
+#, c-format
+msgid "%d object"
+msgid_plural "%d objects"
+msgstr[0] "%d objeto"
+msgstr[1] "%d objetos"
+
+#, c-format
+msgid "%d person"
+msgid_plural "%d people"
+msgstr[0] "%d persona"
+msgstr[1] "%d personas"
+
+#, c-format
+msgid "%d phase"
+msgid_plural "%d phases"
+msgstr[0] "%d fase"
+msgstr[1] "%d fases"
+
+#, c-format
+msgid "%d point"
+msgid_plural "%d points"
+msgstr[0] "%d punto"
+msgstr[1] "%d puntos"
+
+#, c-format
+msgid "%d row"
+msgid_plural "%d rows"
+msgstr[0] "%d fila"
+msgstr[1] "%d filas"
+
+#, c-format
+msgid "%d rows from %s"
+msgstr "%d filas de %s"
+
+#, c-format
+msgid "%d rows from %s. The drawing keeps a link to the source so you can refresh it."
+msgstr "%d filas de %s. El dibujo conserva un vínculo con el origen para que puedas actualizarlo."
+
+#, c-format
+msgid "%d rows no longer found"
+msgstr "%d filas ya no se encuentran"
+
+#, c-format
+msgid "%d selected"
+msgid_plural "%d selected"
+msgstr[0] "%d seleccionado"
+msgstr[1] "%d seleccionados"
+
+#, c-format
+msgid "%d shape"
+msgid_plural "%d shapes"
+msgstr[0] "%d forma"
+msgstr[1] "%d formas"
+
+#, c-format
+msgid "%d shape was changed here and online; both versions are kept"
+msgid_plural "%d shapes were changed here and online; both versions are kept"
+msgstr[0] "%d forma se ha cambiado aquí y en línea; se conservan ambas versiones"
+msgstr[1] "%d formas se han cambiado aquí y en línea; se conservan ambas versiones"
+
+#, c-format
+msgid "%d shapes updated"
+msgstr "%d formas actualizadas"
+
+#, c-format
+msgid "%d-Point Star"
+msgstr "Estrella de %d puntas"
+
+#, c-format
+msgid "%s (Background)"
+msgstr "%s (fondo)"
+
+#, c-format
+msgid "%s (Copy)"
+msgstr "%s (Copia)"
+
+#, c-format
+msgid "%s Boundary Event"
+msgstr "Evento de límite: %s"
+
+#, c-format
+msgid "%s End Event"
+msgstr "Evento de fin: %s"
+
+#, c-format
+msgid "%s Intermediate Catch Event"
+msgstr "Evento intermedio de captura: %s"
+
+#, c-format
+msgid "%s Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento: %s"
+
+#, c-format
+msgid "%s Start Event"
+msgstr "Evento de inicio: %s"
+
+#, c-format
+msgid "%s Valve, %s"
+msgstr "Válvula %s, %s"
+
+#, c-format
+msgid "%s has no incoming connector"
+msgstr "%s no tiene ningún conector entrante"
+
+#, c-format
+msgid "%s has no incoming sequence flow"
+msgstr "%s no tiene flujo de secuencia entrante"
+
+#, c-format
+msgid "%s has no outgoing connector; end the flow with an end shape"
+msgstr "%s no tiene ningún conector saliente; termina el flujo con una forma de fin"
+
+#, c-format
+msgid "%s has no outgoing sequence flow"
+msgstr "%s no tiene flujo de secuencia saliente"
+
+#, c-format
+msgid "%s has no text"
+msgstr "%s no tiene texto"
+
+#, c-format
+msgid "%s is not connected"
+msgstr "%s no está conectado"
+
+#, c-format
+msgid "%s is not connected to the flow"
+msgstr "%s no está conectado al flujo"
+
+#, c-format
+msgid "%s joined"
+msgstr "%s se unió"
+
+#, c-format
+msgid "%s left"
+msgstr "%s se fue"
+
+#, c-format
+msgid "%s total"
+msgstr "Total de %s"
+
+#, c-format
+msgid "%s, %d by %d"
+msgstr "%s, %d por %d"
+
+#, c-format
+msgid "%s, %d days, %d%% done"
+msgstr "%s, %d días, %d%% completada"
+
+#, c-format
+msgid "%s, sheet %d of %d"
+msgstr "%s, hoja %d de %d"
+
+msgid "(empty)"
+msgstr "(vacío)"
+
+msgid "+ member: Type"
+msgstr "+ miembro: Tipo"
+
+msgid "1 cm = 1 m"
+msgstr "1 cm = 1 m"
+
+msgid "1/4 in = 1 ft"
+msgstr "1/4 in = 1 ft"
+
+msgid "1/8 in = 1 ft"
+msgstr "1/8 in = 1 ft"
+
+msgid "12 m"
+msgstr "12 m"
+
+msgid "1U Firewall"
+msgstr "Cortafuegos 1U"
+
+msgid "1U Router"
+msgstr "Router 1U"
+
+msgid "1U Server"
+msgstr "Servidor 1U"
+
+msgid "1U Switch"
+msgstr "Conmutador 1U"
+
+msgid "2 doubles the resolution"
+msgstr "2 duplica la resolución"
+
+msgid "2/2 Directional Valve"
+msgstr "Válvula direccional 2/2"
+
+msgid "200 OK"
+msgstr "200 OK"
+
+msgid "2U Server"
+msgstr "Servidor 2U"
+
+msgid "2U Switch"
+msgstr "Conmutador 2U"
+
+msgid "3 days"
+msgstr "3 días"
+
+msgid "3D Axes"
+msgstr "Ejes 3D"
+
+msgid "4/2 Directional Valve"
+msgstr "Válvula direccional 4/2"
+
+msgid "470 Ω"
+msgstr "470 Ω"
+
+msgid "4U Server"
+msgstr "Servidor 4U"
+
+msgid "5G Base Station"
+msgstr "Estación base 5G"
+
+msgid "9 V"
+msgstr "9 V"
+
+msgid "A background page shows behind the pages that use it, like a letterhead or a title block."
+msgstr "Una página de fondo se muestra detrás de las páginas que la usan, como un membrete o un cajetín."
+
+msgid "A data pipeline from ingestion to analytics"
+msgstr "Una canalización de datos desde la ingesta hasta el análisis"
+
+msgid "A drawing tablet changes the stroke as you press harder. A mouse paints at full pressure."
+msgstr "Una tableta gráfica cambia el trazo al presionar más. El ratón pinta con la presión máxima."
+
+msgid "A powered LED circuit with a switch"
+msgstr "Un circuito con LED, alimentación e interruptor"
+
+msgid "A process split into lanes by team"
+msgstr "Un proceso dividido en carriles por equipo"
+
+msgid "A process with functions as columns and phases as rows"
+msgstr "Un proceso con funciones en columnas y fases en filas"
+
+msgid "A sign-in screen mockup"
+msgstr "Boceto de una pantalla de inicio de sesión"
+
+msgid "A web application in a region with two availability zones"
+msgstr "Una aplicación web en una región con dos zonas de disponibilidad"
+
+msgid "A3"
+msgstr "A3"
+
+msgid "A4"
+msgstr "A4"
+
+msgid "A5"
+msgstr "A5"
+
+msgid "AC Voltage Source"
+msgstr "Fuente de tensión alterna"
+
+msgid "AND Connector"
+msgstr "Conector AND"
+
+msgid "AND Gate"
+msgstr "Puerta AND"
+
+msgid "AND Gate (IEC)"
+msgstr "Puerta AND (IEC)"
+
+msgid "API Gateway"
+msgstr "Puerta de enlace de API"
+
+msgid "AWS Style Architecture"
+msgstr "Arquitectura al estilo de AWS"
+
+msgid "Abstract Class"
+msgstr "Clase abstracta"
+
+msgid "AbstractClass"
+msgstr "ClaseAbstracta"
+
+msgid "Accent Bar Callout"
+msgstr "Llamada con barra de énfasis"
+
+msgid "Accept Event Action"
+msgstr "Acción de aceptar evento"
+
+msgid "Accept Time Event"
+msgstr "Aceptar evento de tiempo"
+
+msgid "Access Point"
+msgstr "Punto de acceso"
+
+msgid "Access Switch"
+msgstr "Conmutador de acceso"
+
+msgid "Accumulator"
+msgstr "Acumulador"
+
+msgid "Across Sheets"
+msgstr "En varias hojas"
+
+msgid "Action"
+msgstr "Acción"
+
+msgid "Activation"
+msgstr "Activación"
+
+#, c-format
+msgid "Active, %d objects"
+msgstr "Activa, %d objetos"
+
+#, c-format
+msgid "Active, %s"
+msgstr "Activa, %s"
+
+msgid "Activity Box"
+msgstr "Cuadro de actividad"
+
+msgid "Activity Frame"
+msgstr "Marco de actividad"
+
+msgid "Activity Name"
+msgstr "Nombre de la actividad"
+
+msgid "Activity Parameter Node"
+msgstr "Nodo de parámetro de actividad"
+
+msgid "Activity Partition (Horizontal)"
+msgstr "Partición de actividad (horizontal)"
+
+msgid "Activity Partition (Vertical)"
+msgstr "Partición de actividad (vertical)"
+
+msgid "Activity has no name"
+msgstr "La actividad no tiene nombre"
+
+msgid "Activity\nA0"
+msgstr "Actividad\nA0"
+
+msgid "Actor"
+msgstr "Actor"
+
+msgid "Actor (Classifier)"
+msgstr "Actor (clasificador)"
+
+msgid "Actor (Filled Head)"
+msgstr "Actor (cabeza rellena)"
+
+msgid "Actor Lifeline"
+msgstr "Línea de vida de actor"
+
+msgid "Actual Size"
+msgstr "Tamaño real"
+
+msgid "Ad-Hoc Subprocess"
+msgstr "Subproceso ad hoc"
+
+msgid "Ada Rossi\nChief Executive"
+msgstr "Ada Rossi\nDirectora general"
+
+msgid "Add"
+msgstr "Añadir"
+
+msgid "Add Bend"
+msgstr "Añadir doblez"
+
+msgid "Add Callout"
+msgstr "Añadir llamada"
+
+msgid "Add Cell"
+msgstr "Añadir celda"
+
+msgid "Add Comment"
+msgstr "Añadir comentario"
+
+msgid "Add Connection Point"
+msgstr "Añadir punto de conexión"
+
+msgid "Add Connector"
+msgstr "Añadir conector"
+
+msgid "Add Field"
+msgstr "Añadir campo"
+
+msgid "Add Field…"
+msgstr "Añadir campo…"
+
+msgid "Add Guide"
+msgstr "Añadir guía"
+
+msgid "Add Item"
+msgstr "Añadir elemento"
+
+msgid "Add Lane"
+msgstr "Añadir carril"
+
+msgid "Add Layer"
+msgstr "Añadir capa"
+
+msgid "Add Paint Layer"
+msgstr "Añadir capa de pintura"
+
+msgid "Add Phase"
+msgstr "Añadir fase"
+
+msgid "Add Point"
+msgstr "Añadir punto"
+
+msgid "Add Rule, for example >= 50 or = Done"
+msgstr "Añadir regla, por ejemplo >= 50 o = Hecho"
+
+msgid "Add Selection"
+msgstr "Añadir selección"
+
+msgid "Add Selection to Favorites"
+msgstr "Añadir selección a favoritos"
+
+msgid "Add Selection to Stencil"
+msgstr "Añadir selección a la galería"
+
+msgid "Add Shape"
+msgstr "Añadir forma"
+
+msgid "Add Snippet"
+msgstr "Añadir fragmento"
+
+msgid "Add Task"
+msgstr "Añadir tarea"
+
+msgid "Add a Shape Data Field"
+msgstr "Añadir un campo de datos a la forma"
+
+msgid "Add a field or link data from a CSV file."
+msgstr "Añade un campo o vincula datos de un archivo CSV."
+
+msgid "Add to Dictionary"
+msgstr "Añadir al diccionario"
+
+msgid "Add to Favorites"
+msgstr "Añadir a favoritos"
+
+#, c-format
+msgid "Added to %s"
+msgstr "Añadido a %s"
+
+msgid "Address"
+msgstr "Dirección"
+
+msgid "Adjust Shape"
+msgstr "Ajustar forma"
+
+msgid "Agile and Kanban"
+msgstr "Ágil y kanban"
+
+msgid "Ahead Only"
+msgstr "Sentido obligatorio recto"
+
+msgid "Air Compressor"
+msgstr "Compresor de aire"
+
+msgid "Air Cooler"
+msgstr "Aerorrefrigerador"
+
+msgid "Air Dryer"
+msgstr "Secador de aire"
+
+msgid "Air Handling Unit"
+msgstr "Unidad de tratamiento de aire"
+
+msgid "Airbrush"
+msgstr "Aerógrafo"
+
+msgid "Airport"
+msgstr "Aeropuerto"
+
+msgid "Alarm Panel"
+msgstr "Panel de alarma"
+
+msgid "Alert Dialog"
+msgstr "Diálogo de alerta"
+
+msgid "Alerting"
+msgstr "Alertas"
+
+msgid "Align"
+msgstr "Alinear"
+
+msgid "Align Left"
+msgstr "Alinear a la izquierda"
+
+msgid "Align Right"
+msgstr "Alinear a la derecha"
+
+msgid "Align Text"
+msgstr "Alinear texto"
+
+msgid "Align Text Left"
+msgstr "Alinear texto a la izquierda"
+
+msgid "Align Text Right"
+msgstr "Alinear texto a la derecha"
+
+msgid "Alignment"
+msgstr "Alineación"
+
+msgid "All Pages"
+msgstr "Todas las páginas"
+
+msgid "Alt Text"
+msgstr "Texto alternativo"
+
+msgid "Alternator"
+msgstr "Alternador"
+
+msgid "American Football Field"
+msgstr "Campo de fútbol americano"
+
+msgid "Ammeter"
+msgstr "Amperímetro"
+
+msgid "An app service with database, cache and monitoring"
+msgstr "Un servicio de aplicaciones con base de datos, caché y supervisión"
+
+msgid "An event-based gateway must be followed by intermediate catch events or receive tasks"
+msgstr "Una compuerta basada en eventos debe ir seguida de eventos intermedios de captura o tareas de recepción"
+
+msgid "Analytical Balance"
+msgstr "Balanza analítica"
+
+msgid "Analytics Dashboard"
+msgstr "Panel de análisis"
+
+msgid "Angle"
+msgstr "Ángulo"
+
+msgid "Anna Costa\nAccounts"
+msgstr "Anna Costa\nCuentas"
+
+msgid "Annotation"
+msgstr "Anotación"
+
+msgid "Answer customer"
+msgstr "Responder al cliente"
+
+msgid "Antenna"
+msgstr "Antena"
+
+msgid "App"
+msgstr "Aplicación"
+
+msgid "App Bar"
+msgstr "Barra de la aplicación"
+
+msgid "App Platform"
+msgstr "Plataforma de aplicaciones"
+
+msgid "App Server"
+msgstr "Servidor de aplicaciones"
+
+msgid "Application Server"
+msgstr "Servidor de aplicaciones"
+
+msgid "Application System"
+msgstr "Sistema de aplicación"
+
+msgid "Applies to the selected shapes"
+msgstr "Se aplica a las formas seleccionadas"
+
+msgid "Apply"
+msgstr "Aplicar"
+
+msgid "Approval"
+msgstr "Aprobación"
+
+msgid "Apr"
+msgstr "Abr"
+
+msgid "Aquarium"
+msgstr "Acuario"
+
+msgid "Arc"
+msgstr "Arco"
+
+msgid "Arch"
+msgstr "Arcada"
+
+msgid "Archive Storage"
+msgstr "Almacenamiento de archivo"
+
+msgid "Area"
+msgstr "Área"
+
+msgid "Area Chart"
+msgstr "Gráfico de áreas"
+
+msgid "Armchair"
+msgstr "Sillón"
+
+msgid "Arrange"
+msgstr "Organizar"
+
+msgid "Arrow Size"
+msgstr "Tamaño de flecha"
+
+msgid "Arrow Timeline"
+msgstr "Línea de tiempo de flecha"
+
+msgid "Arrowhead"
+msgstr "Punta de flecha"
+
+msgid "Arrows"
+msgstr "Flechas"
+
+msgid "Artboard 1"
+msgstr "Mesa de trabajo 1"
+
+msgid "Artifact"
+msgstr "Artefacto"
+
+msgid "Assembly Connector"
+msgstr "Conector de ensamblaje"
+
+msgid "Assembly Point"
+msgstr "Punto de reunión"
+
+msgid "Assistant"
+msgstr "Asistente"
+
+msgid "Associative Entity"
+msgstr "Entidad asociativa"
+
+msgid "Atom Model"
+msgstr "Modelo atómico"
+
+msgid "Attach Callout"
+msgstr "Unir llamada"
+
+msgid "Attach Callout to Shape"
+msgstr "Unir llamada a la forma"
+
+msgid "Attached To"
+msgstr "Unida a"
+
+msgid "Attribute"
+msgstr "Atributo"
+
+msgid "Aug"
+msgstr "Ago"
+
+msgid "Auto Layout"
+msgstr "Disposición automática"
+
+msgid "AutoConnect"
+msgstr "Conexión automática"
+
+msgid "Autoscaling Group"
+msgstr "Grupo de escalado automático"
+
+msgid "Autotransformer"
+msgstr "Autotransformador"
+
+msgid "Auxiliary Operation"
+msgstr "Operación auxiliar"
+
+msgid "Availability Zone"
+msgstr "Zona de disponibilidad"
+
+msgid "Avatar"
+msgstr "Avatar"
+
+msgid "Avatar Group"
+msgstr "Grupo de avatares"
+
+msgid "Average"
+msgstr "Promedio"
+
+msgid "Award Rosette"
+msgstr "Escarapela"
+
+msgid "Azure Style Architecture"
+msgstr "Arquitectura al estilo de Azure"
+
+msgid "BPMN"
+msgstr "BPMN"
+
+msgid "BPMN 2.0"
+msgstr "BPMN 2.0"
+
+msgid "BPMN Process"
+msgstr "Proceso BPMN"
+
+msgid "Backdraft Damper"
+msgstr "Compuerta antirretorno"
+
+msgid "Backflow Preventer"
+msgstr "Dispositivo antirretorno"
+
+msgid "Background"
+msgstr "Fondo"
+
+#, c-format
+msgid "Background %d"
+msgstr "Fondo %d"
+
+msgid "Background Page"
+msgstr "Página de fondo"
+
+msgid "Backup Service"
+msgstr "Servicio de copias de seguridad"
+
+msgid "Badge"
+msgstr "Insignia"
+
+msgid "Badge Reader"
+msgstr "Lector de tarjetas"
+
+msgid "Badminton Court"
+msgstr "Pista de bádminton"
+
+msgid "Balance"
+msgstr "Balanza"
+
+msgid "Balanced"
+msgstr "Equilibrado"
+
+msgid "Ball Valve"
+msgstr "Válvula de bola"
+
+msgid "Banded Position"
+msgstr "Puesto con bandas"
+
+msgid "Bar"
+msgstr "Barra"
+
+msgid "Bar Chart"
+msgstr "Gráfico de barras"
+
+msgid "Bar Chart Icon"
+msgstr "Icono de gráfico de barras"
+
+msgid "Bar Stool"
+msgstr "Taburete de bar"
+
+msgid "Barbecue"
+msgstr "Barbacoa"
+
+msgid "Baseball Diamond"
+msgstr "Campo de béisbol"
+
+msgid "Baseline Bar"
+msgstr "Barra de línea base"
+
+msgid "Basic Event"
+msgstr "Evento básico"
+
+msgid "Basic Shapes"
+msgstr "Formas básicas"
+
+msgid "Basketball Court"
+msgstr "Cancha de baloncesto"
+
+msgid "Batch Processing"
+msgstr "Procesamiento por lotes"
+
+msgid "Bathroom Sink"
+msgstr "Lavabo"
+
+msgid "Bathtub"
+msgstr "Bañera"
+
+msgid "Battery"
+msgstr "Batería"
+
+msgid "Bay Window"
+msgstr "Ventana mirador"
+
+msgid "Beaker"
+msgstr "Vaso de precipitados"
+
+msgid "Bearing"
+msgstr "Rodamiento"
+
+msgid "Bell"
+msgstr "Campana"
+
+msgid "Belt Drive"
+msgstr "Transmisión por correa"
+
+msgid "Bench"
+msgstr "Banco"
+
+#, c-format
+msgid "Bench Desking, %d Places"
+msgstr "Puestos corridos, %d plazas"
+
+msgid "Bend to Left"
+msgstr "Curva a la izquierda"
+
+msgid "Bend to Right"
+msgstr "Curva a la derecha"
+
+msgid "Bent Arrow"
+msgstr "Flecha doblada"
+
+msgid "Bent Line Callout"
+msgstr "Llamada con línea doblada"
+
+msgid "Bent Up Arrow"
+msgstr "Flecha doblada hacia arriba"
+
+msgid "Benzene (Kekulé)"
+msgstr "Benceno (Kekulé)"
+
+msgid "Benzene Ring"
+msgstr "Anillo de benceno"
+
+msgid "Beta"
+msgstr "Beta"
+
+msgid "Bevel"
+msgstr "Bisel"
+
+msgid "Bidet"
+msgstr "Bidé"
+
+msgid "Bifold Door"
+msgstr "Puerta plegable"
+
+msgid "Biological Hazard"
+msgstr "Riesgo biológico"
+
+msgid "Birdbath"
+msgstr "Bebedero para pájaros"
+
+msgid "Blade Chassis"
+msgstr "Chasis blade"
+
+msgid "Blade Server"
+msgstr "Servidor blade"
+
+msgid "Blank Panel 1U"
+msgstr "Panel ciego 1U"
+
+msgid "Blank Panel 2U"
+msgstr "Panel ciego 2U"
+
+msgid "Blend Mode"
+msgstr "Modo de fusión"
+
+msgid "Blending"
+msgstr "Fusión"
+
+msgid "Block Arc"
+msgstr "Arco de bloque"
+
+msgid "Block Interval"
+msgstr "Intervalo en bloque"
+
+msgid "Block Storage"
+msgstr "Almacenamiento en bloques"
+
+msgid "Block Timeline"
+msgstr "Línea de tiempo en bloque"
+
+msgid "Blocker Marker"
+msgstr "Marca de bloqueo"
+
+msgid "Blue Sticky Note"
+msgstr "Nota adhesiva azul"
+
+msgid "Blueprint"
+msgstr "Plano azul"
+
+msgid "Blur"
+msgstr "Desenfoque"
+
+msgid "Boiler"
+msgstr "Caldera"
+
+msgid "Bold"
+msgstr "Negrita"
+
+msgid "Bold (Ctrl+B)"
+msgstr "Negrita (Ctrl+B)"
+
+msgid "Bolt"
+msgstr "Tornillo"
+
+msgid "Bookcase"
+msgstr "Librería"
+
+msgid "Borderless Line Callout"
+msgstr "Llamada con línea sin borde"
+
+msgid "Bottom"
+msgstr "Abajo"
+
+msgid "Bottom Left"
+msgstr "Abajo a la izquierda"
+
+msgid "Bottom Navigation"
+msgstr "Navegación inferior"
+
+msgid "Bottom Right"
+msgstr "Abajo a la derecha"
+
+msgid "Bottom Sheet"
+msgstr "Hoja inferior"
+
+msgid "Boundary"
+msgstr "Límite"
+
+msgid "Boundary Lifeline"
+msgstr "Línea de vida de límite"
+
+msgid "Bounds"
+msgstr "Límites"
+
+msgid "Box Plot"
+msgstr "Diagrama de caja"
+
+msgid "Brace Pair"
+msgstr "Par de llaves"
+
+msgid "Bracket Interval"
+msgstr "Intervalo con corchete"
+
+msgid "Bracket Pair"
+msgstr "Par de corchetes"
+
+msgid "Brainstorming"
+msgstr "Lluvia de ideas"
+
+msgid "Branch Curve"
+msgstr "Curva de rama"
+
+msgid "Branch Office"
+msgstr "Sucursal"
+
+msgid "Branch office, datacenter and internet links"
+msgstr "Enlaces entre sucursal, centro de datos e internet"
+
+msgid "Brand"
+msgstr "Marca"
+
+msgid "Breadcrumb"
+msgstr "Ruta de navegación"
+
+msgid "Bridge"
+msgstr "Puente"
+
+msgid "Bridge Rectifier"
+msgstr "Puente rectificador"
+
+msgid "Bring Forward"
+msgstr "Traer adelante"
+
+msgid "Bring to Front"
+msgstr "Traer al frente"
+
+msgid "Browser Window"
+msgstr "Ventana del navegador"
+
+msgid "Brush"
+msgstr "Pincel"
+
+msgid "Bubble Chart"
+msgstr "Gráfico de burbujas"
+
+msgid "Buffer"
+msgstr "Búfer"
+
+msgid "Buffer (IEC)"
+msgstr "Búfer (IEC)"
+
+msgid "Bug?"
+msgstr "¿Es un error?"
+
+msgid "Build"
+msgstr "Construcción"
+
+msgid "Build an org chart or shapes from a CSV file"
+msgstr "Crea un organigrama o formas a partir de un archivo CSV"
+
+msgid "Building"
+msgstr "Edificio"
+
+msgid "Building Footprint"
+msgstr "Huella del edificio"
+
+msgid "Building Services"
+msgstr "Instalaciones del edificio"
+
+msgid "Bunk Bed"
+msgstr "Litera"
+
+msgid "Bunsen Burner"
+msgstr "Mechero Bunsen"
+
+msgid "Burette"
+msgstr "Bureta"
+
+msgid "Burette Clamp"
+msgstr "Pinza para bureta"
+
+msgid "Burndown Chart"
+msgstr "Gráfico de trabajo pendiente"
+
+msgid "Bus Stop"
+msgstr "Parada de autobús"
+
+msgid "Busbar"
+msgstr "Barra colectora"
+
+msgid "Business"
+msgstr "Empresa"
+
+msgid "Business Diagrams"
+msgstr "Diagramas de empresa"
+
+msgid "Business Rule Task"
+msgstr "Tarea de regla de negocio"
+
+msgid "Butterfly Valve"
+msgstr "Válvula de mariposa"
+
+msgid "Button"
+msgstr "Botón"
+
+msgid "Buzzer"
+msgstr "Zumbador"
+
+msgid "Büchner Funnel"
+msgstr "Embudo Büchner"
+
+msgid "C/T =\nC/O =\nUptime =\nShifts ="
+msgstr "C/T =\nC/O =\nDisponibilidad =\nTurnos ="
+
+msgid "CDN"
+msgstr "CDN"
+
+msgid "CO2 Sensor"
+msgstr "Sensor de CO2"
+
+msgid "CSV File"
+msgstr "Archivo CSV"
+
+msgid "Cabinet"
+msgstr "Mueble"
+
+msgid "Cable Manager"
+msgstr "Organizador de cables"
+
+msgid "Cactus"
+msgstr "Cactus"
+
+msgid "Calendar Event"
+msgstr "Evento del calendario"
+
+msgid "Call Activity"
+msgstr "Actividad de llamada"
+
+msgid "Call Behavior Action"
+msgstr "Acción de llamada a comportamiento"
+
+msgid "Call Conversation"
+msgstr "Conversación de llamada"
+
+msgid "Callout"
+msgstr "Llamada"
+
+msgid "Callouts"
+msgstr "Llamadas"
+
+msgid "Campaign"
+msgstr "Campaña"
+
+msgid "Can't Export"
+msgstr "No se puede exportar"
+
+msgid "Can't Import"
+msgstr "No se puede importar"
+
+msgid "Can't Import Stencil"
+msgstr "No se puede importar la galería"
+
+msgid "Can't Insert"
+msgstr "No se puede insertar"
+
+msgid "Can't Merge"
+msgstr "No se puede combinar"
+
+msgid "Can't Open"
+msgstr "No se puede abrir"
+
+msgid "Can't Open Link"
+msgstr "No se puede abrir el enlace"
+
+msgid "Can't Refresh All Data"
+msgstr "No se pueden actualizar todos los datos"
+
+msgid "Can't Save"
+msgstr "No se puede guardar"
+
+msgid "Can't Save Stencil"
+msgstr "No se puede guardar la galería"
+
+#, c-format
+msgid "Can't open \"%s\": %s"
+msgstr "No se puede abrir \"%s\": %s"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Candidate"
+msgstr "Candidato"
+
+msgid "Capacitor"
+msgstr "Condensador"
+
+msgid "Car"
+msgstr "Coche"
+
+msgid "Carbon Dioxide"
+msgstr "Dióxido de carbono"
+
+msgid "Card"
+msgstr "Ficha"
+
+msgid "Card Title"
+msgstr "Título de la tarjeta"
+
+msgid "Carry"
+msgstr "Acarreo"
+
+msgid "Cartesian Axes"
+msgstr "Ejes cartesianos"
+
+msgid "Category"
+msgstr "Categoría"
+
+msgid "Category Discriminator"
+msgstr "Discriminador de categoría"
+
+msgid "Cause"
+msgstr "Causa"
+
+msgid "Cause Bone, Lower"
+msgstr "Espina de causa, inferior"
+
+msgid "Cause Bone, Upper"
+msgstr "Espina de causa, superior"
+
+msgid "Cause Category"
+msgstr "Categoría de causa"
+
+msgid "Ceiling Fan"
+msgstr "Ventilador de techo"
+
+msgid "Cell"
+msgstr "Celda"
+
+msgid "Cell Tower"
+msgstr "Torre de telefonía"
+
+msgid "Center"
+msgstr "Centro"
+
+msgid "Center Tapped Transformer"
+msgstr "Transformador con toma central"
+
+msgid "Center Text"
+msgstr "Centrar texto"
+
+msgid "Centimeters"
+msgstr "Centímetros"
+
+msgid "Central Buffer Node"
+msgstr "Nodo de búfer central"
+
+msgid "Central Topic"
+msgstr "Tema central"
+
+msgid "Centrifugal Pump"
+msgstr "Bomba centrífuga"
+
+msgid "Centrifuge Tube"
+msgstr "Tubo de centrífuga"
+
+msgid "Certificate Manager"
+msgstr "Gestor de certificados"
+
+msgid "Chair"
+msgstr "Silla"
+
+msgid "Change"
+msgstr "Cambiar"
+
+msgid "Change Shape"
+msgstr "Cambiar forma"
+
+msgid "Change To"
+msgstr "Cambiar por"
+
+msgid "Changes saved"
+msgstr "Cambios guardados"
+
+msgid "Chart Axes"
+msgstr "Ejes del gráfico"
+
+msgid "Chart Legend"
+msgstr "Leyenda del gráfico"
+
+msgid "Charts and Graphs"
+msgstr "Gráficos"
+
+msgid "Chassis Ground"
+msgstr "Masa del chasis"
+
+msgid "Check Diagram"
+msgstr "Comprobar diagrama"
+
+msgid "Check Marks"
+msgstr "Marcas de verificación"
+
+msgid "Check Sheet"
+msgstr "Hoja de verificación"
+
+msgid "Check Spelling"
+msgstr "Revisar ortografía"
+
+msgid "Check Valve"
+msgstr "Válvula de retención"
+
+msgid "Check payment"
+msgstr "Comprobar el pago"
+
+msgid "Check stock"
+msgstr "Comprobar existencias"
+
+msgid "Checkbox"
+msgstr "Casilla"
+
+msgid "Chemistry and Molecules"
+msgstr "Química y moléculas"
+
+msgid "Chest Freezer"
+msgstr "Arcón congelador"
+
+msgid "Chevron"
+msgstr "Cheurón"
+
+#, c-format
+msgid "Chevron Process, %d Steps"
+msgstr "Proceso de cheurones, %d pasos"
+
+msgid "Children"
+msgstr "Niños"
+
+msgid "Chiller"
+msgstr "Enfriadora"
+
+msgid "Chip"
+msgstr "Chip"
+
+msgid "Choice"
+msgstr "Opción"
+
+msgid "Choose"
+msgstr "Elegir"
+
+msgid "Choose Data"
+msgstr "Elegir datos"
+
+msgid "Choose Data Source"
+msgstr "Elegir origen de datos"
+
+msgid "Choose a Shared Folder"
+msgstr "Elegir una carpeta compartida"
+
+msgid "Choose a folder of an online account that everyone can open. The session is kept in it, so it also works across networks."
+msgstr "Elige una carpeta de una cuenta en línea que todos puedan abrir. La sesión se guarda en ella, así que también funciona entre redes distintas."
+
+msgid "Choose a row of a data source for this shape."
+msgstr "Elige una fila de un origen de datos para esta forma."
+
+msgid "Choose the Shared Folder"
+msgstr "Elegir la carpeta compartida"
+
+msgid "Chord"
+msgstr "Cuerda"
+
+msgid "Choreography Subprocess"
+msgstr "Subproceso de coreografía"
+
+msgid "Choreography Task"
+msgstr "Tarea de coreografía"
+
+msgid "Circle"
+msgstr "Círculo"
+
+msgid "Circle Milestone"
+msgstr "Hito circular"
+
+msgid "Circle with Radius"
+msgstr "Círculo con radio"
+
+msgid "Circuit Breaker"
+msgstr "Disyuntor"
+
+msgid "Circular Arrow"
+msgstr "Flecha circular"
+
+msgid "Citrus"
+msgstr "Cítricos"
+
+msgid "City"
+msgstr "Ciudad"
+
+msgid "Class"
+msgstr "Clase"
+
+msgid "Class (Name Only)"
+msgstr "Clase (solo nombre)"
+
+msgid "Class has no name"
+msgstr "La clase no tiene nombre"
+
+#, c-format
+msgid "Class name “%s” is used more than once"
+msgstr "El nombre de clase «%s» se usa más de una vez"
+
+msgid "ClassName"
+msgstr "NombreClase"
+
+msgid "Classes, interfaces and relations"
+msgstr "Clases, interfaces y relaciones"
+
+msgid "Classic"
+msgstr "Clásico"
+
+msgid "Cleanout"
+msgstr "Registro de limpieza"
+
+msgid "Clear"
+msgstr "Borrar"
+
+msgid "Click a shape to apply the style"
+msgstr "Haz clic en una forma para aplicar el estilo"
+
+msgid "Click or drag on the canvas to take a color."
+msgstr "Haz clic o arrastra en el lienzo para tomar un color."
+
+msgid "Click the outline to add a point, select a point and press Delete to remove it"
+msgstr "Haz clic en el contorno para añadir un punto; selecciona un punto y pulsa Supr para quitarlo"
+
+msgid "Clock Source"
+msgstr "Fuente de reloj"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Close All Stencils"
+msgstr "Cerrar todas las galerías"
+
+msgid "Close Drawing"
+msgstr "Cerrar dibujo"
+
+msgid "Close Stencil"
+msgstr "Cerrar galería"
+
+msgid "Close Window"
+msgstr "Cerrar ventana"
+
+msgid "Cloud"
+msgstr "Nube"
+
+msgid "Cloud Architecture"
+msgstr "Arquitectura en la nube"
+
+msgid "Cloud Firewall"
+msgstr "Cortafuegos en la nube"
+
+msgid "Cloud: AWS Style"
+msgstr "Nube: estilo AWS"
+
+msgid "Cloud: Azure Style"
+msgstr "Nube: estilo Azure"
+
+msgid "Cloud: Google Cloud Style"
+msgstr "Nube: estilo Google Cloud"
+
+msgid "Clustered Column Chart"
+msgstr "Gráfico de columnas agrupadas"
+
+msgid "Coat Rack"
+msgstr "Perchero"
+
+msgid "Coaxial Cable"
+msgstr "Cable coaxial"
+
+msgid "Coffee Table"
+msgstr "Mesa de centro"
+
+msgid "Collaboration"
+msgstr "Colaboración"
+
+msgid "Collaboration Use"
+msgstr "Uso de colaboración"
+
+msgid "Collapsed Call Activity"
+msgstr "Actividad de llamada contraída"
+
+msgid "Collapsed Pool"
+msgstr "Grupo contraído"
+
+msgid "Collate"
+msgstr "Intercalar"
+
+msgid "Color"
+msgstr "Color"
+
+msgid "Color Burn"
+msgstr "Subexponer color"
+
+msgid "Color Dodge"
+msgstr "Sobreexponer color"
+
+msgid "Color Picker"
+msgstr "Selector de color"
+
+msgid "Color by Value"
+msgstr "Color por valor"
+
+#, c-format
+msgid "Column %d"
+msgstr "Columna %d"
+
+msgid "Column Chart"
+msgstr "Gráfico de columnas"
+
+msgid "Column Header"
+msgstr "Encabezado de columna"
+
+msgid "Columns"
+msgstr "Columnas"
+
+msgid "Combine"
+msgstr "Combinar"
+
+#, c-format
+msgid "Combined Fragment (%s)"
+msgstr "Fragmento combinado (%s)"
+
+msgid "Combo Box"
+msgstr "Cuadro combinado"
+
+msgid "Combo Chart"
+msgstr "Gráfico combinado"
+
+msgid "Comment"
+msgstr "Comentario"
+
+msgid "Comments"
+msgstr "Comentarios"
+
+msgid "Communication Link"
+msgstr "Enlace de comunicación"
+
+msgid "Compact Position"
+msgstr "Puesto compacto"
+
+msgid "Comparator"
+msgstr "Comparador"
+
+msgid "Compartment"
+msgstr "Compartimento"
+
+msgid "Compass Rose"
+msgstr "Rosa de los vientos"
+
+msgid "Compensation"
+msgstr "Compensación"
+
+msgid "Compensation Task"
+msgstr "Tarea de compensación"
+
+msgid "Complete"
+msgstr "Completado"
+
+msgid "Complex Gateway"
+msgstr "Compuerta compleja"
+
+msgid "Component"
+msgstr "Componente"
+
+msgid "Component (UML 1)"
+msgstr "Componente (UML 1)"
+
+msgid "Composite Attribute"
+msgstr "Atributo compuesto"
+
+msgid "Composite State"
+msgstr "Estado compuesto"
+
+msgid "Compost Bin"
+msgstr "Compostador"
+
+msgid "Compressor"
+msgstr "Compresor"
+
+msgid "Compute Instance"
+msgstr "Instancia de cómputo"
+
+msgid "Conditional"
+msgstr "Condicional"
+
+msgid "Conditioning Event"
+msgstr "Evento condicionante"
+
+msgid "Cone"
+msgstr "Cono"
+
+msgid "Cone Wireframe"
+msgstr "Cono en estructura alámbrica"
+
+msgid "Conference Table"
+msgstr "Mesa de reuniones"
+
+msgid "Conifer"
+msgstr "Conífera"
+
+msgid "Connect"
+msgstr "Conectar"
+
+msgid "Connection Points"
+msgstr "Puntos de conexión"
+
+msgid "Connection Points (Ctrl+7)"
+msgstr "Puntos de conexión (Ctrl+7)"
+
+msgid "Connector"
+msgstr "Conector"
+
+msgid "Connector (Ctrl+3)"
+msgstr "Conector (Ctrl+3)"
+
+msgid "Connector Label"
+msgstr "Etiqueta del conector"
+
+msgid "Connector Style"
+msgstr "Estilo de conector"
+
+msgid "Connector is not glued to a shape at both ends"
+msgstr "El conector no está pegado a una forma en ambos extremos"
+
+msgid "Connectors"
+msgstr "Conectores"
+
+msgid "Console Table"
+msgstr "Consola"
+
+msgid "Constraint"
+msgstr "Restricción"
+
+msgid "Consultant"
+msgstr "Consultor"
+
+msgid "Contactor Coil"
+msgstr "Bobina de contactor"
+
+msgid "Container"
+msgstr "Contenedor"
+
+msgid "Container Service"
+msgstr "Servicio de contenedores"
+
+msgid "Containers and Swimlanes"
+msgstr "Contenedores y carriles"
+
+msgid "Content Card"
+msgstr "Tarjeta de contenido"
+
+msgid "Content Delivery Network"
+msgstr "Red de distribución de contenido"
+
+msgid "Contents"
+msgstr "Contenido"
+
+msgid "Context Menu"
+msgstr "Menú contextual"
+
+msgid "Continuation"
+msgstr "Continuación"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Control Chart"
+msgstr "Gráfico de control"
+
+msgid "Control Lifeline"
+msgstr "Línea de vida de control"
+
+msgid "Control Process"
+msgstr "Proceso de control"
+
+msgid "Control Valve"
+msgstr "Válvula de control"
+
+msgid "Converging Arrows"
+msgstr "Flechas convergentes"
+
+msgid "Conversation"
+msgstr "Conversación"
+
+msgid "Conversation Callout"
+msgstr "Llamada de conversación"
+
+msgid "Convert to Path"
+msgstr "Convertir en trazado"
+
+msgid "Cooktop"
+msgstr "Placa de cocina"
+
+msgid "Cooling Tower"
+msgstr "Torre de refrigeración"
+
+msgid "Coordinate Grid"
+msgstr "Cuadrícula de coordenadas"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Copy Link"
+msgstr "Copiar enlace"
+
+msgid "Copy Style"
+msgstr "Copiar estilo"
+
+msgid "Core Switch"
+msgstr "Conmutador central"
+
+msgid "Corner Bath"
+msgstr "Bañera de esquina"
+
+msgid "Corner Desk"
+msgstr "Escritorio de esquina"
+
+msgid "Corner Kitchen Sink"
+msgstr "Fregadero de esquina"
+
+msgid "Corner Radius"
+msgstr "Radio de las esquinas"
+
+msgid "Correct Spelling"
+msgstr "Corregir ortografía"
+
+msgid "Corrosive Substance"
+msgstr "Sustancia corrosiva"
+
+msgid "Couldn't open the database."
+msgstr "No se pudo abrir la base de datos."
+
+msgid "Couldn't read the image."
+msgstr "No se pudo leer la imagen."
+
+msgid "Couldn't read the shared folder."
+msgstr "No se pudo leer la carpeta compartida."
+
+msgid "Couldn't read the worksheet."
+msgstr "No se pudo leer la hoja de trabajo."
+
+msgid "Couldn't write the PDF."
+msgstr "No se pudo escribir el PDF."
+
+msgid "Couldn't write the image."
+msgstr "No se pudo escribir la imagen."
+
+msgid "Counter"
+msgstr "Contador"
+
+msgid "Coupling"
+msgstr "Manguito"
+
+msgid "Create"
+msgstr "Crear"
+
+msgid "Create Report"
+msgstr "Crear informe"
+
+msgid "Create a background page and assign it here."
+msgstr "Crea una página de fondo y asígnala aquí."
+
+msgid "Creates a link to share"
+msgstr "Crea un enlace para compartir"
+
+msgid "Credenza"
+msgstr "Aparador"
+
+msgid "Crib"
+msgstr "Cuna"
+
+msgid "Cross"
+msgstr "Cruz"
+
+msgid "Cross-Functional Flowchart"
+msgstr "Diagrama de flujo interfuncional"
+
+msgid "Crow's Foot"
+msgstr "Pata de gallo"
+
+msgid "Crucible"
+msgstr "Crisol"
+
+msgid "Crucible Tongs"
+msgstr "Pinzas para crisol"
+
+msgid "Crystal"
+msgstr "Cristal"
+
+msgid "Cube"
+msgstr "Cubo"
+
+msgid "Cube Wireframe"
+msgstr "Cubo en estructura alámbrica"
+
+msgid "Cubicle"
+msgstr "Cubículo"
+
+msgid "Cumulative Flow Diagram"
+msgstr "Diagrama de flujo acumulado"
+
+msgid "Current Page"
+msgstr "Página actual"
+
+msgid "Current Selection"
+msgstr "Selección actual"
+
+msgid "Current Source"
+msgstr "Fuente de corriente"
+
+msgid "Current Transformer"
+msgstr "Transformador de corriente"
+
+msgid "Current View"
+msgstr "Vista actual"
+
+msgid "Curved"
+msgstr "Curvo"
+
+msgid "Curved Down Right Arrow"
+msgstr "Flecha curva de abajo a la derecha"
+
+msgid "Curved Left Up Arrow"
+msgstr "Flecha curva de la izquierda hacia arriba"
+
+msgid "Curved Right Down Arrow"
+msgstr "Flecha curva de la derecha hacia abajo"
+
+msgid "Curved Up Left Arrow"
+msgstr "Flecha curva de arriba a la izquierda"
+
+msgid "Curved Up Right Arrow"
+msgstr "Flecha curva de arriba a la derecha"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Custom points"
+msgstr "Puntos personalizados"
+
+msgid "Customer"
+msgstr "Cliente"
+
+msgid "Customer Support"
+msgstr "Atención al cliente"
+
+msgid "Custom…"
+msgstr "Personalizado…"
+
+msgid "Cut"
+msgstr "Cortar"
+
+msgid "Cut\nCopy\nPaste\n\nDelete"
+msgstr "Cortar\nCopiar\nPegar\n\nEliminar"
+
+msgid "Cuvette"
+msgstr "Cubeta"
+
+msgid "Cycle Route"
+msgstr "Vía ciclista"
+
+#, c-format
+msgid "Cycle, %d Steps"
+msgstr "Ciclo, %d pasos"
+
+msgid "Cyclohexane"
+msgstr "Ciclohexano"
+
+msgid "Cyclopentane"
+msgstr "Ciclopentano"
+
+msgid "Cylinder"
+msgstr "Cilindro"
+
+msgid "Cylinder Wireframe"
+msgstr "Cilindro en estructura alámbrica"
+
+msgid "Cylinder with Adjustable Cushions"
+msgstr "Cilindro con amortiguación ajustable"
+
+msgid "Cylindrical Timeline"
+msgstr "Línea de tiempo cilíndrica"
+
+msgid "D Flip-Flop"
+msgstr "Biestable D"
+
+msgid "D1  Store"
+msgstr "D1  Almacén"
+
+msgid "DC Motor"
+msgstr "Motor de corriente continua"
+
+msgid "DC Power Supply"
+msgstr "Fuente de alimentación de corriente continua"
+
+msgid "DC Voltage Source"
+msgstr "Fuente de tensión continua"
+
+msgid "DCS Function"
+msgstr "Función DCS"
+
+msgid "DDoS Protection"
+msgstr "Protección contra DDoS"
+
+msgid "DIAC"
+msgstr "DIAC"
+
+msgid "DNA Double Helix"
+msgstr "Doble hélice de ADN"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "DNS Service"
+msgstr "Servicio DNS"
+
+msgid "Dark"
+msgstr "Oscuro"
+
+msgid "Darken"
+msgstr "Oscurecer"
+
+msgid "Darlington Transistor"
+msgstr "Transistor Darlington"
+
+msgid "Dash"
+msgstr "Guion"
+
+msgid "Dash Dot"
+msgstr "Guion y punto"
+
+msgid "Dash Dot Dot"
+msgstr "Guion y dos puntos"
+
+msgid "Dashboards"
+msgstr "Paneles"
+
+msgid "Dashed"
+msgstr "Discontinua"
+
+msgid "Data"
+msgstr "Datos"
+
+msgid "Data Bar"
+msgstr "Barra de datos"
+
+msgid "Data Box"
+msgstr "Cuadro de datos"
+
+msgid "Data Center"
+msgstr "Centro de datos"
+
+msgid "Data Collection"
+msgstr "Colección de datos"
+
+msgid "Data Flow Diagram"
+msgstr "Diagrama de flujo de datos"
+
+msgid "Data Graphic"
+msgstr "Gráfico de datos"
+
+msgid "Data Graphic 1"
+msgstr "Gráfico de datos 1"
+
+msgid "Data Graphics"
+msgstr "Gráficos de datos"
+
+msgid "Data Input"
+msgstr "Entrada de datos"
+
+msgid "Data Lake"
+msgstr "Lago de datos"
+
+msgid "Data Object"
+msgstr "Objeto de datos"
+
+msgid "Data Outlet"
+msgstr "Toma de datos"
+
+msgid "Data Output"
+msgstr "Salida de datos"
+
+msgid "Data Pipeline"
+msgstr "Canalización de datos"
+
+msgid "Data Store"
+msgstr "Almacén de datos"
+
+msgid "Data Store (Gane-Sarson)"
+msgstr "Almacén de datos (Gane-Sarson)"
+
+msgid "Data Store (Yourdon)"
+msgstr "Almacén de datos (Yourdon)"
+
+msgid "Data Store Node"
+msgstr "Nodo de almacén de datos"
+
+msgid "Data Table"
+msgstr "Tabla de datos"
+
+msgid "Data Type"
+msgstr "Tipo de datos"
+
+msgid "Data Warehouse"
+msgstr "Almacén de datos"
+
+msgid "Database"
+msgstr "Base de datos"
+
+msgid "Database Diagram"
+msgstr "Diagrama de base de datos"
+
+msgid "Database Note"
+msgstr "Nota de base de datos"
+
+msgid "Database Server"
+msgstr "Servidor de base de datos"
+
+msgid "Datacenter"
+msgstr "Centro de datos"
+
+msgid "Date Picker"
+msgstr "Selector de fecha"
+
+msgid "Dates as YYYY-MM-DD, duration in days (0 for a milestone), predecessors as task numbers."
+msgstr "Fechas como AAAA-MM-DD, duración en días (0 para un hito), predecesoras como números de tarea."
+
+msgid "Day"
+msgstr "Día"
+
+msgid "Days"
+msgstr "Días"
+
+msgid "Dead End"
+msgstr "Calle sin salida"
+
+msgid "Dec"
+msgstr "Dic"
+
+msgid "Decagon"
+msgstr "Decágono"
+
+msgid "Deciduous Tree"
+msgstr "Árbol caducifolio"
+
+msgid "Decision"
+msgstr "Decisión"
+
+#, c-format
+msgid "Decision %s needs at least two outgoing connectors"
+msgstr "La decisión %s necesita al menos dos conectores salientes"
+
+msgid "Deck"
+msgstr "Terraza de madera"
+
+msgid "Decoder"
+msgstr "Decodificador"
+
+msgid "Dedicated Link"
+msgstr "Enlace dedicado"
+
+msgid "Deep History"
+msgstr "Historia profunda"
+
+msgid "Defibrillator"
+msgstr "Desfibrilador"
+
+msgid "Degrees"
+msgstr "Grados"
+
+msgid "Delay"
+msgstr "Retardo"
+
+msgid "Delay (ASME)"
+msgstr "Demora (ASME)"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Delete Comment"
+msgstr "Eliminar comentario"
+
+msgid "Delete Connection Point"
+msgstr "Eliminar punto de conexión"
+
+msgid "Delete Lane"
+msgstr "Eliminar carril"
+
+msgid "Delete Layer"
+msgstr "Eliminar capa"
+
+msgid "Delete Page"
+msgstr "Eliminar página"
+
+msgid "Delete Page?"
+msgstr "¿Eliminar la página?"
+
+msgid "Delete Point"
+msgstr "Eliminar punto"
+
+msgid "Delete Stencil"
+msgstr "Eliminar galería"
+
+msgid "Delete Stencil?"
+msgstr "¿Eliminar la galería?"
+
+#, c-format
+msgid "Deletes \"%s\" and its contents. Undo is available."
+msgstr "Elimina «%s» y su contenido. Se puede deshacer."
+
+#, c-format
+msgid "Deletes \"%s\" and its shapes."
+msgstr "Elimina «%s» y sus formas."
+
+msgid "Demultiplexer"
+msgstr "Demultiplexor"
+
+msgid "Department Manager"
+msgstr "Jefe de departamento"
+
+msgid "Dependency Link"
+msgstr "Vínculo de dependencia"
+
+msgid "Deployment Specification"
+msgstr "Especificación de despliegue"
+
+msgid "Derived Attribute"
+msgstr "Atributo derivado"
+
+msgid "Describes the shape for screen readers and in exported web pages, PDF and SVG files."
+msgstr "Describe la forma para los lectores de pantalla y en las páginas web y archivos PDF y SVG exportados."
+
+msgid "Description"
+msgstr "Descripción"
+
+msgid "Deselect"
+msgstr "Deseleccionar"
+
+msgid "Desiccator"
+msgstr "Desecador"
+
+msgid "Design"
+msgstr "Diseño"
+
+msgid "Design: Themes and Quick Styles"
+msgstr "Diseño: temas y estilos rápidos"
+
+msgid "Desk"
+msgstr "Escritorio"
+
+msgid "Desk with Chair"
+msgstr "Escritorio con silla"
+
+msgid "Desktop Computer"
+msgstr "Ordenador de sobremesa"
+
+msgid "Destruction"
+msgstr "Destrucción"
+
+msgid "Detach"
+msgstr "Separar"
+
+msgid "Detach Callout"
+msgstr "Separar llamada"
+
+msgid "Detailed Network"
+msgstr "Red detallada"
+
+msgid "Device"
+msgstr "Dispositivo"
+
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgid "Devices, servers and connections"
+msgstr "Dispositivos, servidores y conexiones"
+
+msgid "Diagonal Cross"
+msgstr "Cruz diagonal"
+
+msgid "Diagonal Down Left Arrow"
+msgstr "Flecha diagonal abajo a la izquierda"
+
+msgid "Diagonal Down Right Arrow"
+msgstr "Flecha diagonal abajo a la derecha"
+
+msgid "Diagonal Stripe"
+msgstr "Franja diagonal"
+
+msgid "Diagonal Up Left Arrow"
+msgstr "Flecha diagonal arriba a la izquierda"
+
+msgid "Diagonal Up Right Arrow"
+msgstr "Flecha diagonal arriba a la derecha"
+
+msgid "Diagram Frame"
+msgstr "Marco del diagrama"
+
+msgid "Diagram from Data"
+msgstr "Diagrama a partir de datos"
+
+msgid "Dialog"
+msgstr "Diálogo"
+
+msgid "Dialog Title"
+msgstr "Título del diálogo"
+
+msgid "Diamond"
+msgstr "Rombo"
+
+msgid "Diamond Milestone"
+msgstr "Hito en rombo"
+
+msgid "Diego Serra\nPartners"
+msgstr "Diego Serra\nSocios"
+
+msgid "Difference"
+msgstr "Diferencia"
+
+msgid "Dimension Line"
+msgstr "Línea de cota"
+
+msgid "Dining Table"
+msgstr "Mesa de comedor"
+
+msgid "Diode"
+msgstr "Diodo"
+
+msgid "Direct Access Storage"
+msgstr "Almacenamiento de acceso directo"
+
+msgid "Directional Sign"
+msgstr "Señal de dirección"
+
+msgid "Directory Server"
+msgstr "Servidor de directorio"
+
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "Disconnector"
+msgstr "Seccionador"
+
+msgid "Dishwasher"
+msgstr "Lavavajillas"
+
+msgid "Disk Array"
+msgstr "Matriz de discos"
+
+msgid "Disk failure"
+msgstr "Fallo de disco"
+
+msgid "Display"
+msgstr "Pantalla"
+
+msgid "Distillation Column"
+msgstr "Columna de destilación"
+
+msgid "Distribute"
+msgstr "Distribuir"
+
+msgid "Distribute and Size"
+msgstr "Distribuir y dimensionar"
+
+msgid "Diverging Arrows"
+msgstr "Flechas divergentes"
+
+msgid "Do Not Print"
+msgstr "No imprimir"
+
+msgid "Do Not Touch"
+msgstr "No tocar"
+
+msgid "Document"
+msgstr "Documento"
+
+msgid "Document Database"
+msgstr "Base de datos de documentos"
+
+msgid "Dodecagon"
+msgstr "Dodecágono"
+
+msgid "Dome Camera"
+msgstr "Cámara domo"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Done Marker"
+msgstr "Marca de hecho"
+
+msgid "Door"
+msgstr "Puerta"
+
+msgid "Door Contact"
+msgstr "Contacto de puerta"
+
+msgid "Doorbell"
+msgstr "Timbre"
+
+msgid "Dotted"
+msgstr "Punteado"
+
+msgid "Double Bed"
+msgstr "Cama doble"
+
+msgid "Double Bond"
+msgstr "Enlace doble"
+
+msgid "Double Chevron"
+msgstr "Cheurón doble"
+
+msgid "Double Door"
+msgstr "Puerta doble"
+
+msgid "Double Sink"
+msgstr "Fregadero doble"
+
+msgid "Double Vanity"
+msgstr "Mueble de baño doble"
+
+msgid "Double Wave"
+msgstr "Onda doble"
+
+msgid "Double Window"
+msgstr "Ventana doble"
+
+msgid "Double-Acting Cylinder"
+msgstr "Cilindro de doble efecto"
+
+msgid "Double-Rod Cylinder"
+msgstr "Cilindro de doble vástago"
+
+msgid "Doughnut Chart"
+msgstr "Gráfico de anillos"
+
+msgid "Down"
+msgstr "Abajo"
+
+msgid "Down Arrow"
+msgstr "Flecha abajo"
+
+msgid "Down Arrow Callout"
+msgstr "Llamada de flecha abajo"
+
+msgid "Drag inside to move, a corner to scale and the round handle to rotate. Shift keeps proportions."
+msgstr "Arrastra dentro para mover, una esquina para escalar y el tirador redondo para girar. Mayús mantiene las proporciones."
+
+msgid "Drag to add a horizontal guide"
+msgstr "Arrastra para añadir una guía horizontal"
+
+msgid "Drag to add a vertical guide"
+msgstr "Arrastra para añadir una guía vertical"
+
+msgid "Drain"
+msgstr "Desagüe"
+
+msgid "Draw"
+msgstr "Dibujar"
+
+msgid "Draw Flowchart"
+msgstr "Dibujar diagrama de flujo"
+
+msgid "Draw Line"
+msgstr "Dibujar línea"
+
+msgid "Draw Path"
+msgstr "Dibujar trazado"
+
+msgid "Drawing"
+msgstr "Dibujo"
+
+msgid "Drawing Compass"
+msgstr "Compás"
+
+msgid "Drawing Only"
+msgstr "Solo el dibujo"
+
+msgid "Drawing Scale"
+msgstr "Escala del dibujo"
+
+msgid "Drawing Theme"
+msgstr "Tema del dibujo"
+
+msgid "Drawings"
+msgstr "Dibujos"
+
+msgid "Drawings and Images"
+msgstr "Dibujos e imágenes"
+
+msgid "Dresser"
+msgstr "Cómoda"
+
+msgid "Drinking Fountain"
+msgstr "Fuente de agua potable"
+
+msgid "Dropdown"
+msgstr "Lista desplegable"
+
+msgid "Dropper"
+msgstr "Cuentagotas"
+
+msgid "Dryer"
+msgstr "Secadora"
+
+msgid "Duct Elbow"
+msgstr "Codo de conducto"
+
+msgid "Duct Reducer"
+msgstr "Reducción de conducto"
+
+msgid "Duct Tee"
+msgstr "Te de conducto"
+
+msgid "Duplex Outlet"
+msgstr "Toma doble"
+
+msgid "Duplicate"
+msgstr "Duplicar"
+
+msgid "Duplicate Page"
+msgstr "Duplicar página"
+
+msgid "Duration"
+msgstr "Duración"
+
+msgid "Duration Constraint"
+msgstr "Restricción de duración"
+
+msgid "E-101"
+msgstr "E-101"
+
+msgid "Each snippet is an area of a page that becomes one slide when you export to PowerPoint. Without snippets every page becomes a slide."
+msgstr "Cada fragmento es un área de una página que se convierte en una diapositiva al exportar a PowerPoint. Sin fragmentos, cada página se convierte en una diapositiva."
+
+msgid "Earphone"
+msgstr "Auricular"
+
+msgid "Edge Location"
+msgstr "Ubicación perimetral"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Edit Formula"
+msgstr "Editar fórmula"
+
+msgid "Edit Points"
+msgstr "Editar puntos"
+
+msgid "Edit Table"
+msgstr "Editar tabla"
+
+msgid "Edit Text"
+msgstr "Editar texto"
+
+msgid "Edit Together"
+msgstr "Editar juntos"
+
+msgid "Effects"
+msgstr "Efectos"
+
+msgid "Elbow 45°"
+msgstr "Codo de 45°"
+
+msgid "Elbow 90°"
+msgstr "Codo de 90°"
+
+msgid "Electric Meter"
+msgstr "Contador eléctrico"
+
+msgid "Electrical"
+msgstr "Electricidad"
+
+msgid "Electrical Circuit"
+msgstr "Circuito eléctrico"
+
+msgid "Electrical: Power and Control"
+msgstr "Electricidad: potencia y control"
+
+msgid "Electricity Warning"
+msgstr "Riesgo eléctrico"
+
+msgid "Electromagnet"
+msgstr "Electroimán"
+
+msgid "Electronic Information Flow"
+msgstr "Flujo de información electrónico"
+
+msgid "Elena Riva\nFrontend"
+msgstr "Elena Riva\nFrontend"
+
+msgid "Elevator"
+msgstr "Ascensor"
+
+msgid "Ellipse"
+msgstr "Elipse"
+
+msgid "Ellipse (Ctrl+9)"
+msgstr "Elipse (Ctrl+9)"
+
+msgid "Ellipse Selection"
+msgstr "Selección elíptica"
+
+msgid "Email"
+msgstr "Correo electrónico"
+
+msgid "Email Service"
+msgstr "Servicio de correo"
+
+msgid "Ember"
+msgstr "Ascua"
+
+msgid "Emergency Exit, Left"
+msgstr "Salida de emergencia, izquierda"
+
+msgid "Emergency Exit, Right"
+msgstr "Salida de emergencia, derecha"
+
+msgid "Emergency Light"
+msgstr "Luz de emergencia"
+
+msgid "Emergency Stop"
+msgstr "Parada de emergencia"
+
+msgid "Emergency Telephone"
+msgstr "Teléfono de emergencia"
+
+msgid "Empty stencil. Drag shapes here or use Add Selection to Stencil."
+msgstr "Galería vacía. Arrastra formas aquí o usa Añadir selección a la galería."
+
+msgid "End"
+msgstr "Fin"
+
+msgid "End Event"
+msgstr "Evento de fin"
+
+msgid "End Show"
+msgstr "Terminar presentación"
+
+#, c-format
+msgid "End event %s cannot have outgoing sequence flow"
+msgstr "El evento de fin %s no puede tener flujo de secuencia saliente"
+
+#, c-format
+msgid "End event %s has no incoming sequence flow"
+msgstr "El evento de fin %s no tiene flujo de secuencia entrante"
+
+msgid "Energy Meter"
+msgstr "Contador de energía"
+
+msgid "Energy Recovery Ventilator"
+msgstr "Ventilador con recuperación de energía"
+
+msgid "Engineering"
+msgstr "Ingeniería"
+
+msgid "Enrollment"
+msgstr "Inscripción"
+
+msgid "Entity"
+msgstr "Entidad"
+
+msgid "Entity Lifeline"
+msgstr "Línea de vida de entidad"
+
+msgid "Entity Relationship"
+msgstr "Entidad y relación"
+
+msgid "Entry Point"
+msgstr "Punto de entrada"
+
+msgid "Enumeration"
+msgstr "Enumeración"
+
+msgid "Equilibrium Arrows"
+msgstr "Flechas de equilibrio"
+
+msgid "Eraser"
+msgstr "Borrador"
+
+msgid "Erlenmeyer Flask"
+msgstr "Matraz Erlenmeyer"
+
+msgid "Error"
+msgstr "Error"
+
+msgid "Escalation"
+msgstr "Escalado"
+
+msgid "Ethernet Link"
+msgstr "Enlace Ethernet"
+
+msgid "Evaporating Dish"
+msgstr "Cápsula de evaporación"
+
+msgid "Event"
+msgstr "Evento"
+
+msgid "Event Bus"
+msgstr "Bus de eventos"
+
+msgid "Event Callout"
+msgstr "Llamada de evento"
+
+msgid "Event Subprocess"
+msgstr "Subproceso de evento"
+
+msgid "Event-Based Gateway"
+msgstr "Compuerta basada en eventos"
+
+msgid "Event-Driven Process Chain"
+msgstr "Cadena de procesos impulsada por eventos"
+
+msgid "Events combined through logic gates"
+msgstr "Eventos combinados mediante puertas lógicas"
+
+msgid "Events, tasks and gateways in a pool"
+msgstr "Eventos, tareas y compuertas en un grupo"
+
+msgid "Every page will become one slide"
+msgstr "Cada página se convertirá en una diapositiva"
+
+msgid "Excel Workbook"
+msgstr "Libro de Excel"
+
+msgid "Exclude"
+msgstr "Excluir"
+
+msgid "Exclusive Event-Based Start Gateway"
+msgstr "Compuerta de inicio exclusiva basada en eventos"
+
+msgid "Exclusive Gateway"
+msgstr "Compuerta exclusiva"
+
+msgid "Exclusive Gateway (Unmarked)"
+msgstr "Compuerta exclusiva (sin marca)"
+
+msgid "Exclusive OR Gate"
+msgstr "Puerta OR exclusiva"
+
+msgid "Execution Environment"
+msgstr "Entorno de ejecución"
+
+msgid "Executive"
+msgstr "Directivo"
+
+msgid "Executive Desk"
+msgstr "Escritorio ejecutivo"
+
+msgid "Exhaust Fan"
+msgstr "Extractor"
+
+msgid "Exhaust Grille"
+msgstr "Rejilla de extracción"
+
+msgid "Exhaust Port"
+msgstr "Orificio de escape"
+
+msgid "Exit Point"
+msgstr "Punto de salida"
+
+msgid "Exit Sign"
+msgstr "Señal de salida"
+
+msgid "Expanded Subprocess"
+msgstr "Subproceso expandido"
+
+msgid "Expansion Node"
+msgstr "Nodo de expansión"
+
+msgid "Expansion Region"
+msgstr "Región de expansión"
+
+msgid "Expansion Tank"
+msgstr "Vaso de expansión"
+
+msgid "Exploded Pie"
+msgstr "Gráfico circular seccionado"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "Export As"
+msgstr "Exportar como"
+
+msgid "Export Shape Data"
+msgstr "Exportar datos de formas"
+
+msgid "Export Shape Data…"
+msgstr "Exportar datos de formas…"
+
+msgid "Export Stencil"
+msgstr "Exportar galería"
+
+msgid "Export as Flat OpenDocument"
+msgstr "Exportar como OpenDocument plano"
+
+msgid "Export as Image"
+msgstr "Exportar como imagen"
+
+msgid "Export as OpenDocument"
+msgstr "Exportar como OpenDocument"
+
+msgid "Export as OpenRaster"
+msgstr "Exportar como OpenRaster"
+
+msgid "Export as PDF"
+msgstr "Exportar como PDF"
+
+msgid "Export as PowerPoint"
+msgstr "Exportar como PowerPoint"
+
+msgid "Export as SVG"
+msgstr "Exportar como SVG"
+
+msgid "Export as Visio"
+msgstr "Exportar como Visio"
+
+msgid "Export as Visio Stencil…"
+msgstr "Exportar como galería de Visio…"
+
+msgid "Export as Web Page"
+msgstr "Exportar como página web"
+
+msgid "Export as draw.io"
+msgstr "Exportar como draw.io"
+
+msgid "Export to PowerPoint"
+msgstr "Exportar a PowerPoint"
+
+#, c-format
+msgid "Exported %d slide to %s"
+msgid_plural "Exported %d slides to %s"
+msgstr[0] "%d diapositiva exportada a %s"
+msgstr[1] "%d diapositivas exportadas a %s"
+
+#, c-format
+msgid "Exported %s"
+msgstr "%s exportado"
+
+msgid "Extension Arrow"
+msgstr "Flecha de extensión"
+
+msgid "External Disk"
+msgstr "Disco externo"
+
+msgid "External Entity (Gane-Sarson)"
+msgstr "Entidad externa (Gane-Sarson)"
+
+msgid "External Entity (Yourdon)"
+msgstr "Entidad externa (Yourdon)"
+
+msgid "Extract"
+msgstr "Extraer"
+
+msgid "Eyewash Station"
+msgstr "Lavaojos"
+
+msgid "FAQ"
+msgstr "Preguntas frecuentes"
+
+msgid "FIC"
+msgstr "FIC"
+
+msgid "FIFO"
+msgstr "FIFO"
+
+msgid "FIFO Lane"
+msgstr "Carril FIFO"
+
+msgid "FT"
+msgstr "FT"
+
+msgid "FV-101"
+msgstr "FV-101"
+
+msgid "Falling Objects"
+msgstr "Caída de objetos"
+
+msgid "Fan Coil Unit"
+msgstr "Fancoil"
+
+msgid "Fan or Blower"
+msgstr "Ventilador o soplante"
+
+msgid "Fault Tree"
+msgstr "Árbol de fallos"
+
+msgid "Fault Tree Analysis"
+msgstr "Análisis de árbol de fallos"
+
+msgid "Favorites"
+msgstr "Favoritos"
+
+msgid "Fax Machine"
+msgstr "Fax"
+
+msgid "Feb"
+msgstr "Feb"
+
+msgid "Feet"
+msgstr "Pies"
+
+msgid "Fence"
+msgstr "Valla"
+
+msgid "Ferrite Bead"
+msgstr "Perla de ferrita"
+
+msgid "Fiber Link"
+msgstr "Enlace de fibra"
+
+msgid "Fiber Transceiver"
+msgstr "Transceptor de fibra"
+
+msgid "Field"
+msgstr "Campo"
+
+msgid "Field Instrument"
+msgstr "Instrumento de campo"
+
+msgid "Fields are kept with the shape and exported to Visio and draw.io."
+msgstr "Los campos se conservan con la forma y se exportan a Visio y draw.io."
+
+msgid "Field…"
+msgstr "Campo…"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "File    Edit    View    Help"
+msgstr "Archivo    Editar    Ver    Ayuda"
+
+msgid "File Server"
+msgstr "Servidor de archivos"
+
+msgid "File Share"
+msgstr "Recurso compartido de archivos"
+
+msgid "File Type"
+msgstr "Tipo de archivo"
+
+#, c-format
+msgid "Filing Cabinet, %d Drawers"
+msgstr "Archivador, %d cajones"
+
+msgid "Fill"
+msgstr "Relleno"
+
+msgid "Fill Color"
+msgstr "Color de relleno"
+
+msgid "Fill with Color"
+msgstr "Rellenar con color"
+
+msgid "Filled Circle"
+msgstr "Círculo relleno"
+
+msgid "Filled Diamond"
+msgstr "Rombo relleno"
+
+msgid "Filled Triangle"
+msgstr "Triángulo relleno"
+
+msgid "Fills the connected area of similar color under the pointer."
+msgstr "Rellena el área contigua de color similar bajo el puntero."
+
+msgid "Filter"
+msgstr "Filtro"
+
+msgid "Filter Regulator Lubricator"
+msgstr "Filtro, regulador y lubricador"
+
+msgid "Filter with Water Separator"
+msgstr "Filtro con separador de agua"
+
+msgid "Final State"
+msgstr "Estado final"
+
+msgid "Final node cannot have outgoing edges"
+msgstr "El nodo final no puede tener aristas salientes"
+
+msgid "Find and Replace (Ctrl+F)"
+msgstr "Buscar y reemplazar (Ctrl+F)"
+
+msgid "Find…"
+msgstr "Buscar…"
+
+msgid "Fingerprint Reader"
+msgstr "Lector de huellas"
+
+msgid "Finish"
+msgstr "Finalizar"
+
+msgid "Fire Alarm"
+msgstr "Alarma de incendio"
+
+msgid "Fire Alarm Call Point"
+msgstr "Pulsador de alarma de incendio"
+
+msgid "Fire Blanket"
+msgstr "Manta ignífuga"
+
+msgid "Fire Damper"
+msgstr "Compuerta cortafuegos"
+
+msgid "Fire Emergency Telephone"
+msgstr "Teléfono de emergencia contra incendios"
+
+msgid "Fire Extinguisher"
+msgstr "Extintor"
+
+msgid "Fire Hose Reel"
+msgstr "Manguera contra incendios"
+
+msgid "Fire Ladder"
+msgstr "Escalera de incendios"
+
+msgid "Fire Pit"
+msgstr "Brasero"
+
+msgid "Fireplace"
+msgstr "Chimenea"
+
+msgid "Firewall"
+msgstr "Cortafuegos"
+
+msgid "Firewall Appliance"
+msgstr "Dispositivo cortafuegos"
+
+msgid "First Aid"
+msgstr "Primeros auxilios"
+
+msgid "Fishbone Head"
+msgstr "Cabeza de la espina de pescado"
+
+msgid "Fishbone Spine"
+msgstr "Espina central"
+
+msgid "Fit"
+msgstr "Ajustar"
+
+msgid "Fit Page"
+msgstr "Ajustar a la página"
+
+msgid "Fit Page to Drawing"
+msgstr "Ajustar página al dibujo"
+
+msgid "Fit Selection"
+msgstr "Ajustar selección"
+
+msgid "Fit on One Sheet"
+msgstr "Ajustar a una hoja"
+
+msgid "Fit to Drawing"
+msgstr "Ajustar al dibujo"
+
+msgid "Five Step Progress"
+msgstr "Progreso de cinco pasos"
+
+msgid "Fix and release"
+msgstr "Corregir y publicar"
+
+msgid "Flag Marker"
+msgstr "Marca de bandera"
+
+msgid "Flag Milestone"
+msgstr "Hito de bandera"
+
+msgid "Flags"
+msgstr "Banderas"
+
+msgid "Flammable Material"
+msgstr "Material inflamable"
+
+msgid "Flange"
+msgstr "Brida"
+
+msgid "Flat OpenDocument Drawing"
+msgstr "Dibujo OpenDocument plano"
+
+msgid "Flat OpenDocument Drawing (.fodg)"
+msgstr "Dibujo OpenDocument plano (.fodg)"
+
+msgid "Flat OpenDocument Drawing…"
+msgstr "Dibujo OpenDocument plano…"
+
+msgid "Flatten Shape Layers?"
+msgstr "¿Acoplar las capas de formas?"
+
+msgid "Flatten and Save"
+msgstr "Acoplar y guardar"
+
+msgid "Flexible Duct"
+msgstr "Conducto flexible"
+
+msgid "Flexible Hose"
+msgstr "Manguera flexible"
+
+msgid "Flip Horizontal"
+msgstr "Voltear en horizontal"
+
+msgid "Flip Vertical"
+msgstr "Voltear en vertical"
+
+msgid "Float Switch"
+msgstr "Interruptor de flotador"
+
+msgid "Floating Action Button"
+msgstr "Botón de acción flotante"
+
+msgid "Floating Topic"
+msgstr "Tema flotante"
+
+msgid "Floor Drain"
+msgstr "Sumidero de suelo"
+
+msgid "Floor Lamp"
+msgstr "Lámpara de pie"
+
+msgid "Floor Level Obstacle"
+msgstr "Obstáculo a nivel del suelo"
+
+msgid "Floor Plan"
+msgstr "Plano de planta"
+
+msgid "Florence Flask"
+msgstr "Matraz Florencia"
+
+msgid "Flow"
+msgstr "Flujo"
+
+msgid "Flow Control Valve"
+msgstr "Válvula reguladora de caudal"
+
+msgid "Flow Final"
+msgstr "Fin de flujo"
+
+msgid "Flow Meter"
+msgstr "Caudalímetro"
+
+msgid "Flow Transmitter"
+msgstr "Transmisor de caudal"
+
+msgid "Flowchart"
+msgstr "Diagrama de flujo"
+
+msgid "Flower Bed"
+msgstr "Parterre"
+
+msgid "Flower Pot"
+msgstr "Maceta"
+
+msgid "Fluid Check Valve"
+msgstr "Válvula antirretorno de fluido"
+
+msgid "Fluid Cooler"
+msgstr "Enfriador de fluido"
+
+msgid "Fluid Filter"
+msgstr "Filtro de fluido"
+
+msgid "Fluid Flow Meter"
+msgstr "Caudalímetro de fluido"
+
+msgid "Fluid Heater"
+msgstr "Calentador de fluido"
+
+msgid "Fluid Power (ISO 1219)"
+msgstr "Potencia fluida (ISO 1219)"
+
+msgid "Fluid Pressure Switch"
+msgstr "Presostato de fluido"
+
+msgid "Fluid Thermometer"
+msgstr "Termómetro de fluido"
+
+msgid "Fluorescent Lamp"
+msgstr "Lámpara fluorescente"
+
+msgid "Focused"
+msgstr "Enfocado"
+
+msgid "Foldable Phone Frame"
+msgstr "Marco de teléfono plegable"
+
+msgid "Folder"
+msgstr "Carpeta"
+
+msgid "Folder Tab"
+msgstr "Pestaña de carpeta"
+
+msgid "Font"
+msgstr "Fuente"
+
+msgid "Font Size"
+msgstr "Tamaño de fuente"
+
+msgid "Foot Switch"
+msgstr "Interruptor de pie"
+
+msgid "Force-Directed"
+msgstr "Dirigida por fuerzas"
+
+msgid "Forecast Model"
+msgstr "Modelo de previsión"
+
+msgid "Forgot password?"
+msgstr "¿Has olvidado la contraseña?"
+
+msgid "Fork or Join"
+msgstr "Bifurcación o unión"
+
+msgid "Fork or Join (Vertical)"
+msgstr "Bifurcación o unión (vertical)"
+
+msgid "Forklift Trucks"
+msgstr "Carretillas elevadoras"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Format Painter"
+msgstr "Copiar formato"
+
+msgid "Format Panel"
+msgstr "Panel de formato"
+
+msgid "Fountain"
+msgstr "Fuente"
+
+msgid "Four Step Cycle"
+msgstr "Ciclo de cuatro pasos"
+
+msgid "Four-Point Star"
+msgstr "Estrella de cuatro puntas"
+
+msgid "Four-Way Arrow"
+msgstr "Flecha de cuatro direcciones"
+
+msgid "Fraction Bar"
+msgstr "Barra de fracciones"
+
+msgid "Fraction Circle"
+msgstr "Círculo de fracciones"
+
+msgid "Fragment"
+msgstr "Fragmentar"
+
+msgid "Frame"
+msgstr "Marco"
+
+msgid "Freehand"
+msgstr "Mano alzada"
+
+msgid "Freehand (Ctrl+4)"
+msgstr "Mano alzada (Ctrl+4)"
+
+msgid "Frequency Meter"
+msgstr "Frecuencímetro"
+
+msgid "From Selection"
+msgstr "Desde la selección"
+
+msgid "Fuel Station"
+msgstr "Gasolinera"
+
+msgid "Full Adder"
+msgstr "Sumador completo"
+
+msgid "Full Screen"
+msgstr "Pantalla completa"
+
+msgid "Function"
+msgstr "Función"
+
+#, c-format
+msgid "Function %d"
+msgstr "Función %d"
+
+msgid "Function or Lane"
+msgstr "Función o carril"
+
+msgid "Funnel"
+msgstr "Embudo"
+
+#, c-format
+msgid "Funnel, %d Stages"
+msgstr "Embudo, %d fases"
+
+msgid "Furnace"
+msgstr "Horno industrial"
+
+msgid "Fuse"
+msgstr "Fusible"
+
+msgid "Fuse (ANSI)"
+msgstr "Fusible (ANSI)"
+
+msgid "Fuse Switch"
+msgstr "Seccionador fusible"
+
+msgid "GFCI Outlet"
+msgstr "Toma con diferencial"
+
+msgid "GNU General Public License, version 3 only"
+msgstr "Licencia Pública General de GNU, solo versión 3"
+
+msgid "GTO Thyristor"
+msgstr "Tiristor GTO"
+
+msgid "Galvanometer"
+msgstr "Galvanómetro"
+
+msgid "Gantt Chart"
+msgstr "Diagrama de Gantt"
+
+msgid "Gantt Milestone"
+msgstr "Hito de Gantt"
+
+msgid "Gantt Row Grid"
+msgstr "Cuadrícula de filas de Gantt"
+
+msgid "Gap"
+msgstr "Espacio"
+
+msgid "Garden Shed"
+msgstr "Caseta de jardín"
+
+msgid "Garden Table Set"
+msgstr "Conjunto de mesa de jardín"
+
+msgid "Garden and Landscape"
+msgstr "Jardín y paisaje"
+
+msgid "Gas Meter"
+msgstr "Contador de gas"
+
+msgid "Gas Valve"
+msgstr "Válvula de gas"
+
+msgid "Gate"
+msgstr "Verja"
+
+msgid "Gate Valve"
+msgstr "Válvula de compuerta"
+
+msgid "Gates wired into a half adder"
+msgstr "Puertas conectadas en un semisumador"
+
+msgid "Gateway"
+msgstr "Puerta de enlace"
+
+#, c-format
+msgid "Gateway %s needs incoming and outgoing sequence flow"
+msgstr "La compuerta %s necesita flujo de secuencia entrante y saliente"
+
+#, c-format
+msgid "Gateway %s neither splits nor joins the flow"
+msgstr "La compuerta %s no divide ni une el flujo"
+
+msgid "Gauge"
+msgstr "Indicador"
+
+msgid "Gazebo"
+msgstr "Cenador"
+
+msgid "Gear"
+msgstr "Engranaje"
+
+#, c-format
+msgid "Gear Process, %d Gears"
+msgstr "Proceso de engranajes, %d engranajes"
+
+msgid "General"
+msgstr "General"
+
+msgid "General Warning"
+msgstr "Advertencia general"
+
+msgid "Generalization forms a cycle"
+msgstr "La generalización forma un ciclo"
+
+msgid "Generator"
+msgstr "Generador"
+
+msgid "Generic Service"
+msgstr "Servicio genérico"
+
+msgid "Giulia Ferri\nOperations"
+msgstr "Giulia Ferri\nOperaciones"
+
+msgid "Give Way"
+msgstr "Ceda el paso"
+
+msgid "Globe Valve"
+msgstr "Válvula de globo"
+
+msgid "Go See Scheduling"
+msgstr "Programación visual"
+
+msgid "Golf Green"
+msgstr "Green de golf"
+
+msgid "Good fit?"
+msgstr "¿Encaja?"
+
+msgid "Google Cloud Style Architecture"
+msgstr "Arquitectura al estilo de Google Cloud"
+
+msgid "Gradient"
+msgstr "Degradado"
+
+msgid "Graduated Cylinder"
+msgstr "Probeta"
+
+msgid "Graphic"
+msgstr "Gráfico"
+
+msgid "Graphite"
+msgstr "Grafito"
+
+msgid "Grease Trap"
+msgstr "Separador de grasas"
+
+msgid "Green Sticky Note"
+msgstr "Nota adhesiva verde"
+
+msgid "Greenhouse"
+msgstr "Invernadero"
+
+msgid "Grid"
+msgstr "Cuadrícula"
+
+msgid "Grid Size"
+msgstr "Tamaño de la cuadrícula"
+
+msgid "Grid and Guides"
+msgstr "Cuadrícula y guías"
+
+msgid "Grid failure"
+msgstr "Fallo de la red eléctrica"
+
+msgid "Ground"
+msgstr "Tierra"
+
+msgid "Group"
+msgstr "Grupo"
+
+msgid "Group By"
+msgstr "Agrupar por"
+
+msgid "HVAC"
+msgstr "Climatización"
+
+msgid "HVAC Vent"
+msgstr "Rejilla de climatización"
+
+msgid "Half Adder"
+msgstr "Semisumador"
+
+msgid "Half Circle"
+msgstr "Semicírculo"
+
+msgid "Half Frame"
+msgstr "Medio marco"
+
+msgid "Hall Sensor"
+msgstr "Sensor Hall"
+
+msgid "Handball Court"
+msgstr "Pista de balonmano"
+
+msgid "Harbor"
+msgstr "Puerto"
+
+msgid "Hard Light"
+msgstr "Luz fuerte"
+
+msgid "Hardness"
+msgstr "Dureza"
+
+msgid "Hashed Bond"
+msgstr "Enlace en cuña discontinua"
+
+msgid "Header Color"
+msgstr "Color del encabezado"
+
+msgid "Header Row"
+msgstr "Fila de encabezado"
+
+msgid "Heading"
+msgstr "Encabezado"
+
+msgid "Heart"
+msgstr "Corazón"
+
+msgid "Heat Map"
+msgstr "Mapa de calor"
+
+msgid "Heat Pump"
+msgstr "Bomba de calor"
+
+msgid "Heated Towel Rail"
+msgstr "Toallero calefactado"
+
+msgid "Heater"
+msgstr "Calefactor"
+
+msgid "Hedge"
+msgstr "Seto"
+
+msgid "Hedge Row"
+msgstr "Hilera de seto"
+
+msgid "Height"
+msgstr "Altura"
+
+msgid "Hendecagon"
+msgstr "Endecágono"
+
+msgid "Heptagon"
+msgstr "Heptágono"
+
+msgid "Hexagon"
+msgstr "Hexágono"
+
+msgid "Hexagon Badge"
+msgstr "Insignia hexagonal"
+
+msgid "Hierarchical"
+msgstr "Jerárquica"
+
+msgid "Hierarchical, Left to Right"
+msgstr "Jerárquica, de izquierda a derecha"
+
+msgid "Higher keeps more detail"
+msgstr "Un valor más alto conserva más detalle"
+
+msgid "Highest Value Color"
+msgstr "Color del valor más alto"
+
+msgid "Highway"
+msgstr "Autovía"
+
+msgid "Hire"
+msgstr "Contratar"
+
+msgid "Hiring"
+msgstr "Contratación"
+
+msgid "Histogram"
+msgstr "Histograma"
+
+msgid "Hold Shift to add to the selection and Alt to remove from it. Painting stays inside it."
+msgstr "Mantén pulsada Mayús para añadir a la selección y Alt para quitar. La pintura se queda dentro."
+
+msgid "Hollow Can"
+msgstr "Cilindro hueco"
+
+msgid "Hollow Circle"
+msgstr "Círculo hueco"
+
+msgid "Hollow Diamond"
+msgstr "Rombo hueco"
+
+msgid "Hollow Triangle"
+msgstr "Triángulo hueco"
+
+msgid "Home"
+msgstr "Inicio"
+
+msgid "Home         Section         Page"
+msgstr "Inicio         Sección         Página"
+
+msgid "Home Office"
+msgstr "Oficina en casa"
+
+msgid "Horizontal"
+msgstr "Horizontal"
+
+msgid "Horizontal Cylinder"
+msgstr "Cilindro horizontal"
+
+msgid "Horizontal Lines"
+msgstr "Líneas horizontales"
+
+msgid "Horizontal Phase"
+msgstr "Fase horizontal"
+
+msgid "Horizontal Phase Separator"
+msgstr "Separador de fase horizontal"
+
+msgid "Horizontal Swimlane"
+msgstr "Carril horizontal"
+
+msgid "Horizontal Tank"
+msgstr "Depósito horizontal"
+
+msgid "Horizontally"
+msgstr "Horizontalmente"
+
+msgid "Horn"
+msgstr "Bocina"
+
+msgid "Hose Bib"
+msgstr "Grifo para manguera"
+
+msgid "Hospital"
+msgstr "Hospital"
+
+msgid "Hot Plate Stirrer"
+msgstr "Placa calefactora con agitador"
+
+msgid "Hot Surface"
+msgstr "Superficie caliente"
+
+msgid "House Event"
+msgstr "Evento casa"
+
+#, c-format
+msgid "How %s mixes with the layers below."
+msgstr "Cómo se mezcla %s con las capas inferiores."
+
+msgid "How different a color can be and still be filled"
+msgstr "Cuánto puede diferir un color y seguir rellenándose"
+
+msgid "How fast paint builds up while you hold still"
+msgstr "Con qué rapidez se acumula la pintura mientras no te mueves"
+
+msgid "Hub"
+msgstr "Concentrador"
+
+msgid "Humidistat"
+msgstr "Humidistato"
+
+msgid "Hybrid Cloud"
+msgstr "Nube híbrida"
+
+msgid "Hydraulic Cylinder"
+msgstr "Cilindro hidráulico"
+
+msgid "Hydraulic Motor"
+msgstr "Motor hidráulico"
+
+msgid "Hydraulic Pump"
+msgstr "Bomba hidráulica"
+
+msgid "Hyperlink"
+msgstr "Hipervínculo"
+
+msgid "Hypervisor 1"
+msgstr "Hipervisor 1"
+
+msgid "Hypervisor 2"
+msgstr "Hipervisor 2"
+
+msgid "IC DIP-14"
+msgstr "CI DIP-14"
+
+msgid "IC DIP-16"
+msgstr "CI DIP-16"
+
+msgid "IC DIP-8"
+msgstr "CI DIP-8"
+
+msgid "IDEF0"
+msgstr "IDEF0"
+
+msgid "IGBT"
+msgstr "IGBT"
+
+msgid "IP Phone"
+msgstr "Teléfono IP"
+
+msgid "IP Phones"
+msgstr "Teléfonos IP"
+
+msgid "Ice Hockey Rink"
+msgstr "Pista de hockey sobre hielo"
+
+msgid "Icon Placeholder"
+msgstr "Marcador de icono"
+
+msgid "Icon Set"
+msgstr "Conjunto de iconos"
+
+msgid "Icons"
+msgstr "Iconos"
+
+msgid "Icons and Pictograms"
+msgstr "Iconos y pictogramas"
+
+msgid "Idea"
+msgstr "Idea"
+
+msgid "Idea Cloud"
+msgstr "Nube de ideas"
+
+msgid "Idea Cluster"
+msgstr "Grupo de ideas"
+
+msgid "Ideas branching from a central topic"
+msgstr "Ideas que se ramifican desde un tema central"
+
+msgid "Identifier"
+msgstr "Identificador"
+
+msgid "Identifying Relationship"
+msgstr "Relación identificadora"
+
+msgid "Identity and Access"
+msgstr "Identidad y acceso"
+
+msgid "Ignore"
+msgstr "Ignorar"
+
+msgid "Ignore All"
+msgstr "Omitir todo"
+
+msgid "Illustration"
+msgstr "Ilustración"
+
+msgid "Image"
+msgstr "Imagen"
+
+msgid "Image Placeholder"
+msgstr "Marcador de imagen"
+
+msgid "Image as Paint Layer"
+msgstr "Imagen como capa de pintura"
+
+msgid "Image as Paint Layer…"
+msgstr "Imagen como capa de pintura…"
+
+msgid "Images"
+msgstr "Imágenes"
+
+msgid "Image…"
+msgstr "Imagen…"
+
+msgid "Import"
+msgstr "Importar"
+
+msgid "Import Data"
+msgstr "Importar datos"
+
+msgid "Import Data…"
+msgstr "Importar datos…"
+
+msgid "Import Drawing"
+msgstr "Importar dibujo"
+
+msgid "Import Drawing…"
+msgstr "Importar dibujo…"
+
+msgid "Import Stencil"
+msgstr "Importar galería"
+
+msgid "Import Stencil…"
+msgstr "Importar galería…"
+
+#, c-format
+msgid "Imported %d shape"
+msgid_plural "Imported %d shapes"
+msgstr[0] "%d forma importada"
+msgstr[1] "%d formas importadas"
+
+msgid "Imported Shapes"
+msgstr "Formas importadas"
+
+#, c-format
+msgid "In %s, measured from the top left corner of the page."
+msgstr "En %s, medidas desde la esquina superior izquierda de la página."
+
+msgid "In stock?"
+msgstr "¿Hay existencias?"
+
+msgid "In-Memory Cache"
+msgstr "Caché en memoria"
+
+msgid "Inches"
+msgstr "Pulgadas"
+
+msgid "Inclusive Gateway"
+msgstr "Compuerta inclusiva"
+
+msgid "Index"
+msgstr "Índice"
+
+msgid "Inductor"
+msgstr "Inductor"
+
+msgid "Infographics"
+msgstr "Infografías"
+
+msgid "Information"
+msgstr "Información"
+
+msgid "Information Object"
+msgstr "Objeto de información"
+
+msgid "Ingestion Topic"
+msgstr "Tema de ingesta"
+
+msgid "Inhibit Gate"
+msgstr "Puerta de inhibición"
+
+msgid "Initial State"
+msgstr "Estado inicial"
+
+msgid "Initial node cannot have incoming edges"
+msgstr "El nodo inicial no puede tener aristas entrantes"
+
+msgid "Initial node must have exactly one outgoing edge"
+msgstr "El nodo inicial debe tener exactamente una arista saliente"
+
+msgid "Initial pseudostate must have exactly one outgoing transition"
+msgstr "El pseudoestado inicial debe tener exactamente una transición saliente"
+
+msgid "Insert"
+msgstr "Insertar"
+
+#, c-format
+msgid "Insert %s"
+msgstr "Insertar %s"
+
+msgid "Insert Field"
+msgstr "Insertar campo"
+
+msgid "Insert Image"
+msgstr "Insertar imagen"
+
+msgid "Insert Page"
+msgstr "Insertar página"
+
+msgid "Insert Shape"
+msgstr "Insertar forma"
+
+msgid "Insert Table"
+msgstr "Insertar tabla"
+
+msgid "Inspection (ASME)"
+msgstr "Inspección (ASME)"
+
+msgid "Install a spelling dictionary for your language to check spelling."
+msgstr "Instala un diccionario ortográfico de tu idioma para revisar la ortografía."
+
+msgid "Intense"
+msgstr "Intenso"
+
+msgid "Interaction Overview Frame"
+msgstr "Marco de visión global de interacción"
+
+msgid "Interaction Use"
+msgstr "Uso de interacción"
+
+msgid "Intercom"
+msgstr "Interfono"
+
+msgid "Interface"
+msgstr "Interfaz"
+
+msgid "Interface (Ball)"
+msgstr "Interfaz (bola)"
+
+msgid "Interior Wall"
+msgstr "Pared interior"
+
+msgid "Intermediate Event"
+msgstr "Evento intermedio"
+
+msgid "Intermediate Throw Event"
+msgstr "Evento intermedio de lanzamiento"
+
+msgid "Internal Storage"
+msgstr "Almacenamiento interno"
+
+msgid "Internet"
+msgstr "Internet"
+
+msgid "Internet Globe"
+msgstr "Globo de internet"
+
+msgid "Interruptible Region"
+msgstr "Región interrumpible"
+
+msgid "Intersect"
+msgstr "Intersecar"
+
+msgid "Intersection"
+msgstr "Intersección"
+
+msgid "Intrusion Detection"
+msgstr "Detección de intrusiones"
+
+msgid "Inventory"
+msgstr "Inventario"
+
+msgid "Invert"
+msgstr "Invertir"
+
+#, c-format
+msgid "Inverted Pyramid, %d Levels"
+msgstr "Pirámide invertida, %d niveles"
+
+msgid "Inverted Trapezoid"
+msgstr "Trapecio invertido"
+
+msgid "Inverter"
+msgstr "Inversor"
+
+#, c-format
+msgid "Invitation sent to %s."
+msgstr "Invitación enviada a %s."
+
+msgid "Invite More People"
+msgstr "Invitar a más personas"
+
+msgid "IoT Device"
+msgstr "Dispositivo IoT"
+
+msgid "IoT Hub"
+msgstr "Centro de IoT"
+
+msgid "IoT Sensor"
+msgstr "Sensor IoT"
+
+msgid "Irene Fontana\nLogistics"
+msgstr "Irene Fontana\nLogística"
+
+msgid "Iron Core Inductor"
+msgstr "Inductor con núcleo de hierro"
+
+msgid "Ironing Board"
+msgstr "Tabla de planchar"
+
+msgid "Issue closed"
+msgstr "Incidencia cerrada"
+
+msgid "Issues"
+msgstr "Problemas"
+
+msgid "Italic"
+msgstr "Cursiva"
+
+msgid "Italic (Ctrl+I)"
+msgstr "Cursiva (Ctrl+I)"
+
+#, c-format
+msgid "Item %d"
+msgstr "Elemento %d"
+
+msgid "JFET"
+msgstr "JFET"
+
+msgid "JK Flip-Flop"
+msgstr "Biestable JK"
+
+msgid "JPEG"
+msgstr "JPEG"
+
+msgid "JPEG Image"
+msgstr "Imagen JPEG"
+
+msgid "JPEG Image…"
+msgstr "Imagen JPEG…"
+
+msgid "JPEG Quality"
+msgstr "Calidad JPEG"
+
+msgid "Jan"
+msgstr "Ene"
+
+msgid "Join"
+msgstr "Unirse"
+
+msgid "Join Shapes"
+msgstr "Unir formas"
+
+msgid "Join from a Folder"
+msgstr "Unirse desde una carpeta"
+
+msgid "Join with a Link"
+msgstr "Unirse con un enlace"
+
+msgid "Joined the live drawing."
+msgstr "Te has unido al dibujo en vivo."
+
+msgid "Joined the shared drawing."
+msgstr "Te has unido al dibujo compartido."
+
+msgid "Jul"
+msgstr "Jul"
+
+msgid "Jumps On"
+msgstr "Saltos en"
+
+msgid "Jun"
+msgstr "Jun"
+
+msgid "Junction"
+msgstr "Unión"
+
+msgid "Junction Box"
+msgstr "Caja de conexiones"
+
+msgid "Junction Dot"
+msgstr "Punto de unión"
+
+msgid "June 2026"
+msgstr "Junio de 2026"
+
+msgid "KPI Tile"
+msgstr "Mosaico de KPI"
+
+msgid "KVM"
+msgstr "KVM"
+
+msgid "KVM Switch"
+msgstr "Conmutador KVM"
+
+msgid "Kaizen Burst"
+msgstr "Kaizen"
+
+#, c-format
+msgid "Kanban Board, %d Columns"
+msgstr "Tablero kanban, %d columnas"
+
+msgid "Kanban Post"
+msgstr "Puesto kanban"
+
+msgid "Key Attribute"
+msgstr "Atributo clave"
+
+msgid "Key Management"
+msgstr "Gestión de claves"
+
+msgid "Key Switch"
+msgstr "Interruptor de llave"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Kilometers"
+msgstr "Kilómetros"
+
+msgid "King Bed"
+msgstr "Cama king"
+
+msgid "Kitchen Counter"
+msgstr "Encimera"
+
+msgid "Kitchen Island"
+msgstr "Isla de cocina"
+
+msgid "Kitchen Sink"
+msgstr "Fregadero"
+
+msgid "Kitchen Table, 2 Seats"
+msgstr "Mesa de cocina, 2 plazas"
+
+msgid "Kite"
+msgstr "Cometa"
+
+msgid "Kubernetes Cluster"
+msgstr "Clúster de Kubernetes"
+
+msgid "L-Shape"
+msgstr "Forma en L"
+
+msgid "L-Shaped Desk"
+msgstr "Escritorio en L"
+
+msgid "L-Shaped Sofa"
+msgstr "Sofá en L"
+
+msgid "L-Shaped Stairs"
+msgstr "Escalera en L"
+
+msgid "LED"
+msgstr "LED"
+
+msgid "LED1"
+msgstr "LED1"
+
+msgid "LT"
+msgstr "LT"
+
+msgid "Label Position"
+msgstr "Posición de la etiqueta"
+
+msgid "Laboratory Equipment"
+msgstr "Equipo de laboratorio"
+
+msgid "Laboratory Thermometer"
+msgstr "Termómetro de laboratorio"
+
+msgid "Lamp"
+msgstr "Lámpara"
+
+msgid "Lamp Post"
+msgstr "Farola"
+
+msgid "Landmark"
+msgstr "Lugar destacado"
+
+msgid "Landscape"
+msgstr "Horizontal"
+
+msgid "Lane"
+msgstr "Carril"
+
+msgid "Lane Header"
+msgstr "Encabezado del carril"
+
+msgid "Lanes"
+msgstr "Carriles"
+
+msgid "Lanes hold the steps of one function; phases split the process in stages."
+msgstr "Los carriles contienen los pasos de una función; las fases dividen el proceso en etapas."
+
+msgid "Laptop"
+msgstr "Portátil"
+
+msgid "Large pages can be printed at their real size across several sheets."
+msgstr "Las páginas grandes se pueden imprimir a tamaño real en varias hojas."
+
+msgid "Larger"
+msgstr "Más grande"
+
+msgid "Laser Beam"
+msgstr "Rayo láser"
+
+msgid "Laser Diode"
+msgstr "Diodo láser"
+
+msgid "Lasso Selection"
+msgstr "Selección con lazo"
+
+msgid "Latch"
+msgstr "Latch"
+
+msgid "Launch"
+msgstr "Lanzamiento"
+
+msgid "Lawn Area"
+msgstr "Césped"
+
+msgid "Lawn Edging"
+msgstr "Borde de césped"
+
+msgid "Layer"
+msgstr "Capa"
+
+#, c-format
+msgid "Layer %d"
+msgstr "Capa %d"
+
+msgid "Layer 1"
+msgstr "Capa 1"
+
+msgid "Layer 2 Switch"
+msgstr "Conmutador de capa 2"
+
+msgid "Layer 3 Switch"
+msgstr "Conmutador de capa 3"
+
+msgid "Layer Opacity"
+msgstr "Opacidad de la capa"
+
+msgid "Layer Options"
+msgstr "Opciones de capa"
+
+msgid "Layer Printing"
+msgstr "Impresión de la capa"
+
+msgid "Layer Visibility"
+msgstr "Visibilidad de la capa"
+
+msgid "Layers"
+msgstr "Capas"
+
+#, c-format
+msgid "Leave the live session before moving %s"
+msgstr "Sal de la sesión en vivo antes de mover %s"
+
+msgid "Left"
+msgstr "Izquierda"
+
+msgid "Left Arrow"
+msgstr "Flecha izquierda"
+
+msgid "Left Arrow Callout"
+msgstr "Llamada de flecha izquierda"
+
+msgid "Left Brace"
+msgstr "Llave izquierda"
+
+msgid "Left Chevron"
+msgstr "Cheurón izquierdo"
+
+msgid "Left Pentagon Arrow"
+msgstr "Flecha pentagonal izquierda"
+
+msgid "Left U-Turn Arrow"
+msgstr "Flecha en U a la izquierda"
+
+msgid "Left and Right Arrow"
+msgstr "Flecha izquierda y derecha"
+
+msgid "Left and Up Arrow"
+msgstr "Flecha izquierda y arriba"
+
+msgid "Left, Right and Up Arrow"
+msgstr "Flecha izquierda, derecha y arriba"
+
+msgid "Legal"
+msgstr "Legal"
+
+msgid "Legal Review"
+msgstr "Revisión legal"
+
+msgid "Letter"
+msgstr "Carta"
+
+msgid "Level Transmitter"
+msgstr "Transmisor de nivel"
+
+msgid "Liebig Condenser"
+msgstr "Condensador Liebig"
+
+msgid "Lifeline"
+msgstr "Línea de vida"
+
+msgid "Light Bulb"
+msgstr "Bombilla"
+
+msgid "Light Dependent Resistor"
+msgstr "Fotorresistencia"
+
+msgid "Light Fixture"
+msgstr "Luminaria"
+
+msgid "Light Switch"
+msgstr "Interruptor de luz"
+
+msgid "Lighten"
+msgstr "Aclarar"
+
+msgid "Lightning Bolt"
+msgstr "Rayo"
+
+msgid "Limit Switch (NC)"
+msgstr "Final de carrera (NC)"
+
+msgid "Limit Switch (NO)"
+msgstr "Final de carrera (NA)"
+
+msgid "Line"
+msgstr "Línea"
+
+msgid "Line (Ctrl+6)"
+msgstr "Línea (Ctrl+6)"
+
+msgid "Line Callout"
+msgstr "Llamada con línea"
+
+msgid "Line Chart"
+msgstr "Gráfico de líneas"
+
+msgid "Line Color"
+msgstr "Color de línea"
+
+msgid "Line Jumps"
+msgstr "Saltos de línea"
+
+msgid "Line Timeline"
+msgstr "Línea de tiempo lineal"
+
+msgid "Line Width"
+msgstr "Grosor de línea"
+
+msgid "Linear Gradient"
+msgstr "Degradado lineal"
+
+msgid "Linear Shower Drain"
+msgstr "Desagüe lineal de ducha"
+
+msgid "Linear Slot Diffuser"
+msgstr "Difusor lineal de ranura"
+
+msgid "Link"
+msgstr "Enlace"
+
+msgid "Link Data"
+msgstr "Vincular datos"
+
+msgid "Link Data to Shapes"
+msgstr "Vincular datos a las formas"
+
+msgid "Link a spreadsheet, CSV file or database from the Data menu."
+msgstr "Vincula una hoja de cálculo, un archivo CSV o una base de datos desde el menú Datos."
+
+msgid "Link copied."
+msgstr "Enlace copiado."
+
+msgid "Link data to shapes or add shape data fields first."
+msgstr "Vincula antes datos a las formas o añade campos de datos."
+
+msgid "Link to Existing Shapes"
+msgstr "Vincular a formas existentes"
+
+msgid "Link to a Row"
+msgstr "Vincular a una fila"
+
+msgid "Linked Data"
+msgstr "Datos vinculados"
+
+#, c-format
+msgid "Linked data to %d shape"
+msgid_plural "Linked data to %d shapes"
+msgstr[0] "Datos vinculados a %d forma"
+msgstr[1] "Datos vinculados a %d formas"
+
+msgid "List"
+msgstr "Lista"
+
+msgid "List Item"
+msgstr "Elemento de lista"
+
+msgid "Live session"
+msgstr "Sesión en vivo"
+
+msgid "Load Balancer"
+msgstr "Balanceador de carga"
+
+msgid "Load Leveling"
+msgstr "Nivelación de carga"
+
+msgid "Location Pin"
+msgstr "Marcador de ubicación"
+
+msgid "Lock"
+msgstr "Bloquear"
+
+msgid "Lock Layer"
+msgstr "Bloquear capa"
+
+msgid "Locked"
+msgstr "Bloqueado"
+
+msgid "Lockers"
+msgstr "Taquillas"
+
+msgid "Logging"
+msgstr "Registro"
+
+msgid "Logic Circuit"
+msgstr "Circuito lógico"
+
+msgid "Logic Gates and Digital"
+msgstr "Puertas lógicas y digital"
+
+msgid "Long Dash"
+msgstr "Guion largo"
+
+msgid "Long Preparation"
+msgstr "Preparación larga"
+
+msgid "Loop Limit"
+msgstr "Límite de bucle"
+
+msgid "Loop Task"
+msgstr "Tarea en bucle"
+
+msgid "Looping Subprocess"
+msgstr "Subproceso en bucle"
+
+msgid "Loveseat"
+msgstr "Sofá pequeño"
+
+msgid "Lubricator"
+msgstr "Lubricador"
+
+msgid "Luca Bianchi\nExecutive Assistant"
+msgstr "Luca Bianchi\nAsistente de dirección"
+
+msgid "Machine Learning"
+msgstr "Aprendizaje automático"
+
+msgid "Magnetic Field"
+msgstr "Campo magnético"
+
+msgid "Mail Server"
+msgstr "Servidor de correo"
+
+msgid "Main Idea"
+msgstr "Idea principal"
+
+msgid "Main Topic"
+msgstr "Tema principal"
+
+msgid "Mainframe"
+msgstr "Mainframe"
+
+msgid "Make Active"
+msgstr "Activar"
+
+msgid "Manager"
+msgstr "Responsable"
+
+msgid "Manual Information Flow"
+msgstr "Flujo de información manual"
+
+msgid "Manual Input"
+msgstr "Entrada manual"
+
+msgid "Manual Operation"
+msgstr "Operación manual"
+
+msgid "Manual Task"
+msgstr "Tarea manual"
+
+msgid "Map Building"
+msgstr "Edificio en el mapa"
+
+msgid "Map North Arrow"
+msgstr "Flecha del norte para mapas"
+
+msgid "Maps and Directions"
+msgstr "Mapas e indicaciones"
+
+msgid "Maps and Floor Plans"
+msgstr "Mapas y planos"
+
+msgid "Mar"
+msgstr "Mar"
+
+msgid "Marco Galli\nSales"
+msgstr "Marco Galli\nVentas"
+
+msgid "Marker"
+msgstr "Rotulador"
+
+msgid "Marketing"
+msgstr "Marketing"
+
+msgid "Master"
+msgstr "Patrón"
+
+#, c-format
+msgid "Master %d"
+msgstr "Patrón %d"
+
+msgid "Match Shape Text With"
+msgstr "Comparar el texto de las formas con"
+
+msgid "Mathematics and Geometry"
+msgstr "Matemáticas y geometría"
+
+msgid "Matrix, 2 by 2"
+msgstr "Matriz, 2 por 2"
+
+msgid "Matrix, 3 by 3"
+msgstr "Matriz, 3 por 3"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "May"
+msgstr "May"
+
+msgid "Meadow"
+msgstr "Pradera"
+
+msgid "Measure the page in real-world units, for floor plans and technical drawings."
+msgstr "Mide la página en unidades reales, para planos y dibujos técnicos."
+
+msgid "Mechanical and Fluid Power"
+msgstr "Mecánica y fluidos"
+
+msgid "Meeting Booth"
+msgstr "Cabina de reuniones"
+
+msgid "Meeting Room"
+msgstr "Sala de reuniones"
+
+msgid "Menu Bar"
+msgstr "Barra de menús"
+
+msgid "Merge"
+msgstr "Combinar"
+
+msgid "Merge Arrow"
+msgstr "Flecha de unión"
+
+msgid "Merge Changes"
+msgstr "Combinar cambios"
+
+msgid "Merge Changes from a Copy"
+msgstr "Combinar cambios de una copia"
+
+#, c-format
+msgid "Merged %d added, %d changed and %d removed shapes"
+msgstr "Combinadas %d formas añadidas, %d cambiadas y %d quitadas"
+
+msgid "Message"
+msgstr "Mensaje"
+
+msgid "Message Direction Marker"
+msgstr "Marca de dirección del mensaje"
+
+msgid "Message Event"
+msgstr "Evento de mensaje"
+
+msgid "Message Queue"
+msgstr "Cola de mensajes"
+
+msgid "Message flow must connect different pools"
+msgstr "El flujo de mensajes debe conectar grupos distintos"
+
+msgid "Messages between participants over time"
+msgstr "Mensajes entre participantes a lo largo del tiempo"
+
+msgid "Metaclass"
+msgstr "Metaclase"
+
+msgid "Meters"
+msgstr "Metros"
+
+msgid "Methane"
+msgstr "Metano"
+
+msgid "Microcontroller"
+msgstr "Microcontrolador"
+
+msgid "Microphone"
+msgstr "Micrófono"
+
+msgid "Microscope"
+msgstr "Microscopio"
+
+msgid "Microwave"
+msgstr "Microondas"
+
+msgid "Microwave Dish"
+msgstr "Antena de microondas"
+
+msgid "Middle"
+msgstr "En medio"
+
+msgid "Miles"
+msgstr "Millas"
+
+#, c-format
+msgid "Milestone Line, %d Points"
+msgstr "Línea de hitos, %d puntos"
+
+#, c-format
+msgid "Milestone on %s"
+msgstr "Hito el %s"
+
+msgid "Millimeters"
+msgstr "Milímetros"
+
+msgid "Mind Map"
+msgstr "Mapa mental"
+
+msgid "Mini Map"
+msgstr "Minimapa"
+
+msgid "Minimum"
+msgstr "Mínimo"
+
+msgid "Missing shape"
+msgstr "Falta la forma"
+
+msgid "Mixer"
+msgstr "Mezclador"
+
+msgid "Mobile Backend"
+msgstr "Backend móvil"
+
+msgid "Mobile Interface"
+msgstr "Interfaz móvil"
+
+msgid "Mobile Phone"
+msgstr "Teléfono móvil"
+
+msgid "Mobile Slider"
+msgstr "Control deslizante móvil"
+
+msgid "Modal Overlay"
+msgstr "Capa modal"
+
+msgid "Model"
+msgstr "Modelo"
+
+msgid "Modem"
+msgstr "Módem"
+
+msgid "Moderate"
+msgstr "Moderado"
+
+msgid "Mon       Tue        Wed       Thu        Fri         Sat        Sun"
+msgstr "Lun       Mar        Mié       Jue        Vie         Sáb        Dom"
+
+msgid "Monitor and Keyboard Tray"
+msgstr "Bandeja de monitor y teclado"
+
+msgid "Monitoring"
+msgstr "Supervisión"
+
+msgid "Month"
+msgstr "Mes"
+
+msgid "Month Calendar"
+msgstr "Calendario mensual"
+
+msgid "Month Marker"
+msgstr "Marca de mes"
+
+msgid "Months"
+msgstr "Meses"
+
+msgid "Moon"
+msgstr "Luna"
+
+msgid "More Shapes"
+msgstr "Más formas"
+
+msgid "Mortar and Pestle"
+msgstr "Mortero y mano"
+
+msgid "Motion Sensor"
+msgstr "Sensor de movimiento"
+
+msgid "Motor"
+msgstr "Motor"
+
+msgid "Motorway"
+msgstr "Autopista"
+
+msgid "Move"
+msgstr "Mover"
+
+msgid "Move Bend"
+msgstr "Mover doblez"
+
+msgid "Move Connector End"
+msgstr "Mover extremo del conector"
+
+msgid "Move Down"
+msgstr "Bajar"
+
+msgid "Move Guide"
+msgstr "Mover guía"
+
+msgid "Move Lane"
+msgstr "Mover carril"
+
+msgid "Move Selection Here"
+msgstr "Mover aquí la selección"
+
+msgid "Move Snippet"
+msgstr "Mover fragmento"
+
+msgid "Move Up"
+msgstr "Subir"
+
+msgid "Move and Transform"
+msgstr "Mover y transformar"
+
+msgid "Move to Layer"
+msgstr "Mover a la capa"
+
+msgid "Multi-Instance Task, Parallel"
+msgstr "Tarea multiinstancia, paralela"
+
+msgid "Multi-Instance Task, Sequential"
+msgstr "Tarea multiinstancia, secuencial"
+
+msgid "Multiple"
+msgstr "Múltiple"
+
+msgid "Multiple Documents"
+msgstr "Varios documentos"
+
+msgid "Multiple Process"
+msgstr "Proceso múltiple"
+
+msgid "Multiplexer"
+msgstr "Multiplexor"
+
+msgid "Multiply"
+msgstr "Multiplicar"
+
+msgid "Multivalued Attribute"
+msgstr "Atributo multivaluado"
+
+msgid "My Shapes"
+msgstr "Mis formas"
+
+msgid "My Stencil"
+msgstr "Mi galería"
+
+msgid "N-Channel MOSFET"
+msgstr "MOSFET de canal N"
+
+msgid "N-Channel MOSFET (Depletion)"
+msgstr "MOSFET de canal N (empobrecimiento)"
+
+msgid "NAND Gate"
+msgstr "Puerta NAND"
+
+msgid "NAND Gate (IEC)"
+msgstr "Puerta NAND (IEC)"
+
+msgid "NAS"
+msgstr "NAS"
+
+msgid "NAT Gateway"
+msgstr "Puerta de enlace NAT"
+
+msgid "NODE:        TITLE:                                                                  NUMBER:"
+msgstr "NODO:        TÍTULO:                                                                  NÚMERO:"
+
+msgid "NOR Gate"
+msgstr "Puerta NOR"
+
+msgid "NOR Gate (IEC)"
+msgstr "Puerta NOR (IEC)"
+
+msgid "NOT Gate"
+msgstr "Puerta NOT"
+
+msgid "NOT Gate (IEC)"
+msgstr "Puerta NOT (IEC)"
+
+msgid "NPN Transistor"
+msgstr "Transistor NPN"
+
+msgid "NTC Thermistor"
+msgstr "Termistor NTC"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Name\nAssistant"
+msgstr "Nombre\nAsistente"
+
+msgid "Name\nConsultant"
+msgstr "Nombre\nConsultor"
+
+msgid "Name\nExecutive"
+msgstr "Nombre\nDirectivo"
+
+msgid "Name\nManager"
+msgstr "Nombre\nJefe"
+
+msgid "Name\nRole"
+msgstr "Nombre\nFunción"
+
+msgid "Name\nTitle"
+msgstr "Nombre\nCargo"
+
+msgid "Naphthalene"
+msgstr "Naftaleno"
+
+msgid "Navigation Bar"
+msgstr "Barra de navegación"
+
+msgid "Need a role"
+msgstr "Se necesita un puesto"
+
+msgid "Needle Valve"
+msgstr "Válvula de aguja"
+
+msgid "Neon Lamp"
+msgstr "Lámpara de neón"
+
+msgid "Network"
+msgstr "Red"
+
+msgid "Network Bridge"
+msgstr "Puente de red"
+
+msgid "Network Diagram"
+msgstr "Diagrama de red"
+
+msgid "Network User"
+msgstr "Usuario de red"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "New Background Page"
+msgstr "Página de fondo nueva"
+
+msgid "New Comment"
+msgstr "Comentario nuevo"
+
+msgid "New Drawing"
+msgstr "Dibujo nuevo"
+
+msgid "New Illustration"
+msgstr "Ilustración nueva"
+
+msgid "New Layer"
+msgstr "Capa nueva"
+
+msgid "New Page"
+msgstr "Página nueva"
+
+msgid "New Page (Shift+F11)"
+msgstr "Página nueva (Mayús+F11)"
+
+msgid "New Paint Layer"
+msgstr "Capa de pintura nueva"
+
+msgid "New Painting"
+msgstr "Pintura nueva"
+
+msgid "New Stencil"
+msgstr "Galería nueva"
+
+msgid "New Task"
+msgstr "Nueva tarea"
+
+msgid "New from Template"
+msgstr "Nuevo desde plantilla"
+
+msgid "New shapes go on the active layer."
+msgstr "Las formas nuevas van en la capa activa."
+
+msgid "Next Page"
+msgstr "Página siguiente"
+
+msgid "Next Step"
+msgstr "Paso siguiente"
+
+msgid "Nightstand"
+msgstr "Mesita de noche"
+
+msgid "No"
+msgstr "No"
+
+msgid "No Color"
+msgstr "Sin color"
+
+msgid "No Data Found"
+msgstr "No se han encontrado datos"
+
+msgid "No Data Source"
+msgstr "Sin origen de datos"
+
+msgid "No Dictionary"
+msgstr "Sin diccionario"
+
+msgid "No Entry"
+msgstr "Prohibido el paso"
+
+msgid "No Entry for Vehicles"
+msgstr "Entrada prohibida a vehículos"
+
+msgid "No Fields"
+msgstr "Sin campos"
+
+msgid "No Food or Drink"
+msgstr "Prohibido comer y beber"
+
+msgid "No Mobile Phones"
+msgstr "Prohibidos los teléfonos móviles"
+
+msgid "No Open Flames"
+msgstr "Prohibidas las llamas abiertas"
+
+msgid "No Overtaking"
+msgstr "Prohibido adelantar"
+
+msgid "No Parking"
+msgstr "Prohibido aparcar"
+
+msgid "No Pedestrians"
+msgstr "Prohibido a los peatones"
+
+msgid "No Scale"
+msgstr "Sin escala"
+
+msgid "No Shape Data"
+msgstr "Sin datos de formas"
+
+msgid "No Shapes Found"
+msgstr "No se han encontrado formas"
+
+msgid "No Smoking"
+msgstr "Prohibido fumar"
+
+msgid "No Symbol"
+msgstr "Símbolo de prohibido"
+
+msgid "No Theme"
+msgstr "Sin tema"
+
+msgid "No comments."
+msgstr "Sin comentarios."
+
+msgid "No issues found."
+msgstr "No se han encontrado problemas."
+
+msgid "No recent drawings."
+msgstr "No hay dibujos recientes."
+
+msgid "No shapes"
+msgstr "Sin formas"
+
+msgid "No shapes. Search for terms like process, server or actor."
+msgstr "Sin formas. Busca términos como proceso, servidor o actor."
+
+msgid "No snippets yet"
+msgstr "Aún no hay fragmentos"
+
+msgid "No spelling mistakes found"
+msgstr "No se han encontrado errores ortográficos"
+
+msgid "NoSQL Table"
+msgstr "Tabla NoSQL"
+
+msgid "Nobody Is Reachable"
+msgstr "No hay nadie disponible"
+
+msgid "Node"
+msgstr "Nodo"
+
+msgid "Node Instance"
+msgstr "Instancia de nodo"
+
+msgid "Noiseless Earth"
+msgstr "Tierra sin ruido"
+
+msgid "Non-Initiating Message"
+msgstr "Mensaje no iniciador"
+
+#, c-format
+msgid "Non-Interrupting %s Boundary Event"
+msgstr "Evento de límite sin interrupción: %s"
+
+#, c-format
+msgid "Non-Interrupting %s Start Event"
+msgstr "Evento de inicio sin interrupción: %s"
+
+msgid "Nonagon"
+msgstr "Eneágono"
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "None of the files has shapes."
+msgstr "Ninguno de los archivos tiene formas."
+
+msgid "Nordic"
+msgstr "Nórdico"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Normal Distribution"
+msgstr "Distribución normal"
+
+msgid "North Arrow"
+msgstr "Flecha del norte"
+
+msgid "Not Drinking Water"
+msgstr "Agua no potable"
+
+msgid "Not in Dictionary"
+msgstr "No está en el diccionario"
+
+#, c-format
+msgid "Not saved to %s: %s"
+msgstr "No se guardó en %s: %s"
+
+#, c-format
+msgid "Not synced with the online account: %s"
+msgstr "Sin sincronizar con la cuenta en línea: %s"
+
+msgid "Notched Arrow"
+msgstr "Flecha con muesca"
+
+msgid "Notched Left Arrow"
+msgstr "Flecha izquierda con muesca"
+
+msgid "Note"
+msgstr "Nota"
+
+msgid "Note with Anchor"
+msgstr "Nota con ancla"
+
+msgid "Notebook"
+msgstr "Cuaderno"
+
+msgid "Notification Banner"
+msgstr "Banner de notificación"
+
+msgid "Notification Service"
+msgstr "Servicio de notificaciones"
+
+msgid "Notify customer"
+msgstr "Avisar al cliente"
+
+msgid "Nov"
+msgstr "Nov"
+
+msgid "Number Line"
+msgstr "Recta numérica"
+
+msgid "Numbered Card"
+msgstr "Ficha numerada"
+
+msgid "Numbered Circle"
+msgstr "Círculo numerado"
+
+msgid "Numbered Ring"
+msgstr "Anillo numerado"
+
+msgid "Nut"
+msgstr "Tuerca"
+
+msgid "OK"
+msgstr "Aceptar"
+
+msgid "OR Connector"
+msgstr "Conector OR"
+
+msgid "OR Gate"
+msgstr "Puerta OR"
+
+msgid "OR Gate (IEC)"
+msgstr "Puerta OR (IEC)"
+
+msgid "Object"
+msgstr "Objeto"
+
+msgid "Object Instance"
+msgstr "Instancia de objeto"
+
+msgid "Object Node"
+msgstr "Nodo de objeto"
+
+msgid "Object Storage"
+msgstr "Almacenamiento de objetos"
+
+msgid "Object with Slots"
+msgstr "Objeto con ranuras"
+
+msgid "Ocean"
+msgstr "Océano"
+
+msgid "Oct"
+msgstr "Oct"
+
+msgid "Octagon"
+msgstr "Octógono"
+
+msgid "Off-Page Reference"
+msgstr "Referencia a otra página"
+
+msgid "Office Chair"
+msgstr "Silla de oficina"
+
+msgid "Office Floor Plan"
+msgstr "Plano de oficina"
+
+msgid "Office PC"
+msgstr "PC de la oficina"
+
+msgid "Office and Home Furniture"
+msgstr "Muebles de oficina y hogar"
+
+msgid "Offline Storage"
+msgstr "Almacenamiento sin conexión"
+
+msgid "Offset"
+msgstr "Desplazamiento"
+
+msgid "Offset…"
+msgstr "Desplazar…"
+
+msgid "Ohmmeter"
+msgstr "Óhmetro"
+
+msgid "Omar Villa\nFacilities"
+msgstr "Omar Villa\nInstalaciones"
+
+#, c-format
+msgid "On page %s"
+msgstr "En la página %s"
+
+msgid "On this network"
+msgstr "En esta red"
+
+msgid "On-Page Reference"
+msgstr "Referencia en la página"
+
+msgid "On-Premises Data Center"
+msgstr "Centro de datos local"
+
+msgid "On-Screen Keyboard"
+msgstr "Teclado en pantalla"
+
+msgid "One"
+msgstr "Uno"
+
+msgid "One Shape per Row"
+msgstr "Una forma por fila"
+
+msgid "One-Way Flow Control Valve"
+msgstr "Válvula reguladora de caudal unidireccional"
+
+msgid "Online Account"
+msgstr "Cuenta en línea"
+
+msgid "Online Changes"
+msgstr "Cambios en línea"
+
+msgid "Online Shop"
+msgstr "Tienda en línea"
+
+msgid "Online version"
+msgstr "Versión en línea"
+
+msgid "Opacity"
+msgstr "Opacidad"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Open All Stencils"
+msgstr "Abrir todas las galerías"
+
+msgid "Open Arrow"
+msgstr "Flecha abierta"
+
+msgid "Open Drawing"
+msgstr "Abrir dibujo"
+
+msgid "Open Hyperlink"
+msgstr "Abrir hipervínculo"
+
+msgid "Open Office"
+msgstr "Oficina abierta"
+
+msgid "Open Question"
+msgstr "Pregunta abierta"
+
+msgid "Open SVG and vector artwork"
+msgstr "Abre SVG e ilustraciones vectoriales"
+
+msgid "Open Tank"
+msgstr "Depósito abierto"
+
+msgid "Open a drawing someone shared in a folder"
+msgstr "Abre un dibujo que alguien ha compartido en una carpeta"
+
+msgid "Open from Online Account…"
+msgstr "Abrir desde una cuenta en línea…"
+
+msgid "OpenDocument Drawing"
+msgstr "Dibujo OpenDocument"
+
+msgid "OpenDocument Drawing (.odg)"
+msgstr "Dibujo OpenDocument (.odg)"
+
+msgid "OpenDocument Drawing…"
+msgstr "Dibujo OpenDocument…"
+
+msgid "OpenDocument Spreadsheet"
+msgstr "Hoja de cálculo OpenDocument"
+
+msgid "OpenDocument, Visio, draw.io, SVG and OpenRaster files"
+msgstr "Archivos OpenDocument, Visio, draw.io, SVG y OpenRaster"
+
+msgid "OpenRaster"
+msgstr "OpenRaster"
+
+msgid "OpenRaster Image"
+msgstr "Imagen OpenRaster"
+
+msgid "OpenRaster Image (.ora)"
+msgstr "Imagen OpenRaster (.ora)"
+
+msgid "OpenRaster Image…"
+msgstr "Imagen OpenRaster…"
+
+#, c-format
+msgid "OpenRaster keeps only pixels. The shapes on the layer %s will be turned into pixels and can no longer be edited as shapes. Save as ODG to keep them editable."
+msgid_plural "OpenRaster keeps only pixels. The shapes on the layers %s will be turned into pixels and can no longer be edited as shapes. Save as ODG to keep them editable."
+msgstr[0] "OpenRaster solo conserva píxeles. Las formas de la capa %s se convertirán en píxeles y ya no se podrán editar como formas. Guarda como ODG para que sigan siendo editables."
+msgstr[1] "OpenRaster solo conserva píxeles. Las formas de las capas %s se convertirán en píxeles y ya no se podrán editar como formas. Guarda como ODG para que sigan siendo editables."
+
+msgid "Opening"
+msgstr "Abertura"
+
+msgid "Open…"
+msgstr "Abrir…"
+
+msgid "Operation (ASME)"
+msgstr "Operación (ASME)"
+
+msgid "Operation and Inspection"
+msgstr "Operación e inspección"
+
+msgid "Operational Amplifier"
+msgstr "Amplificador operacional"
+
+msgid "Operator"
+msgstr "Operador"
+
+msgid "Option"
+msgstr "Opción"
+
+msgid "Options"
+msgstr "Opciones"
+
+msgid "Optocoupler"
+msgstr "Optoacoplador"
+
+msgid "Or"
+msgstr "O"
+
+msgid "Orchid"
+msgstr "Orquídea"
+
+msgid "Order"
+msgstr "Orden"
+
+msgid "Order Fulfilment"
+msgstr "Gestión del pedido"
+
+msgid "Order done"
+msgstr "Pedido completado"
+
+msgid "Order from supplier"
+msgstr "Pedir al proveedor"
+
+msgid "Order placed"
+msgstr "Pedido realizado"
+
+msgid "Order received"
+msgstr "Pedido recibido"
+
+msgid "Orders"
+msgstr "Pedidos"
+
+msgid "Org Chart"
+msgstr "Organigrama"
+
+msgid "Organizational Unit"
+msgstr "Unidad organizativa"
+
+msgid "Orientation"
+msgstr "Orientación"
+
+msgid "Orifice Plate"
+msgstr "Placa de orificio"
+
+msgid "Ornamental Grass"
+msgstr "Hierba ornamental"
+
+msgid "Orthogonal"
+msgstr "Ortogonal"
+
+msgid "Oscilloscope"
+msgstr "Osciloscopio"
+
+msgid "Others join with the link and its key. Every change merges shape by shape, and everyone sees what the others select."
+msgstr "Los demás se unen con el enlace y su clave. Cada cambio se combina forma por forma y todos ven lo que seleccionan los demás."
+
+msgid "Ottoman"
+msgstr "Otomana"
+
+#, c-format
+msgid "Outgoing connectors of decision %s should be labeled"
+msgstr "Los conectores salientes de la decisión %s deberían tener etiqueta"
+
+msgid "Outline"
+msgstr "Contorno"
+
+msgid "Outline Level"
+msgstr "Nivel de esquema"
+
+msgid "Output"
+msgstr "Salida"
+
+msgid "Oval Callout, Bottom Left"
+msgstr "Llamada ovalada, abajo a la izquierda"
+
+msgid "Oval Callout, Bottom Right"
+msgstr "Llamada ovalada, abajo a la derecha"
+
+msgid "Oven"
+msgstr "Horno"
+
+msgid "Overlay"
+msgstr "Superponer"
+
+msgid "P-101"
+msgstr "P-101"
+
+msgid "P-Channel JFET"
+msgstr "JFET de canal P"
+
+msgid "P-Channel MOSFET"
+msgstr "MOSFET de canal P"
+
+msgid "P-Channel MOSFET (Depletion)"
+msgstr "MOSFET de canal P (empobrecimiento)"
+
+msgid "P-Trap"
+msgstr "Sifón"
+
+msgid "PDCA Cycle"
+msgstr "Ciclo PDCA"
+
+msgid "PDF Document"
+msgstr "Documento PDF"
+
+msgid "PDF…"
+msgstr "PDF…"
+
+msgid "PDU"
+msgstr "PDU"
+
+msgid "PERT Event Node"
+msgstr "Nodo de evento PERT"
+
+msgid "PERT Task"
+msgstr "Tarea PERT"
+
+msgid "PERT, Gantt and Calendar"
+msgstr "PERT, Gantt y calendario"
+
+msgid "PLC Function"
+msgstr "Función PLC"
+
+msgid "PLC Module"
+msgstr "Módulo PLC"
+
+msgid "PNG"
+msgstr "PNG"
+
+msgid "PNG Image"
+msgstr "Imagen PNG"
+
+msgid "PNG Image…"
+msgstr "Imagen PNG…"
+
+msgid "PNG keeps every detail and transparency. JPEG makes smaller files for photos. OpenRaster keeps paint layers for other painting apps."
+msgstr "PNG conserva todos los detalles y la transparencia. JPEG crea archivos más pequeños para fotos. OpenRaster conserva las capas de pintura para otras aplicaciones."
+
+msgid "PNP Transistor"
+msgstr "Transistor PNP"
+
+msgid "POST /login"
+msgstr "POST /login"
+
+msgid "PTC Thermistor"
+msgstr "Termistor PTC"
+
+msgid "PTZ Camera"
+msgstr "Cámara PTZ"
+
+msgid "Pack and ship"
+msgstr "Embalar y enviar"
+
+msgid "Package"
+msgstr "Paquete"
+
+msgid "Package (Name in Tab)"
+msgstr "Paquete (nombre en la pestaña)"
+
+msgid "Page"
+msgstr "Página"
+
+#, c-format
+msgid "Page %d"
+msgstr "Página %d"
+
+msgid "Page 1"
+msgstr "Página 1"
+
+msgid "Page Indicator"
+msgstr "Indicador de página"
+
+msgid "Page Length"
+msgstr "Longitud en la página"
+
+msgid "Page Setup"
+msgstr "Configurar página"
+
+msgid "Page Size"
+msgstr "Tamaño de página"
+
+msgid "Page Units"
+msgstr "Unidades de página"
+
+msgid "Pager"
+msgstr "Buscapersonas"
+
+msgid "Pagination"
+msgstr "Paginación"
+
+msgid "Paid?"
+msgstr "¿Pagado?"
+
+msgid "Paint"
+msgstr "Pintura"
+
+msgid "Paint Layer"
+msgstr "Capa de pintura"
+
+#, c-format
+msgid "Paint Layer %d"
+msgstr "Capa de pintura %d"
+
+msgid "Paint Mode"
+msgstr "Modo de pintura"
+
+msgid "Paint goes on the active paint layer."
+msgstr "La pintura va en la capa de pintura activa."
+
+msgid "Paint with brushes on layers"
+msgstr "Pinta con pinceles en capas"
+
+#, c-format
+msgid "Paint, %s"
+msgstr "Pintura, %s"
+
+#, c-format
+msgid "Paint, %s, %d%%"
+msgstr "Pintura, %s, %d%%"
+
+msgid "Pair a computer in Settings, Connected Devices"
+msgstr "Vincula un ordenador en Configuración, Dispositivos conectados"
+
+msgid "Palm Tree"
+msgstr "Palmera"
+
+msgid "Pan"
+msgstr "Desplazar vista"
+
+msgid "Pan (hold Space)"
+msgstr "Desplazar la vista (mantén pulsado Espacio)"
+
+msgid "Panel Instrument"
+msgstr "Instrumento de panel"
+
+msgid "Panelboard"
+msgstr "Cuadro eléctrico"
+
+msgid "Paolo Neri\nBackend"
+msgstr "Paolo Neri\nBackend"
+
+msgid "Parabola"
+msgstr "Parábola"
+
+msgid "Paragraph"
+msgstr "Párrafo"
+
+msgid "Parallel Event-Based Gateway"
+msgstr "Compuerta paralela basada en eventos"
+
+msgid "Parallel Gateway"
+msgstr "Compuerta paralela"
+
+msgid "Parallel Mode"
+msgstr "Modo paralelo"
+
+msgid "Parallel Multiple"
+msgstr "Múltiple paralelo"
+
+msgid "Parallelogram"
+msgstr "Paralelogramo"
+
+msgid "Parasol"
+msgstr "Sombrilla"
+
+msgid "Pareto Chart"
+msgstr "Diagrama de Pareto"
+
+msgid "Park"
+msgstr "Parque"
+
+msgid "Parking"
+msgstr "Aparcamiento"
+
+msgid "Parking Space"
+msgstr "Plaza de aparcamiento"
+
+msgid "Part"
+msgstr "Parte"
+
+msgid "Part Reference"
+msgstr "Referencia a parte"
+
+msgid "Partial Key Attribute"
+msgstr "Atributo clave parcial"
+
+msgid "Participant"
+msgstr "Participante"
+
+msgid "Partition"
+msgstr "Partición"
+
+msgid "Partners"
+msgstr "Socios"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Paste"
+msgstr "Pegar"
+
+msgid "Paste Style"
+msgstr "Pegar estilo"
+
+msgid "Patch Panel"
+msgstr "Panel de parcheo"
+
+msgid "Patch Panel 24 Port"
+msgstr "Panel de parcheo de 24 puertos"
+
+msgid "Patch Panel 48 Port"
+msgstr "Panel de parcheo de 48 puertos"
+
+msgid "Path"
+msgstr "Trazado"
+
+msgid "Patio"
+msgstr "Patio"
+
+msgid "Pedestal"
+msgstr "Cajonera"
+
+msgid "Pedestrian Crossing Ahead"
+msgstr "Paso de peatones"
+
+msgid "Pen"
+msgstr "Pluma"
+
+msgid "Pen (Ctrl+5)"
+msgstr "Pluma (Ctrl+5)"
+
+msgid "Pen Pressure"
+msgstr "Presión del lápiz"
+
+msgid "Pencil"
+msgstr "Lápiz"
+
+msgid "Pentagon"
+msgstr "Pentágono"
+
+msgid "Pentagon Arrow"
+msgstr "Flecha pentagonal"
+
+msgid "People"
+msgstr "Personas"
+
+msgid "People Nearby"
+msgstr "Personas cercanas"
+
+msgid "People editing this drawing"
+msgstr "Personas que editan este dibujo"
+
+msgid "Percent of the original size"
+msgstr "Porcentaje del tamaño original"
+
+msgid "Pergola"
+msgstr "Pérgola"
+
+msgid "Person"
+msgstr "Persona"
+
+msgid "Persona Card"
+msgstr "Ficha de persona"
+
+msgid "Petri Dish"
+msgstr "Placa de Petri"
+
+msgid "Phase"
+msgstr "Fase"
+
+#, c-format
+msgid "Phase %d"
+msgstr "Fase %d"
+
+msgid "Phase 1"
+msgstr "Fase 1"
+
+msgid "Phase Chevrons"
+msgstr "Fases en cheurón"
+
+msgid "Phase Header"
+msgstr "Encabezado de fase"
+
+msgid "Phases"
+msgstr "Fases"
+
+msgid "Phone"
+msgstr "Teléfono"
+
+msgid "Phone Frame"
+msgstr "Marco de teléfono"
+
+msgid "Photo Card"
+msgstr "Ficha con foto"
+
+msgid "Photodiode"
+msgstr "Fotodiodo"
+
+msgid "Phototransistor"
+msgstr "Fototransistor"
+
+msgid "Physical Pull"
+msgstr "Extracción física"
+
+msgid "Piano"
+msgstr "Piano"
+
+msgid "Pick which columns identify each row."
+msgstr "Elige qué columnas identifican cada fila."
+
+msgid "Picture"
+msgstr "Imagen"
+
+msgid "Pie"
+msgstr "Sector circular"
+
+msgid "Pie Chart"
+msgstr "Gráfico circular"
+
+msgid "Piezoelectric Element"
+msgstr "Elemento piezoeléctrico"
+
+msgid "Pilot Line"
+msgstr "Línea de pilotaje"
+
+msgid "Pin"
+msgstr "Pin"
+
+msgid "Pin Milestone"
+msgstr "Hito de chincheta"
+
+msgid "Pink Sticky Note"
+msgstr "Nota adhesiva rosa"
+
+msgid "Pinned Note Callout"
+msgstr "Llamada de nota clavada"
+
+msgid "Pipe Cap"
+msgstr "Tapón de tubería"
+
+msgid "Pipe Cross"
+msgstr "Cruz de tubería"
+
+msgid "Pipe Tee"
+msgstr "Te de tubería"
+
+msgid "Pipette"
+msgstr "Pipeta"
+
+msgid "Pixels"
+msgstr "Píxeles"
+
+msgid "Placeholder"
+msgstr "Marcador de posición"
+
+msgid "Placement"
+msgstr "Ubicación"
+
+msgid "Plan  Do\nAct  Check"
+msgstr "Planificar  Hacer\nActuar  Verificar"
+
+msgid "Planning"
+msgstr "Planificación"
+
+msgid "Plant"
+msgstr "Planta"
+
+msgid "Planter Box"
+msgstr "Jardinera"
+
+msgid "Plaque"
+msgstr "Placa"
+
+msgid "Plate Heat Exchanger"
+msgstr "Intercambiador de placas"
+
+msgid "Play Area"
+msgstr "Zona de juegos"
+
+msgid "Plug"
+msgstr "Clavija"
+
+msgid "Plug Valve"
+msgstr "Válvula de macho"
+
+msgid "Plugged Port"
+msgstr "Orificio taponado"
+
+msgid "Plumbing"
+msgstr "Fontanería"
+
+msgid "Pneumatic Motor"
+msgstr "Motor neumático"
+
+msgid "Pocket Door"
+msgstr "Puerta empotrada"
+
+msgid "Points"
+msgstr "Puntos"
+
+msgid "Points of Interest"
+msgstr "Puntos de interés"
+
+msgid "Polarized Capacitor"
+msgstr "Condensador polarizado"
+
+msgid "Pond"
+msgstr "Estanque"
+
+msgid "Pool"
+msgstr "Grupo"
+
+msgid "Pool Table"
+msgstr "Mesa de billar"
+
+msgid "Port"
+msgstr "Puerto"
+
+msgid "Portrait"
+msgstr "Vertical"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Position and Size"
+msgstr "Posición y tamaño"
+
+msgid "Position\n3 people"
+msgstr "Puesto\n3 personas"
+
+msgid "Positive Displacement Pump"
+msgstr "Bomba de desplazamiento positivo"
+
+msgid "Potentiometer"
+msgstr "Potenciómetro"
+
+msgid "Power Distribution Unit"
+msgstr "Unidad de distribución de energía"
+
+msgid "Power Factor Meter"
+msgstr "Cosfímetro"
+
+msgid "Power lost"
+msgstr "Sin alimentación"
+
+msgid "PowerPoint Presentation"
+msgstr "Presentación de PowerPoint"
+
+msgid "PowerPoint Presentation…"
+msgstr "Presentación de PowerPoint…"
+
+msgid "Predecessors"
+msgstr "Predecesoras"
+
+msgid "Predefined Process"
+msgstr "Proceso predefinido"
+
+msgid "Preparation"
+msgstr "Preparación"
+
+msgid "Prepare parcel"
+msgstr "Preparar el paquete"
+
+msgid "Present"
+msgstr "Presentar"
+
+msgid "Presentation"
+msgstr "Presentación"
+
+msgid "Press kit"
+msgstr "Dosier de prensa"
+
+msgid "Pressure Changes Opacity"
+msgstr "La presión cambia la opacidad"
+
+msgid "Pressure Changes Size"
+msgstr "La presión cambia el tamaño"
+
+msgid "Pressure Gauge"
+msgstr "Manómetro"
+
+msgid "Pressure Intensifier"
+msgstr "Multiplicador de presión"
+
+msgid "Pressure Reducing Valve"
+msgstr "Válvula reductora de presión"
+
+msgid "Pressure Regulator"
+msgstr "Regulador de presión"
+
+msgid "Pressure Relief Valve"
+msgstr "Válvula limitadora de presión"
+
+msgid "Pressure Source"
+msgstr "Fuente de presión"
+
+msgid "Pressure Switch"
+msgstr "Presostato"
+
+msgid "Pressure Transmitter"
+msgstr "Transmisor de presión"
+
+msgid "Pressure Vessel"
+msgstr "Recipiente a presión"
+
+msgid "Previous Page"
+msgstr "Página anterior"
+
+msgid "Price Tag"
+msgstr "Etiqueta de precio"
+
+msgid "Pricing"
+msgstr "Precios"
+
+msgid "Primary Database"
+msgstr "Base de datos principal"
+
+msgid "Primitive Type"
+msgstr "Tipo primitivo"
+
+msgid "Print"
+msgstr "Imprimir"
+
+msgid "Print Server"
+msgstr "Servidor de impresión"
+
+msgid "Print Setup"
+msgstr "Configuración de impresión"
+
+msgid "Printer"
+msgstr "Impresora"
+
+msgid "Printing"
+msgstr "Impresión"
+
+msgid "Print…"
+msgstr "Imprimir…"
+
+#, c-format
+msgid "Priority %d"
+msgstr "Prioridad %d"
+
+msgid "Priority AND Gate"
+msgstr "Puerta AND con prioridad"
+
+msgid "Prism Wireframe"
+msgstr "Prisma en estructura alámbrica"
+
+msgid "Privacy"
+msgstr "Privacidad"
+
+msgid "Private Cloud"
+msgstr "Nube privada"
+
+msgid "Problem"
+msgstr "Problema"
+
+msgid "Process"
+msgstr "Proceso"
+
+msgid "Process (Gane-Sarson)"
+msgstr "Proceso (Gane-Sarson)"
+
+msgid "Process (Yourdon)"
+msgstr "Proceso (Yourdon)"
+
+msgid "Process Box"
+msgstr "Cuadro de proceso"
+
+msgid "Process Diagram"
+msgstr "Diagrama de proceso"
+
+msgid "Process Path"
+msgstr "Ruta del proceso"
+
+msgid "Process Title"
+msgstr "Título del proceso"
+
+msgid "Process and Instrumentation"
+msgstr "Procesos e instrumentación"
+
+msgid "Product          Features          Pricing"
+msgstr "Producto          Funciones          Precios"
+
+msgid "Product Launch"
+msgstr "Lanzamiento de producto"
+
+msgid "Production Control"
+msgstr "Control de producción"
+
+msgid "Production Kanban"
+msgstr "Kanban de producción"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Progress Bar"
+msgstr "Barra de progreso"
+
+msgid "Progress Indicator"
+msgstr "Indicador de progreso"
+
+#, c-format
+msgid "Progress Ring %d%%"
+msgstr "Anillo de progreso %d%%"
+
+msgid "Project"
+msgstr "Proyecto"
+
+msgid "Project Schedule"
+msgstr "Programación del proyecto"
+
+msgid "Projector"
+msgstr "Proyector"
+
+msgid "Protective Earth"
+msgstr "Tierra de protección"
+
+msgid "Protractor"
+msgstr "Transportador"
+
+msgid "Provided Interface"
+msgstr "Interfaz proporcionada"
+
+msgid "Proxy Appliance"
+msgstr "Dispositivo proxy"
+
+msgid "Proxy Server"
+msgstr "Servidor proxy"
+
+msgid "Pub Sub Topic"
+msgstr "Tema pub/sub"
+
+msgid "Public Cloud"
+msgstr "Nube pública"
+
+msgid "Publish job"
+msgstr "Publicar la oferta"
+
+msgid "Pulley"
+msgstr "Polea"
+
+msgid "Punched Tape"
+msgstr "Cinta perforada"
+
+msgid "Push Arrow"
+msgstr "Flecha de empuje"
+
+msgid "Push Button (NC)"
+msgstr "Pulsador (NC)"
+
+msgid "Push Button (NO)"
+msgstr "Pulsador (NA)"
+
+msgid "Pyramid"
+msgstr "Pirámide"
+
+msgid "Pyramid Wireframe"
+msgstr "Pirámide en estructura alámbrica"
+
+#, c-format
+msgid "Pyramid, %d Levels"
+msgstr "Pirámide, %d niveles"
+
+msgid "Quad Arrow Callout"
+msgstr "Llamada de cuatro flechas"
+
+msgid "Quality and Cause and Effect"
+msgstr "Calidad, causa y efecto"
+
+msgid "Quantity Stepper"
+msgstr "Selector de cantidad"
+
+msgid "Quarter Circle"
+msgstr "Cuarto de círculo"
+
+msgid "Quarter Marker"
+msgstr "Marca de trimestre"
+
+msgid "Queen Bed"
+msgstr "Cama queen"
+
+msgid "Query (optional)"
+msgstr "Consulta (opcional)"
+
+msgid "Quick Coupling"
+msgstr "Acoplamiento rápido"
+
+msgid "Quick Exhaust Valve"
+msgstr "Válvula de escape rápido"
+
+msgid "Quick Style"
+msgstr "Estilo rápido"
+
+msgid "Quick Styles"
+msgstr "Estilos rápidos"
+
+msgid "Quit"
+msgstr "Salir"
+
+msgid "Rack A01"
+msgstr "Rack A01"
+
+msgid "Rack Cabinet 12U"
+msgstr "Armario rack 12U"
+
+msgid "Rack Cabinet 24U"
+msgstr "Armario rack 24U"
+
+msgid "Rack Cabinet 42U"
+msgstr "Armario rack 42U"
+
+msgid "Rack Diagram"
+msgstr "Diagrama de rack"
+
+msgid "Radar Chart"
+msgstr "Gráfico radial"
+
+msgid "Radial Gradient"
+msgstr "Degradado radial"
+
+#, c-format
+msgid "Radial, %d Nodes"
+msgstr "Radial, %d nodos"
+
+msgid "Radiation Hazard"
+msgstr "Peligro de radiación"
+
+msgid "Radiator"
+msgstr "Radiador"
+
+msgid "Radio Button"
+msgstr "Botón de opción"
+
+msgid "Railway"
+msgstr "Ferrocarril"
+
+msgid "Raised Bed"
+msgstr "Bancal elevado"
+
+msgid "Range Hood"
+msgstr "Campana extractora"
+
+msgid "Raw Data"
+msgstr "Datos sin procesar"
+
+msgid "Re-Layout"
+msgstr "Reorganizar"
+
+msgid "Reaction Arrow"
+msgstr "Flecha de reacción"
+
+msgid "Real Length"
+msgstr "Longitud real"
+
+msgid "Real Units"
+msgstr "Unidades reales"
+
+msgid "Receive Task"
+msgstr "Tarea de recepción"
+
+msgid "Recent"
+msgstr "Recientes"
+
+msgid "Reception Counter"
+msgstr "Mostrador de atención"
+
+msgid "Reception Desk"
+msgstr "Mostrador de recepción"
+
+msgid "Recessed Light"
+msgstr "Luz empotrada"
+
+msgid "Rechargeable Battery"
+msgstr "Batería recargable"
+
+msgid "Recliner"
+msgstr "Sillón reclinable"
+
+msgid "Records"
+msgstr "Registros"
+
+msgid "Recruiting"
+msgstr "Selección de personal"
+
+msgid "Rectangle"
+msgstr "Rectángulo"
+
+msgid "Rectangle (Ctrl+8)"
+msgstr "Rectángulo (Ctrl+8)"
+
+msgid "Rectangle Selection"
+msgstr "Selección rectangular"
+
+msgid "Rectangular Callout, Bottom Left"
+msgstr "Llamada rectangular, abajo a la izquierda"
+
+msgid "Rectangular Callout, Bottom Right"
+msgstr "Llamada rectangular, abajo a la derecha"
+
+msgid "Rectangular Callout, Left"
+msgstr "Llamada rectangular, izquierda"
+
+msgid "Rectangular Callout, Right"
+msgstr "Llamada rectangular, derecha"
+
+msgid "Rectangular Callout, Top Left"
+msgstr "Llamada rectangular, arriba a la izquierda"
+
+msgid "Rectangular Callout, Top Right"
+msgstr "Llamada rectangular, arriba a la derecha"
+
+msgid "Rectangular Duct"
+msgstr "Conducto rectangular"
+
+#, c-format
+msgid "Rectangular Table, %d Seats"
+msgstr "Mesa rectangular, %d plazas"
+
+msgid "Rectifier"
+msgstr "Rectificador"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+#, c-format
+msgid "Redo %s"
+msgstr "Rehacer %s"
+
+msgid "Reducer"
+msgstr "Reductor"
+
+msgid "Reed Switch"
+msgstr "Interruptor de láminas"
+
+msgid "Refined"
+msgstr "Refinado"
+
+msgid "Refresh All"
+msgstr "Actualizar todo"
+
+msgid "Refresh All Data"
+msgstr "Actualizar todos los datos"
+
+msgid "Refresh Data"
+msgstr "Actualizar datos"
+
+msgid "Refrigerator"
+msgstr "Frigorífico"
+
+msgid "Region"
+msgstr "Región"
+
+msgid "Region Separator"
+msgstr "Separador de región"
+
+msgid "Register"
+msgstr "Registro"
+
+msgid "Rejection"
+msgstr "Rechazo"
+
+msgid "Relational Database"
+msgstr "Base de datos relacional"
+
+msgid "Relationship"
+msgstr "Relación"
+
+msgid "Relay Coil"
+msgstr "Bobina de relé"
+
+msgid "Relay Contact (NC)"
+msgstr "Contacto de relé (NC)"
+
+msgid "Relay Contact (NO)"
+msgstr "Contacto de relé (NA)"
+
+msgid "Release"
+msgstr "Publicación"
+
+msgid "Relief Valve"
+msgstr "Válvula de alivio"
+
+msgid "Remember me"
+msgstr "Recordarme"
+
+msgid "Remove"
+msgstr "Quitar"
+
+msgid "Remove Bend"
+msgstr "Quitar doblez"
+
+msgid "Remove Field"
+msgstr "Quitar campo"
+
+msgid "Remove Snippet"
+msgstr "Quitar fragmento"
+
+msgid "Remove Task"
+msgstr "Quitar tarea"
+
+msgid "Remove from Stencil"
+msgstr "Quitar de la galería"
+
+msgid "Rename"
+msgstr "Cambiar nombre"
+
+msgid "Rename Layer"
+msgstr "Cambiar nombre de la capa"
+
+msgid "Rename Page"
+msgstr "Cambiar nombre de la página"
+
+msgid "Rename Shape"
+msgstr "Cambiar nombre de la forma"
+
+msgid "Rename Stencil"
+msgstr "Cambiar nombre de la galería"
+
+msgid "Reopen"
+msgstr "Reabrir"
+
+msgid "Reopen Comment"
+msgstr "Reabrir comentario"
+
+msgid "Reorder Layers"
+msgstr "Reordenar capas"
+
+msgid "Reorder Pages"
+msgstr "Reordenar páginas"
+
+msgid "Repeater"
+msgstr "Repetidor"
+
+msgid "Replace"
+msgstr "Reemplazar"
+
+msgid "Replace All"
+msgstr "Reemplazar todo"
+
+#, c-format
+msgid "Replaced %d occurrence"
+msgid_plural "Replaced %d occurrences"
+msgstr[0] "%d aparición reemplazada"
+msgstr[1] "%d apariciones reemplazadas"
+
+msgid "Replace…"
+msgstr "Reemplazar…"
+
+msgid "Replica"
+msgstr "Réplica"
+
+msgid "Reply"
+msgstr "Responder"
+
+msgid "Report issue"
+msgstr "Informar del problema"
+
+msgid "Reports To"
+msgstr "Depende de"
+
+msgid "Request"
+msgstr "Solicitud"
+
+msgid "Required Interface"
+msgstr "Interfaz requerida"
+
+msgid "Requirements"
+msgstr "Requisitos"
+
+msgid "Reservoir"
+msgstr "Depósito"
+
+msgid "Reset"
+msgstr "Restablecer"
+
+msgid "Reset Bends"
+msgstr "Restablecer dobleces"
+
+msgid "Reset Connection Points"
+msgstr "Restablecer puntos de conexión"
+
+msgid "Reset Style"
+msgstr "Restablecer estilo"
+
+msgid "Residual Current Device"
+msgstr "Interruptor diferencial"
+
+msgid "Resistor (ANSI)"
+msgstr "Resistencia (ANSI)"
+
+msgid "Resistor (IEC)"
+msgstr "Resistencia (IEC)"
+
+msgid "Resize"
+msgstr "Cambiar tamaño"
+
+msgid "Resize the page around everything on it."
+msgstr "Cambia el tamaño de la página según todo lo que contiene."
+
+msgid "Resolve"
+msgstr "Resolver"
+
+msgid "Resolve Comment"
+msgstr "Resolver comentario"
+
+msgid "Resolved"
+msgstr "Resuelto"
+
+msgid "Resonance Arrow"
+msgstr "Flecha de resonancia"
+
+msgid "Retort"
+msgstr "Retorta"
+
+msgid "Retro"
+msgstr "Retro"
+
+msgid "Retrospective Board"
+msgstr "Tablero de retrospectiva"
+
+msgid "Return Air Grille"
+msgstr "Rejilla de retorno"
+
+msgid "Review"
+msgstr "Revisión"
+
+msgid "Ribbon Banner"
+msgstr "Cinta decorativa"
+
+msgid "Right"
+msgstr "Derecha"
+
+msgid "Right Angle"
+msgstr "Ángulo recto"
+
+msgid "Right Arrow"
+msgstr "Flecha derecha"
+
+msgid "Right Arrow Callout"
+msgstr "Llamada de flecha derecha"
+
+msgid "Right Triangle"
+msgstr "Triángulo rectángulo"
+
+msgid "Ring"
+msgstr "Anillo"
+
+msgid "Ring Stand"
+msgstr "Soporte universal"
+
+msgid "River"
+msgstr "Río"
+
+msgid "Road"
+msgstr "Carretera"
+
+msgid "Road Curve"
+msgstr "Curva de carretera"
+
+msgid "Road Narrows"
+msgstr "Estrechamiento de calzada"
+
+msgid "Road Works"
+msgstr "Obras"
+
+msgid "Rockery"
+msgstr "Rocalla"
+
+msgid "Room"
+msgstr "Habitación"
+
+msgid "Room\n12 m²"
+msgstr "Habitación\n12 m²"
+
+msgid "Rooms, doors and furniture at 1:50 scale"
+msgstr "Habitaciones, puertas y muebles a escala 1:50"
+
+msgid "Rose Bush"
+msgstr "Rosal"
+
+msgid "Rotary Actuator"
+msgstr "Actuador rotativo"
+
+msgid "Rotary Joint"
+msgstr "Junta rotativa"
+
+msgid "Rotary Switch"
+msgstr "Conmutador rotativo"
+
+msgid "Rotate"
+msgstr "Girar"
+
+msgid "Rotate Left 90°"
+msgstr "Girar 90° a la izquierda"
+
+msgid "Rotate Right 90°"
+msgstr "Girar 90° a la derecha"
+
+msgid "Rotate and Flip"
+msgstr "Girar y voltear"
+
+msgid "Rotation"
+msgstr "Rotación"
+
+msgid "Round Column"
+msgstr "Columna redonda"
+
+msgid "Round Diagonal Rectangle"
+msgstr "Rectángulo con esquinas diagonales redondeadas"
+
+msgid "Round Diffuser"
+msgstr "Difusor redondo"
+
+msgid "Round Dining Table"
+msgstr "Mesa de comedor redonda"
+
+msgid "Round Duct"
+msgstr "Conducto circular"
+
+msgid "Round Same Side Rectangle"
+msgstr "Rectángulo con esquinas del mismo lado redondeadas"
+
+#, c-format
+msgid "Round Table, %d Seats"
+msgstr "Mesa redonda, %d plazas"
+
+msgid "Round-Bottom Flask"
+msgstr "Matraz de fondo redondo"
+
+msgid "Roundabout"
+msgstr "Rotonda"
+
+msgid "Roundabout Ahead"
+msgstr "Rotonda"
+
+msgid "Rounded Callout, Bottom Left"
+msgstr "Llamada redondeada, abajo a la izquierda"
+
+msgid "Rounded Callout, Bottom Right"
+msgstr "Llamada redondeada, abajo a la derecha"
+
+msgid "Rounded Callout, Right"
+msgstr "Llamada redondeada, derecha"
+
+msgid "Rounded Callout, Top Left"
+msgstr "Llamada redondeada, arriba a la izquierda"
+
+msgid "Rounded Rectangle"
+msgstr "Rectángulo redondeado"
+
+msgid "Router"
+msgstr "Router"
+
+msgid "Routing"
+msgstr "Recorrido"
+
+msgid "Row"
+msgstr "Fila"
+
+msgid "Rows"
+msgstr "Filas"
+
+msgid "Rows linked from a spreadsheet, CSV file or database refresh with the source."
+msgstr "Las filas vinculadas desde una hoja de cálculo, un archivo CSV o una base de datos se actualizan con el origen."
+
+msgid "Rug"
+msgstr "Alfombra"
+
+msgid "Rugby Field"
+msgstr "Campo de rugby"
+
+msgid "Ruler"
+msgstr "Regla"
+
+msgid "Ruler Timeline"
+msgstr "Línea de tiempo de regla"
+
+msgid "Rulers"
+msgstr "Reglas"
+
+msgid "Rules"
+msgstr "Reglas"
+
+msgid "Rules are chosen from the shapes on the drawing. Turn sets on or off to check against other notations."
+msgstr "Las reglas se eligen según las formas del dibujo. Activa o desactiva conjuntos para comprobar otras notaciones."
+
+msgid "Running Track"
+msgstr "Pista de atletismo"
+
+msgid "S1"
+msgstr "S1"
+
+msgid "SAN"
+msgstr "SAN"
+
+msgid "SELECT user"
+msgstr "SELECT user"
+
+msgid "SIPOC Table"
+msgstr "Tabla SIPOC"
+
+msgid "SQLite Database"
+msgstr "Base de datos SQLite"
+
+msgid "SR Flip-Flop"
+msgstr "Biestable SR"
+
+msgid "SVG Image"
+msgstr "Imagen SVG"
+
+msgid "SVG…"
+msgstr "SVG…"
+
+msgid "Safety Shower"
+msgstr "Ducha de seguridad"
+
+msgid "Safety Signs"
+msgstr "Señales de seguridad"
+
+msgid "Safety Stock"
+msgstr "Existencias de seguridad"
+
+msgid "Sales"
+msgstr "Ventas"
+
+msgid "Same Height"
+msgstr "Mismo alto"
+
+msgid "Same Width"
+msgstr "Mismo ancho"
+
+msgid "Sample All Layers"
+msgstr "Muestrear todas las capas"
+
+msgid "Sandpit"
+msgstr "Arenero"
+
+msgid "Sara Conti\nEngineering"
+msgstr "Sara Conti\nIngeniería"
+
+msgid "Satellite"
+msgstr "Satélite"
+
+msgid "Satellite Dish"
+msgstr "Antena parabólica"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Save As…"
+msgstr "Guardar como…"
+
+msgid "Save Changes?"
+msgstr "¿Guardar los cambios?"
+
+msgid "Save Drawing"
+msgstr "Guardar dibujo"
+
+msgid "Save Illustration"
+msgstr "Guardar ilustración"
+
+msgid "Save Report"
+msgstr "Guardar informe"
+
+msgid "Save as ODG"
+msgstr "Guardar como ODG"
+
+msgid "Save to Online Account…"
+msgstr "Guardar en una cuenta en línea…"
+
+#, c-format
+msgid "Saved as %s"
+msgstr "Guardado como %s"
+
+#, c-format
+msgid "Saved to %s"
+msgstr "Guardado en %s"
+
+msgid "Scalable Vector Graphics (.svg)"
+msgstr "Scalable Vector Graphics (.svg)"
+
+msgid "Scale"
+msgstr "Escala"
+
+msgid "Scale Bar"
+msgstr "Barra de escala"
+
+msgid "Scatter Plot"
+msgstr "Gráfico de dispersión"
+
+msgid "Schedule"
+msgstr "Planificación"
+
+msgid "Schema"
+msgstr "Esquema"
+
+msgid "Schmitt Trigger"
+msgstr "Disparador Schmitt"
+
+msgid "School"
+msgstr "Escuela"
+
+msgid "Schottky Diode"
+msgstr "Diodo Schottky"
+
+msgid "Screen"
+msgstr "Trama"
+
+msgid "Screen 16:9"
+msgstr "Pantalla 16:9"
+
+msgid "Script Task"
+msgstr "Tarea de script"
+
+msgid "Scrollbar"
+msgstr "Barra de desplazamiento"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Search Box"
+msgstr "Cuadro de búsqueda"
+
+msgid "Search Field"
+msgstr "Campo de búsqueda"
+
+msgid "Search Results"
+msgstr "Resultados de la búsqueda"
+
+msgid "Search Service"
+msgstr "Servicio de búsqueda"
+
+msgid "Search Shapes"
+msgstr "Buscar formas"
+
+msgid "Second Color"
+msgstr "Segundo color"
+
+msgid "Secondary Button"
+msgstr "Botón secundario"
+
+msgid "Secrets Manager"
+msgstr "Gestor de secretos"
+
+msgid "Section Marker"
+msgstr "Marca de sección"
+
+msgid "Security Camera"
+msgstr "Cámara de seguridad"
+
+msgid "Security Group"
+msgstr "Grupo de seguridad"
+
+msgid "Segmented Buttons"
+msgstr "Botones segmentados"
+
+#, c-format
+msgid "Segmented Ring, %d Parts"
+msgstr "Anillo segmentado, %d partes"
+
+msgid "Select"
+msgstr "Seleccionar"
+
+msgid "Select (Ctrl+1)"
+msgstr "Seleccionar (Ctrl+1)"
+
+msgid "Select All"
+msgstr "Seleccionar todo"
+
+msgid "Select None"
+msgstr "No seleccionar nada"
+
+msgid "Select Objects"
+msgstr "Seleccionar objetos"
+
+msgid "Select a path first, or convert a shape to a path"
+msgstr "Selecciona antes un trazado o convierte una forma en trazado"
+
+msgid "Select a shape to see its data."
+msgstr "Selecciona una forma para ver sus datos."
+
+msgid "Select at least two connected shapes"
+msgstr "Selecciona al menos dos formas conectadas"
+
+msgid "Select shapes to style them"
+msgstr "Selecciona formas para darles estilo"
+
+msgid "Select the shape whose style you want to copy"
+msgstr "Selecciona la forma cuyo estilo quieres copiar"
+
+msgid "Select two or more shapes first"
+msgstr "Selecciona antes dos o más formas"
+
+msgid "Selected Pixels"
+msgstr "Píxeles seleccionados"
+
+msgid "Selection"
+msgstr "Selección"
+
+msgid "Send Backward"
+msgstr "Enviar atrás"
+
+msgid "Send Signal Action"
+msgstr "Acción de enviar señal"
+
+msgid "Send Task"
+msgstr "Tarea de envío"
+
+msgid "Send invoice"
+msgstr "Enviar factura"
+
+msgid "Send reminder"
+msgstr "Enviar recordatorio"
+
+msgid "Send to Back"
+msgstr "Enviar al fondo"
+
+msgid "Sep"
+msgstr "Sep"
+
+msgid "Separator"
+msgstr "Separador"
+
+msgid "Separatory Funnel"
+msgstr "Embudo de decantación"
+
+msgid "Sequence"
+msgstr "Secuencia"
+
+msgid "Sequence Diagram"
+msgstr "Diagrama de secuencia"
+
+msgid "Sequence Diagram Frame"
+msgstr "Marco del diagrama de secuencia"
+
+msgid "Sequence Valve"
+msgstr "Válvula de secuencia"
+
+msgid "Sequence flow cannot cross pool boundaries; use a message flow"
+msgstr "El flujo de secuencia no puede cruzar los límites de un grupo; usa un flujo de mensajes"
+
+msgid "Sequential Access Storage"
+msgstr "Almacenamiento de acceso secuencial"
+
+msgid "Serial Link"
+msgstr "Enlace serie"
+
+msgid "Server"
+msgstr "Servidor"
+
+msgid "Server Room"
+msgstr "Sala de servidores"
+
+msgid "Server outage"
+msgstr "Caída del servidor"
+
+msgid "Serverless Function"
+msgstr "Función sin servidor"
+
+msgid "Servers, switches and power in a 42U rack"
+msgstr "Servidores, conmutadores y alimentación en un rack de 42U"
+
+msgid "Service Task"
+msgstr "Tarea de servicio"
+
+msgid "Servo Motor"
+msgstr "Servomotor"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Settings Row with Switch"
+msgstr "Fila de ajustes con interruptor"
+
+msgid "Shadow"
+msgstr "Sombra"
+
+msgid "Shadow Color"
+msgstr "Color de la sombra"
+
+msgid "Shaft"
+msgstr "Eje"
+
+msgid "Shallow History"
+msgstr "Historia superficial"
+
+msgid "Shape"
+msgstr "Forma"
+
+#, c-format
+msgid "Shape %d"
+msgstr "Forma %d"
+
+msgid "Shape Data"
+msgstr "Datos de la forma"
+
+msgid "Shape Data as CSV…"
+msgstr "Datos de formas como CSV…"
+
+msgid "Shape Operation"
+msgstr "Operación con formas"
+
+msgid "Shape Operations"
+msgstr "Operaciones con formas"
+
+msgid "Shape Report"
+msgstr "Informe de formas"
+
+msgid "Shape Style"
+msgstr "Estilo de forma"
+
+msgid "Shape Type"
+msgstr "Tipo de forma"
+
+msgid "ShapeSheet"
+msgstr "ShapeSheet"
+
+msgid "Shapes"
+msgstr "Formas"
+
+msgid "Shapes (F9)"
+msgstr "Formas (F9)"
+
+msgid "Shapes Panel"
+msgstr "Panel Formas"
+
+msgid "Shapes are drawn in the order they were added."
+msgstr "Las formas se dibujan en el orden en que se añadieron."
+
+#, c-format
+msgid "Shapes, %d object"
+msgid_plural "Shapes, %d objects"
+msgstr[0] "Formas, %d objeto"
+msgstr[1] "Formas, %d objetos"
+
+msgid "Share"
+msgstr "Compartir"
+
+msgid "Share in a Folder"
+msgstr "Compartir en una carpeta"
+
+msgid "Shared through a folder"
+msgstr "Compartido mediante una carpeta"
+
+msgid "Shared with People Nearby"
+msgstr "Compartido con personas cercanas"
+
+msgid "Share…"
+msgstr "Compartir…"
+
+msgid "Sheet"
+msgstr "Hoja"
+
+msgid "Sheets Across"
+msgstr "Hojas a lo ancho"
+
+msgid "Sheets Down"
+msgstr "Hojas a lo alto"
+
+msgid "Shelf"
+msgstr "Estante"
+
+msgid "Shell and Tube Exchanger"
+msgstr "Intercambiador de carcasa y tubos"
+
+msgid "Shelving Unit"
+msgstr "Estantería"
+
+msgid "Shield"
+msgstr "Escudo"
+
+msgid "Shielded Conductor"
+msgstr "Conductor apantallado"
+
+msgid "Shifted"
+msgstr "Desplazado"
+
+msgid "Ship order"
+msgstr "Enviar el pedido"
+
+msgid "Shoe Rack"
+msgstr "Zapatero"
+
+msgid "Show"
+msgstr "Mostrar"
+
+msgid "Show As"
+msgstr "Mostrar como"
+
+msgid "Show Comments"
+msgstr "Mostrar comentarios"
+
+msgid "Show Grid"
+msgstr "Mostrar cuadrícula"
+
+msgid "Show Ignored Issues"
+msgstr "Mostrar problemas ignorados"
+
+msgid "Show the layer to paint on it."
+msgstr "Muestra la capa para pintar en ella."
+
+msgid "Shower"
+msgstr "Ducha"
+
+msgid "Shrub"
+msgstr "Arbusto"
+
+msgid "Shutoff Valve"
+msgstr "Llave de corte"
+
+msgid "Shuttle Valve"
+msgstr "Válvula selectora"
+
+msgid "Side Table"
+msgstr "Mesa auxiliar"
+
+msgid "Sidebar"
+msgstr "Barra lateral"
+
+msgid "Sign In"
+msgstr "Iniciar sesión"
+
+msgid "Signal"
+msgstr "Señal"
+
+msgid "Signal Ground"
+msgstr "Tierra de señal"
+
+msgid "Signal Kanban"
+msgstr "Kanban de señal"
+
+msgid "Signal Lamp"
+msgstr "Lámpara de señalización"
+
+msgid "Signature"
+msgstr "Firma"
+
+msgid "Silencer"
+msgstr "Silenciador"
+
+msgid "Sine Wave"
+msgstr "Onda sinusoidal"
+
+msgid "Single Bed"
+msgstr "Cama individual"
+
+msgid "Single Bond"
+msgstr "Enlace simple"
+
+msgid "Single Round Corner Rectangle"
+msgstr "Rectángulo con una esquina redondeada"
+
+msgid "Single-Acting Cylinder, Spring Return"
+msgstr "Cilindro de simple efecto, retorno por muelle"
+
+msgid "Sinty AI"
+msgstr "Sinty AI"
+
+msgid "Siren"
+msgstr "Sirena"
+
+msgid "Site Plan"
+msgstr "Plano del terreno"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Slide Snippets"
+msgstr "Fragmentos para diapositivas"
+
+msgid "Slide Snippets…"
+msgstr "Fragmentos para diapositivas…"
+
+msgid "Slider"
+msgstr "Deslizador"
+
+msgid "Sliding Door"
+msgstr "Puerta corredera"
+
+msgid "Slim Arrow"
+msgstr "Flecha fina"
+
+msgid "Slippery Road"
+msgstr "Pavimento deslizante"
+
+msgid "Slippery Surface"
+msgstr "Superficie resbaladiza"
+
+msgid "Smaller"
+msgstr "Más pequeño"
+
+msgid "Smart Guides"
+msgstr "Guías inteligentes"
+
+msgid "Smart TV"
+msgstr "Televisor inteligente"
+
+msgid "Smartwatch"
+msgstr "Reloj inteligente"
+
+msgid "Smiley Face"
+msgstr "Cara sonriente"
+
+msgid "Smoke Detector"
+msgstr "Detector de humo"
+
+msgid "Smooth Point"
+msgstr "Suavizar punto"
+
+msgid "Smooth or Corner Point"
+msgstr "Punto suave o de esquina"
+
+msgid "Smoothing"
+msgstr "Suavizado"
+
+msgid "Snackbar"
+msgstr "Barra de aviso"
+
+msgid "Snap to Grid"
+msgstr "Ajustar a la cuadrícula"
+
+msgid "Snipped Corner Rectangle"
+msgstr "Rectángulo con esquina recortada"
+
+msgid "Snipped Diagonal Rectangle"
+msgstr "Rectángulo con esquinas diagonales recortadas"
+
+msgid "Snipped Same Side Rectangle"
+msgstr "Rectángulo con esquinas del mismo lado recortadas"
+
+#, c-format
+msgid "Snippet %d"
+msgstr "Fragmento %d"
+
+msgid "Snippets"
+msgstr "Fragmentos"
+
+msgid "Soccer Field"
+msgstr "Campo de fútbol"
+
+msgid "Socket"
+msgstr "Toma"
+
+msgid "Sofa, Three Seats"
+msgstr "Sofá de tres plazas"
+
+msgid "Sofa, Two Seats"
+msgstr "Sofá de dos plazas"
+
+msgid "Soft"
+msgstr "Suave"
+
+msgid "Soft Light"
+msgstr "Luz suave"
+
+msgid "Software and Database"
+msgstr "Software y bases de datos"
+
+msgid "Solar Cell"
+msgstr "Célula solar"
+
+msgid "Solenoid"
+msgstr "Solenoide"
+
+msgid "Solid"
+msgstr "Sólido"
+
+msgid "Solid State Relay"
+msgstr "Relé de estado sólido"
+
+msgid "Sort"
+msgstr "Ordenar"
+
+msgid "Space Label"
+msgstr "Etiqueta de espacio"
+
+msgid "Span Arrow"
+msgstr "Flecha de duración"
+
+msgid "Spark Gap"
+msgstr "Descargador de chispas"
+
+msgid "Sparkline"
+msgstr "Minigráfico"
+
+msgid "Spatula"
+msgstr "Espátula"
+
+msgid "Speaker"
+msgstr "Altavoz"
+
+msgid "Specialization (ISA)"
+msgstr "Especialización (ISA)"
+
+#, c-format
+msgid "Speed Limit %s"
+msgstr "Límite de velocidad %s"
+
+msgid "Spelling"
+msgstr "Ortografía"
+
+msgid "Spelling check complete"
+msgstr "Revisión ortográfica completada"
+
+msgid "Sphere Wireframe"
+msgstr "Esfera en estructura alámbrica"
+
+msgid "Spinner"
+msgstr "Indicador de carga"
+
+msgid "Spiral Stairs"
+msgstr "Escalera de caracol"
+
+msgid "Split Unit, Indoor"
+msgstr "Unidad split, interior"
+
+msgid "Split Unit, Outdoor"
+msgstr "Unidad split, exterior"
+
+msgid "Sports Fields"
+msgstr "Campos deportivos"
+
+msgid "Spray Nozzle"
+msgstr "Boquilla pulverizadora"
+
+msgid "Spreadsheets, CSV Files and Databases"
+msgstr "Hojas de cálculo, archivos CSV y bases de datos"
+
+msgid "Spring"
+msgstr "Muelle"
+
+msgid "Sprinkler"
+msgstr "Aspersor"
+
+msgid "Sprinkler Head"
+msgstr "Rociador"
+
+msgid "Sprint"
+msgstr "Sprint"
+
+msgid "Sprint Box"
+msgstr "Cuadro de sprint"
+
+msgid "Square"
+msgstr "Cuadrado"
+
+msgid "Square Column"
+msgstr "Columna cuadrada"
+
+msgid "Square Supply Diffuser"
+msgstr "Difusor de impulsión cuadrado"
+
+msgid "Stacked Column Chart"
+msgstr "Gráfico de columnas apiladas"
+
+msgid "Stacked Washer and Dryer"
+msgstr "Lavadora y secadora apiladas"
+
+msgid "Staff Assistant"
+msgstr "Asistente de personal"
+
+msgid "Staff Member"
+msgstr "Miembro del personal"
+
+#, c-format
+msgid "Staircase, %d Steps"
+msgstr "Escalera, %d peldaños"
+
+msgid "Standard"
+msgstr "Estándar"
+
+msgid "Standard points of the shape"
+msgstr "Puntos estándar de la forma"
+
+msgid "Standing Desk"
+msgstr "Escritorio de pie"
+
+msgid "Star"
+msgstr "Estrella"
+
+msgid "Stars"
+msgstr "Estrellas"
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Start Circle"
+msgstr "Círculo de inicio"
+
+msgid "Start Event"
+msgstr "Evento de inicio"
+
+msgid "Start Sharing"
+msgstr "Empezar a compartir"
+
+msgid "Start a Live Session"
+msgstr "Iniciar una sesión en vivo"
+
+msgid "Start a new drawing"
+msgstr "Empieza un dibujo nuevo"
+
+msgid "Start a new painting"
+msgstr "Empieza una pintura nueva"
+
+msgid "Start editing together in a folder"
+msgstr "Empieza a editar en grupo en una carpeta"
+
+#, c-format
+msgid "Start event %s cannot have incoming sequence flow"
+msgstr "El evento de inicio %s no puede tener flujo de secuencia entrante"
+
+#, c-format
+msgid "Start event %s has no outgoing sequence flow"
+msgstr "El evento de inicio %s no tiene flujo de secuencia saliente"
+
+msgid "Start from a blank page"
+msgstr "Empieza con una página en blanco"
+
+msgid "Start or End"
+msgstr "Inicio o fin"
+
+#, c-format
+msgid "Start or end shape %s has both incoming and outgoing connectors"
+msgstr "La forma de inicio o fin %s tiene conectores entrantes y salientes"
+
+msgid "State"
+msgstr "Estado"
+
+msgid "State Invariant"
+msgstr "Invariante de estado"
+
+msgid "State Timeline"
+msgstr "Línea de tiempo de estados"
+
+msgid "State with Activities"
+msgstr "Estado con actividades"
+
+msgid "Static Files"
+msgstr "Archivos estáticos"
+
+msgid "Status Bar"
+msgstr "Barra de estado"
+
+msgid "Steadies the line as you draw"
+msgstr "Estabiliza la línea mientras dibujas"
+
+msgid "Stealth"
+msgstr "Afilada"
+
+msgid "Stencil"
+msgstr "Galería de símbolos"
+
+msgid "Stencil Options"
+msgstr "Opciones de la galería"
+
+msgid "Stencils"
+msgstr "Galerías de símbolos"
+
+msgid "Step Block"
+msgstr "Bloque de paso"
+
+msgid "Stepper"
+msgstr "Pasos"
+
+msgid "Stepper Motor"
+msgstr "Motor paso a paso"
+
+msgid "Stepping Stones"
+msgstr "Piedras de paso"
+
+msgid "Steps, decisions and outcomes of a process"
+msgstr "Pasos, decisiones y resultados de un proceso"
+
+msgid "Stereotype"
+msgstr "Estereotipo"
+
+msgid "Stop"
+msgstr "Stop"
+
+msgid "Stop Sharing"
+msgstr "Dejar de compartir"
+
+msgid "Stop at lines drawn on other layers"
+msgstr "Detenerse en las líneas dibujadas en otras capas"
+
+msgid "Storage"
+msgstr "Almacenamiento"
+
+msgid "Storage (ASME)"
+msgstr "Almacenamiento (ASME)"
+
+msgid "Storage Array"
+msgstr "Matriz de almacenamiento"
+
+msgid "Storage Array 2U"
+msgstr "Matriz de almacenamiento 2U"
+
+msgid "Storage Array 4U"
+msgstr "Matriz de almacenamiento 4U"
+
+msgid "Stored Data"
+msgstr "Datos almacenados"
+
+msgid "Stored Procedure"
+msgstr "Procedimiento almacenado"
+
+msgid "Story Points Badge"
+msgstr "Insignia de puntos de historia"
+
+msgid "Straight"
+msgstr "Recto"
+
+msgid "Straight Stairs"
+msgstr "Escalera recta"
+
+msgid "Strain Gauge"
+msgstr "Galga extensiométrica"
+
+msgid "Strikethrough"
+msgstr "Tachado"
+
+msgid "Striped Right Arrow"
+msgstr "Flecha derecha con rayas"
+
+msgid "Stroke"
+msgstr "Trazo"
+
+msgid "Structured Class"
+msgstr "Clase estructurada"
+
+msgid "StructuredClass"
+msgstr "ClaseEstructurada"
+
+msgid "Style"
+msgstr "Estilo"
+
+msgid "Style copied"
+msgstr "Estilo copiado"
+
+msgid "Sub-Conversation"
+msgstr "Subconversación"
+
+msgid "Submachine State"
+msgstr "Estado de submáquina"
+
+msgid "Subnet"
+msgstr "Subred"
+
+msgid "Subprocess"
+msgstr "Subproceso"
+
+msgid "Subsystem"
+msgstr "Subsistema"
+
+msgid "Subtitle"
+msgstr "Subtítulo"
+
+msgid "Subtle"
+msgstr "Sutil"
+
+msgid "Subtopic"
+msgstr "Subtema"
+
+msgid "Subtract"
+msgstr "Restar"
+
+msgid "Suggestions"
+msgstr "Sugerencias"
+
+msgid "Sum"
+msgstr "Suma"
+
+msgid "Sum and average of number fields"
+msgstr "Suma y media de los campos numéricos"
+
+msgid "Summary Bar"
+msgstr "Barra de resumen"
+
+msgid "Summing Junction"
+msgstr "Unión de suma"
+
+msgid "Sump Pump"
+msgstr "Bomba de achique"
+
+msgid "Sun"
+msgstr "Sol"
+
+msgid "Sun Lounger"
+msgstr "Tumbona"
+
+msgid "Sunset"
+msgstr "Atardecer"
+
+msgid "Supermarket"
+msgstr "Supermercado"
+
+msgid "Supplier"
+msgstr "Proveedor"
+
+msgid "Suppliers        Inputs        Process        Outputs        Customers"
+msgstr "Proveedores        Entradas        Proceso        Salidas        Clientes"
+
+msgid "Support"
+msgstr "Soporte"
+
+msgid "Surge Arrester"
+msgstr "Descargador de sobretensión"
+
+msgid "Swap Selected Area"
+msgstr "Invertir área seleccionada"
+
+msgid "Swimlane"
+msgstr "Carril"
+
+msgid "Swimlane Pool"
+msgstr "Grupo con carriles"
+
+msgid "Swimming Pool"
+msgstr "Piscina"
+
+msgid "Swimming Pool Lanes"
+msgstr "Calles de piscina"
+
+msgid "Swipe Action Row"
+msgstr "Fila con acciones al deslizar"
+
+msgid "Switch"
+msgstr "Conmutador"
+
+msgid "Switch 1"
+msgstr "Conmutador 1"
+
+msgid "Switch 2"
+msgstr "Conmutador 2"
+
+msgid "Switch DPDT"
+msgstr "Conmutador DPDT"
+
+msgid "Switch SPDT"
+msgstr "Conmutador SPDT"
+
+msgid "Switch SPST"
+msgstr "Interruptor SPST"
+
+msgid "Switch between shapes and painting"
+msgstr "Cambiar entre formas y pintura"
+
+msgid "Switch between vector tools and brushes"
+msgstr "Cambiar entre herramientas vectoriales y pinceles"
+
+msgid "Sync with Online Account"
+msgstr "Sincronizar con la cuenta en línea"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "System Actor"
+msgstr "Actor del sistema"
+
+msgid "System Boundary"
+msgstr "Límite del sistema"
+
+msgid "T Flip-Flop"
+msgstr "Biestable T"
+
+msgid "T-101"
+msgstr "T-101"
+
+msgid "TRIAC"
+msgstr "TRIAC"
+
+msgid "TV Unit"
+msgstr "Mueble de TV"
+
+msgid "TVS Diode"
+msgstr "Diodo TVS"
+
+msgid "Tab"
+msgstr "Pestaña"
+
+msgid "Table"
+msgstr "Tabla"
+
+msgid "Table Header"
+msgstr "Encabezado de tabla"
+
+msgid "Table Row"
+msgstr "Fila de tabla"
+
+msgid "Table Size"
+msgstr "Tamaño de tabla"
+
+msgid "Table Tennis Table"
+msgstr "Mesa de tenis de mesa"
+
+msgid "Table on the Page"
+msgstr "Tabla en la página"
+
+msgid "Table without Keys"
+msgstr "Tabla sin claves"
+
+msgid "Table, 3 Columns"
+msgstr "Tabla, 3 columnas"
+
+msgid "Table, 5 Columns"
+msgstr "Tabla, 5 columnas"
+
+msgid "Table, 8 Columns"
+msgstr "Tabla, 8 columnas"
+
+msgid "Tables and their relationships"
+msgstr "Tablas y sus relaciones"
+
+msgid "Tablet"
+msgstr "Tableta"
+
+msgid "Tablet Frame"
+msgstr "Marco de tableta"
+
+msgid "Table…"
+msgstr "Tabla…"
+
+msgid "Tabloid"
+msgstr "Tabloide"
+
+msgid "Tabs"
+msgstr "Pestañas"
+
+msgid "Tachometer"
+msgstr "Tacómetro"
+
+msgid "Take the color you see instead of the active layer"
+msgstr "Tomar el color que ves en lugar del de la capa activa"
+
+msgid "Tank, pump, valves and instruments"
+msgstr "Depósito, bomba, válvulas e instrumentos"
+
+msgid "Tape Drive"
+msgstr "Unidad de cinta"
+
+msgid "Tape Library"
+msgstr "Biblioteca de cintas"
+
+msgid "Tapped Inductor"
+msgstr "Inductor con toma"
+
+#, c-format
+msgid "Target, %d Rings"
+msgstr "Diana, %d anillos"
+
+msgid "Task"
+msgstr "Tarea"
+
+msgid "Task Bar"
+msgstr "Barra de tarea"
+
+msgid "Tasks, durations and dependencies on a timeline"
+msgstr "Tareas, duraciones y dependencias en una línea de tiempo"
+
+msgid "Team"
+msgstr "Equipo"
+
+msgid "Team Frame"
+msgstr "Marco del equipo"
+
+msgid "Teams and reporting lines"
+msgstr "Equipos y líneas jerárquicas"
+
+msgid "Teardrop"
+msgstr "Lágrima"
+
+msgid "Telecom and Security"
+msgstr "Telecomunicaciones y seguridad"
+
+msgid "Telephone Outlet"
+msgstr "Toma de teléfono"
+
+msgid "Telescopic Cylinder"
+msgstr "Cilindro telescópico"
+
+msgid "Television"
+msgstr "Televisor"
+
+msgid "Temperature Sensor"
+msgstr "Sensor de temperatura"
+
+msgid "Temperature Switch"
+msgstr "Interruptor de temperatura"
+
+msgid "Template Class"
+msgstr "Clase plantilla"
+
+msgid "TemplateClass"
+msgstr "ClasePlantilla"
+
+msgid "Templates"
+msgstr "Plantillas"
+
+msgid "Tennis Court"
+msgstr "Pista de tenis"
+
+msgid "Terminal"
+msgstr "Borne"
+
+msgid "Terminate"
+msgstr "Terminación"
+
+msgid "Terms"
+msgstr "Condiciones"
+
+msgid "Test Point"
+msgstr "Punto de prueba"
+
+msgid "Test Tube"
+msgstr "Tubo de ensayo"
+
+msgid "Test Tube Rack"
+msgstr "Gradilla"
+
+msgid "Testing"
+msgstr "Pruebas"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Text (Ctrl+2)"
+msgstr "Texto (Ctrl+2)"
+
+msgid "Text Alignment"
+msgstr "Alineación del texto"
+
+msgid "Text Annotation"
+msgstr "Anotación de texto"
+
+msgid "Text Area"
+msgstr "Área de texto"
+
+msgid "Text Box"
+msgstr "Cuadro de texto"
+
+msgid "Text Callout"
+msgstr "Llamada de texto"
+
+msgid "Text Color"
+msgstr "Color del texto"
+
+msgid "Text Field"
+msgstr "Campo de texto"
+
+msgid "The activity has more than one initial node"
+msgstr "La actividad tiene más de un nodo inicial"
+
+msgid "The area around the selected shapes"
+msgstr "El área alrededor de las formas seleccionadas"
+
+msgid "The copy has no changes"
+msgstr "La copia no tiene cambios"
+
+msgid "The database has no tables."
+msgstr "La base de datos no tiene tablas."
+
+msgid "The diagram data is empty."
+msgstr "Los datos del diagrama están vacíos."
+
+msgid "The diagram has no pages."
+msgstr "El diagrama no tiene páginas."
+
+msgid "The drawing has no content."
+msgstr "El dibujo no tiene contenido."
+
+msgid "The drawing has no pages."
+msgstr "El dibujo no tiene páginas."
+
+msgid "The drawing is shared in the folder."
+msgstr "El dibujo está compartido en la carpeta."
+
+msgid "The file is not an OpenDocument drawing."
+msgstr "El archivo no es un dibujo OpenDocument."
+
+msgid "The flowchart has no start or end shape"
+msgstr "El diagrama de flujo no tiene forma de inicio o fin"
+
+msgid "The image could not be written."
+msgstr "No se pudo escribir la imagen."
+
+msgid "The image has no layers."
+msgstr "La imagen no tiene capas."
+
+msgid "The layer is locked."
+msgstr "La capa está bloqueada."
+
+msgid "The library has no shapes."
+msgstr "La biblioteca no tiene formas."
+
+msgid "The live drawing is not complete."
+msgstr "El dibujo en vivo no está completo."
+
+msgid "The online account of this drawing is not available"
+msgstr "La cuenta en línea de este dibujo no está disponible"
+
+msgid "The online copy keeps changing; try again in a moment"
+msgstr "La copia en línea sigue cambiando; inténtalo de nuevo en un momento"
+
+msgid "The process has no end event"
+msgstr "El proceso no tiene evento de fin"
+
+msgid "The process has no start event"
+msgstr "El proceso no tiene evento de inicio"
+
+#, c-format
+msgid "The query failed: %s"
+msgstr "La consulta ha fallado: %s"
+
+msgid "The shapes do not overlap"
+msgstr "Las formas no se superponen"
+
+msgid "The source has no rows to import."
+msgstr "El origen no tiene filas que importar."
+
+msgid "The stencil has no shapes."
+msgstr "La galería de símbolos no tiene formas."
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Themes"
+msgstr "Temas"
+
+msgid "Themes and Quick Styles"
+msgstr "Temas y estilos rápidos"
+
+msgid "There is no image to paste"
+msgstr "No hay ninguna imagen que pegar"
+
+#, c-format
+msgid "There is no page named %s"
+msgstr "No hay ninguna página llamada %s"
+
+msgid "Thermal Fuse"
+msgstr "Fusible térmico"
+
+msgid "Thermal Overload Relay"
+msgstr "Relé térmico de sobrecarga"
+
+msgid "Thermistor"
+msgstr "Termistor"
+
+msgid "Thermocouple"
+msgstr "Termopar"
+
+msgid "Thermostat"
+msgstr "Termostato"
+
+msgid "They are asked to accept, then they draw with you in real time."
+msgstr "Recibe una solicitud para aceptar y luego dibuja contigo en tiempo real."
+
+msgid "Thin Client"
+msgstr "Cliente ligero"
+
+msgid "Thin Plus"
+msgstr "Signo más fino"
+
+msgid "This Lane"
+msgstr "Este carril"
+
+msgid "This Visio drawing is damaged."
+msgstr "Este dibujo de Visio está dañado."
+
+msgid "This drawing has no linked data"
+msgstr "Este dibujo no tiene datos vinculados"
+
+msgid "This file has no masters."
+msgstr "Este archivo no tiene patrones."
+
+msgid "This file type is not supported."
+msgstr "Este tipo de archivo no es compatible."
+
+msgid "This formula is not valid"
+msgstr "Esta fórmula no es válida"
+
+msgid "This is not a Visio drawing."
+msgstr "Esto no es un dibujo de Visio."
+
+msgid "This is not a compound document."
+msgstr "Esto no es un documento compuesto."
+
+msgid "This is not a draw.io diagram."
+msgstr "Esto no es un diagrama de draw.io."
+
+msgid "This is not a draw.io library."
+msgstr "Esto no es una biblioteca de draw.io."
+
+msgid "This is not a spreadsheet."
+msgstr "Esto no es una hoja de cálculo."
+
+msgid "This is not a stencil."
+msgstr "Esto no es una galería de símbolos."
+
+msgid "This is not an Excel workbook."
+msgstr "Esto no es un libro de Excel."
+
+msgid "This is not an SVG image."
+msgstr "Esto no es una imagen SVG."
+
+msgid "This stencil type is not supported."
+msgstr "Este tipo de galería no es compatible."
+
+msgid "This version of Visio drawings is not supported."
+msgstr "Esta versión de dibujos de Visio no es compatible."
+
+msgid "Thought Bubble, Left"
+msgstr "Burbuja de pensamiento, izquierda"
+
+msgid "Thought Bubble, Right"
+msgstr "Burbuja de pensamiento, derecha"
+
+msgid "Three Positions"
+msgstr "Tres puestos"
+
+msgid "Three Step Chevrons"
+msgstr "Cheurones de tres pasos"
+
+msgid "Three Step Progress"
+msgstr "Progreso de tres pasos"
+
+msgid "Three-Phase Motor"
+msgstr "Motor trifásico"
+
+msgid "Three-Pole Contactor"
+msgstr "Contactor tripolar"
+
+msgid "Three-Position Selector"
+msgstr "Selector de tres posiciones"
+
+msgid "Three-Way Valve"
+msgstr "Válvula de tres vías"
+
+msgid "Through a cloud folder"
+msgstr "Mediante una carpeta en la nube"
+
+msgid "Thyristor (SCR)"
+msgstr "Tiristor (SCR)"
+
+msgid "Time Delay Contact (Off)"
+msgstr "Contacto temporizado (apertura)"
+
+msgid "Time Delay Contact (On)"
+msgstr "Contacto temporizado (cierre)"
+
+msgid "Timeline Segment"
+msgstr "Segmento de la línea de tiempo"
+
+msgid "Timelines"
+msgstr "Líneas de tiempo"
+
+msgid "Timer"
+msgstr "Temporizador"
+
+msgid "Timer Event"
+msgstr "Evento de temporizador"
+
+msgid "Timer IC 555"
+msgstr "Temporizador CI 555"
+
+msgid "Timescale"
+msgstr "Escala de tiempo"
+
+msgid "Timing Diagram Frame"
+msgstr "Marco del diagrama de tiempos"
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Title Bar"
+msgstr "Barra de título"
+
+msgid "Titled Box"
+msgstr "Cuadro con título"
+
+msgid "Toast"
+msgstr "Aviso emergente"
+
+msgid "Today"
+msgstr "Hoy"
+
+msgid "Today Marker"
+msgstr "Marca de hoy"
+
+msgid "Toggle Switch"
+msgstr "Interruptor"
+
+msgid "Toilet"
+msgstr "Inodoro"
+
+msgid "Tolerance"
+msgstr "Tolerancia"
+
+msgid "Tool"
+msgstr "Herramienta"
+
+msgid "Tooltip"
+msgstr "Texto de ayuda"
+
+msgid "Top"
+msgstr "Arriba"
+
+msgid "Top Left"
+msgstr "Arriba a la izquierda"
+
+msgid "Top Right"
+msgstr "Arriba a la derecha"
+
+msgid "Topic Callout"
+msgstr "Llamada del tema"
+
+msgid "Topic Note"
+msgstr "Nota del tema"
+
+msgid "Torus"
+msgstr "Toro"
+
+msgid "Total"
+msgstr "Total"
+
+#, c-format
+msgid "Total, %d shapes"
+msgstr "Total, %d formas"
+
+msgid "Totals for Numbers"
+msgstr "Totales de números"
+
+msgid "Tower Server"
+msgstr "Servidor en torre"
+
+msgid "Toxic Material"
+msgstr "Material tóxico"
+
+msgid "Tracing"
+msgstr "Rastreo"
+
+msgid "Traffic Lights"
+msgstr "Semáforos"
+
+msgid "Traffic Signals Ahead"
+msgstr "Semáforos"
+
+msgid "Traffic Signs"
+msgstr "Señales de tráfico"
+
+msgid "Train Station"
+msgstr "Estación de tren"
+
+msgid "Training"
+msgstr "Formación"
+
+msgid "Trampoline"
+msgstr "Cama elástica"
+
+msgid "Transaction"
+msgstr "Transacción"
+
+msgid "Transfer"
+msgstr "Transferencia"
+
+msgid "Transfer In"
+msgstr "Transferencia de entrada"
+
+msgid "Transfer Out"
+msgstr "Transferencia de salida"
+
+msgid "Transform"
+msgstr "Transformar"
+
+msgid "Transformer"
+msgstr "Transformador"
+
+msgid "Transparent Background"
+msgstr "Fondo transparente"
+
+msgid "Transport (ASME)"
+msgstr "Transporte (ASME)"
+
+msgid "Trapezoid"
+msgstr "Trapecio"
+
+msgid "Tree Canopy"
+msgstr "Copa de árbol"
+
+msgid "Tree, Left to Right"
+msgstr "Árbol, de izquierda a derecha"
+
+msgid "Tree, Top Down"
+msgstr "Árbol, de arriba abajo"
+
+msgid "Trend Arrows"
+msgstr "Flechas de tendencia"
+
+msgid "Trend Down"
+msgstr "Tendencia a la baja"
+
+msgid "Trend Up"
+msgstr "Tendencia al alza"
+
+msgid "Tri-State Buffer"
+msgstr "Búfer triestado"
+
+msgid "Triage ticket"
+msgstr "Clasificar la incidencia"
+
+msgid "Triangle"
+msgstr "Triángulo"
+
+msgid "Triangle Milestone"
+msgstr "Hito triangular"
+
+msgid "Triangle with Vertices"
+msgstr "Triángulo con vértices"
+
+msgid "Triangular Prism"
+msgstr "Prisma triangular"
+
+msgid "Trigger"
+msgstr "Disparador"
+
+msgid "Trim"
+msgstr "Recortar"
+
+msgid "Trimmer Capacitor"
+msgstr "Condensador de ajuste"
+
+msgid "Triple Bond"
+msgstr "Enlace triple"
+
+msgid "Tripod"
+msgstr "Trípode"
+
+msgid "Truck Shipment"
+msgstr "Envío por camión"
+
+msgid "Tunnel Diode"
+msgstr "Diodo túnel"
+
+msgid "Tunneled Arrow End"
+msgstr "Fin de flecha con túnel"
+
+msgid "Tunneled Arrow Start"
+msgstr "Inicio de flecha con túnel"
+
+msgid "Turn Left"
+msgstr "Girar a la izquierda"
+
+msgid "Turn Right"
+msgstr "Girar a la derecha"
+
+msgid "Turnstile"
+msgstr "Torniquete"
+
+msgid "Twisted Pair"
+msgstr "Par trenzado"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Type a formula such as Height*2 or User.Size, or a number to fix a value."
+msgstr "Escribe una fórmula como Height*2 o User.Size, o un número para fijar un valor."
+
+msgid "Type here"
+msgstr "Escribe aquí"
+
+msgid "U-Turn Arrow"
+msgstr "Flecha en U"
+
+msgid "UML"
+msgstr "UML"
+
+msgid "UML Activity"
+msgstr "Actividad UML"
+
+msgid "UML Class Diagram"
+msgstr "Diagrama de clases UML"
+
+msgid "UML Class and Object"
+msgstr "Clases y objetos UML"
+
+msgid "UML Component and Deployment"
+msgstr "Componentes y despliegue UML"
+
+msgid "UML Composite Structure and Profile"
+msgstr "Estructura compuesta y perfil UML"
+
+msgid "UML Sequence and Interaction"
+msgstr "Secuencia e interacción UML"
+
+msgid "UML State Machine"
+msgstr "Máquina de estados UML"
+
+msgid "UML Use Case"
+msgstr "Casos de uso UML"
+
+msgid "UPS"
+msgstr "SAI"
+
+msgid "UPS 2U"
+msgstr "SAI 2U"
+
+msgid "UPS failure"
+msgstr "Fallo del SAI"
+
+msgid "Unchecked Checkbox"
+msgstr "Casilla sin marcar"
+
+msgid "Underfloor Heating Loop"
+msgstr "Circuito de suelo radiante"
+
+msgid "Underline"
+msgstr "Subrayado"
+
+msgid "Underline (Ctrl+U)"
+msgstr "Subrayado (Ctrl+U)"
+
+msgid "Undeveloped Event"
+msgstr "Evento no desarrollado"
+
+msgid "Undo"
+msgstr "Deshacer"
+
+#, c-format
+msgid "Undo %s"
+msgstr "Deshacer %s"
+
+msgid "Ungroup"
+msgstr "Desagrupar"
+
+msgid "Unijunction Transistor"
+msgstr "Transistor uniunión"
+
+msgid "Uninterruptible Supply"
+msgstr "Sistema de alimentación ininterrumpida"
+
+msgid "Union"
+msgstr "Unión"
+
+msgid "Units"
+msgstr "Unidades"
+
+msgid "Unlink"
+msgstr "Desvincular"
+
+msgid "Unlink Data"
+msgstr "Desvincular datos"
+
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgid "Unsaved changes will be lost."
+msgstr "Se perderán los cambios sin guardar."
+
+msgid "Untitled Drawing"
+msgstr "Dibujo sin título"
+
+msgid "Untitled illustration"
+msgstr "Ilustración sin título"
+
+msgid "Up"
+msgstr "Arriba"
+
+msgid "Up Arrow"
+msgstr "Flecha arriba"
+
+msgid "Up Arrow Callout"
+msgstr "Llamada de flecha arriba"
+
+msgid "Up U-Turn Arrow"
+msgstr "Flecha en U hacia arriba"
+
+msgid "Up and Down Arrow"
+msgstr "Flecha arriba y abajo"
+
+#, c-format
+msgid "Updated with changes from %s"
+msgstr "Actualizado con cambios de %s"
+
+msgid "Urinal"
+msgstr "Urinario"
+
+msgid "Use"
+msgstr "Usar"
+
+msgid "Use Case"
+msgstr "Caso de uso"
+
+msgid "Use Case (Classifier)"
+msgstr "Caso de uso (clasificador)"
+
+msgid "Use Case with Extension Points"
+msgstr "Caso de uso con puntos de extensión"
+
+msgid "Use as Background Page"
+msgstr "Usar como página de fondo"
+
+#, c-format
+msgid "Use case %s is not associated with an actor"
+msgstr "El caso de uso %s no está asociado a un actor"
+
+msgid "Use {Name} in the text to show a field."
+msgstr "Usa {Name} en el texto para mostrar un campo."
+
+msgid "User"
+msgstr "Usuario"
+
+msgid "User Group"
+msgstr "Grupo de usuarios"
+
+msgid "User Task"
+msgstr "Tarea de usuario"
+
+msgid "Users"
+msgstr "Usuarios"
+
+msgid "Utility Sink"
+msgstr "Pila de lavar"
+
+msgid "VAV Box"
+msgstr "Caja VAV"
+
+msgid "VPN Concentrator"
+msgstr "Concentrador VPN"
+
+msgid "VPN Gateway"
+msgstr "Puerta de enlace VPN"
+
+msgid "Vacancy"
+msgstr "Vacante"
+
+msgid "Vacant\nPosition"
+msgstr "Puesto\nvacante"
+
+msgid "Vacuum Pump"
+msgstr "Bomba de vacío"
+
+msgid "Validate"
+msgstr "Validar"
+
+msgid "Value"
+msgstr "Valor"
+
+msgid "Value Lifeline"
+msgstr "Línea de vida de valor"
+
+msgid "Value Stream Map"
+msgstr "Mapa de flujo de valor"
+
+msgid "Vanity"
+msgstr "Mueble de baño"
+
+msgid "Varactor Diode"
+msgstr "Diodo varicap"
+
+msgid "Variable Capacitor"
+msgstr "Condensador variable"
+
+msgid "Variable Displacement Pump"
+msgstr "Bomba de desplazamiento variable"
+
+msgid "Variable Frequency Drive"
+msgstr "Variador de frecuencia"
+
+msgid "Variable Inductor"
+msgstr "Inductor variable"
+
+msgid "Variable Resistor"
+msgstr "Resistencia variable"
+
+msgid "Variants"
+msgstr "Variantes"
+
+msgid "Varistor"
+msgstr "Varistor"
+
+msgid "Vector"
+msgstr "Vector"
+
+msgid "Vegetable Patch"
+msgstr "Huerto"
+
+msgid "Velocity Chart"
+msgstr "Gráfico de velocidad"
+
+#, c-format
+msgid "Venn Diagram, %d Sets"
+msgstr "Diagrama de Venn, %d conjuntos"
+
+msgid "Vent"
+msgstr "Venteo"
+
+msgid "Vent Stack"
+msgstr "Bajante de ventilación"
+
+msgid "Vertical"
+msgstr "Vertical"
+
+msgid "Vertical Cross-Functional Flowchart"
+msgstr "Diagrama de flujo interfuncional vertical"
+
+msgid "Vertical Lane"
+msgstr "Carril vertical"
+
+msgid "Vertical Lines"
+msgstr "Líneas verticales"
+
+msgid "Vertical PDU"
+msgstr "PDU vertical"
+
+msgid "Vertical Phase Separator"
+msgstr "Separador de fase vertical"
+
+msgid "Vertical Pool"
+msgstr "Grupo vertical"
+
+msgid "Vertical Position"
+msgstr "Posición vertical"
+
+msgid "Vertical Swimlane"
+msgstr "Carril vertical"
+
+msgid "Vertical Tank"
+msgstr "Depósito vertical"
+
+msgid "Vertically"
+msgstr "Verticalmente"
+
+msgid "View"
+msgstr "Ver"
+
+msgid "Virtual Network"
+msgstr "Red virtual"
+
+msgid "Virtual Server"
+msgstr "Servidor virtual"
+
+msgid "Visible"
+msgstr "Visible"
+
+msgid "Visio Drawing (.vsdx)"
+msgstr "Dibujo de Visio (.vsdx)"
+
+msgid "Visio Drawing…"
+msgstr "Dibujo de Visio…"
+
+msgid "Visio Stencil (.vssx)"
+msgstr "Galería de Visio (.vssx)"
+
+msgid "Volleyball Court"
+msgstr "Cancha de voleibol"
+
+msgid "Voltage Regulator"
+msgstr "Regulador de tensión"
+
+msgid "Voltmeter"
+msgstr "Voltímetro"
+
+msgid "Volume Damper"
+msgstr "Compuerta de regulación"
+
+msgid "Volumetric Flask"
+msgstr "Matraz aforado"
+
+msgid "Voting Gate"
+msgstr "Puerta de votación"
+
+msgid "WAN Optimizer"
+msgstr "Optimizador WAN"
+
+msgid "WIP Limit"
+msgstr "Límite WIP"
+
+msgid "Wait Timer"
+msgstr "Temporizador de espera"
+
+msgid "Wait for delivery"
+msgstr "Esperar la entrega"
+
+msgid "Walk-In Shower"
+msgstr "Ducha a ras de suelo"
+
+msgid "Walkway"
+msgstr "Sendero"
+
+msgid "Wall Segment"
+msgstr "Tramo de pared"
+
+msgid "Wall-Hung Toilet"
+msgstr "Inodoro suspendido"
+
+msgid "Wardrobe"
+msgstr "Armario"
+
+msgid "Warehouse"
+msgstr "Almacén de datos"
+
+msgid "Warning"
+msgstr "Advertencia"
+
+msgid "Wash Bottle"
+msgstr "Frasco lavador"
+
+msgid "Wash Your Hands"
+msgstr "Lavarse las manos"
+
+msgid "Washer"
+msgstr "Arandela"
+
+msgid "Washing Machine"
+msgstr "Lavadora"
+
+msgid "Watch Frame"
+msgstr "Marco de reloj"
+
+msgid "Watch Glass"
+msgstr "Vidrio de reloj"
+
+msgid "Water Butt"
+msgstr "Depósito de agua de lluvia"
+
+msgid "Water Heater"
+msgstr "Calentador de agua"
+
+msgid "Water Meter"
+msgstr "Contador de agua"
+
+msgid "Water Molecule"
+msgstr "Molécula de agua"
+
+msgid "Water Softener"
+msgstr "Descalcificador"
+
+msgid "Waterfall Chart"
+msgstr "Gráfico de cascada"
+
+msgid "Wattmeter"
+msgstr "Vatímetro"
+
+msgid "Wave"
+msgstr "Onda"
+
+msgid "Weak Entity"
+msgstr "Entidad débil"
+
+msgid "Wear Ear Protection"
+msgstr "Uso obligatorio de protección auditiva"
+
+msgid "Wear Eye Protection"
+msgstr "Uso obligatorio de protección ocular"
+
+msgid "Wear High-Visibility Vest"
+msgstr "Uso obligatorio de chaleco reflectante"
+
+msgid "Wear Protective Gloves"
+msgstr "Uso obligatorio de guantes"
+
+msgid "Wear Respiratory Protection"
+msgstr "Uso obligatorio de protección respiratoria"
+
+msgid "Wear Safety Footwear"
+msgstr "Uso obligatorio de calzado de seguridad"
+
+msgid "Wear Safety Helmet"
+msgstr "Uso obligatorio de casco"
+
+msgid "Web"
+msgstr "Web"
+
+msgid "Web 1"
+msgstr "Web 1"
+
+msgid "Web 2"
+msgstr "Web 2"
+
+msgid "Web Application Firewall"
+msgstr "Cortafuegos de aplicaciones web"
+
+msgid "Web Page"
+msgstr "Página web"
+
+msgid "Web Page…"
+msgstr "Página web…"
+
+msgid "Web Server"
+msgstr "Servidor web"
+
+msgid "Website"
+msgstr "Sitio web"
+
+msgid "Wedge Bond"
+msgstr "Enlace en cuña"
+
+msgid "Week Calendar"
+msgstr "Calendario semanal"
+
+msgid "Weeks"
+msgstr "Semanas"
+
+msgid "Welcome back"
+msgstr "Hola de nuevo"
+
+msgid "What is visible in the window now"
+msgstr "Lo que se ve ahora en la ventana"
+
+#, c-format
+msgid "When value %s %s"
+msgstr "Cuando el valor %s %s"
+
+msgid "Where connectors cross, one of them hops over the other."
+msgstr "Donde los conectores se cruzan, uno salta sobre el otro."
+
+msgid "Whiteboard"
+msgstr "Pizarra"
+
+msgid "Whole Layer"
+msgstr "Capa entera"
+
+msgid "Whole Page"
+msgstr "Página completa"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Wide Head Arrow"
+msgstr "Flecha de punta ancha"
+
+msgid "Width"
+msgstr "Ancho"
+
+msgid "Wild Animals"
+msgstr "Animales en libertad"
+
+msgid "Window"
+msgstr "Ventana"
+
+msgid "Window Title"
+msgstr "Título de la ventana"
+
+msgid "Wine Cooler"
+msgstr "Vinoteca"
+
+msgid "Wire Crossing"
+msgstr "Cruce de cables"
+
+msgid "Wire Gauze"
+msgstr "Rejilla metálica"
+
+msgid "Wireframe"
+msgstr "Esquema de página"
+
+msgid "Wireless Access Point"
+msgstr "Punto de acceso inalámbrico"
+
+msgid "Wireless Link"
+msgstr "Enlace inalámbrico"
+
+msgid "Wireless Router"
+msgstr "Router inalámbrico"
+
+msgid "Withdrawal"
+msgstr "Retirada"
+
+msgid "Withdrawal Kanban"
+msgstr "Kanban de retirada"
+
+msgid "Workflow"
+msgstr "Flujo de trabajo"
+
+msgid "Workflow and Audit"
+msgstr "Flujo de trabajo y auditoría"
+
+msgid "Workstation"
+msgstr "Estación de trabajo"
+
+msgid "Workstations"
+msgstr "Estaciones de trabajo"
+
+msgid "Wrap Text"
+msgstr "Ajustar texto"
+
+msgid "X"
+msgstr "X"
+
+msgid "XNOR Gate"
+msgstr "Puerta XNOR"
+
+msgid "XNOR Gate (IEC)"
+msgstr "Puerta XNOR (IEC)"
+
+msgid "XOR Connector"
+msgstr "Conector XOR"
+
+msgid "XOR Gate"
+msgstr "Puerta XOR"
+
+msgid "XOR Gate (IEC)"
+msgstr "Puerta XOR (IEC)"
+
+msgid "Y"
+msgstr "Y"
+
+msgid "Yards"
+msgstr "Yardas"
+
+msgid "Year Marker"
+msgstr "Marca de año"
+
+msgid "Yellow Sticky Note"
+msgstr "Nota adhesiva amarilla"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "You"
+msgstr "Tú"
+
+#, c-format
+msgid "You are drawing with %s."
+msgstr "Estás dibujando con %s."
+
+msgid "You joined this session"
+msgstr "Te has unido a esta sesión"
+
+msgid "You left the live session."
+msgstr "Has salido de la sesión en vivo."
+
+msgid "You started this session"
+msgstr "Has iniciado esta sesión"
+
+msgid "Zener Diode"
+msgstr "Diodo Zener"
+
+msgid "Zero Event"
+msgstr "Evento cero"
+
+msgid "Zone A"
+msgstr "Zona A"
+
+msgid "Zone B"
+msgstr "Zona B"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom In"
+msgstr "Acercar"
+
+msgid "Zoom Out"
+msgstr "Alejar"
+
+msgid "address"
+msgstr "dirección"
+
+msgid "attribute"
+msgstr "atributo"
+
+msgid "centimeters"
+msgstr "centímetros"
+
+msgid "derived"
+msgstr "derivado"
+
+msgid "draw.io Diagram"
+msgstr "Diagrama de draw.io"
+
+msgid "draw.io Diagram (.drawio)"
+msgstr "Diagrama de draw.io (.drawio)"
+
+msgid "draw.io Diagram…"
+msgstr "Diagrama de draw.io…"
+
+msgid "id"
+msgstr "id"
+
+msgid "idx_name"
+msgstr "idx_nombre"
+
+msgid "inches"
+msgstr "pulgadas"
+
+msgid "interaction Overview"
+msgstr "interaction Visión global"
+
+msgid "key"
+msgstr "clave"
+
+msgid "millimeters"
+msgstr "milímetros"
+
+msgid "object : Class"
+msgstr "objeto : Clase"
+
+msgid "owns"
+msgstr "posee"
+
+msgid "p Orbital"
+msgstr "Orbital p"
+
+msgid "package"
+msgstr "paquete"
+
+msgid "part : Type"
+msgstr "parte : Tipo"
+
+msgid "pixels"
+msgstr "píxeles"
+
+msgid "points"
+msgstr "puntos"
+
+msgid "procedure()"
+msgstr "procedimiento()"
+
+msgid "ref  Interaction"
+msgstr "ref  Interacción"
+
+msgid "ref : Type"
+msgstr "ref : Tipo"
+
+msgid "relates"
+msgstr "relaciona"
+
+msgid "replication"
+msgstr "replicación"
+
+msgid "row"
+msgstr "fila"
+
+msgid "s Orbital"
+msgstr "Orbital s"
+
+msgid "schema"
+msgstr "esquema"
+
+msgid "sd Interaction"
+msgstr "sd Interacción"
+
+msgid "seq_name"
+msgstr "seq_nombre"
+
+msgid "server : Node"
+msgstr "servidor : Nodo"
+
+msgid "site-to-site VPN"
+msgstr "VPN de sitio a sitio"
+
+msgid "sub : Machine"
+msgstr "sub : Máquina"
+
+msgid "timing Name"
+msgstr "timing Nombre"
+
+msgid "token"
+msgstr "token"
+
+msgid "trigger"
+msgstr "disparador"
+
+msgid "use : Collaboration"
+msgstr "uso : Colaboración"
+
+msgid "values"
+msgstr "valores"
+
+msgid "verify(user, password)"
+msgstr "verify(user, password)"
+
+msgid "«actor»\nName"
+msgstr "«actor»\nNombre"
+
+msgid "«artifact»\nfile.jar"
+msgstr "«artifact»\narchivo.jar"
+
+msgid "«centralBuffer»\nName"
+msgstr "«centralBuffer»\nNombre"
+
+msgid "«component»\nName"
+msgstr "«component»\nNombre"
+
+msgid "«dataType»\nName"
+msgstr "«dataType»\nNombre"
+
+msgid "«datastore»\nName"
+msgstr "«datastore»\nNombre"
+
+msgid "«deployment spec»\nName"
+msgstr "«deployment spec»\nNombre"
+
+msgid "«device»\nName"
+msgstr "«device»\nNombre"
+
+msgid "«enumeration»\nName"
+msgstr "«enumeration»\nNombre"
+
+msgid "«executionEnvironment»\nName"
+msgstr "«executionEnvironment»\nNombre"
+
+msgid "«metaclass»\nName"
+msgstr "«metaclass»\nNombre"
+
+msgid "«primitive»\nName"
+msgstr "«primitive»\nNombre"
+
+msgid "«profile»\nName"
+msgstr "«profile»\nNombre"
+
+msgid "«stereotype»\nName"
+msgstr "«stereotype»\nNombre"
+
+msgid "«subsystem»\nName"
+msgstr "«subsystem»\nNombre"
+
+msgid "«view»\nName"
+msgstr "«view»\nNombre"
+
+#, c-format
+msgid "“%s”"
+msgstr "«%s»"

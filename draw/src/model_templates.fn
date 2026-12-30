@@ -411,7 +411,7 @@ fn TemplatesMindmap() Document {
     center.Base.Style().SetBold(true)
     center.Base.Style().SetFontSize(15.0)
     center.Base.Style().SetStroke("#2a5585")
-    const topics = cells.TextsOf([i18n.TrIn("singularity-draw", "Marketing"), i18n.TrIn("singularity-draw", "Design"), i18n.TrIn("singularity-draw", "Engineering"), i18n.TrIn("singularity-draw", "Support"), i18n.TrIn("singularity-draw", "Sales"), i18n.TrIn("singularity-draw", "Legal")])
+    const topics = cells.TextsOf([i18n.TrIn("singularity-draw", "Marketing"), i18n.TrIn("singularity-draw", "Design"), i18n.TrIn("singularity-draw", "Engineering"), i18n.TrIn("singularity-draw", "Support"), i18n.TrIn("singularity-draw", "Sales"), i18n.TrIn("singularity-draw", "Legal Review")])
     const colors = cells.TextsOf(["#e8f3e0", "#fdebd9", "#e3eefb", "#f4e3f4", "#fff4cc", "#e6e6e6"])
     const strokes = cells.TextsOf(["#5b9a3b", "#d9822b", "#3a6ea5", "#9b4f9b", "#c9a227", "#777777"])
     const leaves = values.GridOf<String>(cells.TextsOf([i18n.TrIn("singularity-draw", "Campaign"), i18n.TrIn("singularity-draw", "Press kit"), i18n.TrIn("singularity-draw", "Brand"), i18n.TrIn("singularity-draw", "Website"), i18n.TrIn("singularity-draw", "Beta"), i18n.TrIn("singularity-draw", "Release"), i18n.TrIn("singularity-draw", "FAQ"), i18n.TrIn("singularity-draw", "Training"), i18n.TrIn("singularity-draw", "Pricing"), i18n.TrIn("singularity-draw", "Partners"), i18n.TrIn("singularity-draw", "Terms"), i18n.TrIn("singularity-draw", "Privacy")]), 2)

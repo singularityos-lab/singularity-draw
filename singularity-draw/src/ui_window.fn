@@ -1036,7 +1036,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
             owner24.Run("path-exclude")
         })
         const owner25 = self.Clone()
-        ops.AddItem(i18n.TrIn("singularity-draw", "Join"), "", fn() void capture($owner25) {
+        ops.AddItem(i18n.TrIn("singularity-draw", "Join Shapes"), "", fn() void capture($owner25) {
             owner25.Run("path-join")
         })
         const owner26 = self.Clone()

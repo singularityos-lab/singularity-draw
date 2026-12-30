@@ -934,7 +934,7 @@ fn DrawLiveDialog(win DrawWindow) void {
     DrawLivePeopleGroup(win, box, dlg, false)
     const hg = sinty.NewDescribedPreferencesGroup(i18n.TrIn("singularity-draw", "On this network"), i18n.TrIn("singularity-draw", "Others join with the link and its key. Every change merges shape by shape, and everyone sees what the others select."))
     const start = sinty.NewActionRow(i18n.TrIn("singularity-draw", "Start a Live Session"), i18n.TrIn("singularity-draw", "Creates a link to share"))
-    const sb = DrawLiveRowButton(i18n.TrIn("singularity-draw", "Start"))
+    const sb = DrawLiveRowButton(i18n.TrIn("singularity-draw", "Start Sharing"))
     const win2 = win.Clone()
     discard sb.OnClicked(fn() void capture($win2, dlg) {
         var failure Option<values.Fault> = .None
