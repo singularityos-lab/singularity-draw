@@ -98,6 +98,6 @@ fn main(args [String]) i32 {
         None: {}
     }
     sinty.RunApp<drawState>("dev.sinty.draw", "singularity-draw", "Draw", true, args, fn(host sinty.AppHost) drawState {
-        drawState { app = NewDrawApp(host, "dev.sinty.draw", "Draw", "dev.sinty.draw", "Diagrams, flowcharts and vector drawings", false) }
+        drawState { app = NewDrawApp(host, "dev.sinty.draw", "Draw", "dev.sinty.draw", i18n.TrIn("singularity-draw", "Diagrams, flowcharts and vector drawings"), false) }
     })
 }

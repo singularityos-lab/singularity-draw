@@ -805,6 +805,7 @@ struct DrawWindow implements cells.Handle<DrawWindow> {
         const name = sit.NewLabel(info.Name())
         name.AddCssClass("heading")
         name.SetEllipsize(sit.EllipsizeMode.End)
+        name.SetMaxWidthChars(22)
         name.SetHalign(sit.Align.Start)
         box.Append(name)
         btn.SetChild(box)

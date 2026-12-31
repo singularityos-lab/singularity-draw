@@ -443,7 +443,7 @@ fn drawAppFields() drawAppData {
         host = .None
         productName = "Draw"
         productIcon = "dev.sinty.draw"
-        productSubtitle = "Diagrams, flowcharts and vector drawings"
+        productSubtitle = i18n.TrIn("singularity-draw", "Diagrams, flowcharts and vector drawings")
         illustrationMode = false
     }
 }

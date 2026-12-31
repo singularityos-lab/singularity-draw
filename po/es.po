@@ -8704,3 +8704,6 @@ msgstr "«view»\nNombre"
 #, c-format
 msgid "“%s”"
 msgstr "«%s»"
+
+msgid "Diagrams, flowcharts and vector drawings"
+msgstr "Diagramas, diagramas de flujo y dibujos vectoriales"
